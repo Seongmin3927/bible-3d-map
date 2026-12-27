@@ -1,0 +1,27 @@
+# M2 완료 요약: 이스라엘 핵심 성경 지명 & 구절 데이터 모듈
+
+- **상태**: 완료
+- **변경/생성 파일**:
+  - `src/data/regions.ts`: `DEFAULT_REGION_ID`, `REGIONS`(`israel-core` 활성, `roman-empire` 준비 중 확장 슬롯), `getRegionById`
+  - `src/data/places/israel.ts`: 이스라엘 및 인접 중동 핵심 성경 지명 30곳(`ISRAEL_PLACES`, OpenBible.info Bible-Geocoding-Data 및 표준 고고학 좌표 기준)
+  - `src/data/places/index.ts`: `ALL_PLACES`, `getPlacesByRegion`, `getPlaceById`, `getAdjacentPlaceIds` 헬퍼
+  - `src/data/places.test.ts`: 데이터 무결성·좌표 바운딩 박스·OSIS 포맷·저작권 안전 태그·조회 유틸 Vitest 테스트
+  - `docs/handoffs/M2_summary.md`: 본 인수인계 요약
+- **주요 구현 및 결정 사항**:
+  - **지명 구성 (총 30곳)**:
+    - 유다/예루살렘(10): 예루살렘, 베들레헴, 헤브론, 브엘세바, 여리고, 쿰란, 엔게디, 마사다, 엠마오, 라기스
+    - 갈릴리/북부(10): 나사렛, 가버나움, 갈릴리 바다, 디베랴, 다볼산, 갈멜산, 가이사랴 빌립보, 헐몬산, 단, 가나
+    - 사마리아/해안/요단(8): 벧엘, 세겜 (수가), 실로, 가이사랴 마리티마, 욥바, 가사, 요단강 (세례터), 사해
+    - 남부/트란스요단(2): 시내산 (호렙산), 느보산
+  - **3D 카메라 연출**: 지형이 극적인 산·절벽·계곡(`헐몬산`, `시내산`, `마사다`, `느보산`, `다볼산`, `갈멜산`, `엔게디`, `가이사랴 빌립보` 등)에 `pitch: 62~68` 및 지형 방향을 살린 `bearing`을 지정해 Fly-To 시 입체감을 강화함.
+  - **좌표 검증**: `Qasr al-Yahud / Al-Maghtas`(요단강 세례터)는 검색 과정에서 OpenBible 일부 스니펫이 남쪽 사해 인근(Khirbet Mazin)과 혼동되어 있어, 실제 요단강 세례터 좌표(`31.8378, 35.5467`)로 교정해 반영함.
+  - **저작권 준수 (총 76개 구절)**: `개역개정판(1998)` 본문은 일절 포함하지 않음. 대한성서공회/공식 공개본으로 원문이 검증된 저작권 만료 **개역한글(KRV)** 12구절(`Ps.125.2`, `Acts.1.8`, `Mic.5.2`, `Josh.6.20`, `Matt.4.13`, `1Kgs.18.38`, `Matt.16.18`, `Ps.133.3`, `Gen.28.19`, `John.4.14`, `Josh.18.1`, `Deut.34.1`)과 설교용 **요약(SUMMARY)** 64구절로 명확히 구분해 작성함.
+  - **확장성**: 추후 `src/data/places/roman-empire.ts`를 추가하고 `src/data/places/index.ts`의 `ALL_PLACES`에 병합하며 `src/data/regions.ts`의 `roman-empire` 상태를 `'active'`로 전환하면 지도 엔진 수정 없이 확장 가능.
+- **실행한 테스트 및 결과**:
+  - `npm run test -- src/data/places.test.ts`: 통과 (`8 passed (8)`, 11ms)
+  - `npm run typecheck`: 통과 (`tsc --noEmit` exit code 0)
+- **관련 디버깅 로그**: 없음 (테스트·타입체크 첫 실행 통과. 요단강 세례터 좌표 검증 중 외부 검색 스니펫의 Khirbet Mazin 혼동 사례를 사전 발견하여 실제 `Qasr al-Yahud / Al-Maghtas` 좌표로 반영 완료)
+- **다음 모듈(`M4`)을 위한 주의사항**:
+  - `getPlacesByRegion('roman-empire')`는 현재 빈 배열(`[]`)을 반환하므로 UI에서 `status === 'planned'`일 때 `previewNote`와 지중해 줌아웃 카메라를 보여 주는 안내 상태를 처리할 것.
+  - `getAdjacentPlaceIds(filteredPlaces, selectedPlaceId)`는 목록 길이가 1 이하일 때 `{ prevId: null, nextId: null }`, 2 이상일 때 순환(wrap-around) 이동 ID를 반환함.
+  - `verse.translation` 배지 표시 시 `'KRV'`(개역한글), `'SUMMARY'`(구절 요약), `'CUSTOM'`(사용자 입력)을 명확히 구분해 노출하고 `AttributionModal`에 OpenBible.info(CC BY 4.0) 및 저작권 안내를 포함할 것.

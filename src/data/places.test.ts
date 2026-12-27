@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import type { VerseTranslation } from '../types/bibleMap';
+import { ALL_PLACES, getAdjacentPlaceIds, getPlaceById, getPlacesByRegion } from './places';
+import { ISRAEL_PLACES } from './places/israel';
+import { DEFAULT_REGION_ID, REGIONS, getRegionById } from './regions';
+
+const ALLOWED_TRANSLATIONS = new Set<VerseTranslation>(['KRV', 'SUMMARY', 'CUSTOM']);
+
+describe('regions configuration', () => {
+  it('defines israel-core as active default region', () => {
+    const israel = getRegionById(DEFAULT_REGION_ID);
+    expect(israel).toBeDefined();
+    expect(israel?.id).toBe('israel-core');
+    expect(israel?.status).toBe('active');
+    expect(israel?.initialCamera.center).toHaveLength(2);
+    expect(israel?.initialCamera.zoom).toBeGreaterThanOrEqual(5);
+    expect(israel?.initialCamera.zoom).toBeLessThanOrEqual(16);
+  });
+
+  it('includes roman-empire expansion slot as planned', () => {
+    const roman = getRegionById('roman-empire');
+    expect(roman).toBeDefined();
+    expect(roman?.status).toBe('planned');
+    expect(roman?.previewNote?.trim().length).toBeGreaterThan(0);
+    expect(REGIONS.map((r) => r.id)).toEqual(['israel-core', 'roman-empire']);
+  });
+});
+
+describe('israel core places integrity', () => {
+  it('contains at least 30 curated biblical places with unique IDs', () => {
+    expect(ISRAEL_PLACES.length).toBeGreaterThanOrEqual(30);
+    expect(ALL_PLACES.length).toBe(ISRAEL_PLACES.length);
+
+    const ids = ALL_PLACES.map((place) => place.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('keeps all coordinates within Israel to Mount Sinai bounding box', () => {
+    for (const place of ISRAEL_PLACES) {
+      expect(place.lat, `${place.id} lat`).toBeGreaterThanOrEqual(28);
+      expect(place.lat, `${place.id} lat`).toBeLessThanOrEqual(34);
+      expect(place.lng, `${place.id} lng`).toBeGreaterThanOrEqual(33);
+      expect(place.lng, `${place.id} lng`).toBeLessThanOrEqual(37);
+    }
+  });
+
+  it('has valid 3D camera settings, non-empty summaries, and unique verses with safe translation tags', () => {
+    const verseIds = new Set<string>();
+
+    for (const place of ALL_PLACES) {
+      expect(place.nameKo.trim().length, `${place.id} nameKo`).toBeGreaterThan(0);
+      expect(place.nameEn.trim().length, `${place.id} nameEn`).toBeGreaterThan(0);
+      expect(place.summary.trim().length, `${place.id} summary`).toBeGreaterThan(0);
+
+      expect(place.camera.zoom, `${place.id} zoom`).toBeGreaterThanOrEqual(5);
+      expect(place.camera.zoom, `${place.id} zoom`).toBeLessThanOrEqual(16);
+      expect(place.camera.pitch, `${place.id} pitch`).toBeGreaterThanOrEqual(0);
+      expect(place.camera.pitch, `${place.id} pitch`).toBeLessThanOrEqual(85);
+      expect(place.camera.bearing, `${place.id} bearing`).toBeGreaterThanOrEqual(-180);
+      expect(place.camera.bearing, `${place.id} bearing`).toBeLessThanOrEqual(180);
+
+      expect(place.verses.length, `${place.id} verses`).toBeGreaterThanOrEqual(1);
+
+      for (const verse of place.verses) {
+        expect(verseIds.has(verse.id), `duplicate verse id: ${verse.id}`).toBe(false);
+        verseIds.add(verse.id);
+
+        expect(verse.reference.trim().length, `${verse.id} reference`).toBeGreaterThan(0);
+        expect(verse.osis.trim().length, `${verse.id} osis`).toBeGreaterThan(0);
+        expect(verse.osis, `${verse.id} osis format`).toMatch(
+          /^[1-3]?[A-Za-z]+\.\d+\.\d+(-[1-3]?[A-Za-z]+\.\d+\.\d+)?$/,
+        );
+        expect(ALLOWED_TRANSLATIONS.has(verse.translation), `${verse.id} translation`).toBe(true);
+        expect(verse.text.trim().length, `${verse.id} text`).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe('places lookup helpers', () => {
+  it('filters places by region', () => {
+    expect(getPlacesByRegion('israel-core').length).toBeGreaterThanOrEqual(30);
+    expect(getPlacesByRegion('roman-empire')).toEqual([]);
+  });
+
+  it('safely returns undefined for invalid or empty IDs', () => {
+    expect(getPlaceById('jerusalem')?.nameKo).toBe('예루살렘');
+    expect(getPlaceById('  JERUSALEM  ')?.id).toBe('jerusalem');
+    expect(getPlaceById('invalid-place-id')).toBeUndefined();
+    expect(getPlaceById('')).toBeUndefined();
+    expect(getPlaceById(null)).toBeUndefined();
+    expect(getPlaceById(undefined)).toBeUndefined();
+  });
+
+  it('computes previous and next adjacent place IDs with wrap-around', () => {
+    const first = ISRAEL_PLACES[0].id;
+    const last = ISRAEL_PLACES[ISRAEL_PLACES.length - 1].id;
+
+    expect(getAdjacentPlaceIds(ISRAEL_PLACES, first)).toEqual({
+      prevId: last,
+      nextId: ISRAEL_PLACES[1].id,
+    });
+    expect(getAdjacentPlaceIds(ISRAEL_PLACES, last)).toEqual({
+      prevId: ISRAEL_PLACES[ISRAEL_PLACES.length - 2].id,
+      nextId: first,
+    });
+    expect(getAdjacentPlaceIds(ISRAEL_PLACES, 'unknown')).toEqual({
+      prevId: null,
+      nextId: null,
+    });
+    expect(getAdjacentPlaceIds([], first)).toEqual({
+      prevId: null,
+      nextId: null,
+    });
+    expect(getAdjacentPlaceIds([ISRAEL_PLACES[0]], first)).toEqual({
+      prevId: null,
+      nextId: null,
+    });
+  });
+});

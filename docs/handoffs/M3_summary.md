@@ -1,0 +1,40 @@
+# M3 완료 요약: MapLibre 3D 지구본·지형 뷰어 엔진
+
+- **상태**: 완료
+- **변경/생성 파일**:
+  - `src/components/map/mapStyle.ts`
+  - `src/components/map/Map3DView.tsx`
+  - `src/components/common/ErrorBoundary.tsx`
+  - `docs/handoffs/M3_summary.md`
+- **주요 구현 및 결정 사항**:
+  - **`mapStyle.ts`**:
+    - `BASEMAP_OPTIONS`: `esri-satellite`(Esri World Imagery XYZ, `{z}/{y}/{x}`, maxzoom 18) 및 `eox-sentinel2`(EOX Sentinel-2 Cloudless WMTS, `{z}/{y}/{x}.jpg`, maxzoom 13) 정의 및 출처 표기 포함
+    - `AWS_TERRARIUM_SOURCE`: `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png`, `encoding: 'terrarium'`, `tileSize: 256`, `maxzoom: 15`
+    - `buildBibleMapStyle(basemapId, exaggeration)`: MapLibre GL JS v5 `version: 8`, `projection: { type: 'globe' }`, 줌 기반 `atmosphere-blend` 대기 효과(`sky`), 배경색 `#0b1929`, 두 위성 래스터 레이어 사전 등록 + `terrain` 기본 설정
+    - `switchBasemapLayer(map, basemapId)`: 전체 스타일 리로드 대신 레이어 `visibility`만 전환해 지형·마커·카메라 애니메이션 깜빡임 방지
+    - `isWebGLSupported()`: `webgl2`/`webgl`/`experimental-webgl` 안전 감지 및 `isContextLost()` 확인
+    - `clampExaggeration()`: `1.0 ~ 3.5` 범위 클램핑 유틸 (기본값 `DEFAULT_TERRAIN_EXAGGERATION = 1.8`)
+  - **`Map3DView.tsx`**:
+    - `Map3DViewProps`: `initialCamera`, `targetCamera?: { camera: CameraView; seq: number } | null`, `basemap`, `tone`, `exaggeration`, `autoRotate`, `onMapReady`, `onCameraChange`, `onTileError`, `onUserInteract`, `children`
+    - 거리·줌 차이에 따른 동적 `duration`/`curve` 기반 부드러운 `flyTo` (`essential: true`)
+    - `exaggeration` 변경 시 `map.setTerrain` 실시간 반영, `basemap` 변경 시 `switchBasemapLayer` 호출
+    - `autoRotate`: `requestAnimationFrame` + delta-time 클램핑으로 초당 `4.5°` 부드러운 궤도 회전 (`flyTo` 진행 중에는 자동 대기, 사용자 조작 `originalEvent` 감지 시 `onUserInteract?.()` 호출)
+    - `onCameraChange`: `move` 80ms 쓰로틀 + `moveend` 즉시 전달로 나침반/텔레메트리 반응성 확보
+    - `onTileError`: 취소(`abort`/`cancel`) 무시, 15초 윈도우 내 5회 이상 실패 시 고도/위성 구분 한글 안내 메시지 전달 및 10초 무오류 시 자동 해제
+    - WebGL 미지원/초기화 실패 시 한글 폴백 카드 렌더링, `webglcontextlost`는 캔버스를 유지한 오버레이로 처리해 `webglcontextrestored` 자동 복구 지원
+    - `ResizeObserver`로 사이드바 토글 시 `map.resize()` 자동 대응 및 React StrictMode 이중 마운트 안전 정리
+  - **`ErrorBoundary.tsx`**:
+    - 클래스 기반 React `ErrorBoundary`, 내부 스택 트레이스를 UI에 노출하지 않고 다크 글래스 한글 폴백 및 새로고침(`다시 시도` 옵션 지원) 제공
+- **실행한 테스트 및 결과**:
+  - `npm run typecheck`: 통과 (`tsc --noEmit` exit code 0)
+  - `npm run build`: 통과 (`vite build` 1.78s, `dist/` 생성 완료)
+  - 참고: `src/App.tsx`는 M3 범위 외이므로 아직 `Map3DView`를 마운트하지 않으며, M4 통합 후 실제 브라우저 렌더링/타일 시각 검증(M6)을 진행한다.
+- **디버깅 발생 내역 (`docs/DEBUG_LOG.md` 병합용)**:
+  - **발견**: `npm run typecheck` 실행 시 `src/components/map/Map3DView.tsx(202,9)`에서 `TS2353: 'antialias' does not exist in type 'MapOptions'` 오류 발생
+  - **원인 진단**: MapLibre GL JS v5(`^5.5.0`)에서 `MapOptions`의 최상위 `antialias` 옵션이 제거되고 `canvasContextAttributes` 객체 내부 속성으로 통합됨 (`node_modules/maplibre-gl/dist/maplibre-gl.d.ts` 확인)
+  - **해결**: `antialias: true`를 `canvasContextAttributes: { antialias: true }`로 변경 후 `npm run typecheck` 및 `npm run build` 재검증 통과
+- **다음 모듈(`M4`, `M5`)을 위한 주의사항**:
+  - `Map3DView`의 `onMapReady(map)` 콜백으로 전달된 `MapLibreMap` 인스턴스를 `PlaceMarkers`에 넘겨 마커를 마운트하거나, `children` 슬롯에 오버레이 UI를 배치할 수 있다.
+  - `targetCamera`는 동일 장소 재선택 시에도 Fly-To가 다시 동작하도록 반드시 `seq` 값을 증가시켜 전달한다.
+  - `Map3DView`는 `attributionControl: false`로 초기화되므로, `M4`에서 `AttributionModal` 및 화면 하단 출처 표기를 반드시 노출한다.
+  - `tone`은 `src/index.css`에 정의된 `.map-tone-sepia` / `.map-tone-satellite` 클래스를 자동으로 토글한다.

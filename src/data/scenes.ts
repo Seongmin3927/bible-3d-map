@@ -58,8 +58,8 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
         translation: 'SUMMARY',
         youthInsight:
           '골고다는 화려한 성전 안이 아니라 성벽 바깥 버려진 채석장 바위 절벽이었습니다. 소외된 자리, 성문 밖에서 가장 큰 사랑이 완성되었습니다.',
-        cameraPosition: [L.golgotha[0] - 115, L.golgothaCrestY + 46, L.golgotha[2] + 92],
-        cameraTarget: [L.golgotha[0] + 16, L.golgothaCrestY + 14, L.golgotha[2] - 4],
+        cameraPosition: [L.golgotha[0] - 96, L.golgothaCrestY + 38, L.golgotha[2] + 108],
+        cameraTarget: [L.golgotha[0] - 8, L.golgothaCrestY + 12, L.golgotha[2] + 12],
         recommendedAtmosphere: 'sunset',
       },
       {

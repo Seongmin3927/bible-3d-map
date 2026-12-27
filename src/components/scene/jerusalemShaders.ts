@@ -164,19 +164,19 @@ export function createLimestoneTerrainMaterial(
         float crack = smoothstep(0.68, 0.88, fbm3(vec2((vWorldPos.x + vWorldPos.z) * 0.09, vWorldPos.y * 0.03)));
 
         // Palette: dusty Judean ochre soil, pale Jerusalem limestone, dark wadi gravel, olive scrub
-        vec3 soilWarm = vec3(0.56, 0.44, 0.30);
-        vec3 dustPale = vec3(0.69, 0.57, 0.42);
-        vec3 cliffDark = vec3(0.36, 0.29, 0.22);
-        vec3 cliffLight = vec3(0.66, 0.57, 0.45);
-        vec3 oliveScrub = vec3(0.24, 0.30, 0.14);
-        vec3 wadiBed = vec3(0.31, 0.25, 0.18);
+        vec3 soilWarm = vec3(0.49, 0.39, 0.27);
+        vec3 dustPale = vec3(0.64, 0.54, 0.41);
+        vec3 cliffDark = vec3(0.32, 0.26, 0.20);
+        vec3 cliffLight = vec3(0.60, 0.52, 0.41);
+        vec3 oliveScrub = vec3(0.22, 0.28, 0.13);
+        vec3 wadiBed = vec3(0.29, 0.24, 0.18);
 
-        vec3 albedo = mix(soilWarm, dustPale, macro * 0.65 + med * 0.35);
+        vec3 albedo = mix(soilWarm, dustPale, macro * 0.6 + med * 0.4);
 
-        // Slope rock strata exposure
-        float rockMask = smoothstep(0.11, 0.38, slope);
-        vec3 rockCol = mix(cliffDark, cliffLight, strata * 0.72 + wallGrain * 0.22);
-        rockCol *= (1.0 - crack * 0.34);
+        // Slope rock strata exposure (subtle even on moderate Judean hills)
+        float rockMask = smoothstep(0.08, 0.34, slope);
+        vec3 rockCol = mix(cliffDark, cliffLight, strata * 0.70 + wallGrain * 0.24);
+        rockCol *= (1.0 - crack * 0.28);
         albedo = mix(albedo, rockCol, rockMask);
 
         // Exposed pale quarry limestone around Golgotha (-545, -55)
@@ -236,6 +236,7 @@ export function createHerodianAshlarMaterial(
   blockHeight: number,
   shared: ShaderLightingUniforms,
   weatheringBaseY = 0,
+  mortarStrength = 0.58,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -243,6 +244,7 @@ export function createHerodianAshlarMaterial(
       uMortarColor: { value: new THREE.Color(mortarHex) },
       uBlockSize: { value: new THREE.Vector2(blockWidth, blockHeight) },
       uWeatherBaseY: { value: weatheringBaseY },
+      uMortarStrength: { value: mortarStrength },
       uSunDir: shared.uSunDir,
       uSunColor: shared.uSunColor,
       uSunIntensity: shared.uSunIntensity,
@@ -276,6 +278,7 @@ export function createHerodianAshlarMaterial(
       uniform vec3 uMortarColor;
       uniform vec2 uBlockSize;
       uniform float uWeatherBaseY;
+      uniform float uMortarStrength;
       uniform vec3 uSunDir;
       uniform vec3 uSunColor;
       uniform float uSunIntensity;
@@ -307,28 +310,114 @@ export function createHerodianAshlarMaterial(
         vec2 id = floor(bCoord);
         vec2 f = fract(bCoord);
 
-        // Herodian bossed margin & recessed mortar joints
+        // Subtle dry-laid Herodian masonry joints (no heavy black grid!)
         float edgeX = min(f.x, 1.0 - f.x);
         float edgeY = min(f.y, 1.0 - f.y);
-        float mortar = 1.0 - smoothstep(0.032, 0.068, min(edgeX, edgeY * 0.72));
-        float marginBevel = smoothstep(0.06, 0.14, min(edgeX, edgeY * 0.85));
+        float nearFade = 1.0 - smoothstep(260.0, 920.0, vViewDist);
+        float rawMortar = 1.0 - smoothstep(0.012, 0.036, min(edgeX, edgeY * 0.78));
+        float mortar = rawMortar * uMortarStrength * (0.35 + 0.65 * nearFade);
+        float marginBevel = smoothstep(0.03, 0.11, min(edgeX, edgeY * 0.85));
 
         float stoneVar = hash21(id) - 0.5;
-        float fine = fbm3(uv * 0.65 + id * 0.37);
-        float dustGrime = smoothstep(uWeatherBaseY + 26.0, uWeatherBaseY, vWorldPos.y) * 0.24;
+        float fine = fbm3(uv * 0.52 + id * 0.31);
+        float dustGrime = smoothstep(uWeatherBaseY + 26.0, uWeatherBaseY, vWorldPos.y) * 0.18;
 
-        vec3 stoneCol = uBaseColor * (0.90 + stoneVar * 0.16 + fine * 0.14);
-        stoneCol *= (0.90 + 0.10 * marginBevel);
-        stoneCol = mix(stoneCol, uMortarColor * (0.85 + 0.25 * fine), mortar);
+        vec3 stoneCol = uBaseColor * (0.94 + stoneVar * 0.11 + (fine - 0.5) * 0.14);
+        stoneCol *= (0.95 + 0.05 * marginBevel);
+        stoneCol = mix(stoneCol, uMortarColor * (0.92 + 0.14 * fine), mortar);
         stoneCol *= (1.0 - dustGrime);
 
         // Subtle stone bevel shading along courses
-        vec3 Np = normalize(N + vec3(0.0, (0.5 - f.y) * 0.18 * (1.0 - marginBevel), 0.0));
+        vec3 Np = normalize(N + vec3(0.0, (0.5 - f.y) * 0.12 * (1.0 - marginBevel) * uMortarStrength, 0.0));
         float ndl = max(dot(Np, uSunDir), 0.0);
-        vec3 sunTerm = uSunColor * uSunIntensity * (0.14 + 0.86 * ndl) * 0.64;
-        vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.6 + 0.4 * max(N.y, 0.0));
+        vec3 sunTerm = uSunColor * uSunIntensity * (0.16 + 0.84 * ndl) * 0.62;
+        vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.62 + 0.38 * max(N.y, 0.0));
 
         vec3 color = stoneCol * (sunTerm + skyTerm);
+        float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
+        color = mix(color, uFogColor, clamp(fogAmt, 0.0, 0.90));
+        color = applySepia(color, uSepiaFactor);
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+  });
+}
+
+/** Natural stratified Judean limestone quarry cliff shader (for Golgotha & Garden Tomb). */
+export function createNaturalQuarryRockMaterial(
+  shared: ShaderLightingUniforms,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uSunDir: shared.uSunDir,
+      uSunColor: shared.uSunColor,
+      uSunIntensity: shared.uSunIntensity,
+      uAmbientColor: shared.uAmbientColor,
+      uAmbientIntensity: shared.uAmbientIntensity,
+      uFogColor: shared.uFogColor,
+      uFogDensity: shared.uFogDensity,
+      uSepiaFactor: shared.uSepiaFactor,
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vViewDist;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vec4 mv = viewMatrix * wp;
+        vViewDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform float uSunIntensity;
+      uniform vec3 uAmbientColor;
+      uniform float uAmbientIntensity;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform float uSepiaFactor;
+
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vViewDist;
+
+      ${NOISE_GLSL}
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        float slope = clamp(1.0 - max(N.y, 0.0), 0.0, 1.0);
+
+        float macro = fbm4(vWorldPos.xz * 0.032 + vec2(vWorldPos.y * 0.025, 0.0));
+        float detail = fbm3(vec2((vWorldPos.x + vWorldPos.z) * 0.14, vWorldPos.y * 0.28));
+        float micro = vnoise(vWorldPos.xz * 0.55 + vWorldPos.y * 0.4);
+
+        // Organic sedimentary limestone ledges + natural vertical fissures
+        float strataWave = sin(vWorldPos.y * 0.85 + macro * 5.2 + detail * 1.9);
+        float strata = smoothstep(-0.55, 0.6, strataWave);
+        float fissure = smoothstep(0.68, 0.9, fbm3(vec2((vWorldPos.x - vWorldPos.z) * 0.18, vWorldPos.y * 0.055)));
+
+        vec3 paleLimestone = vec3(0.66, 0.57, 0.45);
+        vec3 ochreQuarry = vec3(0.51, 0.41, 0.30);
+        vec3 darkShadowRock = vec3(0.30, 0.25, 0.20);
+        vec3 dustTop = vec3(0.61, 0.50, 0.37);
+
+        vec3 col = mix(ochreQuarry, paleLimestone, strata * 0.68 + detail * 0.28);
+        col = mix(col, darkShadowRock, fissure * 0.52 * slope);
+        col = mix(col, dustTop, (1.0 - slope) * 0.55 * macro);
+        col *= (0.86 + 0.24 * micro);
+
+        // Subtle crevice bump shading
+        vec3 Np = normalize(N + vec3((detail - 0.5) * 0.22, (strata - 0.5) * 0.28 * slope, (micro - 0.5) * 0.18));
+        float ndl = max(dot(Np, uSunDir), 0.0);
+        vec3 sunTerm = uSunColor * uSunIntensity * (0.14 + 0.86 * ndl) * 0.66;
+        vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.56 + 0.44 * max(Np.y, 0.0));
+
+        vec3 color = col * (sunTerm + skyTerm);
         float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
         color = mix(color, uFogColor, clamp(fogAmt, 0.0, 0.90));
         color = applySepia(color, uSepiaFactor);

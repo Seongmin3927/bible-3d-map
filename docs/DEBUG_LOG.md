@@ -91,6 +91,28 @@
 
 
 
+## [DBG-009] 2026-12-28 | M18 | GLSL 1세기 예루살렘 시각 결함 일괄 교정 (`tmToWorld` 부호, 골고다 채석장 셰이더, 석재 줄눈, 경사면 가옥·실로암 접지, 노을 톤)
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: M18 1차 브라우저 시각 검증 (`step_86_shot_1~3.png`, `step_94_shot_1~2.png`)
+  - 증상:
+    1. 헤롯 성전 정면 홈 기둥 4개 중 오른쪽 2개가 정면 벽 안쪽으로 파묻혀 보이지 않음.
+    2. 골고다 언덕·돌무덤 바위에 헤롯 석재 벽돌 줄눈 셰이더(`createHerodianAshlarMaterial`)가 잘못 적용됨.
+    3. 성전 뜰·가옥·성벽의 모르타르 줄눈이 너무 두껍고 어두워 격자무늬처럼 보임.
+    4. 실로암 못 위쪽 다윗성 급경사 가옥의 아래쪽 모서리가 허공에 떠 있고, 실로암 광장 테두리가 경사면과 맞지 않음.
+    5. 노을(`sunset`) 하늘이 지나치게 붉은 원색에 가까움.
+    6. 골고다 기본 시점에서 동산 무덤(굴림돌)이 잘 보이지 않음.
+- **원인 진단 (Root Cause)**:
+  - `jerusalemArchitecture.ts`의 `tmToWorld`가 Three.js 오른손 좌표계 `rotation.y` 행렬(`+sin`, `-sin`)의 부호를 반대로(`-sin`, `+sin`) 계산하여 성소 정면 기둥 2개와 행각 열주가 회전 축을 기준으로 어긋남.
+  - `mRock`이 전용 자연석 셰이더 대신 `createHerodianAshlarMaterial`을 재사용함.
+  - `createHerodianAshlarMaterial`의 줄눈 폭(`0.032~0.068`)과 대비가 과도했고 거리 감쇠(`nearFade`)가 없었음.
+  - 경사면 가옥 기초가 중심점 기준 `-6m`로 고정되어 폭이 넓은 가옥의 하향 모서리가 지형 아래로 닿지 않음.
+- **해결 (Resolution & Verification)**:
+  - `tmToWorld`를 Three.js `rotation.y` 공식(`lx*cosR + lz*sinR`, `-lx*sinR + lz*cosR`)으로 수정.
+  - `jerusalemShaders.ts`에 `createNaturalQuarryRockMaterial`(자연 퇴적 석회암 지층·균열 셰이더)을 신설하고, `createHerodianAshlarMaterial`에 `uMortarStrength` 및 거리 감쇠를 추가해 얇고 자연스러운 헤롯식 석재로 개선.
+  - `jerusalemHeightfield.ts`의 실로암 평탄화 반경(`64~136m`, 블렌드 `0.98`)을 넓히고 광장 기초 깊이를 `34m`로 확장.
+  - 모든 가옥은 4개 모서리 지형 높이의 최솟값(`minCornerY - 6m`)까지 기초를 내려 부유 현상 제거.
+  - 성소 정면 황금 포도나무 부조 및 문설주 디테일 강화, 동산 무덤(굴림돌)과 골고다 카메라 각도 재조정, 노을(`sunset`) 하늘을 황금빛 호박색~남보라 그라데이션으로 완화.
+
 <!-- 템플릿:
 ## [DBG-001] YYYY-MM-DD | M{n} | 한 줄 요약
 - **발견 (Symptom & Context)**:

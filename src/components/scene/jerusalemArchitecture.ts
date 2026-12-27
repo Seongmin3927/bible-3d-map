@@ -11,6 +11,7 @@ import {
   createAtmosphericSkyMaterial,
   createHerodianAshlarMaterial,
   createLimestoneTerrainMaterial,
+  createNaturalQuarryRockMaterial,
   createSharedUniforms,
   createSiloamWaterMaterial,
   createWindOliveFoliageMaterial,
@@ -157,10 +158,10 @@ export function buildJerusalemWorld(
   group.add(terrainMesh);
 
   // 3. Shared Procedural Masonry & Architecture Materials
-  const mAshlar = createHerodianAshlarMaterial('#bfa884', '#63533f', 11, 4.4, shared, 115);
-  const mWall = createHerodianAshlarMaterial('#998468', '#524535', 9.5, 4.2, shared, 65);
-  const mHouseStone = createHerodianAshlarMaterial('#b59f7e', '#6e5e49', 7, 3.6, shared, 50);
-  const mCourtyard = createHerodianAshlarMaterial('#c4b499', '#8a7a62', 6, 6, shared, 165);
+  const mAshlar = createHerodianAshlarMaterial('#cbb694', '#86745b', 10.5, 4.4, shared, 115, 0.56);
+  const mWall = createHerodianAshlarMaterial('#ab9679', '#6e5e49', 9.5, 4.2, shared, 65, 0.54);
+  const mHouseStone = createHerodianAshlarMaterial('#cab89c', '#9c8b72', 7.5, 3.8, shared, 50, 0.24);
+  const mCourtyard = createHerodianAshlarMaterial('#d5c7af', '#ab9b82', 6.5, 6.5, shared, 165, 0.28);
   const mMarble = new THREE.MeshStandardMaterial({
     color: '#ede5d5',
     roughness: 0.42,
@@ -202,7 +203,7 @@ export function buildJerusalemWorld(
     color: '#d9c8a2',
     roughness: 0.88,
   });
-  const mRock = createHerodianAshlarMaterial('#8b755a', '#4f4131', 14, 5.2, shared, 140);
+  const mRock = createNaturalQuarryRockMaterial(shared);
   const mTrunk = new THREE.MeshStandardMaterial({
     color: '#3d2c1e',
     roughness: 0.94,
@@ -263,10 +264,12 @@ export function buildJerusalemWorld(
 
   const cosR = Math.cos(TEMPLE_MOUNT_SKEW_RAD);
   const sinR = Math.sin(TEMPLE_MOUNT_SKEW_RAD);
+  // Matches Three.js right-handed rotation.y(TEMPLE_MOUNT_SKEW_RAD):
+  // worldX = x*cos + z*sin, worldZ = -x*sin + z*cos
   const tmToWorld = (lx: number, ly: number, lz: number): [number, number, number] => [
-    lx * cosR - lz * sinR,
+    lx * cosR + lz * sinR,
     ly,
-    lx * sinR + lz * cosR,
+    -lx * sinR + lz * cosR,
   ];
 
   // Massive bossed Herodian retaining wall platform
@@ -383,18 +386,22 @@ export function buildJerusalemWorld(
   addBoxMesh(tmGroup, 54, 26, 44, sanctX, courtY + 18.2, sanctZ, mAshlar);
   // Towering Ulam East Façade
   addBoxMesh(tmGroup, 18, 58, 60, sanctX + 30, courtY + 34.2, sanctZ, mMarble);
-  // Recessed dark sanctuary doorway
+  // Recessed dark sanctuary doorway + gilded stone jambs
   addBoxMesh(tmGroup, 3.2, 28, 13.5, sanctX + 38.6, courtY + 19.2, sanctZ, mDarkInterior, 0, false, false);
+  addBoxMesh(tmGroup, 2.2, 30, 1.8, sanctX + 39.2, courtY + 20.2, sanctZ - 7.4, mGold);
+  addBoxMesh(tmGroup, 2.2, 30, 1.8, sanctX + 39.2, courtY + 20.2, sanctZ + 7.4, mGold);
   // Golden lintel & ornate grapevine relief frieze above portal!
-  addBoxMesh(tmGroup, 4.2, 5.2, 26, sanctX + 39.2, courtY + 36.2, sanctZ, mGold);
-  for (let gz = -10; gz <= 10; gz += 4) {
-    const grape = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 0), mGold);
-    grape.position.set(sanctX + 41.2, courtY + 36.2 + (Math.abs(gz) % 8 === 0 ? 0.6 : -0.7), sanctZ + gz);
+  addBoxMesh(tmGroup, 3.4, 2.2, 28, sanctX + 39.6, courtY + 38.8, sanctZ, mGold);
+  addBoxMesh(tmGroup, 3.4, 1.8, 25, sanctX + 39.6, courtY + 33.8, sanctZ, mGold);
+  addBoxMesh(tmGroup, 2.6, 4.2, 26, sanctX + 39.2, courtY + 36.2, sanctZ, mBronze);
+  for (let gz = -11; gz <= 11; gz += 2.75) {
+    const grape = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), mGold);
+    grape.position.set(sanctX + 41.0, courtY + 36.3 + Math.sin(gz * 0.9) * 0.85, sanctZ + gz);
     tmGroup.add(grape);
   }
-  // 4 engaged monumental fluted golden-trimmed façade columns
+  // 4 engaged monumental fluted façade columns (properly outside east façade!)
   for (const dz of [-22, -11, 11, 22]) {
-    const [wx, wy, wz] = tmToWorld(sanctX + 39.6, courtY + 5.2, sanctZ + dz);
+    const [wx, wy, wz] = tmToWorld(sanctX + 40.4, courtY + 5.2, sanctZ + dz);
     pushColumn(wx, wy, wz, 46, 2.05, TEMPLE_MOUNT_SKEW_RAD);
   }
   // Gleaming Gold Cornices & Roof Crown Spikes
@@ -571,18 +578,20 @@ export function buildJerusalemWorld(
   }
 
   // Rock-cut Garden Tomb nearby with arched alcove & circular rolling stone!
-  const [tx, , tz] = JERUSALEM_LANDMARKS.tomb;
+  const tx = gx - 42;
+  const tz = gz + 38;
   const ty = getTerrainHeight(tx, tz);
-  const tombRock = new THREE.Mesh(createQuarryRockGeometry(17, 11, 14, 15.6, 2), mRock);
-  tombRock.position.set(tx, ty + 3.5, tz);
+  const tombRock = new THREE.Mesh(createQuarryRockGeometry(16, 10.5, 13, 15.6, 3), mRock);
+  tombRock.position.set(tx, ty + 3.0, tz);
   tombRock.castShadow = true;
   tombRock.receiveShadow = true;
   group.add(tombRock);
-  addBoxMesh(group, 2.8, 6.2, 4.8, tx + 11.2, ty + 2.8, tz + 2.2, mDarkInterior, 0.3, false, false);
-  const rollingStone = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 1.3, 18), mAshlar);
-  rollingStone.rotation.z = Math.PI / 2;
-  rollingStone.rotation.y = 0.3;
-  rollingStone.position.set(tx + 12.2, ty + 2.9, tz - 3.6);
+  // Recessed dark arched doorway facing SW toward camera
+  addBoxMesh(group, 5.4, 6.8, 3.2, tx - 3.5, ty + 2.8, tz + 10.4, mDarkInterior, -0.45, false, false);
+  const rollingStone = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 1.4, 20), mAshlar);
+  rollingStone.rotation.x = Math.PI / 2;
+  rollingStone.rotation.z = -0.45;
+  rollingStone.position.set(tx + 2.2, ty + 3.0, tz + 11.4);
   rollingStone.castShadow = true;
   group.add(rollingStone);
 
@@ -599,8 +608,8 @@ export function buildJerusalemWorld(
 
   const poolW = 78;
   const poolL = 54;
-  // Wide ashlar outer plaza deck
-  addBoxMesh(poolGroup, poolW + 30, 12, poolL + 30, 0, -6.2, 0, mCourtyard, 0, false, true);
+  // Wide limestone outer plaza deck sunk deeply into bedrock
+  addBoxMesh(poolGroup, poolW + 30, 34, poolL + 30, 0, -17.2, 0, mCourtyard, 0, false, true);
   // Outer 4 concentric stepped stone rings descending into the water (NO center bar!)
   for (let st = 0; st < 4; st += 1) {
     const stepW = poolW + 18 - st * 5.2;
@@ -680,10 +689,26 @@ export function buildJerusalemWorld(
       const h = (6.0 + rng() * 7.0) * scaleMult;
       const rot = (rng() - 0.5) * 0.42 + TEMPLE_MOUNT_SKEW_RAD;
 
+      // Sample 4 footprint corners so steep City of David houses NEVER float downhill!
+      const hCos = Math.cos(rot);
+      const hSin = Math.sin(rot);
+      let minCornerY = hy;
+      for (const sxOff of [-w * 0.5, w * 0.5]) {
+        for (const szOff of [-d * 0.5, d * 0.5]) {
+          const cx = hx + sxOff * hCos + szOff * hSin;
+          const cz = hz - sxOff * hSin + szOff * hCos;
+          const cy = getTerrainHeight(cx, cz);
+          if (cy < minCornerY) minCornerY = cy;
+        }
+      }
+      const floorBaseY = minCornerY - 6;
+      const roofY = hy + h;
+      const totalH = roofY - floorBaseY;
+
       dummy.rotation.set(0, rot, 0);
-      // Stone body sunk deep into slope so never floating
-      dummy.position.set(hx, hy + h * 0.5 - 6, hz);
-      dummy.scale.set(w, h + 12, d);
+      // Stone body sunk deep past lowest downhill corner
+      dummy.position.set(hx, floorBaseY + totalH * 0.5, hz);
+      dummy.scale.set(w, totalH, d);
       dummy.updateMatrix();
       houseBodyMats.push(dummy.matrix.clone());
 

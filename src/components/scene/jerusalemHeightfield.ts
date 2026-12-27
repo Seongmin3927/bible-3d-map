@@ -124,8 +124,8 @@ export function getTerrainHeight(x: number, z: number): number {
   const sx = x - -40;
   const sz = z - 815;
   const sDist = Math.sqrt(sx * sx + sz * sz);
-  const sBlend = 1 - smoothstep(42, 108, sDist);
-  h = h * (1 - sBlend * 0.92) + 22 * (sBlend * 0.92);
+  const sBlend = 1 - smoothstep(64, 136, sDist);
+  h = h * (1 - sBlend * 0.98) + 22 * (sBlend * 0.98);
 
   // Ensure northern Golgotha garden tomb shelf stays balanced
   return Math.max(6, Math.min(310, h));

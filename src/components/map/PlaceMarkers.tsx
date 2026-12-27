@@ -25,6 +25,54 @@ interface MarkerEntry {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/**
+ * Higher priority labels remain visible first when zooming out (Google 3D Maps style).
+ */
+const LABEL_PRIORITY: readonly string[] = [
+  'jerusalem',
+  'sea-of-galilee',
+  'dead-sea',
+  'mount-sinai',
+  'nazareth',
+  'mount-hermon',
+  'beersheba',
+  'caesarea-maritima',
+  'gaza',
+  'mount-nebo',
+  'masada',
+  'capernaum',
+  'mount-carmel',
+  'joppa',
+  'dan',
+  'shechem',
+  'hebron',
+  'jericho',
+  'bethlehem',
+  'caesarea-philippi',
+  'jordan-river',
+  'mount-tabor',
+  'en-gedi',
+  'lachish',
+  'tiberias',
+  'cana',
+  'bethel',
+  'shiloh',
+  'emmaus',
+  'qumran',
+];
+
+const LABEL_PRIORITY_MAP = new Map<string, number>(
+  LABEL_PRIORITY.map((id, index) => [id, index]),
+);
+
+function estimateLabelWidth(text: string, fontSizePx: number): number {
+  let width = 16; // horizontal padding + border
+  for (const char of text) {
+    width += /[가-힣]/.test(char) ? fontSizePx * 0.98 : fontSizePx * 0.56;
+  }
+  return width;
+}
+
 function createSvgElement(
   tag: string,
   attrs: Record<string, string>,
@@ -181,7 +229,8 @@ function createMarkerEntry(
   label.style.marginBottom = '4px';
   label.style.letterSpacing = '-0.01em';
   label.style.backdropFilter = 'blur(6px)';
-  label.style.transition = 'background-color 150ms ease, color 150ms ease, border-color 150ms ease';
+  label.style.transition =
+    'background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 160ms ease';
 
   // Pin wrapper holds pulse ring + circular pin badge
   const pinWrap = document.createElement('span');
@@ -249,8 +298,9 @@ function createMarkerEntry(
   });
 
   root.addEventListener('mouseenter', () => {
+    label.style.opacity = '1';
     if (root.dataset.selected !== 'true') {
-      root.style.zIndex = '30';
+      root.style.zIndex = '35';
       inner.style.transform = 'scale(1.1)';
     }
   });
@@ -259,6 +309,9 @@ function createMarkerEntry(
     if (root.dataset.selected !== 'true') {
       root.style.zIndex = '10';
       inner.style.transform = 'scale(1)';
+      if (label.dataset.decluttered === 'true') {
+        label.style.opacity = '0';
+      }
     }
   });
 
@@ -277,19 +330,103 @@ export function PlaceMarkers({
   const onSelectRef = useRef(onSelectPlace);
   const selectedIdRef = useRef(selectedPlaceId);
   const labelScaleRef = useRef(labelScale);
+  const declutterRafRef = useRef<number | null>(null);
 
   onSelectRef.current = onSelectPlace;
   selectedIdRef.current = selectedPlaceId;
   labelScaleRef.current = labelScale;
 
+  const scheduleDeclutter = useRef<() => void>(() => {});
+  scheduleDeclutter.current = () => {
+    if (!map) return;
+    if (declutterRafRef.current !== null) return;
+
+    declutterRafRef.current = window.requestAnimationFrame(() => {
+      declutterRafRef.current = null;
+      const entries = Array.from(markersRef.current.values());
+      if (entries.length === 0) return;
+
+      const scale = labelScaleRef.current;
+      const fontSizePx = scale === 'xl' ? 13.5 : scale === 'lg' ? 12 : 11;
+      const labelHeight = fontSizePx + 8;
+      const pinOffsetBottom = 35; // stem + pin height above [lng, lat]
+      const padX = 5;
+      const padY = 4;
+
+      // Sort: selected first, then well-known priority landmarks
+      entries.sort((a, b) => {
+        const aSelected = a.place.id === selectedIdRef.current ? 0 : 1;
+        const bSelected = b.place.id === selectedIdRef.current ? 0 : 1;
+        if (aSelected !== bSelected) return aSelected - bSelected;
+        const aPrio = LABEL_PRIORITY_MAP.get(a.place.id) ?? 999;
+        const bPrio = LABEL_PRIORITY_MAP.get(b.place.id) ?? 999;
+        return aPrio - bPrio;
+      });
+
+      const placed: Array<{ l: number; r: number; t: number; b: number }> = [];
+
+      for (const entry of entries) {
+        const isSelected = entry.place.id === selectedIdRef.current;
+        const pt = map.project([entry.place.lng, entry.place.lat]);
+        const width = estimateLabelWidth(entry.place.nameKo, fontSizePx);
+        const box = {
+          l: pt.x - width / 2 - padX,
+          r: pt.x + width / 2 + padX,
+          t: pt.y - pinOffsetBottom - labelHeight - padY,
+          b: pt.y - pinOffsetBottom + padY,
+        };
+
+        const overlaps =
+          !isSelected &&
+          placed.some(
+            (p) => !(box.r < p.l || box.l > p.r || box.b < p.t || box.t > p.b),
+          );
+
+        if (overlaps) {
+          entry.label.dataset.decluttered = 'true';
+          entry.label.style.opacity = '0';
+          entry.label.style.pointerEvents = 'none';
+          entry.root.style.zIndex = '5';
+        } else {
+          const prio = LABEL_PRIORITY_MAP.get(entry.place.id) ?? 30;
+          entry.label.dataset.decluttered = 'false';
+          entry.label.style.opacity = '1';
+          entry.label.style.pointerEvents = 'auto';
+          entry.root.style.zIndex = isSelected ? '60' : String(40 - prio);
+          placed.push(box);
+        }
+      }
+    });
+  };
+
   // Clear all markers when map instance changes or unmounts (StrictMode safe)
   useEffect(() => {
     const entries = markersRef.current;
     return () => {
+      if (declutterRafRef.current !== null) {
+        window.cancelAnimationFrame(declutterRafRef.current);
+        declutterRafRef.current = null;
+      }
       for (const entry of entries.values()) {
         entry.marker.remove();
       }
       entries.clear();
+    };
+  }, [map]);
+
+  // Re-run label collision decluttering as the camera moves/zooms
+  useEffect(() => {
+    if (!map) return;
+    const onCameraUpdate = () => scheduleDeclutter.current();
+    map.on('move', onCameraUpdate);
+    map.on('zoom', onCameraUpdate);
+    map.on('moveend', onCameraUpdate);
+    map.on('resize', onCameraUpdate);
+    return () => {
+      map.off('move', onCameraUpdate);
+      map.off('zoom', onCameraUpdate);
+      map.off('moveend', onCameraUpdate);
+      map.off('resize', onCameraUpdate);
     };
   }, [map]);
 
@@ -332,6 +469,7 @@ export function PlaceMarkers({
         entries.set(place.id, entry);
       }
     }
+    scheduleDeclutter.current();
   }, [map, places]);
 
   // Update visual selection & label scale in place without rebuilding DOM markers
@@ -339,6 +477,7 @@ export function PlaceMarkers({
     for (const [id, entry] of markersRef.current.entries()) {
       applyMarkerVisualState(entry, id === selectedPlaceId, labelScale);
     }
+    scheduleDeclutter.current();
   }, [selectedPlaceId, labelScale]);
 
   return null;

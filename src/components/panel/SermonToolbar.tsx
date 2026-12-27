@@ -44,7 +44,7 @@ export function SermonToolbar({
     <div
       role="toolbar"
       aria-label="설교 프레젠테이션 도구"
-      className="thin-scroll pointer-events-auto flex max-w-[calc(100vw-1.5rem)] items-center gap-1.5 overflow-x-auto rounded-2xl border border-amber-400/45 bg-stone-950/90 px-2.5 py-1.5 text-stone-100 shadow-2xl backdrop-blur-md sm:gap-2 sm:px-3"
+      className="thin-scroll pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-amber-400/45 bg-stone-950/90 px-2 py-1.5 text-stone-100 shadow-2xl backdrop-blur-md sm:gap-1.5 sm:px-2.5"
     >
       {/* Active badge */}
       <div className="hidden shrink-0 items-center gap-1.5 border-r border-stone-800 pr-2.5 sm:flex">

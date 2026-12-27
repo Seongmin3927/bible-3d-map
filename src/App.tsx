@@ -496,12 +496,16 @@ function BibleMapApp() {
           <div
             className={`pointer-events-none absolute top-3 right-3 left-3 z-30 flex flex-col items-center gap-2 sm:top-4 ${
               sidebarOpen
-                ? `${
-                    !sermonMode && !showDetailPanel
-                      ? 'md:right-[132px]'
-                      : 'md:right-4'
-                  } md:left-[352px] md:translate-x-0`
-                : 'md:right-auto md:left-1/2 md:-translate-x-1/2'
+                ? showDetailPanel
+                  ? 'md:right-[388px] md:left-[352px] lg:right-[416px]'
+                  : !sermonMode
+                    ? 'md:right-[132px] md:left-[352px]'
+                    : 'md:right-4 md:left-[352px]'
+                : showDetailPanel
+                  ? 'md:right-[388px] md:left-[152px] lg:right-[416px]'
+                  : !sermonMode
+                    ? 'md:right-[132px] md:left-[152px]'
+                    : 'md:right-4 md:left-[152px]'
             }`}
           >
             {sermonMode && (

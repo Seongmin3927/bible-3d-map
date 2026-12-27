@@ -27,6 +27,27 @@
   - 실제 요단강 세례터(`Qasr al-Yahud / Al-Maghtas`, `31.8378, 35.5467`) 좌표로 교정하여 `src/data/places/israel.ts`에 반영.
   - 검증 결과: `npm run test -- src/data/places.test.ts` (8/8 통과) 및 실제 지형 위치는 M6 브라우저 검증 시 최종 확인 예정.
 
+## [DBG-003] 2026-12-28 | M6 | 설교 모드 툴바와 우측 상세 패널 겹침 (`1280×800`)
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: M6 브라우저 시각 검증 (`step_6_shot_1.png`, `1280×800`)
+  - 증상: 사이드바가 접힌 채 우측 상세 패널(`예루살렘`)이 열려 있을 때, `설교 모드` 툴바가 화면 정중앙(`left-1/2 -translate-x-1/2`) 기준으로 배치되어 우측 `종료` 버튼이 상세 패널 좌측 상단의 `예` 글자를 일부 가림
+- **원인 진단 (Root Cause)**:
+  - `src/App.tsx` 상단 중앙 상태바 컨테이너가 `!sidebarOpen` 분기에서 우측 상세 패널(`md:w-[356px] lg:w-[384px]`)의 존재를 고려하지 않고 전체 뷰포트 정중앙에 고정됨.
+- **해결 (Resolution & Verification)**:
+  - `src/App.tsx`에서 `sidebarOpen` × `showDetailPanel` × `sermonMode` 조합에 맞춰 `md:left-[152px]`/`md:left-[352px]` 및 `md:right-[388px] lg:right-[416px]` 가용 지도 영역 안으로 상태바를 제한.
+  - `src/components/panel/SermonToolbar.tsx`도 `flex-wrap max-w-full` 및 컴팩트 패딩으로 개선하여 좁은 데스크톱 폭에서도 양쪽 패널을 침범하지 않도록 수정.
+
+## [DBG-004] 2026-12-28 | M6 | 이스라엘 전경 줌에서 인접 마커 라벨 겹침
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: M6 브라우저 시각 검증 (`step_2_shot_1.png`, `zoom ~7.6`)
+  - 증상: 갈릴리(`단`/`가이사랴 빌립보`, `나사렛`/`다볼산`, `가버나움`/`갈릴리 바다`) 및 예루살렘/요단(`예루살렘`/`베들레헴`/`여리고`/`요단강 (세례터)`) 밀집 구역에서 한글 라벨 알약이 서로 겹침
+- **원인 진단 (Root Cause)**:
+  - 30개 모든 마커의 텍스트 라벨이 화면 충돌 검사 없이 항상 고정 노출되어 광역 줌에서 공간이 부족함.
+- **해결 (Resolution & Verification)**:
+  - `src/components/map/PlaceMarkers.tsx`에 구글 3D맵 방식의 **화면 좌표 기반 라벨 충돌 회피(decluttering)** 로직을 추가.
+  - 클릭 가능한 컬러 핀은 항상 모두 유지하고, 선택·호버 마커와 대표 랜드마크 우선순위대로 라벨을 표시하며 겹치는 보조 라벨만 부드럽게 숨김(`opacity: 0`, 확대하거나 마우스를 올리면 즉시 재표시).
+
+
 
 <!-- 템플릿:
 ## [DBG-001] YYYY-MM-DD | M{n} | 한 줄 요약

@@ -1,0 +1,23 @@
+{
+  "sceneId": "jerusalem",
+  "originLat": 31.778,
+  "originLng": 35.2355,
+  "baseElevationMeters": 600.0,
+  "extentMeters": 2600.0,
+  "terrainTriangles": 65514,
+  "architectureTriangles": 28304,
+  "totalTriangles": 93818,
+  "glbSizeMB": 1.07,
+  "landmarksThreeJS": {
+    "temple": [-14.76, 220.73, -24.29],
+    "golgotha": [-545.0, 232.39, -55.0],
+    "siloam": [-40.0, 16.62, 815.0],
+    "gethsemane": [395.0, 109.72, -150.0],
+    "kidron": [255.0, 94.25, 120.0],
+    "david": [-15.0, 101.5, 480.0],
+    "antonia": [-115.0, 206.73, -245.0],
+    "olives": [860.0, 235.78, 0.0]
+  },
+  "demMinMeters": 542.8,
+  "demMaxMeters": 864.5
+}

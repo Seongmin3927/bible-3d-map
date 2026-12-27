@@ -148,3 +148,44 @@ export interface FilterState {
   era: 'all' | TestamentEra;
   category: 'all' | PlaceCategory;
 }
+
+export interface SceneViewpoint {
+  id: string;
+  labelKo: string;
+  subtitle: string;
+  verseRef: string;
+  verseText: string;
+  translation: VerseTranslation;
+  youthInsight: string;
+  cameraPosition: [number, number, number];
+  cameraTarget: [number, number, number];
+  recommendedAtmosphere?: AtmospherePreset;
+}
+
+export interface SceneHotspot {
+  id: string;
+  titleKo: string;
+  subtitleKo: string;
+  position: [number, number, number];
+  cameraPosition: [number, number, number];
+  cameraTarget: [number, number, number];
+  verseRef: string;
+  verseText: string;
+  translation: VerseTranslation;
+  youthInsight: string;
+  accentColor: string;
+}
+
+export interface BiblicalSceneConfig {
+  placeId: string;
+  titleKo: string;
+  eraLabel: string;
+  glbUrl: string;
+  dracoPath: string;
+  modelTriangles: number;
+  modelSizeLabel: string;
+  defaultViewpointId: string;
+  altarLightPosition?: [number, number, number];
+  viewpoints: SceneViewpoint[];
+  hotspots: SceneHotspot[];
+}

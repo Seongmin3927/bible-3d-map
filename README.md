@@ -143,3 +143,12 @@ bible-3d-map/
 - **3D 고도 데이터(DEM)**: AWS Open Data Terrarium Elevation Tiles
 - **성경 지명 좌표 참조**: OpenBible.info `Bible-Geocoding-Data` (CC BY 4.0)
 - **성경 구절**: 저작권 만료 개역한글판(1961) 검증 구절 및 설교용 자체 요약 (개역개정판 무단 본문 미포함)
+
+---
+
+## 8. 1세기 예루살렘 3D 현장 디오라마 파일럿 (`M12` ~ `M15`)
+- **Colab T4 오프라인 제작**: `scripts/colab/build_jerusalem_glb.py`를 통해 실제 AWS DEM(`z=14`, 2.6×2.6km) 위에 2K 유기적 PBR 석회암 텍스처와 512px 헤롯 석축(ashlar) 텍스처, **헤롯 성전 · 성전산 · 안토니아 요새 · 1세기 성벽 · 골고다 언덕(성문 밖 세 십자가 · 돌무덤) · 실로암 못 · 다윗성 · 겟세마네/감람산**을 모델링해 Draco 압축 `.glb` (**1.07 MB / 93,818 tris**)로 내보냈습니다.
+- **노트북 저사양 보호(8GB RAM · Intel UHD)**:
+  - `예루살렘` 상세 패널/자막 바에서 **`3D 현장 들어가기`** 클릭 시 `Map3DView`를 완전 언마운트하고 `JerusalemSceneViewer`(Three.js, `React.lazy` 지연 로딩)만 단독 실행(WebGL 컨텍스트 1개 유지)
+  - `pixelRatio <= 1.5`, 로컬 `public/draco/` WASM 디코더, 복귀 시 `dispose()` + `forceContextLoss()` 즉시 메모리 회수
+- **조작**: 마우스 드래그 회전 / 휠 줌 / `WASD`·화살표 이동 / 숫자 `1`~`6` 핵심 시점 / `H` 순수 3D 뷰 / `Esc` 지도로 돌아가기

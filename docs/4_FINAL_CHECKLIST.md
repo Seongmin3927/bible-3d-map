@@ -37,3 +37,13 @@
 - [x] 4대 성경 스토리 여정 3D 애니메이션 경로선 렌더링 및 `Space`/`PageDown`/`PageUp` 프리젠터 진행 확인
 - [x] `예루살렘 → 여리고` SVG 지형 단면도(해수면 `0m` 점선, `1,008m` 하강, 롯데월드타워 비교) 및 실시간 해발고도 HUD 확인 (`DEM 실시간 반영 28/28`, `DBG-007` 라벨 정렬 수정 완료)
 - [x] 모든 v2 테스트(`places`, `tours`, `terrainProfile`, `useFilteredPlaces`, `urlParams`)·타입체크·빌드·보안 감사 통과 (38/38 passed)
+
+---
+
+## 4.6 예루살렘 1세기 3D 현장 디오라마 파일럿 검증 (M12~M15)
+- [x] Colab T4 Blender 4.2로 `public/scenes/jerusalem_1c.glb` (**1.07MB**, **93,818 tris**) 생성·검증 후 `colab_stop` 즉시 종료
+- [x] 로컬 Draco WASM 디코더(`/draco/draco_decoder.wasm`) 및 `.glb` HTTP `200 OK` 로드 확인 (CDN 무의존)
+- [x] 6대 핵심 시점(`감람산 시선`, `헤롯 성전`, `골고다 언덕`, `실로암 못`, `겟세마네`, `전체 조감`) 및 7개 3D 공간 핫스팟 정상 동작
+- [x] 5종 분위기 조명(`한낮`/`새벽`/`노을`/`밤하늘`/`세피아`) 및 번제단 불빛 플리커 정상 동작
+- [x] **`3D 현장 들어가기` ↔ `지도로 돌아가기` WebGL 1-컨텍스트 전환**: `Map3DView` 언마운트, `dispose()`+`forceContextLoss()` 메모리 회수, 복귀 시 WebGL 오류·컨텍스트 손실 **0건**
+- [x] 테스트(`6개 파일 / 40개 통과`) · 타입체크 · 빌드(`JerusalemSceneViewer` 별도 lazy 청크) · 보안/저작권 감사 통과

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "deploy": "cf deploy ./dist",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -23,6 +24,7 @@
     "@types/react-dom": "^19.1.2",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^4.4.1",
+    "cf": "^1.4.0",
     "tailwindcss": "^4.1.6",
     "typescript": "^5.8.3",
     "vite": "^6.3.5",

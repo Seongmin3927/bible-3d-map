@@ -9,3 +9,7 @@ dist-ssr/
 Thumbs.db
 coverage/
 .vite/
+.wrangler/
+.dev.vars*
+.cf/
+.cloudflare/

@@ -1,0 +1,839 @@
+import * as THREE from 'three';
+import {
+  JERUSALEM_LANDMARKS,
+  TEMPLE_MOUNT_SKEW_RAD,
+  buildTerrainGeometry,
+  fbm2D,
+  getTerrainHeight,
+} from './jerusalemHeightfield';
+import {
+  createAltarSmokeAndEmbers,
+  createAtmosphericSkyMaterial,
+  createHerodianAshlarMaterial,
+  createLimestoneTerrainMaterial,
+  createSharedUniforms,
+  createSiloamWaterMaterial,
+  createWindOliveFoliageMaterial,
+  type SceneAtmosphereParams,
+  type ShaderLightingUniforms,
+} from './jerusalemShaders';
+
+export type SceneQuality = 'standard' | 'cinematic';
+
+export interface JerusalemWorld {
+  group: THREE.Group;
+  sharedUniforms: ShaderLightingUniforms;
+  skyMat: THREE.ShaderMaterial;
+  altarParticleMat: THREE.ShaderMaterial;
+  stats: {
+    triangles: number;
+    drawCalls: number;
+  };
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function addBoxMesh(
+  parent: THREE.Object3D,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  mat: THREE.Material,
+  rotY = 0,
+  castShadow = true,
+  receiveShadow = true,
+): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.rotation.y = rotY;
+  m.castShadow = castShadow;
+  m.receiveShadow = receiveShadow;
+  parent.add(m);
+  return m;
+}
+
+/** Builds a detailed fluted column geometry (shaft + base plinth + Corinthian flared capital). */
+function createFlutedColumnGeometry(radius = 1.15, height = 16): THREE.BufferGeometry {
+  const geo = new THREE.CylinderGeometry(radius * 0.88, radius, height, 14, 1);
+  // Subtle classical entasis bulge
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i += 1) {
+    const py = pos.getY(i);
+    const t = (py + height / 2) / height;
+    const entasis = 1 + Math.sin(t * Math.PI) * 0.045;
+    const ang = Math.atan2(pos.getZ(i), pos.getX(i));
+    const flute = 1 - Math.abs(Math.sin(ang * 7)) * 0.055 * Math.sin(t * Math.PI);
+    pos.setX(i, pos.getX(i) * entasis * flute);
+    pos.setZ(i, pos.getZ(i) * entasis * flute);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createCorinthianCapitalGeometry(radius = 1.15): THREE.BufferGeometry {
+  const geo = new THREE.CylinderGeometry(radius * 1.48, radius * 0.88, radius * 1.65, 10, 1);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Builds sculpted layered limestone quarry bluff for Golgotha (NOT a smooth egg!). */
+function createQuarryRockGeometry(
+  rx: number,
+  ry: number,
+  rz: number,
+  seed: number,
+  detail = 3,
+): THREE.BufferGeometry {
+  const geo = new THREE.IcosahedronGeometry(1, detail);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i += 1) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    const pz = pos.getZ(i);
+    const n1 = fbm2D(px * 1.8 + seed, pz * 1.8 - seed * 0.7, 4);
+    const n2 = fbm2D(py * 2.5 - seed * 0.3, (px + pz) * 1.6, 3);
+    // Horizontal sedimentary limestone quarry ledges!
+    const strataStep = Math.sin(py * 7.5 + n1 * 2.0) * 0.065;
+    const disp = 0.88 + n1 * 0.24 + n2 * 0.14 + strataStep;
+    // Flatten crest gently so the 3 crosses sit naturally on solid stone
+    const yShape = py > 0.42 ? 0.42 + (py - 0.42) * 0.46 : py;
+    pos.setXYZ(i, px * rx * disp, yShape * ry * disp, pz * rz * disp);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Helper to populate an InstancedMesh from an array of Matrix4 transforms. */
+function makeInstanced(
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  matrices: THREE.Matrix4[],
+  castShadow = true,
+  receiveShadow = true,
+): THREE.InstancedMesh {
+  const im = new THREE.InstancedMesh(geo, mat, matrices.length);
+  for (let i = 0; i < matrices.length; i += 1) {
+    im.setMatrixAt(i, matrices[i]);
+  }
+  im.instanceMatrix.needsUpdate = true;
+  im.castShadow = castShadow;
+  im.receiveShadow = receiveShadow;
+  return im;
+}
+
+export function buildJerusalemWorld(
+  quality: SceneQuality,
+  initialAtmosphere: SceneAtmosphereParams,
+): JerusalemWorld {
+  const rng = mulberry32(70);
+  const group = new THREE.Group();
+  const shared = createSharedUniforms(initialAtmosphere);
+
+  // 1. Physical Sky Dome (Rayleigh/Mie + Clouds + Night Stars)
+  const skyMat = createAtmosphericSkyMaterial(initialAtmosphere, shared);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5400, 32, 20), skyMat);
+  skyDome.frustumCulled = false;
+  group.add(skyDome);
+
+  // 2. Infinite-Detail Triplanar Judean Limestone Terrain
+  const terrainSegs = quality === 'cinematic' ? 220 : 156;
+  const terrainGeo = buildTerrainGeometry(terrainSegs);
+  const terrainMat = createLimestoneTerrainMaterial(shared);
+  const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+  terrainMesh.receiveShadow = true;
+  terrainMesh.castShadow = false;
+  group.add(terrainMesh);
+
+  // 3. Shared Procedural Masonry & Architecture Materials
+  const mAshlar = createHerodianAshlarMaterial('#bfa884', '#63533f', 11, 4.4, shared, 115);
+  const mWall = createHerodianAshlarMaterial('#998468', '#524535', 9.5, 4.2, shared, 65);
+  const mHouseStone = createHerodianAshlarMaterial('#b59f7e', '#6e5e49', 7, 3.6, shared, 50);
+  const mCourtyard = createHerodianAshlarMaterial('#c4b499', '#8a7a62', 6, 6, shared, 165);
+  const mMarble = new THREE.MeshStandardMaterial({
+    color: '#ede5d5',
+    roughness: 0.42,
+    metalness: 0.04,
+  });
+  const mGold = new THREE.MeshStandardMaterial({
+    color: '#e6b23a',
+    roughness: 0.2,
+    metalness: 0.92,
+  });
+  const mBronze = new THREE.MeshStandardMaterial({
+    color: '#6b4728',
+    roughness: 0.42,
+    metalness: 0.78,
+  });
+  const mTerracotta = new THREE.MeshStandardMaterial({
+    color: '#8f442a',
+    roughness: 0.82,
+    metalness: 0.02,
+  });
+  const mDarkInterior = new THREE.MeshStandardMaterial({
+    color: '#1e150e',
+    roughness: 0.95,
+  });
+  const mAwning = new THREE.MeshStandardMaterial({
+    color: '#9c7853',
+    roughness: 0.92,
+    side: THREE.DoubleSide,
+  });
+  const mRomanRed = new THREE.MeshStandardMaterial({
+    color: '#8f2220',
+    roughness: 0.75,
+  });
+  const mCrossWood = new THREE.MeshStandardMaterial({
+    color: '#3b2312',
+    roughness: 0.93,
+  });
+  const mTitulus = new THREE.MeshStandardMaterial({
+    color: '#d9c8a2',
+    roughness: 0.88,
+  });
+  const mRock = createHerodianAshlarMaterial('#8b755a', '#4f4131', 14, 5.2, shared, 140);
+  const mTrunk = new THREE.MeshStandardMaterial({
+    color: '#3d2c1e',
+    roughness: 0.94,
+  });
+  const mFoliage = createWindOliveFoliageMaterial(shared);
+  const mWater = createSiloamWaterMaterial(shared);
+  const mEmber = new THREE.MeshStandardMaterial({
+    color: '#ff962e',
+    emissive: '#ff5d08',
+    emissiveIntensity: 3.4,
+    roughness: 0.5,
+  });
+
+  // Shared Reusable Helper Matrices
+  const dummy = new THREE.Object3D();
+  const colMatrices: THREE.Matrix4[] = [];
+  const capMatrices: THREE.Matrix4[] = [];
+  const baseMatrices: THREE.Matrix4[] = [];
+
+  const pushColumn = (
+    worldX: number,
+    worldBaseY: number,
+    worldZ: number,
+    height: number,
+    radius = 1.15,
+    rotY = 0,
+  ) => {
+    dummy.rotation.set(0, rotY, 0);
+    // Plinth base
+    dummy.position.set(worldX, worldBaseY + 0.9, worldZ);
+    dummy.scale.set(radius * 1.1, 1, radius * 1.1);
+    dummy.updateMatrix();
+    baseMatrices.push(dummy.matrix.clone());
+    // Fluted shaft
+    dummy.position.set(worldX, worldBaseY + height * 0.5, worldZ);
+    dummy.scale.set(radius / 1.15, height / 16, radius / 1.15);
+    dummy.updateMatrix();
+    colMatrices.push(dummy.matrix.clone());
+    // Corinthian capital
+    dummy.position.set(worldX, worldBaseY + height - 0.5, worldZ);
+    dummy.scale.set(radius / 1.15, radius / 1.15, radius / 1.15);
+    dummy.updateMatrix();
+    capMatrices.push(dummy.matrix.clone());
+  };
+
+  // =========================================================================
+  // A. TEMPLE MOUNT & HEROD'S TEMPLE (Hero Architectural Showcase)
+  // =========================================================================
+  const tmGroup = new THREE.Group();
+  tmGroup.rotation.y = TEMPLE_MOUNT_SKEW_RAD;
+  const tmGround = getTerrainHeight(0, 0);
+  const tmTop = JERUSALEM_LANDMARKS.templeTopY;
+  const tmBase = tmGround - 70;
+  const tmH = tmTop - tmBase;
+  const tmW = 280;
+  const tmL = 448;
+  group.add(tmGroup);
+
+  const cosR = Math.cos(TEMPLE_MOUNT_SKEW_RAD);
+  const sinR = Math.sin(TEMPLE_MOUNT_SKEW_RAD);
+  const tmToWorld = (lx: number, ly: number, lz: number): [number, number, number] => [
+    lx * cosR - lz * sinR,
+    ly,
+    lx * sinR + lz * cosR,
+  ];
+
+  // Massive bossed Herodian retaining wall platform
+  addBoxMesh(tmGroup, tmW, tmH, tmL, 0, (tmTop + tmBase) * 0.5, 0, mAshlar, 0, true, true);
+  // Courtyard stone paving slab
+  addBoxMesh(tmGroup, tmW - 8, 1.4, tmL - 8, 0, tmTop + 0.7, 0, mCourtyard, 0, false, true);
+
+  // Monumental buttress pilasters & upper cornice along all retaining walls
+  for (let lz = -212; lz <= 212; lz += 26) {
+    addBoxMesh(tmGroup, 3.8, tmH, 4.4, tmW * 0.5 + 1.5, (tmTop + tmBase) * 0.5, lz, mAshlar);
+    addBoxMesh(tmGroup, 3.8, tmH, 4.4, -tmW * 0.5 - 1.5, (tmTop + tmBase) * 0.5, lz, mAshlar);
+  }
+  for (let lx = -126; lx <= 126; lx += 26) {
+    addBoxMesh(tmGroup, 4.4, tmH, 3.8, lx, (tmTop + tmBase) * 0.5, tmL * 0.5 + 1.5, mAshlar);
+  }
+  addBoxMesh(tmGroup, tmW + 6, 3.2, tmL + 6, 0, tmTop - 1.2, 0, mMarble, 0, false, true);
+
+  // Outer crenellated parapet battlements
+  addBoxMesh(tmGroup, 3.2, 4.2, tmL, tmW * 0.5 - 1.6, tmTop + 2.8, 0, mAshlar);
+  addBoxMesh(tmGroup, 3.2, 4.2, tmL, -tmW * 0.5 + 1.6, tmTop + 2.8, 0, mAshlar);
+  addBoxMesh(tmGroup, tmW, 4.2, 3.2, 0, tmTop + 2.8, -tmL * 0.5 + 1.6, mAshlar);
+
+  // Robinson's Arch monumental bridge stub on SW retaining wall
+  addBoxMesh(tmGroup, 26, 22, 18, -tmW * 0.5 - 11, tmTop - 14, 178, mAshlar);
+  addBoxMesh(tmGroup, 14, 48, 18, -tmW * 0.5 - 32, tmTop - 32, 178, mAshlar);
+
+  // Southern Hulda Steps (monumental double & triple gate pilgrim staircase!)
+  const huldaZStart = tmL * 0.5;
+  for (let s = 0; s < 12; s += 1) {
+    const sy = tmTop - 24 + s * 2.0;
+    const sz = huldaZStart + 28 - s * 2.2;
+    addBoxMesh(tmGroup, 82, 22, 3.4, -36, sy - 11, sz, mAshlar);
+    addBoxMesh(tmGroup, 54, 22, 3.4, 70, sy - 11, sz, mAshlar);
+  }
+  // Hulda arched gate dark portals in southern retaining wall
+  for (const gx of [-48, -24, 54, 70, 86]) {
+    addBoxMesh(tmGroup, 9.5, 13, 2.5, gx, tmTop - 16, tmL * 0.5 + 0.8, mDarkInterior, 0, false, false);
+  }
+
+  // Royal Stoa (3-tier Southern Basilica with fluted colonnade & pitched roof)
+  const stoaZ = tmL * 0.5 - 24;
+  const stoaH = 22;
+  addBoxMesh(tmGroup, tmW - 8, stoaH, 36, 0, tmTop + stoaH * 0.5, stoaZ, mAshlar);
+  addBoxMesh(tmGroup, tmW - 2, 3.2, 40, 0, tmTop + stoaH + 1.5, stoaZ, mMarble);
+  addBoxMesh(tmGroup, tmW - 4, 4.8, 42, 0, tmTop + stoaH + 4.8, stoaZ, mTerracotta);
+  // Clerestory upper nave
+  addBoxMesh(tmGroup, tmW * 0.72, 9.5, 16, 0, tmTop + stoaH + 10.5, stoaZ, mMarble);
+  addBoxMesh(tmGroup, tmW * 0.75, 4.2, 19, 0, tmTop + stoaH + 16.5, stoaZ, mTerracotta);
+  for (let lx = -126; lx <= 126; lx += 14) {
+    const [wx, wy, wz] = tmToWorld(lx, tmTop + 1.2, stoaZ - 20);
+    pushColumn(wx, wy, wz, 21, 1.45, TEMPLE_MOUNT_SKEW_RAD);
+    const [wx2, wy2, wz2] = tmToWorld(lx, tmTop + 1.2, stoaZ - 32);
+    pushColumn(wx2, wy2, wz2, 21, 1.35, TEMPLE_MOUNT_SKEW_RAD);
+  }
+
+  // Solomon's Portico (East Colonnade)
+  for (let lz = -196; lz <= 168; lz += 15) {
+    const [wx, wy, wz] = tmToWorld(tmW * 0.5 - 20, tmTop + 1.2, lz);
+    pushColumn(wx, wy, wz, 16.5, 1.22, TEMPLE_MOUNT_SKEW_RAD);
+    const [wx2, wy2, wz2] = tmToWorld(tmW * 0.5 - 9, tmTop + 1.2, lz);
+    pushColumn(wx2, wy2, wz2, 16.5, 1.15, TEMPLE_MOUNT_SKEW_RAD);
+  }
+  addBoxMesh(tmGroup, 20, 2.4, 386, tmW * 0.5 - 12, tmTop + 18.2, -14, mAshlar);
+  addBoxMesh(tmGroup, 22, 2.0, 388, tmW * 0.5 - 12, tmTop + 20.1, -14, mTerracotta);
+
+  // West & North Porticoes
+  for (let lz = -196; lz <= 168; lz += 17) {
+    const [wx, wy, wz] = tmToWorld(-tmW * 0.5 + 17, tmTop + 1.2, lz);
+    pushColumn(wx, wy, wz, 15, 1.15, TEMPLE_MOUNT_SKEW_RAD);
+  }
+  addBoxMesh(tmGroup, 17, 2.2, 386, -tmW * 0.5 + 10.5, tmTop + 16.6, -14, mAshlar);
+  addBoxMesh(tmGroup, 19, 1.8, 388, -tmW * 0.5 + 10.5, tmTop + 18.3, -14, mTerracotta);
+  for (let lx = -120; lx <= 120; lx += 18) {
+    const [wx, wy, wz] = tmToWorld(lx, tmTop + 1.2, -tmL * 0.5 + 18);
+    pushColumn(wx, wy, wz, 15, 1.15, TEMPLE_MOUNT_SKEW_RAD);
+  }
+  addBoxMesh(tmGroup, tmW - 8, 2.2, 17, 0, tmTop + 16.6, -tmL * 0.5 + 11, mAshlar);
+  addBoxMesh(tmGroup, tmW - 6, 1.8, 19, 0, tmTop + 18.3, -tmL * 0.5 + 11, mTerracotta);
+
+  // Inner Sacred Precinct (Soreg -> Court of Women -> Inner Court)
+  const courtX = -8;
+  const courtZ = -18;
+  const courtY = JERUSALEM_LANDMARKS.courtY;
+  addBoxMesh(tmGroup, 154, 6.5, 108, courtX, tmTop + 3.25, courtZ, mCourtyard);
+  // Soreg outer low balustrade
+  addBoxMesh(tmGroup, 166, 2.6, 1.4, courtX, tmTop + 2.5, courtZ - 60, mMarble);
+  addBoxMesh(tmGroup, 166, 2.6, 1.4, courtX, tmTop + 2.5, courtZ + 60, mMarble);
+
+  // Inner precinct walls with pilaster trim
+  addBoxMesh(tmGroup, 154, 19, 4.5, courtX, tmTop + 13, courtZ - 52, mAshlar);
+  addBoxMesh(tmGroup, 154, 19, 4.5, courtX, tmTop + 13, courtZ + 52, mAshlar);
+  addBoxMesh(tmGroup, 4.5, 19, 108, courtX - 75, tmTop + 13, courtZ, mAshlar);
+  addBoxMesh(tmGroup, 4.5, 19, 108, courtX + 75, tmTop + 13, courtZ, mAshlar);
+  addBoxMesh(tmGroup, 156, 2.0, 5.5, courtX, tmTop + 23, courtZ - 52, mMarble);
+  addBoxMesh(tmGroup, 156, 2.0, 5.5, courtX, tmTop + 23, courtZ + 52, mMarble);
+
+  // Beautiful Gate (Nicanor Gatehouse with gleaming bronze-gold doors)
+  addBoxMesh(tmGroup, 14, 28, 26, courtX + 75, tmTop + 17, courtZ, mMarble);
+  addBoxMesh(tmGroup, 15.2, 2.4, 27.4, courtX + 75, tmTop + 31.4, courtZ, mGold);
+  addBoxMesh(tmGroup, 1.8, 17, 11, courtX + 82.2, tmTop + 14.5, courtZ, mGold);
+  // Semicircular Nicanor Pilgrim Steps ascending toward the Sanctuary
+  for (let s = 0; s < 6; s += 1) {
+    addBoxMesh(tmGroup, 2.4, 1.0, 24 - s * 1.4, courtX + 64 - s * 2.1, courtY + s * 0.85, courtZ, mMarble);
+  }
+
+  // HERO: Herod's Temple Sanctuary (Fluted façade columns, golden vine, spikes!)
+  const sanctX = courtX - 28;
+  const sanctZ = courtZ;
+  // Stepped white marble podium
+  addBoxMesh(tmGroup, 78, 5.2, 64, sanctX + 10, courtY + 2.6, sanctZ, mMarble);
+  // Main Nave (Holy Place & Holy of Holies)
+  addBoxMesh(tmGroup, 56, 48, 36, sanctX, courtY + 29.2, sanctZ, mMarble);
+  // Side treasury chambers (tza'la'ot)
+  addBoxMesh(tmGroup, 54, 26, 44, sanctX, courtY + 18.2, sanctZ, mAshlar);
+  // Towering Ulam East Façade
+  addBoxMesh(tmGroup, 18, 58, 60, sanctX + 30, courtY + 34.2, sanctZ, mMarble);
+  // Recessed dark sanctuary doorway
+  addBoxMesh(tmGroup, 3.2, 28, 13.5, sanctX + 38.6, courtY + 19.2, sanctZ, mDarkInterior, 0, false, false);
+  // Golden lintel & ornate grapevine relief frieze above portal!
+  addBoxMesh(tmGroup, 4.2, 5.2, 26, sanctX + 39.2, courtY + 36.2, sanctZ, mGold);
+  for (let gz = -10; gz <= 10; gz += 4) {
+    const grape = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 0), mGold);
+    grape.position.set(sanctX + 41.2, courtY + 36.2 + (Math.abs(gz) % 8 === 0 ? 0.6 : -0.7), sanctZ + gz);
+    tmGroup.add(grape);
+  }
+  // 4 engaged monumental fluted golden-trimmed façade columns
+  for (const dz of [-22, -11, 11, 22]) {
+    const [wx, wy, wz] = tmToWorld(sanctX + 39.6, courtY + 5.2, sanctZ + dz);
+    pushColumn(wx, wy, wz, 46, 2.05, TEMPLE_MOUNT_SKEW_RAD);
+  }
+  // Gleaming Gold Cornices & Roof Crown Spikes
+  addBoxMesh(tmGroup, 19.4, 3.6, 62, sanctX + 30, courtY + 63.4, sanctZ, mGold);
+  addBoxMesh(tmGroup, 19.0, 1.8, 61.2, sanctX + 30, courtY + 46.5, sanctZ, mGold);
+  addBoxMesh(tmGroup, 57, 2.8, 37.5, sanctX, courtY + 53.8, sanctZ, mGold);
+  for (let dz = -27; dz <= 27; dz += 9) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(1.15, 7.2, 6), mGold);
+    spike.position.set(sanctX + 30, courtY + 68.5, sanctZ + dz);
+    tmGroup.add(spike);
+  }
+
+  // Monumental Four-Horned Bronze Altar + Inclined Stone Ramp + Glowing Coal Bed
+  const altarX = sanctX + 64;
+  addBoxMesh(tmGroup, 17, 9.5, 17, altarX, courtY + 4.75, sanctZ, mBronze);
+  // 4 Altar Horns
+  for (const [dx, dz] of [[-7.4, -7.4], [7.4, -7.4], [-7.4, 7.4], [7.4, 7.4]]) {
+    addBoxMesh(tmGroup, 2.4, 3.2, 2.4, altarX + dx, courtY + 10.8, sanctZ + dz, mBronze);
+  }
+  // Altar inclined approach ramp (south side)
+  const ramp = addBoxMesh(tmGroup, 7.2, 2.4, 21, altarX, courtY + 3.4, sanctZ + 17.5, mMarble);
+  ramp.rotation.x = Math.atan2(8.0, 18.0);
+  // Glowing ember bed
+  addBoxMesh(tmGroup, 11.5, 1.6, 11.5, altarX, courtY + 9.8, sanctZ, mEmber, 0, false, false);
+
+  // Live GPU rising incense/smoke plume + glowing embers above altar
+  const altarPosWorld = new THREE.Vector3(...JERUSALEM_LANDMARKS.altarLight);
+  const altarParticles = createAltarSmokeAndEmbers(altarPosWorld);
+  group.add(altarParticles.points);
+
+  // =========================================================================
+  // B. ANTONIA FORTRESS (NW Corner)
+  // =========================================================================
+  const afX = -115;
+  const afZ = -245;
+  const afY = Math.max(tmTop - 2, getTerrainHeight(afX, afZ));
+  addBoxMesh(group, 92, 54, 60, afX, afY - 5, afZ, mAshlar, TEMPLE_MOUNT_SKEW_RAD);
+  for (const [dx, dz, h] of [
+    [-40, -24, 36],
+    [40, -24, 36],
+    [-40, 24, 36],
+    [40, 24, 48],
+  ]) {
+    addBoxMesh(group, 17, h, 17, afX + dx, afY + 20 + (h - 34) * 0.5, afZ + dz, mAshlar);
+    addBoxMesh(group, 19, 2.4, 19, afX + dx, afY + 20 + h * 0.5 + 1.2 + (h - 34) * 0.5, afZ + dz, mTerracotta);
+    // Crimson Roman banner standard
+    addBoxMesh(group, 0.5, 11, 0.5, afX + dx, afY + 20 + h * 0.5 + 7 + (h - 34) * 0.5, afZ + dz, mBronze);
+    addBoxMesh(group, 4.6, 3.2, 0.4, afX + dx + 2.3, afY + 20 + h * 0.5 + 10.5 + (h - 34) * 0.5, afZ + dz, mRomanRed);
+  }
+
+  // =========================================================================
+  // C. 1ST-CENTURY CITY WALLS (Golgotha clearly OUTSIDE the western wall!)
+  // =========================================================================
+  const wallMatrices: THREE.Matrix4[] = [];
+  const towerMatrices: THREE.Matrix4[] = [];
+  const merlonMatrices: THREE.Matrix4[] = [];
+
+  const wallPath: [number, number][] = [
+    [-138, -222],
+    [-285, -210],
+    [-395, -95], // Runs EAST of Golgotha (-545, -55)!
+    [-455, 80],
+    [-495, 280],
+    [-465, 520],
+    [-245, 780],
+    [-115, 905], // pushed past Pool of Siloam for crisp framing
+    [55, 885],
+    [118, 620],
+    [142, 230],
+  ];
+
+  for (let i = 0; i < wallPath.length - 1; i += 1) {
+    const [x1, z1] = wallPath[i];
+    const [x2, z2] = wallPath[i + 1];
+    const dist = Math.hypot(x2 - x1, z2 - z1);
+    const steps = Math.max(2, Math.round(dist / 32));
+    const ang = -Math.atan2(z2 - z1, x2 - x1);
+    const segLen = dist / steps + 1.4;
+    for (let s = 0; s < steps; s += 1) {
+      const t = (s + 0.5) / steps;
+      const mx = x1 + (x2 - x1) * t;
+      const mz = z1 + (z2 - z1) * t;
+      const gy = getTerrainHeight(mx, mz);
+      dummy.position.set(mx, gy + 1.5, mz);
+      dummy.rotation.set(0, ang, 0);
+      dummy.scale.set(segLen, 32, 6.4);
+      dummy.updateMatrix();
+      wallMatrices.push(dummy.matrix.clone());
+
+      // Crenellation merlons along wall top
+      for (const mo of [-segLen * 0.28, segLen * 0.28]) {
+        dummy.position.set(
+          mx + Math.cos(ang) * mo,
+          gy + 19.0,
+          mz - Math.sin(ang) * mo,
+        );
+        dummy.scale.set(3.2, 3.2, 6.8);
+        dummy.updateMatrix();
+        merlonMatrices.push(dummy.matrix.clone());
+      }
+
+      if (s % 2 === 0) {
+        dummy.position.set(mx, gy + 5.5, mz);
+        dummy.scale.set(11.5, 40, 11.5);
+        dummy.updateMatrix();
+        towerMatrices.push(dummy.matrix.clone());
+      }
+    }
+  }
+  const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+  group.add(makeInstanced(unitBoxGeo, mWall, wallMatrices, true, true));
+  group.add(makeInstanced(unitBoxGeo, mWall, towerMatrices, true, true));
+  group.add(makeInstanced(unitBoxGeo, mAshlar, merlonMatrices, false, true));
+
+  // =========================================================================
+  // D. GOLGOTHA (Calvary — Sculpted Quarry Cliff + 3 Crosses + Garden Tomb)
+  // =========================================================================
+  const gx = -545;
+  const gz = -55;
+  const gy = getTerrainHeight(gx, gz);
+  const golgDetail = quality === 'cinematic' ? 4 : 3;
+
+  const mainQuarry = new THREE.Mesh(
+    createQuarryRockGeometry(46, 22, 38, 1.3, golgDetail),
+    mRock,
+  );
+  mainQuarry.position.set(gx, gy - 6.5, gz);
+  mainQuarry.castShadow = true;
+  mainQuarry.receiveShadow = true;
+  group.add(mainQuarry);
+
+  const subLedgeA = new THREE.Mesh(
+    createQuarryRockGeometry(30, 15, 25, 4.7, 2),
+    mRock,
+  );
+  subLedgeA.position.set(gx - 28, gy - 9, gz - 14);
+  subLedgeA.castShadow = true;
+  subLedgeA.receiveShadow = true;
+  group.add(subLedgeA);
+
+  const subLedgeB = new THREE.Mesh(
+    createQuarryRockGeometry(26, 13, 22, 9.2, 2),
+    mRock,
+  );
+  subLedgeB.position.set(gx + 26, gy - 10, gz + 12);
+  subLedgeB.castShadow = true;
+  subLedgeB.receiveShadow = true;
+  group.add(subLedgeB);
+
+  // Three detailed timber crosses with mortised wedges & inscribed titulus
+  const crossSpecs = [
+    { dx: 0, dz: 0, h: 21.5, arm: 11.4, rot: 0.22, isCenter: true },
+    { dx: -13.5, dz: 5.5, h: 16.0, arm: 8.6, rot: -0.18, isCenter: false },
+    { dx: 13.0, dz: -6.0, h: 16.0, arm: 8.6, rot: 0.42, isCenter: false },
+  ];
+  for (const cs of crossSpecs) {
+    const cx = gx + cs.dx;
+    const cz = gz + cs.dz;
+    const cy = getTerrainHeight(cx, cz) + 7.5;
+    const cg = new THREE.Group();
+    cg.position.set(cx, cy, cz);
+    cg.rotation.y = cs.rot;
+    // Vertical beam
+    addBoxMesh(cg, 1.35, cs.h + 8, 1.35, 0, cs.h * 0.5 - 4, 0, mCrossWood);
+    // Horizontal crossbeam (patibulum)
+    addBoxMesh(cg, cs.arm, 1.35, 1.15, 0, cs.h * 0.72, 0.85, mCrossWood);
+    // Stone base wedge mound
+    addBoxMesh(cg, 4.4, 2.2, 4.4, 0, -0.2, 0, mRock);
+    // Titulus signboard on the center cross
+    if (cs.isCenter) {
+      addBoxMesh(cg, 4.0, 1.5, 0.35, 0, cs.h * 0.89, 0.82, mTitulus);
+    }
+    group.add(cg);
+  }
+
+  // Rock-cut Garden Tomb nearby with arched alcove & circular rolling stone!
+  const [tx, , tz] = JERUSALEM_LANDMARKS.tomb;
+  const ty = getTerrainHeight(tx, tz);
+  const tombRock = new THREE.Mesh(createQuarryRockGeometry(17, 11, 14, 15.6, 2), mRock);
+  tombRock.position.set(tx, ty + 3.5, tz);
+  tombRock.castShadow = true;
+  tombRock.receiveShadow = true;
+  group.add(tombRock);
+  addBoxMesh(group, 2.8, 6.2, 4.8, tx + 11.2, ty + 2.8, tz + 2.2, mDarkInterior, 0.3, false, false);
+  const rollingStone = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 1.3, 18), mAshlar);
+  rollingStone.rotation.z = Math.PI / 2;
+  rollingStone.rotation.y = 0.3;
+  rollingStone.position.set(tx + 12.2, ty + 2.9, tz - 3.6);
+  rollingStone.castShadow = true;
+  group.add(rollingStone);
+
+  // =========================================================================
+  // E. POOL OF SILOAM (Unobstructed 4-sided Stepped Basin + Animated Water!)
+  // =========================================================================
+  const sx = -40;
+  const sz = 815;
+  const sBaseY = getTerrainHeight(sx, sz);
+  const poolGroup = new THREE.Group();
+  poolGroup.position.set(sx, sBaseY, sz);
+  poolGroup.rotation.y = -0.21;
+  group.add(poolGroup);
+
+  const poolW = 78;
+  const poolL = 54;
+  // Wide ashlar outer plaza deck
+  addBoxMesh(poolGroup, poolW + 30, 12, poolL + 30, 0, -6.2, 0, mCourtyard, 0, false, true);
+  // Outer 4 concentric stepped stone rings descending into the water (NO center bar!)
+  for (let st = 0; st < 4; st += 1) {
+    const stepW = poolW + 18 - st * 5.2;
+    const stepL = poolL + 18 - st * 5.2;
+    const stepY = 3.2 - st * 0.9;
+    const rim = 3.4;
+    addBoxMesh(poolGroup, stepW, 1.1, rim, 0, stepY, -stepL * 0.5 + rim * 0.5, mMarble);
+    addBoxMesh(poolGroup, stepW, 1.1, rim, 0, stepY, stepL * 0.5 - rim * 0.5, mMarble);
+    addBoxMesh(poolGroup, rim, 1.1, stepL, -stepW * 0.5 + rim * 0.5, stepY, 0, mMarble);
+    addBoxMesh(poolGroup, rim, 1.1, stepL, stepW * 0.5 - rim * 0.5, stepY, 0, mMarble);
+  }
+  // Real-time GLSL animated wave / Fresnel / caustics water surface!
+  const waterGeo = new THREE.PlaneGeometry(poolW - 10, poolL - 10, 28, 20);
+  waterGeo.rotateX(-Math.PI / 2);
+  const waterMesh = new THREE.Mesh(waterGeo, mWater);
+  waterMesh.position.set(0, 2.35, 0);
+  poolGroup.add(waterMesh);
+
+  // North fluted-column portico along Pool of Siloam
+  const silCos = Math.cos(-0.21);
+  const silSin = Math.sin(-0.21);
+  for (let lx = -34; lx <= 34; lx += 11.3) {
+    const lz = -poolL * 0.5 - 10;
+    const wx = sx + lx * silCos + lz * silSin;
+    const wz = sz - lx * silSin + lz * silCos;
+    pushColumn(wx, sBaseY + 2.5, wz, 13.5, 0.95, -0.21);
+  }
+  addBoxMesh(poolGroup, poolW + 10, 1.8, 9, 0, 16.5, -poolL * 0.5 - 10, mAshlar);
+  addBoxMesh(poolGroup, poolW + 12, 2.0, 10.5, 0, 18.2, -poolL * 0.5 - 10, mTerracotta);
+
+  // Stepped Pilgrim Street climbing North from Siloam toward City of David
+  for (let st = 0; st < 16; st += 1) {
+    const pz = sz - 42 - st * 14;
+    const px = sx + st * 2.2;
+    const py = getTerrainHeight(px, pz);
+    addBoxMesh(group, 12, 2.6, 15.5, px, py + 0.5, pz, mCourtyard, -0.15, false, true);
+  }
+
+  // Finalize all fluted columns, plinth bases & Corinthian capitals (3 draw calls total!)
+  group.add(makeInstanced(createFlutedColumnGeometry(1.15, 16), mMarble, colMatrices, true, true));
+  group.add(makeInstanced(createCorinthianCapitalGeometry(1.15), mMarble, capMatrices, false, true));
+  group.add(makeInstanced(new THREE.BoxGeometry(2.8, 1.8, 2.8), mMarble, baseMatrices, false, true));
+
+  // =========================================================================
+  // F. 600+ DETAILED 1ST-CENTURY JUDEAN HOUSES (InstancedMesh)
+  // =========================================================================
+  const houseBodyMats: THREE.Matrix4[] = [];
+  const houseRimMats: THREE.Matrix4[] = [];
+  const houseDoorMats: THREE.Matrix4[] = [];
+  const houseDomeMats: THREE.Matrix4[] = [];
+  const houseAwningMats: THREE.Matrix4[] = [];
+  const houseRoofMats: THREE.Matrix4[] = [];
+
+  const scatterHouses = (
+    xmin: number,
+    xmax: number,
+    zmin: number,
+    zmax: number,
+    count: number,
+    scaleMult: number,
+    domeChance: number,
+  ) => {
+    let placed = 0;
+    let attempts = 0;
+    while (placed < count && attempts < count * 5) {
+      attempts += 1;
+      const hx = xmin + rng() * (xmax - xmin);
+      const hz = zmin + rng() * (zmax - zmin);
+      // Keep clear of Temple Mount, Antonia, Siloam, Golgotha
+      if (hx > -170 && hx < 170 && hz > -275 && hz < 255) continue;
+      if (Math.hypot(hx - sx, hz - sz) < 76) continue;
+      if (Math.hypot(hx - gx, hz - gz) < 118) continue;
+
+      const hy = getTerrainHeight(hx, hz);
+      const w = (8.5 + rng() * 9.5) * scaleMult;
+      const d = (8.5 + rng() * 9.5) * scaleMult;
+      const h = (6.0 + rng() * 7.0) * scaleMult;
+      const rot = (rng() - 0.5) * 0.42 + TEMPLE_MOUNT_SKEW_RAD;
+
+      dummy.rotation.set(0, rot, 0);
+      // Stone body sunk deep into slope so never floating
+      dummy.position.set(hx, hy + h * 0.5 - 6, hz);
+      dummy.scale.set(w, h + 12, d);
+      dummy.updateMatrix();
+      houseBodyMats.push(dummy.matrix.clone());
+
+      // Rooftop parapet rim
+      dummy.position.set(hx, hy + h + 0.55, hz);
+      dummy.scale.set(w + 0.5, 1.1, d + 0.5);
+      dummy.updateMatrix();
+      houseRimMats.push(dummy.matrix.clone());
+
+      // Dark recessed door/window aperture facing street
+      dummy.position.set(
+        hx + Math.sin(rot) * (d * 0.5 + 0.1),
+        hy + 2.4,
+        hz + Math.cos(rot) * (d * 0.5 + 0.1),
+      );
+      dummy.scale.set(Math.min(3.0, w * 0.25), 3.6, 0.6);
+      dummy.updateMatrix();
+      houseDoorMats.push(dummy.matrix.clone());
+
+      const rPick = rng();
+      if (rPick < domeChance) {
+        dummy.position.set(hx, hy + h + 0.6, hz);
+        const rad = Math.min(w, d) * 0.36;
+        dummy.scale.set(rad, rad * 0.64, rad);
+        dummy.updateMatrix();
+        houseDomeMats.push(dummy.matrix.clone());
+      } else if (rPick < domeChance + 0.26) {
+        dummy.position.set(hx, hy + h + 1.4, hz);
+        dummy.scale.set(w * 0.94, 1.4, d * 0.94);
+        dummy.updateMatrix();
+        houseRoofMats.push(dummy.matrix.clone());
+      } else if (rPick < domeChance + 0.54) {
+        // Woven linen rooftop awning
+        dummy.position.set(hx, hy + h + 3.1, hz);
+        dummy.scale.set(w * 0.72, 0.2, d * 0.68);
+        dummy.updateMatrix();
+        houseAwningMats.push(dummy.matrix.clone());
+      }
+
+      placed += 1;
+    }
+  };
+
+  const dense = quality === 'cinematic' ? 1.25 : 1.0;
+  scatterHouses(-95, 92, 265, 735, Math.round(185 * dense), 0.94, 0.18); // City of David
+  scatterHouses(-455, -145, -155, 625, Math.round(285 * dense), 1.08, 0.28); // Upper City / Zion
+  scatterHouses(-290, -25, -490, -260, Math.round(80 * dense), 0.98, 0.22); // North suburb
+
+  group.add(makeInstanced(unitBoxGeo, mHouseStone, houseBodyMats, true, true));
+  group.add(makeInstanced(unitBoxGeo, mMarble, houseRimMats, false, true));
+  group.add(makeInstanced(unitBoxGeo, mDarkInterior, houseDoorMats, false, false));
+  group.add(
+    makeInstanced(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mMarble, houseDomeMats, false, true),
+  );
+  group.add(makeInstanced(unitBoxGeo, mTerracotta, houseRoofMats, false, true));
+  group.add(makeInstanced(unitBoxGeo, mAwning, houseAwningMats, false, true));
+
+  // =========================================================================
+  // G. 350+ MULTI-BRANCH WIND-SWAYING OLIVE TREES (Gethsemane & Mount of Olives)
+  // =========================================================================
+  const trunkMats: THREE.Matrix4[] = [];
+  const leafMats: THREE.Matrix4[] = [];
+
+  const pushOliveTree = (ox: number, oz: number, s = 1.0) => {
+    const oy = getTerrainHeight(ox, oz);
+    const th = (5.0 + rng() * 3.0) * s;
+    const tiltX = (rng() - 0.5) * 0.22;
+    const tiltZ = (rng() - 0.5) * 0.22;
+    dummy.rotation.set(tiltX, rng() * Math.PI * 2, tiltZ);
+    dummy.position.set(ox, oy + th * 0.42 - 1.2, oz);
+    dummy.scale.set(0.85 * s, th + 2.4, 0.85 * s);
+    dummy.updateMatrix();
+    trunkMats.push(dummy.matrix.clone());
+
+    // 3 layered wind-swaying foliage lobes per tree
+    const r = (4.2 + rng() * 2.8) * s;
+    const offsets: [number, number, number, number][] = [
+      [0, th + r * 0.28, 0, 1.0],
+      [r * 0.46, th + r * 0.12, r * 0.22, 0.72],
+      [-r * 0.4, th + r * 0.08, -r * 0.28, 0.68],
+    ];
+    for (const [dx, dy, dz, sm] of offsets) {
+      dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+      dummy.position.set(ox + dx, oy + dy, oz + dz);
+      dummy.scale.set(r * sm, r * 0.58 * sm, r * 0.92 * sm);
+      dummy.updateMatrix();
+      leafMats.push(dummy.matrix.clone());
+    }
+  };
+
+  // Gethsemane walled olive garden
+  const [gethX, , gethZ] = JERUSALEM_LANDMARKS.gethsemane;
+  const gethY = getTerrainHeight(gethX, gethZ);
+  addBoxMesh(group, 96, 6.2, 2.8, gethX, gethY + 2.0, gethZ - 48, mWall, 0.12);
+  addBoxMesh(group, 2.8, 6.2, 96, gethX - 48, gethY + 2.0, gethZ, mWall, 0.12);
+  // Ancient stone olive press wheel at Gethsemane
+  const press = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 2.2, 16), mAshlar);
+  press.position.set(gethX - 10, gethY + 1.4, gethZ + 6);
+  group.add(press);
+
+  for (let i = 0; i < 48; i += 1) {
+    pushOliveTree(gethX + (rng() - 0.5) * 115, gethZ + (rng() - 0.5) * 115, 1.05 + rng() * 0.42);
+  }
+  // Mount of Olives ridge groves
+  const ridgeTrees = quality === 'cinematic' ? 320 : 230;
+  for (let i = 0; i < ridgeTrees; i += 1) {
+    const ox = 330 + rng() * 760;
+    const oz = -820 + rng() * 1640;
+    if (Math.hypot(ox - gethX, oz - gethZ) < 62) continue;
+    pushOliveTree(ox, oz, 0.9 + rng() * 0.55);
+  }
+  // Garden Tomb cypress/olive cluster near Golgotha
+  for (let i = 0; i < 24; i += 1) {
+    pushOliveTree(gx - 38 - rng() * 72, gz - 20 - rng() * 75, 0.9 + rng() * 0.38);
+  }
+
+  group.add(
+    makeInstanced(new THREE.CylinderGeometry(0.45, 0.9, 1, 6), mTrunk, trunkMats, true, true),
+  );
+  group.add(
+    makeInstanced(new THREE.IcosahedronGeometry(1, 1), mFoliage, leafMats, true, true),
+  );
+
+  // Calculate accurate rendered triangle & draw-call counts
+  let triangles = 0;
+  let drawCalls = 0;
+  group.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) {
+      drawCalls += 1;
+      const idxCount = obj.geometry.index
+        ? obj.geometry.index.count
+        : obj.geometry.attributes.position.count;
+      triangles += (idxCount / 3) * obj.count;
+    } else if (obj instanceof THREE.Mesh) {
+      drawCalls += 1;
+      const idxCount = obj.geometry.index
+        ? obj.geometry.index.count
+        : obj.geometry.attributes.position.count;
+      triangles += idxCount / 3;
+    }
+  });
+
+  return {
+    group,
+    sharedUniforms: shared,
+    skyMat,
+    altarParticleMat: altarParticles.material,
+    stats: {
+      triangles: Math.round(triangles),
+      drawCalls,
+    },
+  };
+}

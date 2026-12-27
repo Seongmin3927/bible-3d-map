@@ -1,0 +1,665 @@
+import * as THREE from 'three';
+
+/**
+ * Custom GLSL shaders for the pure-code 1st-century Jerusalem 3D scene:
+ *  - Infinite-detail triplanar Judean limestone terrain shader
+ *  - World-space bossed Herodian ashlar masonry shader
+ *  - Physical Rayleigh/Mie atmospheric sky + drifting FBM clouds + night stars
+ *  - Real-time animated Siloam water with Fresnel sky reflection & caustics
+ *  - Wind-swaying olive foliage shader
+ *  - Lightweight GPU particle plume for the Temple Bronze Altar
+ */
+
+export interface ShaderLightingUniforms {
+  uSunDir: { value: THREE.Vector3 };
+  uSunColor: { value: THREE.Color };
+  uSunIntensity: { value: number };
+  uAmbientColor: { value: THREE.Color };
+  uAmbientIntensity: { value: number };
+  uFogColor: { value: THREE.Color };
+  uFogDensity: { value: number };
+  uTime: { value: number };
+  uNightFactor: { value: number };
+  uSepiaFactor: { value: number };
+}
+
+export interface SceneAtmosphereParams {
+  sunDir: [number, number, number];
+  sunColor: string;
+  sunIntensity: number;
+  ambientColor: string;
+  ambientIntensity: number;
+  skyTop: string;
+  skyHorizon: string;
+  fogColor: string;
+  fogDensity: number;
+  nightFactor: number;
+  sepiaFactor: number;
+  exposure: number;
+  altarLightIntensity: number;
+}
+
+const NOISE_GLSL = /* glsl */ `
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i + vec2(0.0, 0.0)), hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+float fbm4(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise(p);
+    p = rot * p * 2.06 + vec2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return v;
+}
+
+float fbm3(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 3; i++) {
+    v += a * vnoise(p);
+    p = rot * p * 2.04 + vec2(3.1, 4.7);
+    a *= 0.5;
+  }
+  return v;
+}
+
+vec3 applySepia(vec3 col, float amt) {
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
+  vec3 sep = vec3(lum * 1.10, lum * 0.96, lum * 0.72);
+  return mix(col, sep, amt);
+}
+`;
+
+export function createSharedUniforms(p: SceneAtmosphereParams): ShaderLightingUniforms {
+  const dir = new THREE.Vector3(...p.sunDir).normalize();
+  return {
+    uSunDir: { value: dir },
+    uSunColor: { value: new THREE.Color(p.sunColor) },
+    uSunIntensity: { value: p.sunIntensity },
+    uAmbientColor: { value: new THREE.Color(p.ambientColor) },
+    uAmbientIntensity: { value: p.ambientIntensity },
+    uFogColor: { value: new THREE.Color(p.fogColor) },
+    uFogDensity: { value: p.fogDensity },
+    uTime: { value: 0 },
+    uNightFactor: { value: p.nightFactor },
+    uSepiaFactor: { value: p.sepiaFactor },
+  };
+}
+
+export function createLimestoneTerrainMaterial(
+  shared: ShaderLightingUniforms,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uSunDir: shared.uSunDir,
+      uSunColor: shared.uSunColor,
+      uSunIntensity: shared.uSunIntensity,
+      uAmbientColor: shared.uAmbientColor,
+      uAmbientIntensity: shared.uAmbientIntensity,
+      uFogColor: shared.uFogColor,
+      uFogDensity: shared.uFogDensity,
+      uSepiaFactor: shared.uSepiaFactor,
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vViewDist;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vec4 mv = viewMatrix * wp;
+        vViewDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform float uSunIntensity;
+      uniform vec3 uAmbientColor;
+      uniform float uAmbientIntensity;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform float uSepiaFactor;
+
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vViewDist;
+
+      ${NOISE_GLSL}
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        float slope = clamp(1.0 - max(N.y, 0.0), 0.0, 1.0);
+
+        // Multi-scale procedural noise for crisp detail from 2km down to 5m!
+        float macro = fbm4(vWorldPos.xz * 0.0042);
+        float med = fbm3(vWorldPos.xz * 0.028 + macro * 2.0);
+        float micro = vnoise(vWorldPos.xz * 0.24) * 0.6 + vnoise(vWorldPos.xz * 0.92) * 0.4;
+        float wallGrain = fbm3(vec2(vWorldPos.x * 0.035 + vWorldPos.z * 0.035, vWorldPos.y * 0.14));
+
+        // Judean sedimentary limestone horizontal strata bands on cliffs
+        float strataWave = sin(vWorldPos.y * 0.58 + macro * 7.5 + wallGrain * 2.4);
+        float strata = smoothstep(-0.45, 0.65, strataWave);
+        float crack = smoothstep(0.68, 0.88, fbm3(vec2((vWorldPos.x + vWorldPos.z) * 0.09, vWorldPos.y * 0.03)));
+
+        // Palette: dusty Judean ochre soil, pale Jerusalem limestone, dark wadi gravel, olive scrub
+        vec3 soilWarm = vec3(0.56, 0.44, 0.30);
+        vec3 dustPale = vec3(0.69, 0.57, 0.42);
+        vec3 cliffDark = vec3(0.36, 0.29, 0.22);
+        vec3 cliffLight = vec3(0.66, 0.57, 0.45);
+        vec3 oliveScrub = vec3(0.24, 0.30, 0.14);
+        vec3 wadiBed = vec3(0.31, 0.25, 0.18);
+
+        vec3 albedo = mix(soilWarm, dustPale, macro * 0.65 + med * 0.35);
+
+        // Slope rock strata exposure
+        float rockMask = smoothstep(0.11, 0.38, slope);
+        vec3 rockCol = mix(cliffDark, cliffLight, strata * 0.72 + wallGrain * 0.22);
+        rockCol *= (1.0 - crack * 0.34);
+        albedo = mix(albedo, rockCol, rockMask);
+
+        // Exposed pale quarry limestone around Golgotha (-545, -55)
+        float golgDist = length(vWorldPos.xz - vec2(-545.0, -55.0));
+        float golgMask = exp(-pow(golgDist / 96.0, 2.0));
+        vec3 golgRock = mix(vec3(0.46, 0.38, 0.28), vec3(0.71, 0.62, 0.49), strata * 0.65 + med * 0.35);
+        albedo = mix(albedo, golgRock, golgMask * (0.55 + 0.35 * rockMask));
+
+        // Olive grove scrubland on Mount of Olives (east side) & Gethsemane
+        float olivesEast = smoothstep(235.0, 560.0, vWorldPos.x);
+        float vegNoise = smoothstep(0.32, 0.72, macro * 0.7 + med * 0.3);
+        float vegMask = olivesEast * vegNoise * (1.0 - rockMask * 0.8) * 0.78;
+        albedo = mix(albedo, oliveScrub, vegMask);
+
+        // Kidron Valley dry stony bed
+        float kidronX = 278.0 - 0.08 * vWorldPos.z + 28.0 * sin(vWorldPos.z * 0.0032);
+        float kidronMask = exp(-pow((vWorldPos.x - kidronX) / 56.0, 2.0));
+        albedo = mix(albedo, wadiBed, kidronMask * 0.58);
+
+        // Micro pebble & soil darkening (stays razor-sharp when zoomed in!)
+        float nearFade = 1.0 - smoothstep(140.0, 750.0, vViewDist);
+        albedo *= mix(0.94 + 0.14 * med, 0.80 + 0.34 * micro, nearFade * 0.85);
+
+        // Subtle crevice AO at bottom of slopes
+        float valleyAO = mix(0.68, 1.04, smoothstep(15.0, 175.0, vWorldPos.y));
+        albedo *= valleyAO;
+
+        // Perturb normal slightly for crisp raking cliff relief
+        float bumpGradX = (vnoise(vWorldPos.xz * 0.22 + vec2(0.05, 0.0)) - micro) * 0.55 * nearFade;
+        float bumpGradY = (strataWave - sin((vWorldPos.y + 0.2) * 0.58 + macro * 7.5)) * 0.32 * rockMask;
+        vec3 Np = normalize(N + vec3(bumpGradX, bumpGradY, bumpGradX * 0.7));
+
+        // Wrap-diffuse sunlight + cool sky fill + warm stone bounce
+        float ndl = max(dot(Np, uSunDir), 0.0);
+        float wrap = max((dot(Np, uSunDir) + 0.22) / 1.22, 0.0);
+        vec3 sunTerm = uSunColor * uSunIntensity * mix(ndl, wrap, 0.28) * 0.68;
+        vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.55 + 0.45 * max(Np.y, 0.0));
+        vec3 bounceTerm = vec3(0.18, 0.12, 0.08) * max(-Np.y, 0.0) * 0.35;
+
+        vec3 color = albedo * (sunTerm + skyTerm + bounceTerm);
+
+        // Exponential distance haze synced with atmospheric sky
+        float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
+        color = mix(color, uFogColor, clamp(fogAmt, 0.0, 0.92));
+        color = applySepia(color, uSepiaFactor);
+
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+  });
+}
+
+export function createHerodianAshlarMaterial(
+  baseHex: string,
+  mortarHex: string,
+  blockWidth: number,
+  blockHeight: number,
+  shared: ShaderLightingUniforms,
+  weatheringBaseY = 0,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uBaseColor: { value: new THREE.Color(baseHex) },
+      uMortarColor: { value: new THREE.Color(mortarHex) },
+      uBlockSize: { value: new THREE.Vector2(blockWidth, blockHeight) },
+      uWeatherBaseY: { value: weatheringBaseY },
+      uSunDir: shared.uSunDir,
+      uSunColor: shared.uSunColor,
+      uSunIntensity: shared.uSunIntensity,
+      uAmbientColor: shared.uAmbientColor,
+      uAmbientIntensity: shared.uAmbientIntensity,
+      uFogColor: shared.uFogColor,
+      uFogDensity: shared.uFogDensity,
+      uSepiaFactor: shared.uSepiaFactor,
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vViewDist;
+      void main() {
+        #ifdef USE_INSTANCING
+          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+        #else
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        #endif
+        vWorldPos = wp.xyz;
+        vec4 mv = viewMatrix * wp;
+        vViewDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform vec3 uBaseColor;
+      uniform vec3 uMortarColor;
+      uniform vec2 uBlockSize;
+      uniform float uWeatherBaseY;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform float uSunIntensity;
+      uniform vec3 uAmbientColor;
+      uniform float uAmbientIntensity;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform float uSepiaFactor;
+
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vViewDist;
+
+      ${NOISE_GLSL}
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 an = abs(N);
+
+        // Triplanar projection coordinates in world meters
+        vec2 uv = (an.y > an.x && an.y > an.z)
+          ? vWorldPos.xz
+          : (an.x > an.z ? vWorldPos.zy : vWorldPos.xy);
+
+        vec2 cell = uv / uBlockSize;
+        float rowIdx = floor(cell.y);
+        float stagger = mod(rowIdx, 2.0) * 0.5;
+        vec2 bCoord = vec2(cell.x + stagger, cell.y);
+        vec2 id = floor(bCoord);
+        vec2 f = fract(bCoord);
+
+        // Herodian bossed margin & recessed mortar joints
+        float edgeX = min(f.x, 1.0 - f.x);
+        float edgeY = min(f.y, 1.0 - f.y);
+        float mortar = 1.0 - smoothstep(0.032, 0.068, min(edgeX, edgeY * 0.72));
+        float marginBevel = smoothstep(0.06, 0.14, min(edgeX, edgeY * 0.85));
+
+        float stoneVar = hash21(id) - 0.5;
+        float fine = fbm3(uv * 0.65 + id * 0.37);
+        float dustGrime = smoothstep(uWeatherBaseY + 26.0, uWeatherBaseY, vWorldPos.y) * 0.24;
+
+        vec3 stoneCol = uBaseColor * (0.90 + stoneVar * 0.16 + fine * 0.14);
+        stoneCol *= (0.90 + 0.10 * marginBevel);
+        stoneCol = mix(stoneCol, uMortarColor * (0.85 + 0.25 * fine), mortar);
+        stoneCol *= (1.0 - dustGrime);
+
+        // Subtle stone bevel shading along courses
+        vec3 Np = normalize(N + vec3(0.0, (0.5 - f.y) * 0.18 * (1.0 - marginBevel), 0.0));
+        float ndl = max(dot(Np, uSunDir), 0.0);
+        vec3 sunTerm = uSunColor * uSunIntensity * (0.14 + 0.86 * ndl) * 0.64;
+        vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.6 + 0.4 * max(N.y, 0.0));
+
+        vec3 color = stoneCol * (sunTerm + skyTerm);
+        float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
+        color = mix(color, uFogColor, clamp(fogAmt, 0.0, 0.90));
+        color = applySepia(color, uSepiaFactor);
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+  });
+}
+
+export function createAtmosphericSkyMaterial(
+  initial: SceneAtmosphereParams,
+  shared: ShaderLightingUniforms,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTopColor: { value: new THREE.Color(initial.skyTop) },
+      uHorizonColor: { value: new THREE.Color(initial.skyHorizon) },
+      uSunDir: shared.uSunDir,
+      uSunColor: shared.uSunColor,
+      uTime: shared.uTime,
+      uNightFactor: shared.uNightFactor,
+      uSepiaFactor: shared.uSepiaFactor,
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform vec3 uTopColor;
+      uniform vec3 uHorizonColor;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform float uTime;
+      uniform float uNightFactor;
+      uniform float uSepiaFactor;
+
+      varying vec3 vDir;
+
+      ${NOISE_GLSL}
+
+      void main() {
+        vec3 d = normalize(vDir);
+        float elev = max(d.y, 0.0);
+
+        // Rayleigh-like zenith -> horizon gradient
+        float grad = pow(elev, 0.58);
+        vec3 sky = mix(uHorizonColor, uTopColor, grad);
+
+        // Mie forward scattering glow & solar disc
+        float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
+        float mieHalo = pow(sunCos, 10.0) * 0.42 + pow(sunCos, 96.0) * 0.85;
+        float sunDisc = smoothstep(0.9985, 0.9996, sunCos) * 2.2 * (1.0 - uNightFactor * 0.85);
+        sky += uSunColor * (mieHalo * (1.0 - uNightFactor * 0.72) + sunDisc);
+
+        // Drifting soft FBM clouds above horizon
+        if (d.y > 0.03) {
+          vec2 cloudUv = (d.xz / (d.y + 0.16)) * 1.45 + vec2(uTime * 0.0045, uTime * 0.0018);
+          float cl = fbm4(cloudUv);
+          float cloudMask = smoothstep(0.49, 0.77, cl) * smoothstep(0.03, 0.22, d.y) * (1.0 - smoothstep(0.82, 1.0, d.y) * 0.35);
+          vec3 cloudLit = mix(vec3(0.95, 0.93, 0.90), uSunColor * 1.18, 0.45 + 0.4 * pow(sunCos, 3.0));
+          cloudLit = mix(cloudLit, vec3(0.16, 0.21, 0.32), uNightFactor * 0.85);
+          sky = mix(sky, cloudLit, cloudMask * 0.62);
+        }
+
+        // Twinkling Judean desert night starfield
+        if (uNightFactor > 0.05 && d.y > 0.02) {
+          vec2 sp = floor((d.xz / (d.y + 0.15)) * 190.0);
+          float st = hash21(sp);
+          if (st > 0.9935) {
+            float twinkle = 0.6 + 0.4 * sin(uTime * 2.4 + st * 400.0);
+            float starAlpha = smoothstep(0.02, 0.28, d.y) * twinkle * uNightFactor;
+            sky += vec3(0.92, 0.95, 1.0) * starAlpha * 1.15;
+          }
+        }
+
+        sky = applySepia(sky, uSepiaFactor);
+        gl_FragColor = vec4(sky, 1.0);
+      }
+    `,
+  });
+}
+
+export function createSiloamWaterMaterial(
+  shared: ShaderLightingUniforms,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      uTime: shared.uTime,
+      uSunDir: shared.uSunDir,
+      uSunColor: shared.uSunColor,
+      uFogColor: shared.uFogColor,
+      uFogDensity: shared.uFogDensity,
+      uNightFactor: shared.uNightFactor,
+      uSepiaFactor: shared.uSepiaFactor,
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      varying float vViewDist;
+      uniform float uTime;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        p.y += sin(p.x * 0.28 + uTime * 1.6) * 0.09 + cos(p.z * 0.34 - uTime * 1.3) * 0.07;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vec4 mv = viewMatrix * wp;
+        vViewDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uTime;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform float uNightFactor;
+      uniform float uSepiaFactor;
+
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      varying float vViewDist;
+
+      ${NOISE_GLSL}
+
+      void main() {
+        vec2 p = vWorldPos.xz * 0.24;
+        // Multi-directional ripples
+        float w1 = vnoise(p + vec2(uTime * 0.38, uTime * 0.14));
+        float w2 = vnoise(p * 1.9 - vec2(uTime * 0.26, uTime * 0.31));
+        float w3 = vnoise(p * 3.8 + vec2(-uTime * 0.18, uTime * 0.44));
+        float wave = w1 * 0.5 + w2 * 0.32 + w3 * 0.18;
+
+        vec3 N = normalize(vec3((w1 - w2) * 0.35, 1.0, (w2 - w3) * 0.35));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 H = normalize(normalize(uSunDir) + V);
+
+        // Fresnel reflection
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+        float spec = pow(max(dot(N, H), 0.0), 96.0) * (1.2 - uNightFactor * 0.7);
+
+        // Edge shallow turquoise -> deep teal center
+        vec2 ed = min(vUv, 1.0 - vUv);
+        float depth = smoothstep(0.0, 0.24, min(ed.x, ed.y));
+        vec3 shallowCol = vec3(0.18, 0.58, 0.62);
+        vec3 deepCol = vec3(0.04, 0.25, 0.34);
+        vec3 waterCol = mix(shallowCol, deepCol, depth);
+
+        // Animated underwater caustics shimmer!
+        float caust = pow(smoothstep(0.42, 0.90, wave), 2.0);
+        waterCol += vec3(0.28, 0.56, 0.58) * caust * (0.48 - uNightFactor * 0.35);
+
+        vec3 skyRefl = mix(vec3(0.55, 0.72, 0.88), uSunColor * 0.95, 0.35);
+        skyRefl = mix(skyRefl, vec3(0.09, 0.16, 0.28), uNightFactor * 0.85);
+        vec3 color = mix(waterCol, skyRefl, clamp(fresnel * 0.65, 0.0, 0.68));
+        color += uSunColor * spec * 1.35;
+
+        float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
+        color = mix(color, uFogColor, clamp(fogAmt, 0.0, 0.90));
+        color = applySepia(color, uSepiaFactor);
+        gl_FragColor = vec4(color, mix(0.76, 0.93, depth));
+      }
+    `,
+  });
+}
+
+export function createWindOliveFoliageMaterial(
+  shared: ShaderLightingUniforms,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: shared.uTime,
+      uSunDir: shared.uSunDir,
+      uSunColor: shared.uSunColor,
+      uSunIntensity: shared.uSunIntensity,
+      uAmbientColor: shared.uAmbientColor,
+      uAmbientIntensity: shared.uAmbientIntensity,
+      uFogColor: shared.uFogColor,
+      uFogDensity: shared.uFogDensity,
+      uSepiaFactor: shared.uSepiaFactor,
+    },
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vViewDist;
+      varying float vTint;
+      void main() {
+        vec3 p = position;
+        #ifdef USE_INSTANCING
+          vec4 instOrigin = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float phase = instOrigin.x * 0.08 + instOrigin.z * 0.06;
+          p.x += sin(uTime * 1.25 + phase) * max(0.0, position.y + 0.4) * 0.38;
+          p.z += cos(uTime * 1.05 + phase * 1.3) * max(0.0, position.y + 0.4) * 0.32;
+          vec4 wp = modelMatrix * instanceMatrix * vec4(p, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+          vTint = fract(sin(dot(instOrigin.xz, vec2(12.9898, 78.233))) * 43758.5453);
+        #else
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vTint = 0.5;
+        #endif
+        vWorldPos = wp.xyz;
+        vec4 mv = viewMatrix * wp;
+        vViewDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform float uSunIntensity;
+      uniform vec3 uAmbientColor;
+      uniform float uAmbientIntensity;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform float uSepiaFactor;
+
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vViewDist;
+      varying float vTint;
+
+      ${NOISE_GLSL}
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        float leafTex = vnoise(vWorldPos.xz * 0.8 + vWorldPos.y * 0.6);
+        vec3 deepOlive = vec3(0.18, 0.25, 0.11);
+        vec3 silverOlive = vec3(0.35, 0.42, 0.24);
+        vec3 baseCol = mix(deepOlive, silverOlive, vTint * 0.55 + leafTex * 0.45);
+
+        float ndl = max(dot(N, uSunDir), 0.0);
+        float sss = pow(max(dot(-N, uSunDir), 0.0), 2.0) * 0.22; // sunlit canopy translucency
+        vec3 light = uSunColor * uSunIntensity * (ndl * 0.62 + sss) + uAmbientColor * uAmbientIntensity * (0.58 + 0.42 * max(N.y, 0.0));
+        vec3 color = baseCol * light;
+
+        float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
+        color = mix(color, uFogColor, clamp(fogAmt, 0.0, 0.90));
+        color = applySepia(color, uSepiaFactor);
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+  });
+}
+
+export function createAltarSmokeAndEmbers(origin: THREE.Vector3): {
+  points: THREE.Points;
+  material: THREE.ShaderMaterial;
+} {
+  const count = 90;
+  const seeds = new Float32Array(count * 3);
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    seeds[i * 3] = Math.random(); // phase
+    seeds[i * 3 + 1] = Math.random() * 6.283; // angle
+    seeds[i * 3 + 2] = Math.random() < 0.28 ? 1.0 : 0.0; // 1 = ember, 0 = smoke
+    pos[i * 3] = origin.x;
+    pos[i * 3 + 1] = origin.y;
+    pos[i * 3 + 2] = origin.z;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3));
+
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uOrigin: { value: origin.clone() },
+      uNightFactor: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 aSeed;
+      uniform float uTime;
+      uniform vec3 uOrigin;
+      varying float vLife;
+      varying float vIsEmber;
+      void main() {
+        float life = fract(aSeed.x + uTime * (aSeed.z > 0.5 ? 0.32 : 0.14));
+        vLife = life;
+        vIsEmber = aSeed.z;
+        float spread = mix(2.2, aSeed.z > 0.5 ? 9.0 : 28.0, life);
+        float rise = life * (aSeed.z > 0.5 ? 42.0 : 96.0);
+        float swirl = aSeed.y + uTime * 0.45 + life * 2.2;
+        vec3 wp = uOrigin + vec3(
+          cos(swirl) * spread * life - life * 16.0,
+          rise,
+          sin(swirl) * spread * life * 0.8
+        );
+        vec4 mv = modelViewMatrix * vec4(wp, 1.0);
+        gl_PointSize = (aSeed.z > 0.5 ? 4.5 : mix(14.0, 56.0, life)) * (320.0 / max(-mv.z, 20.0));
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uNightFactor;
+      varying float vLife;
+      varying float vIsEmber;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float d = length(c) * 2.0;
+        if (d > 1.0) discard;
+        float soft = pow(1.0 - d, 1.8);
+        if (vIsEmber > 0.5) {
+          float alpha = soft * (1.0 - vLife) * (0.65 + 0.35 * uNightFactor);
+          gl_FragColor = vec4(1.0, 0.58, 0.14, alpha);
+        } else {
+          float alpha = soft * sin(vLife * 3.14159) * 0.28;
+          vec3 smokeCol = mix(vec3(0.76, 0.72, 0.68), vec3(0.32, 0.30, 0.34), uNightFactor);
+          gl_FragColor = vec4(smokeCol, alpha);
+        }
+      }
+    `,
+  });
+
+  const points = new THREE.Points(geo, material);
+  points.frustumCulled = false;
+  return { points, material };
+}

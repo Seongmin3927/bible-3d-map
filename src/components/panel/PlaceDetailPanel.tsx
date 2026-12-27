@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { BiblePlace, BibleVerseRef, FontScale } from '../../types/bibleMap';
+import { copyTextSafely } from '../../utils/clipboard';
 import {
   CATEGORY_META,
   CERTAINTY_META,
@@ -45,32 +46,6 @@ const SUMMARY_TEXT_CLASS: Record<FontScale, string> = {
   lg: 'text-[14.5px] leading-relaxed',
   xl: 'text-[16px] leading-loose',
 };
-
-async function copyTextSafely(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fall back to textarea copy below
-  }
-
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
-  } catch {
-    return false;
-  }
-}
 
 export function PlaceDetailPanel({
   place,
@@ -121,10 +96,15 @@ export function PlaceDetailPanel({
   return (
     <section
       aria-label={`${place.nameKo} 상세 정보`}
-      className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-stone-700/60 bg-stone-950/84 text-stone-100 shadow-2xl backdrop-blur-md"
+      className="mobile-bottom-sheet flex h-full w-full flex-col overflow-hidden rounded-t-2xl border border-stone-700/60 bg-stone-950/86 text-stone-100 shadow-2xl backdrop-blur-md md:rounded-2xl"
     >
+      {/* Mobile bottom-sheet grab indicator */}
+      <div className="flex justify-center pt-2 pb-0.5 md:hidden" aria-hidden="true">
+        <span className="h-1 w-10 rounded-full bg-stone-600/75" />
+      </div>
+
       {/* Header */}
-      <div className="border-b border-stone-800/80 px-5 pt-4 pb-3.5">
+      <div className="border-b border-stone-800/80 px-4 pt-2.5 pb-3 sm:px-5 md:pt-4 md:pb-3.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2 className="font-serif text-2xl font-bold tracking-tight text-amber-200">

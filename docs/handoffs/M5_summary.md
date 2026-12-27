@@ -1,0 +1,32 @@
+# M5 완료 요약: 설교/프레젠테이션 모드, 로마 전역 확장 슬롯, 예외·반응형 마감
+
+- **상태**: 완료
+- **변경/생성 파일**:
+  - `src/utils/urlParams.ts`: `?place=...` 안전 파싱(`parsePlaceIdFromSearch`, 허용 문자 `/^[a-z0-9-]+$/`, 최대 길이 64자, `validIds` 화이트리스트 검증), `URLSearchParams` 기반 공유 URL 생성(`buildPlaceShareUrl`), SSR/예외 안전 주소창 동기화(`syncPlaceParamInUrl`)
+  - `src/utils/urlParams.test.ts`: Vitest 단위 테스트 10케이스 (정상 ID, 대소문자/공백, 없는 ID, `<script>`/`../`/SQL·JS 인젝션 문자열, 빈 쿼리, 과장문 입력, 상대경로/유효하지 않은 ID 정제, Node/SSR 무예외)
+  - `src/utils/clipboard.ts`: `PlaceDetailPanel` 구절 복사 및 장소 링크 복사가 공용으로 사용하는 클립보드 복사 유틸 (Clipboard API + textarea 폴백)
+  - `src/components/panel/RegionSwitcher.tsx`: `SearchSidebar.headerSlot`용 2분할 지역 전환 컴포넌트 (`이스라엘 핵심 30곳 · 활성` ↔ `로마 전역 · 신약 준비 중`)
+  - `src/components/panel/SermonToolbar.tsx`: 강대상 프로젝터 친화 상단 플로팅 설교 도구바 (글자 크기 `보통(md)`/`크게(lg)`/`특대(xl)`, 지도 색감 `위성`/`고대 세피아`, `자동 회전` 토글, `전체화면` 토글 및 미지원/거부 안전 처리, `종료` 버튼)
+  - `src/components/panel/PlaceDetailPanel.tsx`: 공용 `copyTextSafely` 연동, 모바일 하단 바텀시트 그랩 핸들(`md:hidden`) 및 상단 라운딩(`rounded-t-2xl md:rounded-2xl`) 마감
+  - `src/components/panel/MapControls.tsx`: 지형 과장 슬라이더 팝오버 `Escape` 캡처 단계 처리(`preventDefault` + `stopPropagation`)로 `App.tsx`의 `Esc` 닫기 우선순위와 충돌 방지, 모바일 좁은 화면용 컴팩트 버튼 크기(`h-8 w-8 md:h-9 md:w-9`)
+  - `src/components/common/AttributionModal.tsx`: `Escape` 캡처 단계 처리로 모달만 단독 닫힘 보장
+  - `src/index.css`: 가로 스크롤 툴바용 `.thin-scroll` 높이 지정 및 모바일 바텀시트 `.mobile-bottom-sheet` `safe-area-inset-bottom` 보조 스타일 추가
+  - `src/App.tsx`:
+    - 초기 URL `?place=...` 딥링크 파싱 및 해당 장소 카메라로 즉시 진입, 장소 선택/닫기/로마 미리보기 전환 시 URL 동기화
+    - `RegionSwitcher` 연동 + 로마 전역(`planned`) 선택 시 지중해 줌아웃 미리보기, 상단 컴팩트 확장 안내 배너(`roman-empire.ts` 문구 + `이스라엘로 돌아가기` 버튼)
+    - 원클릭 `설교 모드` 토글 (데스크톱 우상단, 모바일 접힘 상단, `MapControls.extraControls` 아이콘 버튼): 활성화 시 사이드바 자동 접기, 성경구절 및 `PlaceMarkers.labelScale` 기본 `'lg'` 연동, `autoRotate`/`tone`/`fullscreen` 연결, 종료 시 상태 원복 및 데스크톱 사이드바 복구
+    - `PlaceDetailPanel.headerAction`에 `"장소 링크 복사"` 버튼 추가 (`?place={id}` 복사 + `링크 복사됨` 체크 피드백)
+    - 키보드 단축키: `/` (사이드바 열기 + 검색창 포커스), `Esc` (팝오버 → 모달 → 상세 패널 → 설교 모드 우선순위 닫기), `R`/`r` (현재 지역 3D 전경 리셋), `ArrowLeft`/`ArrowRight` (상세 패널 열림 시 이전/다음 장소 이동). `<input>`, `<textarea>`, `<select>`, `contentEditable` 포커스 및 `Ctrl`/`Meta`/`Alt` 조합 시 무시
+    - 모바일(`sm`/`md` 미만) 바텀시트·`MapControls`·`SermonToolbar`·로마 안내 배너 간 겹침 방지 레이아웃 마감
+  - `docs/handoffs/M5_summary.md`: 본 인수인계 요약
+- **실행한 테스트 및 결과**:
+  - `npm run test`: 통과 (`3 passed (3)`, `28 passed (28)` — `urlParams.test.ts` 10건 + `places.test.ts` 8건 + `useFilteredPlaces.test.ts` 10건)
+  - `npm run typecheck`: 통과 (`tsc --noEmit` exit code 0)
+  - `npm run build`: 통과 (`vite build`, 10.81s, `dist/index.html` 1.07 kB, `dist/assets/index-CpCKaxeu.css` 117.96 kB / gzip 18.48 kB, `dist/assets/index-CWBXQkx4.js` 1,407.43 kB / gzip 395.68 kB — MapLibre 번들 청크 크기 안내 경고만 존재, 오류 없음)
+- **관련 디버깅 로그**: 없음 (테스트·타입체크·빌드 모두 첫 실행 통과)
+- **보안·예외 점검**:
+  - URL 파라미터(`?place=`)는 화이트리스트 및 정규식/길이 제한으로 검증하고, `URLSearchParams`와 `replaceState` 예외 처리로 인젝션 및 샌드박스 환경 오류를 방어.
+  - `requestFullscreen`/`exitFullscreen` 미지원·거부 시 안전 처리 및 `fullscreenchange` 이벤트 동기화.
+- **다음 모듈(`M6`) 전달 사항**:
+  - `docs/4_FINAL_CHECKLIST.md` 기반 통합 감사 및 실제 브라우저 시각 검증(일반 모드, 설교 모드/세피아/큰 글씨, `?place=jerusalem` 딥링크, 로마 전역 미리보기, 모바일 375px 바텀시트 겹침 여부) 진행 권장.
+  - 루트 `README.md` 및 `retrospective.md` 작성 시 M5 단축키(`/`, `Esc`, `R`, `←`/`→`), 딥링크(`?place=`), 설교 모드 기능 반영 필요.

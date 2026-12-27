@@ -55,22 +55,24 @@ export function MapControls({
     };
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         setSliderOpen(false);
       }
     };
     window.addEventListener('mousedown', handleOutsideClick);
-    window.addEventListener('keydown', handleKey);
+    window.addEventListener('keydown', handleKey, true);
     return () => {
       window.removeEventListener('mousedown', handleOutsideClick);
-      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('keydown', handleKey, true);
     };
   }, [sliderOpen]);
 
   const iconBtnClass =
-    'flex h-9 w-9 items-center justify-center text-stone-200 transition hover:bg-stone-800/80 hover:text-amber-300 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-300';
+    'flex h-8 w-8 items-center justify-center text-stone-200 transition hover:bg-stone-800/80 hover:text-amber-300 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-300 md:h-9 md:w-9';
 
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex flex-col items-end gap-1.5 md:gap-2">
       {/* Basemap segmented pill */}
       <div
         className="flex overflow-hidden rounded-xl border border-stone-700/60 bg-stone-950/80 p-0.5 shadow-xl backdrop-blur-md"

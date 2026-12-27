@@ -1,0 +1,29 @@
+# M8 완료 요약: 3D 지형 리얼리즘 엔진 (Hillshade, 5종 분위기, 실시간 고도)
+
+- **상태**: 완료
+- **변경/생성 파일**:
+  - `src/components/map/mapStyle.ts`:
+    - `HILLSHADE_LAYER_ID`, `BACKGROUND_LAYER_ID`, `ATMOSPHERE_IDS`, `AtmosphereHillshadeConfig`, `AtmosphereConfig`, `ATMOSPHERE_PRESETS`(`day` · `dawn` · `sunset` · `night` · `sepia`) 추가
+    - `buildBibleMapStyle(basemapId, exaggeration, atmosphere = 'day', hillshadeEnabled = true)` 확장: 공유 `aws-terrain` DEM 소스를 참조하는 `hillshade` 레이어를 두 위성 래스터 레이어 바로 위에 추가(`hillshade-illumination-anchor: 'map'`), 프리셋별 `sky` 및 `background-space` 색상 적용
+    - `applyAtmospherePreset(map, preset)`: 스타일 리로드 없이 `map.setSky`, `hillshade` paint 속성, 배경색을 실시간 갱신 (`map.getStyle()`, `map.getLayer()` 방어 체크)
+    - `setHillshadeVisibility(map, enabled)`: `hillshade` 레이어 가시성 안전 토글
+  - `src/components/map/Map3DView.tsx`:
+    - `ElevationSample` 타입 export 및 props 확장(`atmosphere?`, `tone?` 하위호환 유지, `hillshadeEnabled = true`, `onElevationSample?`)
+    - `effectiveAtmosphere = atmosphere ?? (tone === 'sepia' ? 'sepia' : 'day')`로 기존 `App.tsx`의 `tone` prop 완벽 호환
+    - `maxPitch: 83` 상향 및 `target.pitch >= 74` 눈높이 비행 시 `curve: 1.18` 저고도 착륙 곡선 적용
+    - `load` · `mousemove`(120ms 쓰로틀 + trailing 샘플링) · `moveend`(화면 중심)에서 `map.queryTerrainElevation([lng, lat])`를 `try/catch`로 안전 조회하고, `terrain.exaggeration`으로 나눠 실제 해발고도(m)를 반올림해 `onElevationSample`로 전달
+    - `load` 및 `useEffect`로 `basemap`, `exaggeration`, `atmosphere`, `hillshadeEnabled` 실시간 동기화 및 래퍼 `.map-atmo-${effectiveAtmosphere}` 클래스 적용
+  - `src/index.css`:
+    - 기존 `.map-tone-sepia` / `.map-tone-satellite` 유지
+    - `.map-atmo-day` · `.map-atmo-dawn` · `.map-atmo-sunset` · `.map-atmo-night` · `.map-atmo-sepia` 캔버스 필터 및 `transition: filter 0.45s ease` 추가(밤하늘에서도 지형 능선과 핀 가독성이 유지되도록 명도·대비 미세 조정)
+  - `docs/handoffs/M8_summary.md`: 본 인수인계 요약 작성
+- **실행한 테스트 및 결과**:
+  - `npm run typecheck` (`tsc --noEmit`): 통과 (`exit 0`)
+  - `npm run build` (`vite build`): 통과 (`exit 0`, `dist/assets/index-D0c7bEGO.css` 121.80 kB, `dist/assets/index-d7nn8-ff.js` 1,427.91 kB)
+- **관련 디버깅/발견 내역 (오케스트레이터 `docs/DEBUG_LOG.md` 병합용)**:
+  - **발견**: `node_modules/maplibre-gl` v5.5.0 타입 정의 및 런타임 소스 확인 결과, `map.queryTerrainElevation(lngLatLike)`는 Mapbox GL JS와 달리 두 번째 인자(`{ exaggerated: false }`)를 지원하지 않으며, 런타임에서 `getDEMElevation(...) * this.exaggeration`으로 과장 배율이 곱해진 값을 반환함.
+  - **원인 진단**: MapLibre GL JS v5.5.0의 `Map.queryTerrainElevation`이 1개 인자 시그니처만 제공하며 내부적으로 `Terrain.getElevation`이 `exaggeration`을 곱함. 또한 미로드 DEM 타일은 `null`이 아닌 `0`을 반환함.
+  - **해결**: `sampleTerrainElevation` 헬퍼에서 단일 인자 `map.queryTerrainElevation([lng, lat])` 호출 후 `map.getTerrain()?.exaggeration`(폴백: 현재 `exaggeration` prop 클램프 값)으로 나누어 실제 미터 단위 해발고도를 산출하도록 구현.
+- **다음 모듈(`M10`)을 위한 주의사항**:
+  - `M10`에서 `App.tsx` 연동 시 `Map3DView`의 `tone` 대신 `atmosphere` · `hillshadeEnabled` · `onElevationSample` props를 연결하면 된다.
+  - `M9`의 `src/utils/terrainProfile.ts`에서도 `map.queryTerrainElevation` 호출 시 동일하게 1개 인자 및 `exaggeration` 보정 여부를 확인할 것을 권장한다.

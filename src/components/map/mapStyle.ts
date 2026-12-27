@@ -1,9 +1,10 @@
 import type {
   Map as MapLibreMap,
   RasterDEMSourceSpecification,
+  SkySpecification,
   StyleSpecification,
 } from 'maplibre-gl';
-import type { BasemapId } from '../../types/bibleMap';
+import type { AtmospherePreset, BasemapId } from '../../types/bibleMap';
 
 export interface BasemapOption {
   id: BasemapId;
@@ -16,11 +17,157 @@ export interface BasemapOption {
   attribution: string;
 }
 
+export interface AtmosphereHillshadeConfig {
+  exaggeration: number;
+  shadowColor: string;
+  highlightColor: string;
+  accentColor: string;
+  illuminationDirection: number;
+}
+
+export interface AtmosphereConfig {
+  id: AtmospherePreset;
+  labelKo: string;
+  shortLabelKo: string;
+  description: string;
+  sky: SkySpecification;
+  hillshade: AtmosphereHillshadeConfig;
+  backgroundColor: string;
+}
+
 export const AWS_TERRARIUM_SOURCE_ID = 'aws-terrain';
+export const HILLSHADE_LAYER_ID = 'terrain-hillshade';
+export const BACKGROUND_LAYER_ID = 'background-space';
 
 export const DEFAULT_TERRAIN_EXAGGERATION = 1.8;
 export const MIN_TERRAIN_EXAGGERATION = 1.0;
 export const MAX_TERRAIN_EXAGGERATION = 3.5;
+
+export const ATMOSPHERE_IDS: readonly AtmospherePreset[] = [
+  'day',
+  'dawn',
+  'sunset',
+  'night',
+  'sepia',
+];
+
+export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
+  day: {
+    id: 'day',
+    labelKo: '맑은 한낮',
+    shortLabelKo: '한낮',
+    description: '산맥과 계곡 윤곽이 또렷하게 드러나는 선명한 한낮 하늘',
+    sky: {
+      'sky-color': '#102a49',
+      'sky-horizon-blend': 0.55,
+      'horizon-color': '#8bb7dd',
+      'horizon-fog-blend': 0.72,
+      'fog-color': '#cfe0ee',
+      'fog-ground-blend': 0.42,
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.9, 11, 0.35, 13, 0],
+    },
+    hillshade: {
+      exaggeration: 0.46,
+      shadowColor: '#1f2c3d',
+      highlightColor: '#fff9eb',
+      accentColor: '#4b5563',
+      illuminationDirection: 315,
+    },
+    backgroundColor: '#0b1929',
+  },
+  dawn: {
+    id: 'dawn',
+    labelKo: '새벽 안개',
+    shortLabelKo: '새벽',
+    description: '갈릴리 새벽을 닮은 청아한 푸른빛과 분홍빛 지평선',
+    sky: {
+      'sky-color': '#1b2b4d',
+      'sky-horizon-blend': 0.62,
+      'horizon-color': '#e5a6a8',
+      'horizon-fog-blend': 0.78,
+      'fog-color': '#cad8eb',
+      'fog-ground-blend': 0.58,
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.92, 11, 0.48, 13, 0.12],
+    },
+    hillshade: {
+      exaggeration: 0.48,
+      shadowColor: '#21304f',
+      highlightColor: '#ffd9cc',
+      accentColor: '#5f7299',
+      illuminationDirection: 95,
+    },
+    backgroundColor: '#0f1830',
+  },
+  sunset: {
+    id: 'sunset',
+    labelKo: '붉은 노을',
+    shortLabelKo: '노을',
+    description: '유다 광야와 예루살렘을 황금빛으로 물들이는 골든아워',
+    sky: {
+      'sky-color': '#2c1d3d',
+      'sky-horizon-blend': 0.68,
+      'horizon-color': '#f09a59',
+      'horizon-fog-blend': 0.8,
+      'fog-color': '#f4cfa0',
+      'fog-ground-blend': 0.52,
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.92, 11, 0.45, 13, 0.1],
+    },
+    hillshade: {
+      exaggeration: 0.56,
+      shadowColor: '#3b2024',
+      highlightColor: '#ffd08a',
+      accentColor: '#9e4f2f',
+      illuminationDirection: 260,
+    },
+    backgroundColor: '#170f21',
+  },
+  night: {
+    id: 'night',
+    labelKo: '베들레헴 밤하늘',
+    shortLabelKo: '밤하늘',
+    description: '깊은 남색 밤하늘과 은빛 달빛 아래 선명한 성지 능선',
+    sky: {
+      'sky-color': '#060b18',
+      'sky-horizon-blend': 0.48,
+      'horizon-color': '#25375d',
+      'horizon-fog-blend': 0.68,
+      'fog-color': '#18243f',
+      'fog-ground-blend': 0.5,
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.85, 11, 0.38, 13, 0.08],
+    },
+    hillshade: {
+      exaggeration: 0.44,
+      shadowColor: '#070d1f',
+      highlightColor: '#c2d6f5',
+      accentColor: '#2d3f68',
+      illuminationDirection: 220,
+    },
+    backgroundColor: '#040711',
+  },
+  sepia: {
+    id: 'sepia',
+    labelKo: '고대 세피아',
+    shortLabelKo: '세피아',
+    description: '고지도 감성의 따뜻한 앰버·양피지 색조로 설교 집중도 강화',
+    sky: {
+      'sky-color': '#35281c',
+      'sky-horizon-blend': 0.58,
+      'horizon-color': '#c9a97f',
+      'horizon-fog-blend': 0.76,
+      'fog-color': '#dcc7a6',
+      'fog-ground-blend': 0.52,
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.88, 11, 0.42, 13, 0.06],
+    },
+    hillshade: {
+      exaggeration: 0.52,
+      shadowColor: '#3a2a1c',
+      highlightColor: '#f7e6c4',
+      accentColor: '#785b3a',
+      illuminationDirection: 305,
+    },
+    backgroundColor: '#1b140d',
+  },
+};
 
 export const BASEMAP_OPTIONS: Record<BasemapId, BasemapOption> = {
   'esri-satellite': {
@@ -74,8 +221,11 @@ export function clampExaggeration(value: number): number {
 export function buildBibleMapStyle(
   basemapId: BasemapId,
   exaggeration: number = DEFAULT_TERRAIN_EXAGGERATION,
+  atmosphere: AtmospherePreset = 'day',
+  hillshadeEnabled: boolean = true,
 ): StyleSpecification {
   const safeExaggeration = clampExaggeration(exaggeration);
+  const preset = ATMOSPHERE_PRESETS[atmosphere] ?? ATMOSPHERE_PRESETS.day;
 
   return {
     version: 8,
@@ -83,15 +233,7 @@ export function buildBibleMapStyle(
     projection: {
       type: 'globe',
     },
-    sky: {
-      'sky-color': '#10243d',
-      'sky-horizon-blend': 0.55,
-      'horizon-color': '#7ea6cc',
-      'horizon-fog-blend': 0.72,
-      'fog-color': '#c7d6e4',
-      'fog-ground-blend': 0.45,
-      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.9, 11, 0.35, 13, 0],
-    },
+    sky: preset.sky,
     sources: {
       'esri-satellite': {
         type: 'raster',
@@ -111,10 +253,10 @@ export function buildBibleMapStyle(
     },
     layers: [
       {
-        id: 'background-space',
+        id: BACKGROUND_LAYER_ID,
         type: 'background',
         paint: {
-          'background-color': '#0b1929',
+          'background-color': preset.backgroundColor,
         },
       },
       {
@@ -139,6 +281,22 @@ export function buildBibleMapStyle(
           'raster-fade-duration': 200,
         },
       },
+      {
+        id: HILLSHADE_LAYER_ID,
+        type: 'hillshade',
+        source: AWS_TERRARIUM_SOURCE_ID,
+        layout: {
+          visibility: hillshadeEnabled ? 'visible' : 'none',
+        },
+        paint: {
+          'hillshade-exaggeration': preset.hillshade.exaggeration,
+          'hillshade-shadow-color': preset.hillshade.shadowColor,
+          'hillshade-highlight-color': preset.hillshade.highlightColor,
+          'hillshade-accent-color': preset.hillshade.accentColor,
+          'hillshade-illumination-direction': preset.hillshade.illuminationDirection,
+          'hillshade-illumination-anchor': 'map',
+        },
+      },
     ],
     terrain: {
       source: AWS_TERRARIUM_SOURCE_ID,
@@ -161,6 +319,50 @@ export function switchBasemapLayer(map: MapLibreMap, basemapId: BasemapId): void
     if (map.getLayoutProperty(layerId, 'visibility') !== visibility) {
       map.setLayoutProperty(layerId, 'visibility', visibility);
     }
+  }
+}
+
+/**
+ * Applies sky, hillshade lighting, and deep-space backdrop color for the chosen
+ * atmosphere preset without reloading the map style.
+ */
+export function applyAtmospherePreset(map: MapLibreMap, preset: AtmospherePreset): void {
+  if (!map.getStyle()) return;
+  const config = ATMOSPHERE_PRESETS[preset] ?? ATMOSPHERE_PRESETS.day;
+
+  if (typeof map.setSky === 'function') {
+    try {
+      map.setSky(config.sky);
+    } catch {
+      // Ignore sky setter errors if style is transitioning
+    }
+  }
+
+  if (map.getLayer(HILLSHADE_LAYER_ID)) {
+    map.setPaintProperty(HILLSHADE_LAYER_ID, 'hillshade-exaggeration', config.hillshade.exaggeration);
+    map.setPaintProperty(HILLSHADE_LAYER_ID, 'hillshade-shadow-color', config.hillshade.shadowColor);
+    map.setPaintProperty(HILLSHADE_LAYER_ID, 'hillshade-highlight-color', config.hillshade.highlightColor);
+    map.setPaintProperty(HILLSHADE_LAYER_ID, 'hillshade-accent-color', config.hillshade.accentColor);
+    map.setPaintProperty(
+      HILLSHADE_LAYER_ID,
+      'hillshade-illumination-direction',
+      config.hillshade.illuminationDirection,
+    );
+  }
+
+  if (map.getLayer(BACKGROUND_LAYER_ID)) {
+    map.setPaintProperty(BACKGROUND_LAYER_ID, 'background-color', config.backgroundColor);
+  }
+}
+
+/**
+ * Safely toggles DEM hillshade overlay visibility without resetting terrain or markers.
+ */
+export function setHillshadeVisibility(map: MapLibreMap, enabled: boolean): void {
+  if (!map.getStyle() || !map.getLayer(HILLSHADE_LAYER_ID)) return;
+  const visibility = enabled ? 'visible' : 'none';
+  if (map.getLayoutProperty(HILLSHADE_LAYER_ID, 'visibility') !== visibility) {
+    map.setLayoutProperty(HILLSHADE_LAYER_ID, 'visibility', visibility);
   }
 }
 

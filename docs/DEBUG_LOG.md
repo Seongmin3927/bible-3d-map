@@ -37,6 +37,17 @@
   - `src/App.tsx`에서 `sidebarOpen` × `showDetailPanel` × `sermonMode` 조합에 맞춰 `md:left-[152px]`/`md:left-[352px]` 및 `md:right-[388px] lg:right-[416px]` 가용 지도 영역 안으로 상태바를 제한.
   - `src/components/panel/SermonToolbar.tsx`도 `flex-wrap max-w-full` 및 컴팩트 패딩으로 개선하여 좁은 데스크톱 폭에서도 양쪽 패널을 침범하지 않도록 수정.
 
+## [DBG-005] 2026-12-28 | M8, M9 | MapLibre GL JS v5.5.0 `queryTerrainElevation` 단일 인자 및 과장 배율 정규화
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: `tsc --noEmit` (`M8`, `M9` 병렬 실행 중 양쪽에서 동일 발견)
+  - 증상 및 핵심 에러 메시지: `map.queryTerrainElevation([lng, lat], { exaggerated: false })` 호출 시 `TS2554: Expected 1 arguments, but got 2.`
+- **원인 진단 (Root Cause)**:
+  - `maplibre-gl@5.5.0`의 `Map.queryTerrainElevation(lngLatLike)`는 Mapbox GL JS와 달리 두 번째 옵션 인자를 받지 않으며, 내부 `Terrain.getElevation()`이 `getDEMElevation(...) * this.exaggeration`을 반환함(`maplibre-gl.d.ts`, `maplibre-gl-dev.js` 확인). 또한 미로드 DEM 타일은 `null` 대신 `0`을 반환할 수 있음.
+- **해결 (Resolution & Verification)**:
+  - `Map3DView.tsx`와 `src/utils/terrainProfile.ts` 모두 `map.queryTerrainElevation([lng, lat])` 단일 인자로 호출하고 `map.getTerrain()?.exaggeration`으로 나누어 실제 미터 고도로 정규화.
+  - 검증 결과: `M8` `typecheck`/`build` 통과, `M9` `terrainProfile.test.ts`(6/6)/`typecheck`/`build` 통과.
+  - 재발 방지 메모: `maplibre-gl` v5 DEM 고도 조회는 항상 단일 인자 호출 후 `exaggeration`으로 나눈다.
+
 ## [DBG-004] 2026-12-28 | M6 | 이스라엘 전경 줌에서 인접 마커 라벨 겹침
 - **발견 (Symptom & Context)**:
   - 발생 단계/명령: M6 브라우저 시각 검증 (`step_2_shot_1.png`, `zoom ~7.6`)

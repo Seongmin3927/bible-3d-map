@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import maplibregl, { type ErrorEvent as MapErrorEvent, type Map as MapLibreMap } from 'maplibre-gl';
+import maplibregl, {
+  type ErrorEvent as MapErrorEvent,
+  type Map as MapLibreMap,
+  type MapMouseEvent,
+} from 'maplibre-gl';
 import { Globe } from 'lucide-react';
-import type { BasemapId, CameraView, MapTone } from '../../types/bibleMap';
+import type { AtmospherePreset, BasemapId, CameraView, MapTone } from '../../types/bibleMap';
 import {
   AWS_TERRARIUM_SOURCE_ID,
+  applyAtmospherePreset,
   buildBibleMapStyle,
   clampExaggeration,
   isWebGLSupported,
+  setHillshadeVisibility,
   switchBasemapLayer,
 } from './mapStyle';
 
@@ -15,15 +21,25 @@ export interface MapTargetCamera {
   seq: number;
 }
 
+export interface ElevationSample {
+  elevationMeters: number;
+  lng: number;
+  lat: number;
+}
+
 export interface Map3DViewProps {
   initialCamera: CameraView;
   targetCamera?: MapTargetCamera | null;
   basemap: BasemapId;
-  tone: MapTone;
+  atmosphere?: AtmospherePreset;
+  /** @deprecated Use `atmosphere` for v2 5-preset lighting/sky control. */
+  tone?: MapTone;
   exaggeration: number;
+  hillshadeEnabled?: boolean;
   autoRotate: boolean;
   onMapReady?: (map: MapLibreMap) => void;
   onCameraChange?: (camera: CameraView) => void;
+  onElevationSample?: (sample: ElevationSample | null) => void;
   onTileError?: (message: string | null) => void;
   onUserInteract?: () => void;
   children?: ReactNode;
@@ -33,7 +49,38 @@ const TILE_ERROR_WINDOW_MS = 15_000;
 const TILE_ERROR_THRESHOLD = 5;
 const TILE_ERROR_RESET_MS = 10_000;
 const CAMERA_THROTTLE_MS = 80;
+const ELEVATION_THROTTLE_MS = 120;
 const AUTO_ROTATE_DEG_PER_SEC = 4.5;
+
+function sampleTerrainElevation(
+  map: MapLibreMap,
+  lng: number,
+  lat: number,
+  fallbackExaggeration: number,
+): ElevationSample | null {
+  try {
+    if (typeof map.queryTerrainElevation !== 'function') return null;
+    // MapLibre GL JS v5.5.0 takes 1 arg and returns DEM elevation multiplied by terrain exaggeration.
+    const rawElev = map.queryTerrainElevation([lng, lat]);
+    if (typeof rawElev !== 'number' || !Number.isFinite(rawElev)) return null;
+
+    const activeExag = map.getTerrain?.()?.exaggeration;
+    const divisor =
+      typeof activeExag === 'number' && Number.isFinite(activeExag) && activeExag > 0
+        ? activeExag
+        : clampExaggeration(fallbackExaggeration);
+    const trueMeters = rawElev / divisor;
+    if (!Number.isFinite(trueMeters)) return null;
+
+    return {
+      elevationMeters: Math.round(trueMeters),
+      lng,
+      lat,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function readCamera(map: MapLibreMap): CameraView {
   const center = map.getCenter();
@@ -64,22 +111,25 @@ function getFlyOptions(current: CameraView, target: CameraView): {
 } {
   const distanceKm = estimateDistanceKm(current.center, target.center);
   const zoomDelta = Math.abs(current.zoom - target.zoom);
+  const isEyeLevel = target.pitch >= 74;
 
   if (distanceKm < 25) {
     return {
-      duration: Math.round(Math.min(2000, 1250 + zoomDelta * 140)),
-      curve: 1.22,
+      duration: Math.round(Math.min(isEyeLevel ? 2200 : 2000, (isEyeLevel ? 1400 : 1250) + zoomDelta * 140)),
+      curve: isEyeLevel ? 1.18 : 1.22,
     };
   }
   if (distanceKm < 300) {
     return {
-      duration: Math.round(Math.min(2900, 1850 + distanceKm * 3.2 + zoomDelta * 110)),
-      curve: 1.42,
+      duration: Math.round(
+        Math.min(isEyeLevel ? 3100 : 2900, (isEyeLevel ? 2000 : 1850) + distanceKm * 3.2 + zoomDelta * 110),
+      ),
+      curve: isEyeLevel ? 1.18 : 1.42,
     };
   }
   return {
-    duration: Math.round(Math.min(3600, 2500 + Math.min(distanceKm, 2500) * 0.35)),
-    curve: 1.5,
+    duration: Math.round(Math.min(isEyeLevel ? 3800 : 3600, (isEyeLevel ? 2600 : 2500) + Math.min(distanceKm, 2500) * 0.35)),
+    curve: isEyeLevel ? 1.18 : 1.5,
   };
 }
 
@@ -101,15 +151,21 @@ export function Map3DView({
   initialCamera,
   targetCamera = null,
   basemap,
+  atmosphere,
   tone,
   exaggeration,
+  hillshadeEnabled = true,
   autoRotate,
   onMapReady,
   onCameraChange,
+  onElevationSample,
   onTileError,
   onUserInteract,
   children,
 }: Map3DViewProps) {
+  const effectiveAtmosphere: AtmospherePreset =
+    atmosphere ?? (tone === 'sepia' ? 'sepia' : 'day');
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const isLoadedRef = useRef(false);
@@ -118,20 +174,26 @@ export function Map3DView({
 
   const initialCameraRef = useRef(initialCamera);
   const basemapRef = useRef(basemap);
+  const atmosphereRef = useRef(effectiveAtmosphere);
   const exaggerationRef = useRef(exaggeration);
+  const hillshadeEnabledRef = useRef(hillshadeEnabled);
   const autoRotateRef = useRef(autoRotate);
 
   const onMapReadyRef = useRef(onMapReady);
   const onCameraChangeRef = useRef(onCameraChange);
+  const onElevationSampleRef = useRef(onElevationSample);
   const onTileErrorRef = useRef(onTileError);
   const onUserInteractRef = useRef(onUserInteract);
 
   onMapReadyRef.current = onMapReady;
   onCameraChangeRef.current = onCameraChange;
+  onElevationSampleRef.current = onElevationSample;
   onTileErrorRef.current = onTileError;
   onUserInteractRef.current = onUserInteract;
   basemapRef.current = basemap;
+  atmosphereRef.current = effectiveAtmosphere;
   exaggerationRef.current = exaggeration;
+  hillshadeEnabledRef.current = hillshadeEnabled;
   autoRotateRef.current = autoRotate;
 
   const [fallbackReason, setFallbackReason] = useState<'webgl' | 'context-lost' | 'init' | null>(
@@ -150,8 +212,11 @@ export function Map3DView({
 
     let disposed = false;
     let throttleTimer: number | null = null;
+    let elevationTimer: number | null = null;
     let errorResetTimer: number | null = null;
     let lastCameraEmitAt = 0;
+    let lastElevationEmitAt = 0;
+    let pendingElevationLngLat: { lng: number; lat: number } | null = null;
     let reportedError: string | null = null;
     const recentBasemapErrors: number[] = [];
     const recentTerrainErrors: number[] = [];
@@ -186,14 +251,19 @@ export function Map3DView({
       const startCamera = initialCameraRef.current;
       map = new maplibregl.Map({
         container,
-        style: buildBibleMapStyle(basemapRef.current, exaggerationRef.current),
+        style: buildBibleMapStyle(
+          basemapRef.current,
+          exaggerationRef.current,
+          atmosphereRef.current,
+          hillshadeEnabledRef.current,
+        ),
         center: startCamera.center,
         zoom: startCamera.zoom,
         pitch: startCamera.pitch,
         bearing: startCamera.bearing,
         minZoom: 1.5,
         maxZoom: 17.5,
-        maxPitch: 82,
+        maxPitch: 83,
         dragRotate: true,
         touchPitch: true,
         touchZoomRotate: true,
@@ -246,6 +316,34 @@ export function Map3DView({
       }
     };
 
+    const emitElevationNow = (lng: number, lat: number) => {
+      if (disposed || !isLoadedRef.current || !onElevationSampleRef.current) return;
+      lastElevationEmitAt = performance.now();
+      const sample = sampleTerrainElevation(map, lng, lat, exaggerationRef.current);
+      onElevationSampleRef.current(sample);
+    };
+
+    const handleMouseMove = (event: MapMouseEvent) => {
+      if (disposed || !isLoadedRef.current || !onElevationSampleRef.current) return;
+      const { lng, lat } = event.lngLat;
+      const elapsed = performance.now() - lastElevationEmitAt;
+      if (elapsed >= ELEVATION_THROTTLE_MS) {
+        emitElevationNow(lng, lat);
+      } else {
+        pendingElevationLngLat = { lng, lat };
+        if (elevationTimer === null) {
+          elevationTimer = window.setTimeout(() => {
+            elevationTimer = null;
+            const next = pendingElevationLngLat;
+            pendingElevationLngLat = null;
+            if (next) {
+              emitElevationNow(next.lng, next.lat);
+            }
+          }, Math.max(0, ELEVATION_THROTTLE_MS - elapsed));
+        }
+      }
+    };
+
     const handleMoveEnd = () => {
       isFlyingRef.current = false;
       if (throttleTimer !== null) {
@@ -253,6 +351,10 @@ export function Map3DView({
         throttleTimer = null;
       }
       emitCameraNow();
+      if (isLoadedRef.current) {
+        const center = map.getCenter();
+        emitElevationNow(center.lng, center.lat);
+      }
     };
 
     const handleUserGestureStart = (event: { originalEvent?: Event }) => {
@@ -312,12 +414,17 @@ export function Map3DView({
         console.warn('Failed to apply 3D terrain on load:', error);
       }
       switchBasemapLayer(map, basemapRef.current);
+      applyAtmospherePreset(map, atmosphereRef.current);
+      setHillshadeVisibility(map, hillshadeEnabledRef.current);
       emitCameraNow();
+      const center = map.getCenter();
+      emitElevationNow(center.lng, center.lat);
       onMapReadyRef.current?.(map);
     });
 
     map.on('move', handleMove);
     map.on('moveend', handleMoveEnd);
+    map.on('mousemove', handleMouseMove);
     map.on('dragstart', handleUserGestureStart);
     map.on('zoomstart', handleUserGestureStart);
     map.on('rotatestart', handleUserGestureStart);
@@ -343,6 +450,11 @@ export function Map3DView({
         window.clearTimeout(throttleTimer);
         throttleTimer = null;
       }
+      if (elevationTimer !== null) {
+        window.clearTimeout(elevationTimer);
+        elevationTimer = null;
+      }
+      pendingElevationLngLat = null;
       if (errorResetTimer !== null) {
         window.clearTimeout(errorResetTimer);
         errorResetTimer = null;
@@ -379,6 +491,20 @@ export function Map3DView({
       console.warn('Failed to update terrain exaggeration:', error);
     }
   }, [exaggeration]);
+
+  // Sync sky, hillshade lighting, and space backdrop without reloading style
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isLoadedRef.current) return;
+    applyAtmospherePreset(map, effectiveAtmosphere);
+  }, [effectiveAtmosphere]);
+
+  // Sync hillshade overlay visibility live
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isLoadedRef.current) return;
+    setHillshadeVisibility(map, hillshadeEnabled);
+  }, [hillshadeEnabled]);
 
   // Execute smooth Fly-To whenever targetCamera.seq changes
   useEffect(() => {
@@ -435,7 +561,7 @@ export function Map3DView({
     };
   }, [autoRotate]);
 
-  const toneClass = tone === 'sepia' ? 'map-tone-sepia' : 'map-tone-satellite';
+  const atmosphereClass = `map-atmo-${effectiveAtmosphere}`;
 
   const renderFallbackCard = (isContextLost: boolean) => (
     <div className="max-w-md rounded-2xl border border-stone-800 bg-stone-900/90 p-6 text-center shadow-2xl backdrop-blur-md">
@@ -472,7 +598,7 @@ export function Map3DView({
   }
 
   return (
-    <div className={`relative h-full w-full overflow-hidden bg-stone-950 ${toneClass}`}>
+    <div className={`relative h-full w-full overflow-hidden bg-stone-950 ${atmosphereClass}`}>
       <div ref={containerRef} className="h-full w-full" aria-label="성경 3D 지형 지도" />
       {fallbackReason === 'context-lost' && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-stone-950/85 p-6 text-stone-100 backdrop-blur-sm">

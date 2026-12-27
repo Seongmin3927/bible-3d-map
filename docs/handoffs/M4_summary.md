@@ -1,0 +1,29 @@
+# M4 완료 요약: 3D 지명 핀·라벨, 검색 사이드바, 성경구절 상세 패널 통합
+
+- **상태**: 완료
+- **변경/생성 파일**:
+  - `src/components/common/placeMeta.ts`: 카테고리/시대/확신도/번역본 한글 라벨·색상·좌표 포맷 공용 메타데이터
+  - `src/hooks/useFilteredPlaces.ts`: `filterPlaces` 순수 함수 및 `useFilteredPlaces` 훅 (한글/영문 대소문자 무시/별칭/요약/구절 참조·사건명 검색, 시대 `both` 포함 필터, 카테고리·지역 필터)
+  - `src/hooks/useFilteredPlaces.test.ts`: Vitest 단위 테스트 10케이스
+  - `src/components/map/PlaceMarkers.tsx`: MapLibre `Marker` API 기반 3D 지형 핀·한글 라벨 (XSS 안전 DOM/SVG 생성, `innerHTML` 미사용, MapLibre transform 충돌 방지를 위한 내부 래퍼 스케일링, 선택 펄스 링, 접근성 버튼, StrictMode 안전 정리)
+  - `src/components/panel/SearchSidebar.tsx`: 검색 인풋(`/` 힌트·클리어), 시대 세그먼트(`전체`/`구약`/`신약`), 유형 칩, 결과 카운트, 스크롤 카드 목록, 빈 상태 초기화 버튼, 예정 지역 안내 슬롯, 접기 버튼
+  - `src/components/panel/PlaceDetailPanel.tsx`: 장소명/영문/별칭, 고증 확신도·시대·유형 배지, 고도·좌표·시점 이동, 지리·역사 요약, 성경구절 카드(`fontScale` 지원, 번역본 배지, 클립보드 복사 + fallback + `복사됨` 피드백), 이전/다음 장소 순환 탐색
+  - `src/components/panel/MapControls.tsx`: 줌(`+`/`-`), 실시간 나침반(정북 리셋), 3D 전경 리셋(`R` 힌트), 지형 과장 슬라이더 팝오버(`1.0x~3.5x`), 베이스맵 전환(`위성`/`구름없음`), 출처 버튼
+  - `src/components/common/AttributionModal.tsx`: Esri, EOX Sentinel-2, AWS Terrarium DEM, OpenBible.info(CC BY 4.0), 성경 번역본 저작권 안내 모달 (`Esc`/배경 클릭 닫기)
+  - `src/App.tsx`: `ErrorBoundary` 래핑 및 `Map3DView` + 전체 UI 통합 (`targetCamera.seq` 증가로 동일 장소 재클릭 Fly-To 보장, 초기 광활한 3D 전경 + `예루살렘 3D로 보기` 버튼, 타일 오류 배너, 반응형 배치)
+  - `docs/handoffs/M4_summary.md`: 본 인수인계 요약
+- **실행한 테스트 및 결과**:
+  - `npm run test`: 통과 (`2 passed (2)`, `18 passed (18)` — `places.test.ts` 8건 + `useFilteredPlaces.test.ts` 10건)
+  - `npm run typecheck`: 통과 (`tsc --noEmit` exit code 0)
+  - `npm run build`: 통과 (`vite build`, 10.55s, `dist/assets/index-D4DV7ddo.js` 1,389.90 kB / gzip 391.21 kB — MapLibre 번들 청크 크기 안내 경고만 존재, 오류 없음)
+- **관련 디버깅 로그**: 없음 (테스트·타입체크·빌드 모두 첫 실행 통과)
+- **보안·저작권 점검**:
+  - `PlaceMarkers.tsx`에서 `innerHTML` 미사용(`document.createElement` + `createElementNS` + `textContent`).
+  - `filterPlaces`에서 정규식(`new RegExp`) 미사용으로 특수문자/장문 입력에 안전.
+  - `AttributionModal` 및 `PlaceDetailPanel` 하단에 개역한글(퍼블릭 도메인) / 요약문 / 개역개정(1998) 무단 미포함 원칙 및 지도·좌표 출처 명시.
+- **다음 모듈(`M5`)을 위한 확장 슬롯**:
+  - `SearchSidebar`: `headerSlot` (지역 전환 드롭다운/설교 모드 토글), `searchInputRef` (`/` 단축키 포커스), `regionStatus`/`regionPreviewNote`/`onReturnToActiveRegion` (로마 전역 준비 중 안내)
+  - `PlaceDetailPanel`: `fontScale` (`'md' | 'lg' | 'xl'`), `headerAction` (설교 모드 컨트롤)
+  - `PlaceMarkers`: `labelScale` (`'md' | 'lg' | 'xl'`)
+  - `MapControls`: `extraControls` (자동 회전, 전체화면, 세피아 색감 필터 등)
+  - `App.tsx`: `tone`, `autoRotate`, `fontScale` 상태 연결 및 `?place=...` 안전 딥링크, 키보드 단축키(`/`, `Esc`, `R`), 모바일 바텀시트 고도화 추가 가능.

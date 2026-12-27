@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Box,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -28,6 +29,8 @@ export interface CinematicSubtitleBarProps {
   nextPlace: AdjacentPlaceLink | null;
   onTogglePerspective: () => void;
   onOpenDetail: () => void;
+  has3DScene?: boolean;
+  onEnter3DScene?: (placeId: string) => void;
   onNavigate: (placeId: string) => void;
   onClose: () => void;
 }
@@ -46,6 +49,8 @@ export function CinematicSubtitleBar({
   nextPlace,
   onTogglePerspective,
   onOpenDetail,
+  has3DScene = false,
+  onEnter3DScene,
   onNavigate,
   onClose,
 }: CinematicSubtitleBarProps) {
@@ -194,6 +199,17 @@ export function CinematicSubtitleBar({
             <FileText className="h-3.5 w-3.5 text-amber-300/90" aria-hidden="true" />
             <span>상세 카드</span>
           </button>
+
+          {has3DScene && onEnter3DScene && (
+            <button
+              type="button"
+              onClick={() => onEnter3DScene(place.id)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-300/70 bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-stone-950 shadow-sm transition hover:bg-amber-300"
+            >
+              <Box className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>3D 현장 들어가기</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-1.5">

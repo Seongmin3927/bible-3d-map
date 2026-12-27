@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  Box,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -44,6 +45,8 @@ export interface PlaceDetailPanelProps {
   onFocusPlace?: (place: BiblePlace) => void;
   onTogglePerspective?: () => void;
   onStartCompare?: (placeId: string) => void;
+  has3DScene?: boolean;
+  onEnter3DScene?: (placeId: string) => void;
   headerAction?: ReactNode;
 }
 
@@ -70,6 +73,8 @@ export function PlaceDetailPanel({
   onFocusPlace,
   onTogglePerspective,
   onStartCompare,
+  has3DScene = false,
+  onEnter3DScene,
   headerAction,
 }: PlaceDetailPanelProps) {
   const [copiedVerseId, setCopiedVerseId] = useState<string | null>(null);
@@ -205,6 +210,18 @@ export function PlaceDetailPanel({
             {place.scaleCompare}
           </p>
         </div>
+
+        {/* Featured 1st-century 3D diorama entry button */}
+        {has3DScene && onEnter3DScene && (
+          <button
+            type="button"
+            onClick={() => onEnter3DScene(place.id)}
+            className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-300/75 bg-gradient-to-r from-amber-400 to-amber-500 px-3.5 py-2.5 text-xs font-bold text-stone-950 shadow-lg shadow-amber-900/30 transition hover:from-amber-300 hover:to-amber-400"
+          >
+            <Box className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>3D 현장 들어가기 (1세기 {place.nameKo})</span>
+          </button>
+        )}
 
         {/* Quick 3D perspective & compare shortcuts */}
         {((hasEyeLevel && onTogglePerspective) || onStartCompare) && (

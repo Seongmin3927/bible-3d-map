@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
 import {
   AlertCircle,
@@ -44,7 +44,12 @@ import {
   getPlacesByRegion,
 } from './data/places';
 import { DEFAULT_REGION_ID, REGIONS, getRegionById } from './data/regions';
+import { getSceneByPlaceId, has3DScene } from './data/scenes';
 import { STORY_TOURS } from './data/tours';
+
+const JerusalemSceneViewer = lazy(
+  () => import('./components/scene/JerusalemSceneViewer'),
+);
 import { useFilteredPlaces } from './hooks/useFilteredPlaces';
 import type {
   AtmospherePreset,
@@ -174,6 +179,10 @@ function BibleMapApp() {
 
   // Live terrain elevation HUD readout
   const [liveElevation, setLiveElevation] = useState<ElevationSample | null>(null);
+
+  // 1-context WebGL switch: active 1st-century 3D diorama scene
+  const [activeScenePlaceId, setActiveScenePlaceId] = useState<string | null>(null);
+  const lastMapCameraRef = useRef<CameraView>(initialStateRef.current.camera);
 
   const activeRegion = useMemo(
     () => getRegionById(filter.region) ?? REGIONS[0],
@@ -543,6 +552,34 @@ function BibleMapApp() {
     syncPlaceParamInUrl(null);
   }, []);
 
+  const activeSceneConfig = useMemo(
+    () => getSceneByPlaceId(activeScenePlaceId) ?? null,
+    [activeScenePlaceId],
+  );
+
+  const handleEnter3DScene = useCallback(
+    (placeId: string) => {
+      if (!has3DScene(placeId)) return;
+      if (mapInstance) {
+        const c = mapInstance.getCenter();
+        lastMapCameraRef.current = {
+          center: [c.lng, c.lat],
+          zoom: mapInstance.getZoom(),
+          pitch: mapInstance.getPitch(),
+          bearing: mapInstance.getBearing(),
+        };
+      }
+      setAutoRotate(false);
+      setMapInstance(null);
+      setActiveScenePlaceId(placeId);
+    },
+    [mapInstance],
+  );
+
+  const handleExit3DScene = useCallback(() => {
+    setActiveScenePlaceId(null);
+  }, []);
+
   const handleTogglePerspective = useCallback(() => {
     const place = activeTour ? tourCurrentPlace : selectedPlace;
     if (!place?.eyeLevelView) return;
@@ -744,8 +781,9 @@ function BibleMapApp() {
     Boolean(jerusalemPlace);
   const hasBottomOverlay = showTourPlayer || showCompareDrawer || showSubtitleBar;
 
-  // Global keyboard shortcuts
+  // Global keyboard shortcuts (skipped when inside Three.js 3D diorama)
   useEffect(() => {
+    if (activeSceneConfig) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
 
@@ -873,6 +911,7 @@ function BibleMapApp() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    activeSceneConfig,
     attributionOpen,
     hudHidden,
     activeTour,
@@ -900,10 +939,31 @@ function BibleMapApp() {
       ? selectedPlaceId
       : null;
 
+  if (activeSceneConfig) {
+    return (
+      <main className="relative h-full w-full overflow-hidden bg-stone-950 font-sans text-stone-100">
+        <Suspense
+          fallback={
+            <div className="flex h-full w-full items-center justify-center bg-stone-950 text-sm text-amber-200">
+              3D 현장 뷰어 준비 중...
+            </div>
+          }
+        >
+          <JerusalemSceneViewer
+            scene={activeSceneConfig}
+            atmosphere={atmosphere}
+            onChangeAtmosphere={setAtmosphere}
+            onExit={handleExit3DScene}
+          />
+        </Suspense>
+      </main>
+    );
+  }
+
   return (
     <main className="relative h-full w-full overflow-hidden bg-stone-950 font-sans text-stone-100">
       <Map3DView
-        initialCamera={initialStateRef.current.camera}
+        initialCamera={lastMapCameraRef.current}
         targetCamera={targetCamera}
         basemap={basemap}
         atmosphere={atmosphere}
@@ -1182,6 +1242,8 @@ function BibleMapApp() {
                     nextPlace={adjacentPlaces.nextPlace}
                     onTogglePerspective={handleTogglePerspective}
                     onOpenDetail={handleOpenDetailFromSubtitle}
+                    has3DScene={has3DScene(selectedPlace.id)}
+                    onEnter3DScene={handleEnter3DScene}
                     onNavigate={handleNavigateAdjacent}
                     onClose={handleCloseDetail}
                   />
@@ -1217,6 +1279,8 @@ function BibleMapApp() {
                   onFocusPlace={handleSelectPlace}
                   onTogglePerspective={handleTogglePerspective}
                   onStartCompare={handleStartCompareFromPlace}
+                  has3DScene={has3DScene(selectedPlace.id)}
+                  onEnter3DScene={handleEnter3DScene}
                   headerAction={
                     <button
                       type="button"

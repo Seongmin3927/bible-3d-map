@@ -48,6 +48,25 @@
   - 검증 결과: `M8` `typecheck`/`build` 통과, `M9` `terrainProfile.test.ts`(6/6)/`typecheck`/`build` 통과.
   - 재발 방지 메모: `maplibre-gl` v5 DEM 고도 조회는 항상 단일 인자 호출 후 `exaggeration`으로 나눈다.
 
+## [DBG-006] 2026-12-28 | M11 | MapLibre HTML 마커가 UI 패널·툴바 위에 그려짐
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: M11 브라우저 시각 검증 (`step_32_shot_1.png`, `step_39_shot_2.png`, `step_46_shot_1.png`)
+  - 증상: `PlaceMarkers`의 HTML 마커(`zIndex: 10~60`)가 사이드바(`z-20`), `지형 단면도` 드로어(`z-20`), `설교 모드` 툴바(`z-30`) 위로 뚫고 나옴
+- **원인 진단 (Root Cause)**:
+  - `Map3DView.tsx`의 지도 컨테이너 `<div ref={containerRef}>`에 `z-index`와 `isolate`(새 쌓임 맥락)가 없어, 마커의 높은 인라인 `zIndex`가 상위 React UI 패널과 동일 루트 쌓임 맥락에서 경쟁함.
+- **해결 (Resolution & Verification)**:
+  - `Map3DView.tsx`의 지도 컨테이너에 `relative z-0 isolate`를 추가해 모든 MapLibre DOM 마커·경로 배지가 `z-0` 쌓임 맥락 안에 갇혀 UI 패널 아래에 배치되도록 수정.
+
+## [DBG-007] 2026-12-28 | M11 | SVG 지형 단면도 상단/우측 고도 라벨 겹침
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: M11 브라우저 시각 검증 (`step_46_shot_1.png`, `예루살렘 → 여리고`)
+  - 증상: 좌측 상단에서 `최고 +772m`와 출발점 `+750m` 라벨이 겹치고, 우측 `-258m` 라벨이 `해수면 0m` 점선 위에 걸침
+- **원인 진단 (Root Cause)**:
+  - 최고점이 출발점 근처에 위치할 때 두 라벨 간 X축 충돌 회피가 없고, 도착점이 해수면 아래일 때 라벨 Y 오프셋이 해수면 선 쪽으로 올라감.
+- **해결 (Resolution & Verification)**:
+  - `ElevationProfileDrawer.tsx`에서 최고/최저 주석과 출발·도착 지점 간 X거리 충돌을 피하고, 출발·도착 라벨 Y 오프셋을 안전 방향으로 배치하도록 개선.
+
+
 ## [DBG-004] 2026-12-28 | M6 | 이스라엘 전경 줌에서 인접 마커 라벨 겹침
 - **발견 (Symptom & Context)**:
   - 발생 단계/명령: M6 브라우저 시각 검증 (`step_2_shot_1.png`, `zoom ~7.6`)

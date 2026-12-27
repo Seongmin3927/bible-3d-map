@@ -599,7 +599,11 @@ export function Map3DView({
 
   return (
     <div className={`relative h-full w-full overflow-hidden bg-stone-950 ${atmosphereClass}`}>
-      <div ref={containerRef} className="h-full w-full" aria-label="성경 3D 지형 지도" />
+      <div
+        ref={containerRef}
+        className="relative z-0 isolate h-full w-full"
+        aria-label="성경 3D 지형 지도"
+      />
       {fallbackReason === 'context-lost' && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-stone-950/85 p-6 text-stone-100 backdrop-blur-sm">
           {renderFallbackCard(true)}

@@ -114,14 +114,31 @@ bible-3d-map/
 
 ---
 
-## 5. 향후 로마 전역(신약) 확장 가이드
-1. `src/data/places/roman-empire.ts`를 생성해 `BiblePlace[]` 형식(`region: 'roman-empire'`)으로 로마·고린도·에베소·안디옥·다메섹 등 지명과 성경구절을 추가합니다.
-2. `src/data/places/index.ts`의 `ALL_PLACES`에 `ROMAN_EMPIRE_PLACES`를 병합합니다.
-3. `src/data/regions.ts`의 `roman-empire` 항목 `status`를 `'active'`로 변경합니다.
+## 5. 향후 사용자 요청 기반 지형 · 성경 범위 추가/확장 가이드
+
+**네, 가능합니다!** 본 앱의 3D 지도 엔진(MapLibre GL JS Globe + Esri/EOX 위성 + AWS Terrarium DEM)은 이미 **전 지구(세계 전역)**의 실제 위성 영상과 고도 데이터를 지원합니다. 따라서 로마 전역·출애굽 이집트·메소포타미아/바벨론·소아시아 등 **어떤 성경 지역이나 성경 본문 범위**든 엔진 재작성이나 백엔드 변경 없이 **데이터 파일 추가만으로 확장**할 수 있습니다.
+
+### 새 지역 / 성경 범위 추가 절차
+1. `src/data/places/<region>.ts` 파일을 생성해 `BiblePlace[]` 형식(위경도, `elevationMeters`, `scaleCompare`, `youthInsight`, 선택적 `eyeLevelView`, `verses`)으로 장소와 성경구절을 추가합니다.
+   - 예: `roman-empire.ts`(로마·고린도·에베소·안디옥·다메섹), `exodus-egypt.ts`(라암셋·비돔·홍해·시나이), `mesopotamia.ts`(우르·바벨론·니느웨·하란)
+2. `src/data/places/index.ts`의 `ALL_PLACES`에 새 배열을 병합합니다.
+3. `src/data/regions.ts`에 새 지역 카메라 프리셋을 등록하거나 기존 `roman-empire` 항목의 `status`를 `'active'`로 변경합니다.
+4. *(선택)* `src/data/tours.ts`에 해당 성경 책/사건 전용 스토리 여정(`StoryTour`)을 추가하면 3D 애니메이션 경로와 프리젠터 슬라이드로 즉시 사용할 수 있습니다.
+5. `npm run test`로 좌표 범위·중복 ID·OSIS 형식·저작권 태그 무결성을 자동 검증합니다.
 
 ---
 
-## 6. 데이터 및 지도 출처
+## 6. v2 고도화 주요 기능 (청년부 · 중고등부 현장 몰입)
+- **공유 DEM 음영기복(`Hillshade`)**: 추가 타일 트래픽 없이 산맥·계곡의 입체 주름 강조 및 원클릭 토글
+- **5종 시간대 · 대기 분위기 프리셋**: `한낮` · `새벽` · `노을` · `밤` · `세피아` 실시간 `sky` + `hillshade` + 색보정 전환
+- **1인칭 눈높이 시선 (Eye-Level POV)**: 예루살렘(감람산 시선), 느보산(모세의 시선), 여리고, 마사다, 시내산 등 핵심 **15곳** 지원 (`V` 키 전환)
+- **시네마틱 하단 자막 모드 & 순수 3D 뷰**: 설교 모드에서 3D 지형이 화면의 대부분을 차지하도록 하단 영화 자막 바로 표시 (`H` 키로 모든 UI 숨김/복원)
+- **4대 성경 스토리 여정**: `예수님의 공생애 동선`, `출애굽 · 광야에서 약속의 땅으로`, `다윗 · 도망자에서 왕으로`, `선한 사마리아인 · '내려가는' 길` — 3D 애니메이션 경로 + 무선 프리젠터(`PageDown` / `PageUp` / `Space` / `←` / `→`) 진행
+- **실시간 해발고도 HUD & SVG 지형 단면도**: 두 지점 간 DEM 실시간 샘플링 단면도(해수면 `0m` 점선), 나이스미스 도보 시간, 한국 랜드마크 체감 비교(롯데월드타워, 남산, 한라산, 서울~대전 등)
+
+---
+
+## 7. 데이터 및 지도 출처
 - **지도 위성 타일**: Esri World Imagery (`ArcGIS`), EOX Sentinel-2 Cloudless (`EOxCloudless`)
 - **3D 고도 데이터(DEM)**: AWS Open Data Terrarium Elevation Tiles
 - **성경 지명 좌표 참조**: OpenBible.info `Bible-Geocoding-Data` (CC BY 4.0)

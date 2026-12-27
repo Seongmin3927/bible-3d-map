@@ -104,12 +104,12 @@ function ElevationSvgChart({ profile }: { profile: TerrainProfileResult }) {
   }
 
   const showPeakLabel =
-    peakPt.index > 0 &&
-    peakPt.index < points.length - 1 &&
+    peakPt.index > 2 &&
+    peakPt.index < points.length - 3 &&
     peakPt.elevationMeters > Math.max(startPt.elevationMeters, endPt.elevationMeters) + 25;
   const showTroughLabel =
-    troughPt.index > 0 &&
-    troughPt.index < points.length - 1 &&
+    troughPt.index > 2 &&
+    troughPt.index < points.length - 3 &&
     troughPt.elevationMeters < Math.min(startPt.elevationMeters, endPt.elevationMeters) - 25;
 
   const midElev = Math.round((chartMin + chartMax) / 2);
@@ -303,7 +303,11 @@ function ElevationSvgChart({ profile }: { profile: TerrainProfileResult }) {
           />
           <text
             x={endX - 4}
-            y={Math.max(13, endY - 9)}
+            y={
+              showSeaLevel && toPlace.elevationMeters < 0 && endY - seaLevelY < 26
+                ? Math.min(baselineY - 4, endY + 15)
+                : Math.max(13, endY - 9)
+            }
             textAnchor="end"
             className="fill-emerald-200 text-[10px] font-bold tabular-nums"
           >

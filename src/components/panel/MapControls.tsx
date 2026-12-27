@@ -2,12 +2,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Compass,
   Info,
+  Layers,
   Minus,
   Mountain,
   Plus,
   RotateCcw,
 } from 'lucide-react';
 import type { BasemapId } from '../../types/bibleMap';
+import { formatElevationLabel } from '../common/placeMeta';
+import type { ElevationSample } from '../map/Map3DView';
 import {
   MAX_TERRAIN_EXAGGERATION,
   MIN_TERRAIN_EXAGGERATION,
@@ -17,6 +20,9 @@ export interface MapControlsProps {
   bearing: number;
   basemap: BasemapId;
   exaggeration: number;
+  liveElevation?: ElevationSample | null;
+  hillshadeEnabled?: boolean;
+  onToggleHillshade?: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetNorth: () => void;
@@ -31,6 +37,9 @@ export function MapControls({
   bearing,
   basemap,
   exaggeration,
+  liveElevation = null,
+  hillshadeEnabled = true,
+  onToggleHillshade,
   onZoomIn,
   onZoomOut,
   onResetNorth,
@@ -71,8 +80,26 @@ export function MapControls({
   const iconBtnClass =
     'flex h-8 w-8 items-center justify-center text-stone-200 transition hover:bg-stone-800/80 hover:text-amber-300 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-300 md:h-9 md:w-9';
 
+  const isBelowSea = liveElevation ? liveElevation.elevationMeters < 0 : false;
+
   return (
     <div className="flex flex-col items-end gap-1.5 md:gap-2">
+      {/* Live terrain elevation HUD chip */}
+      {liveElevation && (
+        <div
+          aria-live="polite"
+          title="마우스 커서 또는 화면 중심의 실시간 해발고도"
+          className={`flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[10.5px] font-semibold shadow-xl backdrop-blur-md tabular-nums sm:text-[11px] ${
+            isBelowSea
+              ? 'border-sky-400/45 bg-stone-950/84 text-sky-200'
+              : 'border-emerald-400/40 bg-stone-950/84 text-emerald-200'
+          }`}
+        >
+          <Mountain className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>{formatElevationLabel(liveElevation.elevationMeters)}</span>
+        </div>
+      )}
+
       {/* Basemap segmented pill */}
       <div
         className="flex overflow-hidden rounded-xl border border-stone-700/60 bg-stone-950/80 p-0.5 shadow-xl backdrop-blur-md"
@@ -189,6 +216,22 @@ export function MapControls({
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>
+        {onToggleHillshade && (
+          <button
+            type="button"
+            onClick={onToggleHillshade}
+            aria-pressed={hillshadeEnabled}
+            aria-label={hillshadeEnabled ? '음영기복 끄기' : '음영기복 켜기'}
+            title={hillshadeEnabled ? '지형 음영기복 켜짐 (클릭하여 끄기)' : '지형 음영기복 꺼짐 (클릭하여 켜기)'}
+            className={`flex h-8 w-8 cursor-pointer items-center justify-center transition focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-300 md:h-9 md:w-9 ${
+              hillshadeEnabled
+                ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                : 'text-stone-400 hover:bg-stone-800/80 hover:text-stone-100'
+            }`}
+          >
+            <Layers className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
         {extraControls}
         <button
           type="button"

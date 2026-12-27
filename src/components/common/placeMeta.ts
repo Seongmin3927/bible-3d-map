@@ -121,3 +121,20 @@ export function formatCoordinates(lat: number, lng: number): string {
   const lngDir = lng >= 0 ? 'E' : 'W';
   return `${Math.abs(lat).toFixed(3)}°${latDir}, ${Math.abs(lng).toFixed(3)}°${lngDir}`;
 }
+
+export function formatElevationLabel(meters: number): string {
+  const rounded = Math.round(meters);
+  if (rounded < 0) {
+    return `해저 ${rounded.toLocaleString('ko-KR')}m`;
+  }
+  if (rounded > 0) {
+    return `해발 +${rounded.toLocaleString('ko-KR')}m`;
+  }
+  return '해수면 0m';
+}
+
+export function formatSignedMeters(meters: number): string {
+  const rounded = Math.round(meters);
+  if (rounded > 0) return `+${rounded.toLocaleString('ko-KR')}m`;
+  return `${rounded.toLocaleString('ko-KR')}m`;
+}

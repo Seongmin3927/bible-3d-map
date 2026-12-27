@@ -1,0 +1,46 @@
+# M10 완료 요약: 시네마틱 자막, 1인칭 눈높이 시선, 스토리 여정 플레이어 & 전체 UI 통합
+
+- **상태**: 완료
+- **변경/생성 파일**:
+  - `src/components/common/placeMeta.ts`:
+    - `formatElevationLabel(meters)`(`해발 +750m` / `해저 -258m` / `해수면 0m`) 및 `formatSignedMeters(meters)` 공통 헬퍼 추가
+  - `src/components/panel/CinematicSubtitleBar.tsx` [NEW]:
+    - 설교 모드 + 자막 모드 활성 시 하단 중앙 영화 자막 스타일 바 렌더링(3D 지형 최대화)
+    - 장소명·영문명, 해발/해저 고도 배지, `scaleCompare` 한국 체감 비교 배지, `fontScale` 연동 `Noto Serif KR` 핵심 구절(KRV 우선) + 참조 + `왜 이 지형?` 인사이트 토글
+    - `눈높이 시선 ↔ 조감도`(`eyeLevelView` 지원 시), `상세 카드`, `이전`/`다음`, 닫기 버튼
+  - `src/components/panel/TourPlayerBar.tsx` [NEW]:
+    - 활성 스토리 여정 하단 플레이어: 여정 제목, 진행률(`2 / 8`), `tour.accentColor` 얇은 진행 바
+    - 현재 스텝 `titleKo`, `narration`, `verseRef`/`verseSnippet`, 직전 스텝 대비 구간 요약 배지(`haversineDistanceKm` + 고도차 `+/-Xm` + `estimateWalkingStats` 도보 시간)
+    - `눈높이 시선 ↔ 조감도`(지원 시), `이전 (PageUp)`, `다음 (Space · PageDown)` / 마지막 스텝 `여정 완료`, `여정 종료`
+  - `src/components/panel/PlaceDetailPanel.tsx`:
+    - `한국 체감 비교` (`place.scaleCompare`) 하이라이트 배지 추가
+    - `지리 · 역사 배경` 아래 `왜 하필 이 지형일까?` 청년·청소년 인사이트 카드(`place.youthInsight`) 추가
+    - `viewPerspective` / `onTogglePerspective` 연동 `1인칭 눈높이 시선 ↔ 3D 조감도` 원클릭 전환 버튼 및 활성 시 `eyeLevelView.caption` 안내 박스 추가
+    - `onStartCompare(place.id)` 연동 `고도·거리 비교` 바로가기 버튼 추가
+  - `src/components/panel/SermonToolbar.tsx`:
+    - 기존 2단(`위성`/`고대 세피아`) 색감 전환을 `ATMOSPHERE_IDS` / `ATMOSPHERE_PRESETS` 기반 5종 분위기 프리셋(`한낮`/`새벽`/`노을`/`밤`/`세피아`)으로 업그레이드
+    - `자막 모드` 토글, `음영기복` 토글, `UI 숨기기 (H)` 버튼 추가 (`flex-wrap justify-center` 컴팩트 구성)
+  - `src/components/panel/SearchSidebar.tsx`:
+    - `regionStatus === 'active'`일 때 3탭 스위처 추가: `지명 {totalCount}` | `스토리 여정 {tours.length}` | `고도·거리`
+    - `스토리 여정` 탭: 4대 `STORY_TOURS` 카드(색상 포인트 바, 시대 배지, 스텝 수, 예상 분, `여정 시작` / `진행 중 · 처음부터` 버튼)
+    - `고도·거리` 탭: `단면도 열기` 버튼 및 4개 `POPULAR_COMPARE_PAIRS` 빠른 비교 카드
+  - `src/components/panel/MapControls.tsx`:
+    - `liveElevation` 실시간 해발고도 HUD 칩(`tabular-nums`, 해저/해발 색상 구분, `null` 시 숨김) 추가
+    - 수직 컨트롤 스택에 `음영기복(Hillshade)` 빠른 토글 버튼 추가
+  - `src/App.tsx`:
+    - v2 통합 상태: `atmosphere`, `hillshadeEnabled`, `viewPerspective`, `subtitleMode`(설교 모드 진입 시 기본 `true`), `hudHidden`, `sidebarTab`, `activeTour`, `tourStepIndex`, `compareOpen`, `compareFromId`/`compareToId`, `liveElevation`, `terrainRevision`
+    - `Map3DView` props 전환(`tone` 제거 → `atmosphere`, `hillshadeEnabled`, `onElevationSample`)
+    - `RouteOverlayLayer` 연동(활성 스토리 여정 전체 스텝 경로 / 고도 비교 2점 경로 / 빈 배열)
+    - `sampleTerrainProfile` + `moveend` 재샘플링 및 `map.fitBounds` 기반 `fitRouteBounds` 연동
+    - 하단 중앙 오버레이 상호 배타적 우선순위 구현: `hudHidden` → `activeTour` → `compareOpen` → `sermonMode && subtitleMode && selectedPlace && detailOpen` → 기본(CTA 또는 우측 `PlaceDetailPanel`), 모바일(`375×667`)에서는 하단 오버레이 활성 시 `MapControls` 자동 상단 이동
+    - 전역 단축키 확장: `H`/`h`(UI 숨김/복원), `V`/`v`(눈높이↔조감도 전환), 활성 여정 시 `PageDown`/`Space`/`ArrowRight`·`PageUp`/`ArrowLeft`, `Esc` 우선순위(모달 → `hudHidden` → 여정 → 단면도 → 상세/자막 → 설교 모드)
+  - `docs/handoffs/M10_summary.md`: 본 인수인계 요약 작성
+- **실행한 테스트 및 결과**:
+  - `npm run test`: 통과 (5 test files, 38 tests passed)
+  - `npm run typecheck`: 통과 (`exit 0`)
+  - `npm run build`: 통과 (`exit 0`, `dist/index.html` 1.07 kB, `dist/assets/index-DHN4mCa9.css` 128.28 kB, `dist/assets/index-KKDZAxGQ.js` 1,498.22 kB, 4.26s)
+- **디버깅/특이 사항**:
+  - 별도 빌드·타입·테스트 오류 없음 (`docs/DEBUG_LOG.md` 추가 항목 없음).
+  - `git commit` 미수행.
+- **후속 점검 제안**:
+  - 실제 브라우저/프로젝터 해상도(`1280×800`, `1920×1080`, `375×667`)에서 5종 분위기 전환, 1인칭 눈높이 시선 비행(`pitch: 74+`), 스토리 여정 진행, 고도·거리 단면도 `fitBounds`, `H` 키 HUD 숨김/복원 시 시각 겹침 및 WebGL 타일 로딩 상태 최종 확인 권장.

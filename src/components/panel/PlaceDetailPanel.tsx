@@ -5,11 +5,20 @@ import {
   ChevronRight,
   Compass,
   Copy,
+  Eye,
   Mountain,
   Navigation,
+  Orbit,
+  Route,
+  Sparkles,
   X,
 } from 'lucide-react';
-import type { BiblePlace, BibleVerseRef, FontScale } from '../../types/bibleMap';
+import type {
+  BiblePlace,
+  BibleVerseRef,
+  FontScale,
+  ViewPerspective,
+} from '../../types/bibleMap';
 import { copyTextSafely } from '../../utils/clipboard';
 import {
   CATEGORY_META,
@@ -27,11 +36,14 @@ export interface AdjacentPlaceLink {
 export interface PlaceDetailPanelProps {
   place: BiblePlace;
   fontScale?: FontScale;
+  viewPerspective?: ViewPerspective;
   prevPlace: AdjacentPlaceLink | null;
   nextPlace: AdjacentPlaceLink | null;
   onNavigate: (placeId: string) => void;
   onClose: () => void;
   onFocusPlace?: (place: BiblePlace) => void;
+  onTogglePerspective?: () => void;
+  onStartCompare?: (placeId: string) => void;
   headerAction?: ReactNode;
 }
 
@@ -50,11 +62,14 @@ const SUMMARY_TEXT_CLASS: Record<FontScale, string> = {
 export function PlaceDetailPanel({
   place,
   fontScale = 'md',
+  viewPerspective = 'aerial',
   prevPlace,
   nextPlace,
   onNavigate,
   onClose,
   onFocusPlace,
+  onTogglePerspective,
+  onStartCompare,
   headerAction,
 }: PlaceDetailPanelProps) {
   const [copiedVerseId, setCopiedVerseId] = useState<string | null>(null);
@@ -92,6 +107,8 @@ export function PlaceDetailPanel({
   const categoryMeta = CATEGORY_META[place.category];
   const certaintyMeta = CERTAINTY_META[place.certainty];
   const hasKrv = place.verses.some((v) => v.translation === 'KRV');
+  const hasEyeLevel = Boolean(place.eyeLevelView);
+  const isEyeLevel = hasEyeLevel && viewPerspective === 'eye-level';
 
   return (
     <section
@@ -172,13 +189,72 @@ export function PlaceDetailPanel({
               type="button"
               onClick={() => onFocusPlace(place)}
               title="3D 카메라로 이 장소 다시 비추기"
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/12 px-2 py-1 text-[10.5px] font-semibold text-amber-200 transition hover:bg-amber-500/22"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-amber-400/35 bg-amber-500/12 px-2 py-1 text-[10.5px] font-semibold text-amber-200 transition hover:bg-amber-500/22"
             >
               <Navigation className="h-3 w-3" />
               시점 이동
             </button>
           )}
         </div>
+
+        {/* Korea scale comparison highlight badge */}
+        <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-[11.5px] text-amber-100">
+          <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+          <p className="leading-snug">
+            <span className="mr-1.5 font-bold text-amber-300">한국 체감 비교</span>
+            {place.scaleCompare}
+          </p>
+        </div>
+
+        {/* Quick 3D perspective & compare shortcuts */}
+        {((hasEyeLevel && onTogglePerspective) || onStartCompare) && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {hasEyeLevel && onTogglePerspective && (
+              <button
+                type="button"
+                onClick={onTogglePerspective}
+                aria-pressed={isEyeLevel}
+                title="1인칭 눈높이 시선 ↔ 3D 조감도 전환 (V)"
+                className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                  isEyeLevel
+                    ? 'border-amber-300/75 bg-amber-400 text-stone-950 shadow-sm'
+                    : 'border-amber-400/45 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                }`}
+              >
+                {isEyeLevel ? (
+                  <>
+                    <Orbit className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>3D 조감도</span>
+                  </>
+                ) : (
+                  <>
+                    <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>1인칭 눈높이 시선</span>
+                  </>
+                )}
+              </button>
+            )}
+            {onStartCompare && (
+              <button
+                type="button"
+                onClick={() => onStartCompare(place.id)}
+                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-stone-700/80 bg-stone-900/80 px-2.5 py-1.5 text-[11px] font-semibold text-stone-200 transition hover:border-sky-400/50 hover:bg-sky-500/12 hover:text-sky-200"
+              >
+                <Route className="h-3.5 w-3.5 shrink-0 text-sky-300" aria-hidden="true" />
+                <span>고도·거리 비교</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {isEyeLevel && place.eyeLevelView && (
+          <div className="mt-2 rounded-xl border border-amber-400/35 bg-stone-900/80 px-3 py-2 text-[11px] leading-relaxed text-amber-100/95">
+            <span className="font-semibold text-amber-300">
+              {place.eyeLevelView.labelKo}
+            </span>
+            <p className="mt-0.5 text-stone-300">{place.eyeLevelView.caption}</p>
+          </div>
+        )}
       </div>
 
       {/* Scrollable body */}
@@ -193,6 +269,19 @@ export function PlaceDetailPanel({
           </h3>
           <p className={`text-stone-200 ${SUMMARY_TEXT_CLASS[fontScale]}`}>
             {place.summary}
+          </p>
+        </div>
+
+        {/* Youth / Teen terrain insight card */}
+        <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-amber-300">
+            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>왜 하필 이 지형일까?</span>
+          </div>
+          <p
+            className={`mt-1.5 text-amber-50/95 ${SUMMARY_TEXT_CLASS[fontScale]}`}
+          >
+            {place.youthInsight}
           </p>
         </div>
 

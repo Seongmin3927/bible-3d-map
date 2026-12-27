@@ -6,6 +6,7 @@ export interface ErrorBoundaryProps {
   fallback?: ReactNode;
   title?: string;
   description?: string;
+  resetLabel?: string;
   onReset?: () => void;
 }
 
@@ -64,7 +65,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 onClick={this.handleReset}
                 className="inline-flex items-center justify-center rounded-xl border border-stone-700 bg-stone-800 px-4 py-2 text-sm font-medium text-stone-100 transition hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
               >
-                다시 시도
+                {this.props.resetLabel ?? '다시 시도'}
               </button>
             )}
             <button

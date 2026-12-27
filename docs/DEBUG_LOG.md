@@ -66,6 +66,18 @@
 - **해결 (Resolution & Verification)**:
   - `ElevationProfileDrawer.tsx`에서 최고/최저 주석과 출발·도착 지점 간 X거리 충돌을 피하고, 출발·도착 라벨 Y 오프셋을 안전 방향으로 배치하도록 개선.
 
+## [DBG-008] 2026-12-28 | M15 이후 | `3D 현장 들어가기` 클릭 시 지연 청크 로드 실패 오류
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: 사용자 브라우저 탭(`http://localhost:4173/`)에서 `예루살렘` → `3D 현장 들어가기` 클릭
+  - 증상: 3D 현장 뷰어로 진입하지 못하고 오류 화면 표시
+- **원인 진단 (Root Cause)**:
+  - `M15` 검증 종료 시 임시 `vite preview --port 4173` 서버를 종료(`netstat` 리스닝 없음, `node` 프로세스 없음)했으나, 사용자 브라우저에는 이미 로드된 SPA 탭이 남아 있었음.
+  - `JerusalemSceneViewer`는 `React.lazy`로 분리된 청크(`dist/assets/JerusalemSceneViewer-*.js`)이므로 버튼 클릭 시점에 서버에서 동적 import 요청을 보내다 실패해 최상위 `ErrorBoundary`로 빠짐.
+- **해결 (Resolution & Verification)**:
+  - `src/components/common/ErrorBoundary.tsx`에 `resetLabel` prop을 추가하고, `src/App.tsx`의 3D 현장 `<Suspense>`를 전용 `ErrorBoundary`(`지도로 돌아가기` 버튼 포함)로 감싸 전체 앱 크래시 대신 안전하게 지도로 복귀할 수 있게 개선.
+  - `npm run preview -- --port 4173 --strictPort` 데몬을 다시 실행해 유지하고, 브라우저에서 `3D 현장 들어가기` 진입 및 `.js`/`.glb`/`.wasm` HTTP `200 OK`를 재검증.
+
+
 
 ## [DBG-004] 2026-12-28 | M6 | 이스라엘 전경 줌에서 인접 마커 라벨 겹침
 - **발견 (Symptom & Context)**:

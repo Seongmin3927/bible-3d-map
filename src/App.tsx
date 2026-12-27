@@ -942,20 +942,28 @@ function BibleMapApp() {
   if (activeSceneConfig) {
     return (
       <main className="relative h-full w-full overflow-hidden bg-stone-950 font-sans text-stone-100">
-        <Suspense
-          fallback={
-            <div className="flex h-full w-full items-center justify-center bg-stone-950 text-sm text-amber-200">
-              3D 현장 뷰어 준비 중...
-            </div>
-          }
+        <ErrorBoundary
+          key={activeSceneConfig.glbUrl}
+          title="3D 현장 뷰어를 불러오지 못했습니다"
+          description="로컬 미리보기 서버(npm run preview 또는 npm run dev)가 실행 중인지 확인하거나, 3D 지도로 돌아가 다시 시도해 주세요."
+          resetLabel="지도로 돌아가기"
+          onReset={handleExit3DScene}
         >
-          <JerusalemSceneViewer
-            scene={activeSceneConfig}
-            atmosphere={atmosphere}
-            onChangeAtmosphere={setAtmosphere}
-            onExit={handleExit3DScene}
-          />
-        </Suspense>
+          <Suspense
+            fallback={
+              <div className="flex h-full w-full items-center justify-center bg-stone-950 text-sm text-amber-200">
+                3D 현장 뷰어 준비 중...
+              </div>
+            }
+          >
+            <JerusalemSceneViewer
+              scene={activeSceneConfig}
+              atmosphere={atmosphere}
+              onChangeAtmosphere={setAtmosphere}
+              onExit={handleExit3DScene}
+            />
+          </Suspense>
+        </ErrorBoundary>
       </main>
     );
   }

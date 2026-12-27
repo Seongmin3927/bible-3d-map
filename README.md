@@ -5,8 +5,10 @@
 ---
 
 ## 1. 배포 URL
+- **라이브 웹서비스 (Cloudflare Workers Static Assets)**: https://bible-3d-map.wbluddy.workers.dev (`main` 브랜치 푸시 시 Cloudflare Workers Builds 자동 빌드·배포, `*.md` 변경은 빌드 제외)
+- **GitHub 저장소**: https://github.com/Seongmin3927/bible-3d-map
 - **로컬 실행**: `http://localhost:5173` (개발 서버) / `http://localhost:4173` (프로덕션 프리뷰)
-- **정적 배포**: 별도 백엔드나 API 키가 필요 없으므로 `dist/` 결과물을 Vercel, Netlify, GitHub Pages 등에 그대로 배포할 수 있습니다.
+- **정적 배포 설정**: `cloudflare.config.ts` (`cf` CLI 기반, 별도 백엔드·API 키 없음)
 
 ---
 

@@ -74,3 +74,12 @@ bible-3d-map/
 - **WebGL/타일 장애 방어**: WebGL 미지원 브라우저 및 오프라인/타일 차단 환경에서도 크래시 없이 안내 UI 및 장소 목록·구절 열람 기능 유지.
 - **저작권 준수**: `개역개정판(1998)` 무단 본문 미포함, 지도 타일 및 OpenBible.info 출처를 화면 및 모달에 명시.
 - **운영 전환 시 보류 항목**: PMTiles 자체 DEM 호스팅(트래픽 증가 시 AWS S3 과부하 대비), 다국어 지원, 교회별 커스텀 설교 경로 저장(Supabase 등).
+
+---
+
+## 2.6 v2 고도화 아키텍처 (M7~M11)
+- **공유 DEM 음영기복(`hillshade`)**: 기존 `aws-terrain` `raster-dem` 소스를 `terrain`과 `hillshade` 레이어가 공유해 추가 타일 트래픽·API 키 없이 산맥과 골짜기 음영을 1:1 정합 렌더링한다.
+- **5종 분위기 프리셋 (`AtmospherePreset`)**: `'day' | 'dawn' | 'sunset' | 'night' | 'sepia'` — 스타일 리로드 없이 `map.setSky(...)`, `hillshade` 페인트 속성, CSS 색보정 클래스(`.map-atmo-*`)로 실시간 전환한다.
+- **실시간 고도 & 지형 단면도**: `map.queryTerrainElevation(lngLat, { exaggerated: false })`를 120ms 쓰로틀로 조회하며, 미로드 타일 구간은 출발·도착 `elevationMeters` 기준 선형 보간으로 안전하게 폴백한다.
+- **3D 경로 오버레이 (`RouteOverlayLayer`)**: 스타일에 `glyphs` URL이 없으므로 `symbol`(`text-field`) 레이어를 쓰지 않고 GeoJSON `line`(글로우+대시 애니메이션) + `circle` 경유지 레이어만 사용해 오류 없이 렌더링한다.
+- **확장성 (사용자 요청 지형/성경 범위 추가)**: 전역 3D 지구본 및 공개 위성/DEM 엔진을 그대로 유지하므로, 향후 **로마 전역·출애굽 이집트·바벨론·특정 성경 책/장**을 추가할 때도 `src/data/places/*.ts`, `src/data/tours.ts`, `src/data/regions.ts` 데이터 파일 추가만으로 확장 가능하다.

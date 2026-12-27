@@ -147,6 +147,9 @@ describe('filterPlaces', () => {
       category: 'city',
       lat: 31.7,
       lng: 35.2,
+      elevationMeters: 300,
+      scaleCompare: '남산과 비슷한 높이',
+      youthInsight: '테스트용 지형 인사이트',
       camera: { zoom: 11, pitch: 55, bearing: 0 },
       summary: '테스트 요약',
       verses: [

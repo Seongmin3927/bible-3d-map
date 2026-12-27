@@ -19,6 +19,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.7767,
     lng: 35.2345,
     elevationNote: '해발 약 750m',
+    elevationMeters: 750,
+    scaleCompare: '남산(262m) 약 2.9배 · 북한산 정상(836m)과 비슷한 산지 고도',
+    youthInsight:
+      '세 면이 깊은 골짜기(기드론·힌놈)로 감싸인 천연 요새 산지라, 시편 기자들이 "산들이 예루살렘을 두름과 같이"라고 노래한 배경이 눈앞에 펼쳐집니다.',
+    eyeLevelView: {
+      labelKo: '감람산에서 성전산 바라보기',
+      caption: '예수님이 제자들과 앉아 예루살렘을 보며 우시던 동쪽 감람산 눈높이 시선',
+      camera: { center: [35.2442, 31.7782], zoom: 14.3, pitch: 79, bearing: -94 },
+    },
     camera: { zoom: 13.4, pitch: 60, bearing: -28 },
     summary:
       '동쪽 기드론 골짜기와 서쪽 힌놈 골짜기에 둘러싸인 유다 산지의 중심 성읍입니다. 다윗의 도성이자 솔로몬 성전이 세워진 곳이며, 예수님의 수난·부활과 오순절 성령 강림으로 초대교회가 태동한 구속사의 중심지입니다.',
@@ -61,6 +70,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.7042,
     lng: 35.2075,
     elevationNote: '해발 약 775m',
+    elevationMeters: 775,
+    scaleCompare: '예루살렘에서 남쪽으로 약 9km (서울 광화문~여의도 거리)',
+    youthInsight:
+      '화려한 로마 대도시가 아닌 산지 능선 끝 작은 마을이었습니다. 세상 기준으로 주목받지 않는 곳에서도 하나님은 구원 역사를 시작하십니다.',
+    eyeLevelView: {
+      labelKo: '목자들의 들판에서 바라본 베들레헴',
+      caption: '동쪽 목자들의 언덕에서 성읍 능선을 올려다보는 성탄의 밤 시선',
+      camera: { center: [35.2295, 31.703], zoom: 13.9, pitch: 77, bearing: -85 },
+    },
     camera: { zoom: 13.6, pitch: 58, bearing: -18 },
     summary:
       '예루살렘에서 남쪽으로 약 9km 떨어진 유다 산지 능선의 작은 성읍입니다. 이름의 뜻은 "떡집"이며, 룻과 보아스의 이야기, 다윗 왕의 출생, 그리고 미가 선지자의 예언을 따라 예수 그리스도께서 탄생하신 곳입니다.',
@@ -103,6 +121,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.5245,
     lng: 35.1105,
     elevationNote: '해발 약 930m',
+    elevationMeters: 930,
+    scaleCompare: '북한산 백운대(836m)보다 약 94m 높은 유다 최고 고지대 성읍',
+    youthInsight:
+      '예루살렘보다도 높은 험준한 산지 성읍입니다. 85세 갈렙이 "이 산지를 내게 주소서"라고 외친 건 가장 쉬운 땅이 아니라 가장 높은 도전이었습니다.',
     camera: { zoom: 13.0, pitch: 58, bearing: -35 },
     summary:
       '유다 산지 가장 높은 곳에 자리한 고대 성읍 중 하나입니다. 아브라함이 제단을 쌓고 막벨라 굴을 족장들의 매장지로 사들인 언약의 장소이며, 갈렙이 기업으로 요구한 산지이자 다윗이 유다 왕으로 7년 반 동안 통치한 첫 수도입니다.',
@@ -145,6 +167,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.2448,
     lng: 34.8409,
     elevationNote: '해발 약 280m',
+    elevationMeters: 280,
+    scaleCompare: '남산(262m)과 비슷한 높이의 사막 관문 오아시스',
+    youthInsight:
+      '여기서부터 남쪽은 비가 거의 오지 않는 광야입니다. 족장들이 생존의 핵심인 우물을 두고 맹세한 건 일상 속 신앙 고백이었습니다.',
     camera: { zoom: 13.0, pitch: 56, bearing: 20 },
     summary:
       '네게브 사막의 관문이자 구약에서 이스라엘 남단 경계를 상징("단에서 브엘세바까지")하는 오아시스 성읍입니다. 아브라함과 이삭이 우물 언약을 맺고 여호와의 이름을 부른 믿음의 터전이며, 엘리야가 광야로 나아가기 전 머물던 경계선입니다.',
@@ -187,6 +213,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.8712,
     lng: 35.4443,
     elevationNote: '해저 약 258m',
+    elevationMeters: -258,
+    scaleCompare: '예루살렘보다 1,008m 낮음 (롯데월드타워 555m 약 1.8배 낙차)',
+    youthInsight:
+      '해수면보다 258m 아래에 있는 세계 최저 고도 도시입니다. 사막 한가운데 샘이 터져 "종려나무 성읍"이 되었고, 예루살렘으로 가는 가파른 오르막의 출발점입니다.',
+    eyeLevelView: {
+      labelKo: '여리고에서 유다 산지 올려다보기',
+      caption: '예수님과 순례자들이 해저 -258m에서 +750m 예루살렘으로 오르던 서쪽 벽면 시선',
+      camera: { center: [35.462, 31.869], zoom: 13.2, pitch: 80, bearing: -108 },
+    },
     camera: { zoom: 12.8, pitch: 58, bearing: -75 },
     summary:
       '요단 지구대의 풍부한 샘 덕분에 사막 한가운데 번성한 "종려나무의 성읍"이자 세계에서 가장 낮은 고대 도시입니다. 가나안 입성의 첫 관문으로 성벽이 무너진 곳이며, 신약에서는 맹인 바디매오의 치유와 삭개오의 회심이 일어난 은혜의 무대입니다.',
@@ -229,6 +264,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.7414,
     lng: 35.4594,
     elevationNote: '해저 약 335m',
+    elevationMeters: -335,
+    scaleCompare: '해수면 아래 335m · 63빌딩(249m)보다 깊이 잠긴 지대의 절벽',
+    youthInsight:
+      '건조한 석회암 동굴 환경 덕분에 2,000년 넘게 사해 사본이 썩지 않았습니다. 지형이 성경 말씀의 신뢰성을 지켜 준 타임캡슐 역할을 했습니다.',
     camera: { zoom: 13.2, pitch: 62, bearing: -95 },
     summary:
       '사해 북서쪽의 가파른 석회암 절벽과 광야 고원 사이에 자리한 유적입니다. 1947년 이후 인근 동굴에서 구약 성경의 가장 오래된 사본을 포함한 "사해 사본"이 발견되면서, 성경 본문의 놀라운 보존과 신약 직전 유대 공동체 신앙을 비추어 주는 고고학 현장이 되었습니다.',
@@ -263,6 +302,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.4642,
     lng: 35.3886,
     elevationNote: '해저 약 360m',
+    elevationMeters: -360,
+    scaleCompare: '63빌딩(249m) 1.4배 이상 해수면 아래의 사막 절벽 폭포',
+    youthInsight:
+      '온통 갈색 바위뿐인 광야에서 갑자기 폭포와 동굴이 나타납니다. 쫓기던 다윗에게 숨을 곳과 마실 물을 주신 하나님의 세밀한 배려가 체감됩니다.',
+    eyeLevelView: {
+      labelKo: '엔게디 절벽 계곡 시선',
+      caption: '메마른 사해 해안과 바위 협곡 사이 오아시스가 맞닿는 현장 눈높이',
+      camera: { center: [35.405, 31.46], zoom: 13.7, pitch: 79, bearing: -82 },
+    },
     camera: { zoom: 13.2, pitch: 64, bearing: -80 },
     summary:
       '메마른 유다 광야와 사해 사이에 맑은 폭포와 동굴이 어우러진 생명력 넘치는 오아시스입니다. 사울에게 쫓기던 다윗이 굴속에서 사울의 겉옷 자락만 베어 하나님께 보복을 맡긴 인내의 장소이자, 아가서에서 아름다움의 비유로 등장하는 포도원의 땅입니다.',
@@ -305,6 +353,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.3156,
     lng: 35.3536,
     elevationNote: '해발 약 50m (사해 대비 약 450m 절벽)',
+    elevationMeters: 50,
+    scaleCompare: '사해 수면 대비 450m 수직 절벽 (서울 롯데월드타워 80% 높이)',
+    youthInsight:
+      '평지처럼 보이지만 사해 쪽에서 보면 아찔한 수직 암반입니다. 다윗이 "여호와는 나의 반석, 나의 요새"라 고백할 때 떠올린 실제 지형 스케일입니다.',
+    eyeLevelView: {
+      labelKo: '마사다 절벽과 사해 조망',
+      caption: '광야 수직 절벽 아래로 까마득히 펼쳐진 사해와 유다 광야 시선',
+      camera: { center: [35.337, 31.309], zoom: 14.1, pitch: 80, bearing: 68 },
+    },
     camera: { zoom: 14.0, pitch: 67, bearing: -105 },
     summary:
       '사해 남서쪽 해안에 솟아오른 천연 암반 요새로, 수직 절벽이 사방을 둘러싸고 있습니다. 다윗이 피신했던 견고한 "요새(메차다)"의 지형적 배경을 보여 주며, 헤롯이 화려한 피난 궁전을 지었고 이후 1세기 유대 항쟁의 마지막 격전지가 된 곳입니다.',
@@ -339,6 +396,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.8393,
     lng: 34.9895,
     elevationNote: '해발 약 210m',
+    elevationMeters: 210,
+    scaleCompare: '예루살렘에서 서쪽으로 도보 약 3~4시간 완만한 내리막 거리',
+    youthInsight:
+      '십자가 사건 뒤 모든 걸 접고 산지에서 평야로 내려가던 낙심의 길이었습니다. 바로 그 평범한 퇴근길에 부활하신 예수님이 나란히 걸으셨습니다.',
     camera: { zoom: 13.0, pitch: 56, bearing: 70 },
     summary:
       '예루살렘에서 서쪽 해안 평야로 내려가는 길목에 위치한 성읍입니다(고대 후보지 중 대표 위치인 엠마오 니코폴리스 기준). 부활하신 예수님께서 실망 속에 걸어가던 두 제자와 동행하며 구약 성경을 풀어 주시고, 떡을 떼실 때 눈이 열려 주님을 알아보게 하신 감격의 장소입니다.',
@@ -373,6 +434,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.5656,
     lng: 34.8411,
     elevationNote: '해발 약 275m',
+    elevationMeters: 275,
+    scaleCompare: '남산(262m)과 비슷한 구릉 위 유다 제2 방어 요새',
+    youthInsight:
+      '해안 평야에서 예루살렘으로 올라오는 목구멍 같은 요충지였습니다. 히스기야 시절 최대 위기 속에서도 신앙의 결단이 시험받은 현장입니다.',
     camera: { zoom: 13.4, pitch: 58, bearing: -45 },
     summary:
       '유다 쉐펠라(저지대)를 지키는 제2의 요새 도시로, 해안 도로에서 예루살렘으로 올라가는 길목을 통제했습니다. 주전 701년 앗수르 산헤립 왕의 대대적 공성전과 유다 말기 바벨론 침공 당시의 "라기스 서신"이 발견되어 구약 역사서를 생생히 증언합니다.',
@@ -417,6 +482,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.7019,
     lng: 35.3035,
     elevationNote: '해발 약 350m',
+    elevationMeters: 350,
+    scaleCompare: '베들레헴까지 직선 약 111km (서울~천안 이상을 도보 4~5일)',
+    youthInsight:
+      '큰 교역로에서 조금 비켜난 무명의 산골 동네였기에 "나사렛에서 무슨 선한 것이 나겠느냐"는 편견을 받았습니다. 복음은 가장 낮은 자리에서 자랐습니다.',
+    eyeLevelView: {
+      labelKo: '나사렛 능선에서 이스르엘 평야 보기',
+      caption: '어린 시절 예수님이 거닐며 광활한 남쪽 평야를 내려다보시던 시선',
+      camera: { center: [35.301, 32.712], zoom: 13.3, pitch: 78, bearing: 170 },
+    },
     camera: { zoom: 13.0, pitch: 58, bearing: -25 },
     summary:
       '이스르엘 평야가 한눈에 내려다보이는 하부 갈릴리의 작은 분지 마을입니다. 천사 가브리엘이 마리아에게 수태를 알린 곳이자, 예수님께서 어린 시절과 청년기를 보내며 "나사렛 예수"로 불리신 겸손의 고향입니다.',
@@ -459,6 +533,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.8806,
     lng: 35.575,
     elevationNote: '해저 약 208m',
+    elevationMeters: -208,
+    scaleCompare: '해수면 아래 208m · 한강 둔치보다 200m 이상 낮은 호숫가 어촌',
+    youthInsight:
+      '로마와 다메섹을 잇는 국제 도로(해변길)가 지나가 다양한 사람이 모이던 오픈 플랫폼 도시였습니다. 예수님은 의도적으로 가장 열린 곳을 본부로 삼으셨습니다.',
+    eyeLevelView: {
+      labelKo: '가버나움 호숫가에서 갈릴리 보기',
+      caption: '제자들을 부르시고 설교하시던 북쪽 해변에서 호수를 바라보는 시선',
+      camera: { center: [35.573, 32.893], zoom: 13.6, pitch: 78, bearing: 168 },
+    },
     camera: { zoom: 13.4, pitch: 56, bearing: 15 },
     summary:
       '갈릴리 바다 북쪽 해변의 교역로(비아 마리스) 위에 있던 어촌이자 세관 소재지입니다. 예수님께서 나사렛을 떠나 "본 동네" 삼아 사역하신 갈릴리 선교 본부로, 백부장의 종 치유·중풍병자 치유·생명의 떡 설교가 이곳에서 선포되었습니다.',
@@ -501,6 +584,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.8231,
     lng: 35.5831,
     elevationNote: '해저 약 210m',
+    elevationMeters: -210,
+    scaleCompare: '남북 21km × 동서 13km (여의도~잠실 직선 왕복과 비슷한 폭)',
+    youthInsight:
+      '맑은 날 건너편 언덕이 훤히 보이지만, 주변 높은 산에서 찬바람이 갑자기 쏟아져 순식간에 큰 파도가 칩니다. 복음서의 폭풍 장면이 지형적으로 완벽히 이해됩니다.',
+    eyeLevelView: {
+      labelKo: '갈릴리 호수 위에서 바라본 분지 지형',
+      caption: '배 위 제자들이 둘러싸인 골란 고원과 산지 능선을 마주하던 낮은 수면 시선',
+      camera: { center: [35.565, 32.77], zoom: 12.1, pitch: 79, bearing: 16 },
+    },
     camera: { zoom: 10.8, pitch: 54, bearing: 12 },
     summary:
       '골란 고원과 갈릴리 산지에 둘러싸여 해수면보다 약 210m 아래에 놓인 담수호입니다. 분지 지형 때문에 골짜기를 타고 내려오는 찬 바람이 갑작스러운 풍랑을 일으키곤 하며, 예수님께서 제자들을 부르시고 풍랑을 잠잠케 하시며 물 위를 걸으신 기적의 바다입니다.',
@@ -543,6 +635,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.7878,
     lng: 35.5356,
     elevationNote: '해저 약 200m',
+    elevationMeters: -200,
+    scaleCompare: '가버나움에서 호숫가를 따라 약 11km (서울 강남~시청 거리)',
+    youthInsight:
+      '로마 황제 이름을 따 세운 세속적 신도시였습니다. 복음서는 권력의 중심 디베랴보다 소박한 어촌 가버나움에서 펼쳐진 하나님 나라에 주목합니다.',
     camera: { zoom: 13.0, pitch: 56, bearing: 60 },
     summary:
       '갈릴리 바다 서쪽 호숫가에 헤롯 안디바가 로마 황제 티베리우스의 이름을 따 세운 신도시입니다. 신약 시대의 행정 중심지로, 갈릴리 바다가 "디베랴 바다"로도 불리는 계기가 되었으며 훗날 유대 랍비 문학의 중심지가 되었습니다.',
@@ -577,6 +673,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.6872,
     lng: 35.3903,
     elevationNote: '해발 약 575m',
+    elevationMeters: 575,
+    scaleCompare: '롯데월드타워(555m)와 거의 같은 높이가 평야 한가운데 우뚝 솟음',
+    youthInsight:
+      '평지 한가운데 홀로 솟은 둥근 산이라 사방 수십 km가 다 보입니다. 드보라와 바락이 병거가 오르기 힘든 이 산에서 믿음으로 승부를 걸었습니다.',
+    eyeLevelView: {
+      labelKo: '이스르엘 평야에서 다볼산 올려다보기',
+      caption: '평야를 건너던 이들이 압도적 돔 모양으로 솟은 다볼산을 바라보는 시선',
+      camera: { center: [35.362, 32.662], zoom: 13.2, pitch: 78, bearing: 46 },
+    },
     camera: { zoom: 12.8, pitch: 64, bearing: -40 },
     summary:
       '이스르엘 평야 한가운데 돔 모양으로 우뚝 솟아 사방을 한눈에 조망할 수 있는 전략적 요충지입니다. 사사 드보라와 바락이 군사를 모아 시스라의 철병거 군대를 물리친 승리의 산이며, 전통적으로 예수님의 변화산 후보지 중 하나로 기억됩니다.',
@@ -611,6 +716,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.6725,
     lng: 35.0233,
     elevationNote: '해발 약 546m',
+    elevationMeters: 546,
+    scaleCompare: '관악산(632m)보다 약간 낮고 지중해 바로 옆에 뻗은 푸른 능선',
+    youthInsight:
+      '서쪽 지중해에서 비구름이 가장 먼저 부딪혀 비옥했던 곳이라 비와 풍요의 신 바알 숭배가 강했습니다. 엘리야는 바로 그 바알의 홈그라운드에서 정면 승부를 펼쳤습니다.',
+    eyeLevelView: {
+      labelKo: '갈멜산 능선에서 지중해 바라보기',
+      caption: '엘리야가 손바닥만 한 구름을 기다리며 서쪽 바다를 응시하던 시선',
+      camera: { center: [35.068, 32.662], zoom: 12.4, pitch: 78, bearing: -68 },
+    },
     camera: { zoom: 11.8, pitch: 62, bearing: -55 },
     summary:
       '지중해로 뻗어 나가며 이스르엘 평야와 샤론 평야를 가르는 푸른 산맥입니다. 이름의 뜻은 "하나님의 포도원/과수원"이며, 엘리야가 바알과 아세라 선지자 850명과 영적 대결을 벌여 여호와만이 참 하나님이심을 불로 증명하고 큰 비를 기도한 산입니다.',
@@ -645,6 +759,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 33.2483,
     lng: 35.6883,
     elevationNote: '해발 약 350m',
+    elevationMeters: 350,
+    scaleCompare: '갈릴리 바다에서 북쪽으로 약 48km (서울~수원 이상 오르막 거리)',
+    youthInsight:
+      '우상 신전들과 "지옥의 문"이라 불린 동굴 거대 암벽 앞에서 예수님은 "너희는 나를 누구라 하느냐" 물으셨습니다. 세상 문화 한가운데서 드린 신앙 고백입니다.',
+    eyeLevelView: {
+      labelKo: '헐몬 기슭 암벽 신전 방향 시선',
+      caption: '거대한 바위와 샘물 앞에서 베드로가 반석 고백을 드리던 시선',
+      camera: { center: [35.676, 33.235], zoom: 13.7, pitch: 78, bearing: 34 },
+    },
     camera: { zoom: 12.8, pitch: 62, bearing: 20 },
     summary:
       '헐몬산 남쪽 기슭의 풍성한 샘(요단강의 주요 발원지)과 거대한 암벽 동굴 앞에 세워진 이방 신앙의 도시입니다. 그리스 신 판(Pan)과 로마 황제를 숭배하던 신전들 앞에서 베드로가 예수님을 살아 계신 하나님의 아들로 고백했고, 주님께서 교회 설립을 선포하셨습니다.',
@@ -679,6 +802,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 33.4162,
     lng: 35.857,
     elevationNote: '해발 약 2,814m',
+    elevationMeters: 2814,
+    scaleCompare: '백두산(2,744m)보다 70m 더 높고, 한라산(1,947m)보다 867m 높음',
+    youthInsight:
+      '이스라엘에서 유일하게 사계절 만년설을 볼 수 있는 압도적 최고봉입니다. 이 산의 눈 녹은 물과 이슬이 메마른 땅 전체의 생명수 요단강이 됩니다.',
+    eyeLevelView: {
+      labelKo: '갈릴리 북부에서 올려다본 헐몬산 설봉',
+      caption: '백두산보다 높은 거대 산맥 능선을 남서쪽에서 올려다보는 시선',
+      camera: { center: [35.72, 33.31], zoom: 11.7, pitch: 80, bearing: 42 },
+    },
     camera: { zoom: 11.4, pitch: 66, bearing: -30 },
     summary:
       '이스라엘 최북단에 솟아 사계절 내내 만년설과 짙은 이슬을 머금는 최고봉입니다. 이 산의 눈 녹은 물과 이슬이 흘러내려 요단강의 근원이 되며, 시편에서는 형제가 연합하여 동거하는 복을 헐몬의 이슬이 시온에 내리는 생명력에 비유했습니다.',
@@ -713,6 +845,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 33.249,
     lng: 35.652,
     elevationNote: '해발 약 205m',
+    elevationMeters: 205,
+    scaleCompare: '브엘세바까지 직선 약 235km (서울~대구 직선거리와 비슷)',
+    youthInsight:
+      '"단에서 브엘세바까지"는 오늘날로 치면 "휴전선에서 부산까지" 같은 표현입니다. 헐몬산 바로 아래라 물이 맑고 숲이 우거진 최북단 경계입니다.',
     camera: { zoom: 13.4, pitch: 58, bearing: -15 },
     summary:
       '이스라엘 최북단 경계("단에서 브엘세바까지")를 이루는 물이 풍부한 성읍입니다. 아브라함이 조카 롯을 구하려 추격한 곳이자 훗날 북왕국 여로보암이 금송아지 산당을 세운 아픈 역사가 남아 있으며, "다윗의 집" 비문이 발견된 중요한 고고학 현장입니다.',
@@ -755,6 +891,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.844,
     lng: 35.292,
     elevationNote: '해발 약 280m',
+    elevationMeters: 280,
+    scaleCompare: '나사렛 북쪽 약 16km (강남~인천 부평 정도 거리)',
+    youthInsight:
+      '화려한 궁전이 아니라 시골 동네 결혼식의 작은 기쁨 속에서 예수님이 첫 기적을 행하셨습니다. 하나님은 우리의 평범한 일상과 잔치에 함께하십니다.',
     camera: { zoom: 13.0, pitch: 58, bearing: -30 },
     summary:
       '나사렛 북쪽 갈릴리 구릉지에 자리한 조용한 마을입니다(고고학적 유력 후보지 호르밧 카나 기준). 예수님께서 혼인 잔치에서 물로 포도주를 만드시는 첫 표적을 행해 제자들의 믿음을 여신 곳이며, 왕의 신하의 아들을 말씀으로 고치신 장소입니다.',
@@ -791,6 +931,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.9228,
     lng: 35.2414,
     elevationNote: '해발 약 885m',
+    elevationMeters: 885,
+    scaleCompare: '북한산 백운대(836m)보다 약 49m 높은 능선 위 교차로',
+    youthInsight:
+      '사방이 뚫린 높은 산등성이에서 밤하늘 아래 홀로 돌베개를 벤 야곱에게 하나님은 "여기가 바로 하늘 문(하나님의 집)"이라고 말씀하셨습니다.',
     camera: { zoom: 13.0, pitch: 58, bearing: -20 },
     summary:
       '예루살렘 북쪽 약 18km 중앙 산악 능선에 자리해 남북을 잇는 족장 도로의 요충지입니다. 야곱이 돌베개를 베고 자다 하늘까지 닿은 사닥다리 꿈을 꾸고 "하나님의 집(벧엘)"이라 이름 붙였으며, 아브라함도 제단을 쌓은 신앙의 이정표입니다.',
@@ -833,6 +977,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.2122,
     lng: 35.2839,
     elevationNote: '해발 약 550m',
+    elevationMeters: 550,
+    scaleCompare: '롯데월드타워(555m) 꼭대기 높이에 놓인 양 산 사이 골짜기',
+    youthInsight:
+      '유대인들이 돌아가던 사마리아 땅의 한가운데, 에발산(저주)과 그리심산(축복) 사이를 지나 예수님은 편견의 벽을 넘어 여인을 먼저 찾아가셨습니다.',
     camera: { zoom: 12.6, pitch: 60, bearing: -35 },
     summary:
       '북쪽 에발산과 남쪽 그리심산 사이의 천연 통로에 자리한 사마리아의 핵심 성읍입니다. 아브라함이 가나안에 들어와 첫 제단을 쌓고 여호수아가 언약을 갱신한 곳이며, 신약에서는 야곱의 우물 곁에서 예수님께서 사마리아 여인에게 생수와 참된 예배를 말씀하신 수가 마을과 맞닿아 있습니다.',
@@ -875,6 +1023,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.0557,
     lng: 35.2895,
     elevationNote: '해발 약 710m',
+    elevationMeters: 710,
+    scaleCompare: '도봉산(740m) 정상과 비슷한 조용한 내륙 분지',
+    youthInsight:
+      '예루살렘보다 300년 먼저 하나님을 예배하던 영적 수도입니다. 한나가 간절한 기도로 다음 세대 리더 사무엘을 키워 낸 기도의 산지입니다.',
     camera: { zoom: 13.4, pitch: 58, bearing: -25 },
     summary:
       '에브라임 산지 깊숙한 분지에 자리한 이스라엘 초기의 영적 수도입니다. 가나안 정복 직후 회막과 법궤가 세워져 사사 시대 수백 년 동안 예배의 중심지였으며, 한나가 눈물로 기도해 사무엘을 얻고 하나님께 바친 곳입니다.',
@@ -909,6 +1061,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.5,
     lng: 34.8917,
     elevationNote: '해발 약 5m',
+    elevationMeters: 5,
+    scaleCompare: '예루살렘에서 북서쪽 약 87km (서울~천안 거리)',
+    youthInsight:
+      '지중해 로마 세계와 직접 연결되는 초현대식 국제 항구였습니다. 이방인 백부장 고넬료의 집에서 열린 복음이 여기서 배를 타고 로마와 땅끝으로 나갔습니다.',
     camera: { zoom: 13.0, pitch: 52, bearing: 65 },
     summary:
       '헤롯 대왕이 인공 방파제 항구·원형극장·수로를 갖추어 세운 로마 총독 관저이자 국제 항구 도시입니다. 이방인 백부장 고넬료가 세례를 받아 복음의 문이 열방으로 확장된 관문이며, 사도 바울이 2년간 구금되어 총독과 아그립바 왕 앞에서 복음을 변증한 뒤 로마로 항해한 출발지입니다.',
@@ -943,6 +1099,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 32.0528,
     lng: 34.7503,
     elevationNote: '해발 약 35m',
+    elevationMeters: 35,
+    scaleCompare: '예루살렘 서쪽 약 54km (서울~평택 직선거리와 비슷)',
+    youthInsight:
+      '요나가 사명을 피해 서쪽 바다로 도망친 바로 그 항구에서, 훗날 베드로는 열방을 향해 마음을 여는 환상을 보았습니다. 같은 항구, 정반대의 선택입니다.',
     camera: { zoom: 13.0, pitch: 52, bearing: 70 },
     summary:
       '예루살렘과 가장 가까운 지중해의 천연 항구 도시로, 레바논의 백향목이 성전 건축을 위해 하역되던 관문입니다. 구약에서는 요나가 다시스로 도망하려 배를 탄 항구이며, 신약에서는 베드로가 다비다를 살리고 무두장이 시몬의 집 지붕에서 이방인 선교의 환상을 본 전환점입니다.',
@@ -985,6 +1145,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.5017,
     lng: 34.4668,
     elevationNote: '해발 약 30m',
+    elevationMeters: 30,
+    scaleCompare: '예루살렘 남서쪽 약 78km · 이집트로 향하는 국제 해안 관문',
+    youthInsight:
+      '사람 없는 광야 길에 순종해 내려간 빌립의 한 번의 만남이 아프리카 대륙 전체로 복음이 흘러가는 출발점이 되었습니다.',
     camera: { zoom: 12.2, pitch: 50, bearing: 40 },
     summary:
       '이집트와 가나안을 잇는 국제 해안 도로(비아 마리스)의 남쪽 관문으로, 구약 시대 블레셋 5대 방백 도시 중 하나입니다. 사사 삼손이 최후의 기도로 블레셋 방백들과 함께 무너진 곳이며, 신약에서는 빌립이 가사로 내려가는 광야 길에서 에디오피아 내시에게 복음을 전해 아프리카로 복음의 물꼬를 튼 곳입니다.',
@@ -1019,6 +1183,10 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.8378,
     lng: 35.5467,
     elevationNote: '해저 약 390m',
+    elevationMeters: -390,
+    scaleCompare: '해수면 아래 390m · 롯데월드타워 높이 70%만큼 땅이 꺼진 강바닥',
+    youthInsight:
+      '예수님은 하늘에서 가장 높은 분이시지만 지구에서 가장 낮은 강물까지 직접 내려오셔서 우리와 똑같은 자리에서 공생애를 시작하셨습니다.',
     camera: { zoom: 13.0, pitch: 58, bearing: -10 },
     summary:
       '갈릴리 바다에서 사해까지 지구대를 따라 굽이쳐 흐르는 이스라엘의 생명줄입니다. 여리고 맞은편 전통 세례터(카스르 엘야후드/알 마그타스)는 이스라엘 백성이 언약궤를 메고 마른 땅으로 건넌 곳이자, 엘리야가 승천하고 예수님께서 세례 요한에게 세례를 받으신 은혜의 강입니다.',
@@ -1061,6 +1229,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.5,
     lng: 35.5,
     elevationNote: '해저 약 430m',
+    elevationMeters: -430,
+    scaleCompare: '지구 육지 최저점 · 헐몬산(+2,814m)과 3,244m 수직 고도차',
+    youthInsight:
+      '흘려보내지 않고 받기만 하는 바다는 소금 덩어리가 되어 생명이 죽습니다. 나누고 흘려보낼 때 살아나는 신앙의 원리를 지형이 그대로 보여 줍니다.',
+    eyeLevelView: {
+      labelKo: '사해 서안 절벽 너머 요단 열곡 보기',
+      caption: '양쪽 거대한 지구대 절벽 사이에 갇힌 초고염도 호수의 눈높이 풍경',
+      camera: { center: [35.42, 31.52], zoom: 11.4, pitch: 79, bearing: 102 },
+    },
     camera: { zoom: 9.8, pitch: 52, bearing: 15 },
     summary:
       '지구 육지 표면에서 가장 낮은 곳에 위치한 초고염도 호수로, 성경에서는 "염해" 또는 "아라바의 바다"로 불립니다. 물이 들어오기만 하고 나가지 않아 생명이 살 수 없는 죽음의 바다를 상징하지만, 에스겔의 환상에서는 성전에서 흘러나온 물이 이 바다마저 되살려 내는 궁극의 회복을 보여 줍니다.',
@@ -1097,6 +1274,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 28.5397,
     lng: 33.9733,
     elevationNote: '해발 약 2,285m',
+    elevationMeters: 2285,
+    scaleCompare: '한라산(1,947m)보다 338m 더 높은 거대한 화강암 광야 성산',
+    youthInsight:
+      '끝없는 모래와 바위뿐인 시나이반도 한가운데서 한라산보다 높은 봉우리가 솟아 있습니다. 흔들리지 않는 하나님의 언약과 엘리야가 들은 세미한 음성의 배경입니다.',
+    eyeLevelView: {
+      labelKo: '광야 평원에서 시내산 봉우리 올려다보기',
+      caption: '출애굽 백성이 진을 친 광야 평지에서 거대한 화강암 산맥을 바라보는 시선',
+      camera: { center: [33.94, 28.57], zoom: 12.6, pitch: 80, bearing: 138 },
+    },
     camera: { zoom: 12.6, pitch: 68, bearing: 35 },
     summary:
       '시나이반도 남부의 장엄한 화강암 산악 지대에 솟아오른 성산입니다(전통 위치 제벨 무사 기준). 모세가 타지 않는 떨기나무에서 소명을 받고 출애굽한 이스라엘과 십계명·시내산 언약을 체결한 곳이며, 훗날 지친 엘리야가 세미한 음성을 들은 회복의 산이기도 합니다.',
@@ -1139,6 +1325,15 @@ export const ISRAEL_PLACES: BiblePlace[] = [
     lat: 31.7667,
     lng: 35.725,
     elevationNote: '해발 약 817m',
+    elevationMeters: 817,
+    scaleCompare: '사해 수면(+/- -430m) 대비 약 1,247m 높이의 천연 전망대',
+    youthInsight:
+      '모세는 발을 딛지 못했지만, 이 능선에 서서 40년의 순종이 헛되지 않았음을 두 눈으로 확인했습니다. 내 몫을 다하고 다음 세대에게 바통을 넘긴 자리입니다.',
+    eyeLevelView: {
+      labelKo: '모세의 시선 · 요단 평지와 가나안 바라보기',
+      caption: '느보산 정상에서 해저 요단 계곡 건너 여리고와 유다 산지를 바라보는 서쪽 시선',
+      camera: { center: [35.735, 31.766], zoom: 11.7, pitch: 80, bearing: -86 },
+    },
     camera: { zoom: 12.4, pitch: 64, bearing: -95 },
     summary:
       '사해 북동쪽 요단 고원의 끝에 솟아 있으며, 맑은 날에는 여리고와 요단 평지, 예루살렘과 유다 산지 능선까지 파노라마처럼 펼쳐집니다. 40년 광야 여정을 마친 모세가 하나님께서 약속하신 땅을 멀리 바라보며 사명을 완수하고 잠든 장엄한 전망대입니다.',

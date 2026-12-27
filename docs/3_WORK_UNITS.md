@@ -85,3 +85,37 @@
 - **독립 테스트 및 완료 기준**:
   - [ ] `docs/4_FINAL_CHECKLIST.md` 전 항목 검증 완료
   - [ ] `walkthrough.md`에 실제 렌더링 스크린샷 포함
+
+---
+
+## v2 고도화 단위 작업 (`M7` ~ `M11`)
+- **의존성 및 병렬화 맵**: `M7` (v2 문서·타입·체감/POV·여정 데이터) → `M8` (Hillshade·분위기·고도 엔진), `M9` (단면도 유틸·경로 오버레이·Drawer) **병렬 가능** → `M10` (시네마틱 자막·여정 플레이어·POV·UI 통합) → `M11` (v2 최종 검증·브라우저 캡처·문서 갱신)
+
+### M7: v2 계획 문서, 타입 확장, 30곳 체감·POV & 4대 스토리 여정 데이터
+- **목표**: `AtmospherePreset`, `EyeLevelView`, `StoryTour`, `TerrainProfileResult` 타입 추가, 30곳 `elevationMeters`/`scaleCompare`/`youthInsight` 및 핵심 15곳 `eyeLevelView` 작성, 4대 성경 스토리 여정(`src/data/tours.ts`) 및 테스트 작성
+- **선행 조건**: `M6` 완료
+- **실행 모드**: 순차
+- **독립 테스트**: `npm run test -- src/data/` 및 `npm run typecheck` 통과
+
+### M8: 3D 지형 리얼리즘 엔진 (`Hillshade`, 5종 분위기, 실시간 고도)
+- **목표**: 공유 `aws-terrain` 기반 `hillshade` 레이어, 5종 분위기(`day`/`dawn`/`sunset`/`night`/`sepia`) 실시간 전환, `queryTerrainElevation` 실시간 고도 콜백, 높은 `pitch`(`maxPitch: 83`) 눈높이 비행 곡선
+- **선행 조건**: `M7` 완료
+- **실행 모드**: 병렬 워커 (`mapStyle.ts`, `Map3DView.tsx`, `src/index.css`)
+- **독립 테스트**: `npm run typecheck` 및 `npm run build` 통과
+
+### M9: 지형 단면도·도보 거리 계산기 & 3D 경로 오버레이
+- **목표**: 하버사인 거리·나이스미스 도보 시간·한국 비교·고도 샘플링 유틸, animated GeoJSON `RouteOverlayLayer`(no `glyphs` symbol layer), SVG 지형 단면도 Drawer 구현
+- **선행 조건**: `M7` 완료
+- **실행 모드**: 병렬 워커 (`src/utils/terrainProfile*.ts`, `RouteOverlayLayer.tsx`, `ElevationProfileDrawer.tsx`)
+- **독립 테스트**: `npm run test -- src/utils/terrainProfile.test.ts` 및 `npm run build` 통과
+
+### M10: 시네마틱 자막, 눈높이 시선, 스토리 여정 플레이어 & 전체 UI 통합
+- **목표**: `CinematicSubtitleBar`, `TourPlayerBar`, `PlaceDetailPanel`/`SermonToolbar`/`SearchSidebar`(3탭)/`MapControls`(고도 HUD)/`App.tsx`(`H`/`V`/`Space`/`PageDown`/`PageUp`) 통합
+- **선행 조건**: `M8`, `M9` 완료
+- **실행 모드**: 순차 워커
+- **독립 테스트**: `npm run test`, `npm run typecheck`, `npm run build` 통과
+
+### M11: v2 최종 체크리스트 감사, 브라우저 시각 검증 & 문서 갱신
+- **목표**: 4대 v2 핵심 장면 브라우저 캡처 검증, 발견 이슈 `DEBUG_LOG.md` 기록/수정, `4_FINAL_CHECKLIST.md`·`README.md`(확장 가능성 안내 포함)·`walkthrough.md` 갱신
+- **선행 조건**: `M10` 완료
+- **실행 모드**: 검증 + 마무리

@@ -75,6 +75,30 @@ describe('israel core places integrity', () => {
       }
     }
   });
+  it('includes v2 elevationMeters, scaleCompare, youthInsight on all places and >= 15 eye-level POVs', () => {
+    let eyeLevelCount = 0;
+
+    for (const place of ALL_PLACES) {
+      expect(Number.isFinite(place.elevationMeters), `${place.id} elevationMeters`).toBe(true);
+      expect(place.elevationMeters, `${place.id} elevationMeters min`).toBeGreaterThanOrEqual(-500);
+      expect(place.elevationMeters, `${place.id} elevationMeters max`).toBeLessThanOrEqual(3500);
+      expect(place.scaleCompare.trim().length, `${place.id} scaleCompare`).toBeGreaterThan(0);
+      expect(place.youthInsight.trim().length, `${place.id} youthInsight`).toBeGreaterThan(0);
+
+      if (place.eyeLevelView) {
+        eyeLevelCount += 1;
+        expect(place.eyeLevelView.labelKo.trim().length, `${place.id} pov label`).toBeGreaterThan(0);
+        expect(place.eyeLevelView.caption.trim().length, `${place.id} pov caption`).toBeGreaterThan(0);
+        expect(place.eyeLevelView.camera.center).toHaveLength(2);
+        expect(place.eyeLevelView.camera.pitch, `${place.id} pov pitch`).toBeGreaterThanOrEqual(72);
+        expect(place.eyeLevelView.camera.pitch, `${place.id} pov pitch`).toBeLessThanOrEqual(83);
+        expect(place.eyeLevelView.camera.zoom, `${place.id} pov zoom`).toBeGreaterThanOrEqual(10);
+        expect(place.eyeLevelView.camera.zoom, `${place.id} pov zoom`).toBeLessThanOrEqual(16);
+      }
+    }
+
+    expect(eyeLevelCount).toBeGreaterThanOrEqual(15);
+  });
 });
 
 describe('places lookup helpers', () => {

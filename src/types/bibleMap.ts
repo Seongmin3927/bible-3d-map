@@ -10,7 +10,12 @@ export type PlaceCertainty = 'certain' | 'probable' | 'traditional';
 
 export type BasemapId = 'esri-satellite' | 'eox-sentinel2';
 
+/** @deprecated Use AtmospherePreset for v2 lighting/sky presets. */
 export type MapTone = 'satellite' | 'sepia';
+
+export type AtmospherePreset = 'day' | 'dawn' | 'sunset' | 'night' | 'sepia';
+
+export type ViewPerspective = 'aerial' | 'eye-level';
 
 export type FontScale = 'md' | 'lg' | 'xl';
 
@@ -25,6 +30,12 @@ export interface PlaceCamera {
   zoom: number;
   pitch: number;
   bearing: number;
+}
+
+export interface EyeLevelView {
+  labelKo: string;
+  caption: string;
+  camera: CameraView;
 }
 
 export interface RegionConfig {
@@ -57,10 +68,78 @@ export interface BiblePlace {
   lat: number;
   lng: number;
   elevationNote?: string;
+  elevationMeters: number;
+  scaleCompare: string;
+  youthInsight: string;
+  eyeLevelView?: EyeLevelView;
   camera: PlaceCamera;
   summary: string;
   verses: BibleVerseRef[];
   certainty: PlaceCertainty;
+}
+
+export interface TourStep {
+  id: string;
+  placeId: string;
+  titleKo: string;
+  narration: string;
+  verseRef?: string;
+  verseSnippet?: string;
+  useEyeLevel?: boolean;
+  atmosphere?: AtmospherePreset;
+}
+
+export interface StoryTour {
+  id: string;
+  titleKo: string;
+  subtitle: string;
+  era: TestamentEra;
+  estimatedMinutes: number;
+  accentColor: string;
+  steps: TourStep[];
+}
+
+export interface ElevationPoint {
+  index: number;
+  distanceKm: number;
+  lng: number;
+  lat: number;
+  elevationMeters: number;
+  sampledFromTerrain: boolean;
+}
+
+export interface KoreaComparison {
+  distanceCompare: string;
+  elevationCompare: string;
+}
+
+export interface WalkingStats {
+  straightKm: number;
+  walkKm: number;
+  walkHours: number;
+  walkDays: number;
+}
+
+export interface TerrainProfileResult {
+  fromPlace: BiblePlace;
+  toPlace: BiblePlace;
+  points: ElevationPoint[];
+  minElevationMeters: number;
+  maxElevationMeters: number;
+  elevationDiffMeters: number;
+  gainMeters: number;
+  lossMeters: number;
+  walking: WalkingStats;
+  comparison: KoreaComparison;
+  usedLiveTerrainCount: number;
+}
+
+export interface ComparePairPreset {
+  id: string;
+  fromId: string;
+  toId: string;
+  labelKo: string;
+  subtitle: string;
 }
 
 export interface FilterState {

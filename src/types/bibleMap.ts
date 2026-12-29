@@ -174,6 +174,8 @@ export interface SceneHotspot {
   translation: VerseTranslation;
   youthInsight: string;
   accentColor: string;
+  certainty?: PlaceCertainty;
+  sourceNote?: string;
 }
 
 export interface BiblicalSceneConfig {

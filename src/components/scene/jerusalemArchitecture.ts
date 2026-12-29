@@ -10,6 +10,7 @@ import {
   SILOAM_ROT_Y,
   SILOAM_TERRACE_Y,
   TEMPLE_ALTAR_X,
+  TEMPLE_ALTAR_HEIGHT,
   TEMPLE_COURT_X,
   TEMPLE_COURT_Z,
   TEMPLE_MOUNT_SKEW_RAD,
@@ -306,6 +307,7 @@ export function buildJerusalemWorld(
 
   // 3. Shared Procedural Masonry & Architecture Materials
   const mAshlar = createHerodianAshlarMaterial('#cbb694', '#86745b', 10.5, 4.4, shared, 115, 0.56);
+  const mWhitewash = createHerodianAshlarMaterial('#ebe4d6', '#c8bfa8', 4.5, 2.8, shared, 175, 0.2);
   const mWall = createHerodianAshlarMaterial('#ab9679', '#6e5e49', 9.5, 4.2, shared, 65, 0.54);
   const mHouseStone = createHerodianAshlarMaterial('#cab89c', '#9c8b72', 7.5, 3.8, shared, 50, 0.24);
   const mCourtyard = createHerodianAshlarMaterial('#d5c7af', '#ab9b82', 6.5, 6.5, shared, 165, 0.28);
@@ -796,31 +798,100 @@ export function buildJerusalemWorld(
   }
   tmGroup.add(makeInstanced(new THREE.ConeGeometry(1.15, 7.2, 6), mGold, spikeMatrices, false, true));
 
-  // Monumental Four-Horned Bronze Altar + Solid Stepped Masonry Approach Ramp + Glowing Coal Bed
+  // Monumental Four-Horned Whitewashed Unhewn Stone Altar (Middot 3:1-4: 16×16m, 5.0m to horn tips)
   const altarX = TEMPLE_ALTAR_X;
-  addBoxMesh(tmGroup, 17, 9.5, 17, altarX, courtY + 4.75, sanctZ, mBronze);
-  // 4 Altar Horns
-  for (const [dx, dz] of [[-7.4, -7.4], [7.4, -7.4], [-7.4, 7.4], [7.4, 7.4]]) {
-    addBoxMesh(tmGroup, 2.4, 3.2, 2.4, altarX + dx, courtY + 10.8, sanctZ + dz, mBronze);
+  const altarTopY = TEMPLE_ALTAR_HEIGHT - 0.8; // 4.2m stone deck + 0.8m horns = 5.0m
+  addBoxMesh(tmGroup, 16.0, 1.2, 16.0, altarX, courtY + 0.6, sanctZ, mWhitewash);
+  addBoxMesh(tmGroup, 14.6, 1.6, 14.6, altarX, courtY + 2.0, sanctZ, mWhitewash);
+  addBoxMesh(tmGroup, 13.2, 1.4, 13.2, altarX, courtY + 3.5, sanctZ, mWhitewash);
+  // 4 Whitewashed Stone Altar Horns reaching TEMPLE_ALTAR_HEIGHT (5.0m)
+  for (const [dx, dz] of [[-5.6, -5.6], [5.6, -5.6], [-5.6, 5.6], [5.6, 5.6]]) {
+    addBoxMesh(tmGroup, 2.0, 0.8, 2.0, altarX + dx, courtY + altarTopY + 0.4, sanctZ + dz, mWhitewash);
   }
-  // Solid stepped stone wedge ramp descending south from altar top (courtY + 9.4) to courtY
-  const rampSteps = 12;
-  const rampStartZ = sanctZ + 8.5;
-  const rampEndZ = sanctZ + 28.0;
+  // Solid stepped limestone ramp descending south from altar top (4.2m) to courtY (rise = 0.42m <= 0.45m)
+  const rampSteps = 10;
+  const rampStartZ = sanctZ + 8.0;
+  const rampEndZ = sanctZ + 22.0;
   const rampTread = (rampEndZ - rampStartZ) / rampSteps;
   for (let s = 0; s < rampSteps; s += 1) {
-    const topH = 9.4 * (1 - (s + 0.5) / rampSteps);
-    const h = Math.max(0.6, topH);
+    const topH = altarTopY * (1 - (s + 0.5) / rampSteps);
+    const h = Math.max(0.45, topH);
     dummy.position.set(altarX, courtY + h * 0.5, rampStartZ + (s + 0.5) * rampTread);
     dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(7.2, h, rampTread + 0.25);
+    dummy.scale.set(6.4, h, rampTread + 0.2);
     dummy.updateMatrix();
     tmStepMatrices.push(dummy.matrix.clone());
   }
-  // Glowing ember bed
-  addBoxMesh(tmGroup, 11.5, 1.6, 11.5, altarX, courtY + 9.8, sanctZ, mEmber, 0, false, false);
+  // Glowing ember bed on top of whitewashed stone altar
+  addBoxMesh(tmGroup, 10.2, 0.5, 10.2, altarX, courtY + altarTopY + 0.25, sanctZ, mEmber, 0, false, false);
 
-  // Finalize inner marble steps (Sanctuary 12 + Nicanor 15 + Beautiful Gate 4 + Altar Ramp) & exterior ashlar steps (Hulda + Eastern Gate)
+  // Antonia Fortress -> Temple Courtyard Stairs (Acts 21:35-40, War 5.243)
+  // Positioned in clear bay between north portico columns lx=-66 and lx=-48
+  const antStairX = -57;
+  const antStairTop = tmTop + 10.4;
+  const antStairBot = tmTop + 1.4;
+  const antLandH = antStairTop - tmTop;
+  addBoxMesh(tmGroup, 8.6, antLandH, 7.6, antStairX, tmTop + antLandH * 0.5, -217.8, mAshlar);
+  const antSteps = 20;
+  const antRise = (antStairTop - antStairBot) / antSteps; // 0.45m exact
+  const antTread = 20.0 / antSteps;
+  for (let s = 0; s < antSteps; s += 1) {
+    const topY = antStairTop - (s + 1) * antRise;
+    const h = Math.max(0.45, topY - tmTop);
+    dummy.position.set(antStairX, tmTop + h * 0.5, -214.0 + (s + 0.5) * antTread);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(7.6, h, antTread + 0.2);
+    dummy.updateMatrix();
+    extStepMatrices.push(dummy.matrix.clone());
+  }
+  // Subtle stair side parapet curbs
+  addBoxMesh(tmGroup, 0.8, antLandH + 1.2, 7.6, antStairX - 4.3, tmTop + (antLandH + 1.2) * 0.5, -217.8, mAshlar);
+  addBoxMesh(tmGroup, 0.8, antLandH + 1.2, 7.6, antStairX + 4.3, tmTop + (antLandH + 1.2) * 0.5, -217.8, mAshlar);
+
+  // Southern Mikvaot (Ritual Immersion Pools between Double & Triple Hulda staircases: lx 8..40, lz 230..248)
+  const mikvehWaterMats: THREE.Matrix4[] = [];
+  for (const [mx, mz] of [
+    [16, 234],
+    [32, 234],
+    [16, 244],
+    [32, 244],
+  ]) {
+    const [wx, , wz] = templeMountToWorld(mx, 0, mz);
+    let mMinY = getTerrainHeight(wx, wz);
+    for (const [ox, oz] of [[-5.5, -3.7], [5.5, -3.7], [5.5, 3.7], [-5.5, 3.7]]) {
+      const [cx, , cz] = templeMountToWorld(mx + ox, 0, mz + oz);
+      const cy = getTerrainHeight(cx, cz);
+      if (cy < mMinY) mMinY = cy;
+    }
+    const baseBot = mMinY - 6;
+    const rimTop = getTerrainHeight(wx, wz) + 2.4;
+    const wallH = rimTop - baseBot;
+    // Solid sunken basin floor/walls
+    addBoxMesh(tmGroup, 11.4, wallH - 1.2, 7.8, mx, baseBot + (wallH - 1.2) * 0.5, mz, mAshlar);
+    addBoxMesh(tmGroup, 11.4, 1.4, 1.0, mx, rimTop - 0.7, mz - 3.4, mAshlar);
+    addBoxMesh(tmGroup, 11.4, 1.4, 1.0, mx, rimTop - 0.7, mz + 3.4, mAshlar);
+    addBoxMesh(tmGroup, 1.0, 1.4, 6.8, mx - 5.2, rimTop - 0.7, mz, mAshlar);
+    addBoxMesh(tmGroup, 1.0, 1.4, 6.8, mx + 5.2, rimTop - 0.7, mz, mAshlar);
+    // 3 stone immersion steps descending into each mikveh
+    for (let ms = 0; ms < 3; ms += 1) {
+      const sTop = rimTop - 0.3 - ms * 0.32;
+      const sh = Math.max(0.25, sTop - (rimTop - 1.2));
+      dummy.position.set(mx - 3.6 + ms * 0.9, rimTop - 1.2 + sh * 0.5, mz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(0.95, sh, 5.6);
+      dummy.updateMatrix();
+      extStepMatrices.push(dummy.matrix.clone());
+    }
+    // Instanced mikveh water sheet
+    dummy.position.set(mx + 0.5, rimTop - 0.55, mz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(8.6, 0.12, 5.8);
+    dummy.updateMatrix();
+    mikvehWaterMats.push(dummy.matrix.clone());
+  }
+  tmGroup.add(makeInstanced(unitBoxGeo, mWater, mikvehWaterMats, false, false));
+
+  // Finalize inner marble steps (Sanctuary 12 + Nicanor 15 + Beautiful Gate 4 + Altar Ramp) & exterior ashlar steps (Hulda + Eastern Gate + Antonia + Mikvaot)
   tmGroup.add(makeInstanced(unitBoxGeo, mMarble, tmStepMatrices, true, true));
   tmGroup.add(makeInstanced(unitBoxGeo, mAshlar, extStepMatrices, true, true));
 

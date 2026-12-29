@@ -972,12 +972,15 @@ export function JerusalemSceneViewer({
               <ArrowLeft className="h-3.5 w-3.5 text-[#e5b869]" />
               <span>지도</span>
             </button>
-            <div className="min-w-0 truncate">
+            <div className="flex min-w-0 items-baseline gap-2 truncate">
               <span className="truncate font-serif text-[13.5px] font-semibold text-[#f5f5f7]">
                 {sceneConfig.titleKo}
               </span>
+              <span className="hidden rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-[#f0d095] md:inline">
+                {sceneConfig.eraLabel}
+              </span>
               {showDebugTelemetry && (
-                <span className="ml-2 hidden text-[10px] text-[#8e8e93] tabular-nums lg:inline">
+                <span className="ml-1 hidden text-[10px] text-[#8e8e93] tabular-nums lg:inline">
                   {renderStats.triangles.toLocaleString()} tris · {renderStats.drawCalls} dc
                 </span>
               )}
@@ -1098,8 +1101,11 @@ export function JerusalemSceneViewer({
                   <li>• 드래그: 시점 회전</li>
                   <li>• 휠: 확대/축소 (최소 12m)</li>
                   <li>• WASD / 화살표: 수평 이동</li>
-                  <li>• 숫자 1–6: 핵심 시점 이동 · H: UI 숨김</li>
+                  <li>• 숫자 1–{sceneConfig.viewpoints.length}: 핵심 시점 · H: UI 숨김</li>
                 </ul>
+                <p className="mt-2 border-t border-white/[0.08] pt-1.5 text-[10.5px] leading-snug text-[#8e8e93]">
+                  고증 안내: AD 30년경 기준. 십자가·굴림돌은 원거리 식별을 위해 확대 표현했으며, 미크베·안토니아 계단은 유적 기반 단순화 배치입니다.
+                </p>
               </div>
             )}
           </div>

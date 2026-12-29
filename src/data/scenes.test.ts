@@ -19,6 +19,7 @@ import {
   SILOAM_CENTER_X,
   SILOAM_CENTER_Z,
   SILOAM_TERRACE_Y,
+  TEMPLE_ALTAR_HEIGHT,
   TEMPLE_ALTAR_X,
   TEMPLE_COURT_Z,
   TEMPLE_MOUNT_SKEW_RAD,
@@ -197,10 +198,18 @@ describe('biblical 3D scenes integrity', () => {
         expect(hs.titleKo.trim().length).toBeGreaterThan(0);
         expect(hs.verseText.trim().length).toBeGreaterThan(0);
         expect(hs.accentColor).toMatch(/^#[0-9a-fA-F]{6}$/);
+        expect(hs.certainty).toBeDefined();
+        expect(hs.sourceNote?.trim().length).toBeGreaterThan(0);
         for (const n of [...hs.position, ...hs.cameraPosition, ...hs.cameraTarget]) {
           expect(Number.isFinite(n)).toBe(true);
         }
       }
+      // Middot 3:1-4 altar height constant drives altarOrigin / altarLight cleanly
+      expect(TEMPLE_ALTAR_HEIGHT).toBe(5.0);
+      expect(JERUSALEM_LANDMARKS.altarOrigin[1]).toBeCloseTo(
+        JERUSALEM_LANDMARKS.courtY + TEMPLE_ALTAR_HEIGHT + 1.7,
+        4,
+      );
     }
   });
 });

@@ -109,7 +109,7 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
       {
         id: 'hs-temple',
         titleKo: '헤롯 성전',
-        subtitleKo: '성소 · 황금 포도나무 · 번제단',
+        subtitleKo: '성소 · 황금 포도나무 · 회칠한 돌 번제단',
         position: [L.temple[0], L.temple[1] + 42, L.temple[2]],
         cameraPosition: [175, L.courtY + 62, 58],
         cameraTarget: [L.temple[0] + 18, L.temple[1] - 4, L.temple[2]],
@@ -118,23 +118,27 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
           '예수께서 대답하여 가라사대 너희가 이 성전을 헐라 내가 사흘 동안에 일으키리라',
         translation: 'KRV',
         youthInsight:
-          '백색 대리석과 황금 장식으로 빛나던 1세기 최대 성전입니다. 제자들의 감탄을 넘어 주님은 십자가와 부활의 참 성전을 가리키셨습니다.',
+          '백색 대리석과 황금 장식으로 빛나던 1세기 최대 성전입니다. 미쉬나(미돗 3:1–4) 기록에 따라 번제단은 다듬지 않은 돌에 흰 회칠을 한 5m 제단으로 복원했습니다.',
         accentColor: '#fbbf24',
+        certainty: 'certain',
+        sourceNote: '요세푸스 전쟁사 5권 · 미쉬나 미돗 3:1–4',
       },
       {
         id: 'hs-golgotha',
         titleKo: '골고다 언덕',
-        subtitleKo: '성문 밖 채석장 · 세 십자가',
+        subtitleKo: '성문 밖 채석장 · 세 십자가 · 동산 무덤',
         position: [L.golgotha[0], L.golgothaCrestY + 34, L.golgotha[2]],
         cameraPosition: [L.golgotha[0] - 92, L.golgothaCrestY + 34, L.golgotha[2] + 72],
         cameraTarget: [L.golgotha[0], L.golgothaCrestY + 14, L.golgotha[2]],
         verseRef: '요한복음 19:17-18',
         verseText:
-          '예수께서 자기의 십자가를 지시고 해골(히브리 말로 골고다)이라 하는 곳에 나가시니 저희가 거기서 예수를 십자가에 못 박을새',
+          '예수께서 자기의 십자가를 지시고 해골이라 하는 곳(히브리 말로 골고다)에 나가시니 저희가 거기서 예수를 십자가에 못 박았습니다.',
         translation: 'SUMMARY',
         youthInsight:
           '성벽 바깥 지나가던 사람들이 모두 볼 수 있는 채석장 바위 언덕이었습니다. 죄 없는 예수님이 가장 부끄러운 자리에서 우리 죄를 대신 지셨습니다.',
         accentColor: '#f87171',
+        certainty: 'probable',
+        sourceNote: '성묘교회 채석장 유적 기반 · 십자가/굴림돌 크기 원거리 식별용 보정',
       },
       {
         id: 'hs-siloam',
@@ -150,6 +154,8 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
         youthInsight:
           '2004년 실제 계단 유적이 발굴되어 성경 기록이 역사적 사실임을 생생히 보여 줍니다.',
         accentColor: '#38bdf8',
+        certainty: 'certain',
+        sourceNote: '2004년 실로암 계단 발굴 유적',
       },
       {
         id: 'hs-gethsemane',
@@ -165,6 +171,8 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
         youthInsight:
           '"겟세마네"는 올리브를 짓이겨 기름을 짜는 틀이라는 뜻입니다. 삶의 압박 속에서도 기도로 하나님의 뜻을 붙잡았던 현장입니다.',
         accentColor: '#34d399',
+        certainty: 'traditional',
+        sourceNote: '만국교회 인근 전승 위치',
       },
       {
         id: 'hs-kidron',
@@ -180,11 +188,13 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
         youthInsight:
           '깊은 협곡을 건너야 겟세마네에 닿았습니다. 성전산 동쪽 벽이 협곡 위에 솟아 있어 실제 높이가 훨씬 압도적입니다.',
         accentColor: '#fb923c',
+        certainty: 'certain',
+        sourceNote: '기드론 와디 지형 실측',
       },
       {
         id: 'hs-david',
         titleKo: '다윗성 능선',
-        subtitleKo: '예루살렘의 발상지 · 순례 길',
+        subtitleKo: '예루살렘의 발상지 · 순례 길 · 남쪽 미크베',
         position: [L.david[0], L.david[1] + 20, L.david[2]],
         cameraPosition: [L.david[0] + 265, L.david[1] + 115, L.david[2] + 150],
         cameraTarget: [L.david[0], L.david[1] - 6, L.david[2] + 10],
@@ -193,23 +203,27 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
           '다윗이 시온 산성을 빼앗아 다윗성이라 부르고, 좁은 능선 도시를 이스라엘의 심장으로 삼았습니다.',
         translation: 'SUMMARY',
         youthInsight:
-          '화려한 신도시가 아니라 좁은 능선 위 소박한 석조 마을에서 성전산과 땅끝까지 하나님 나라가 확장되었습니다.',
+          '화려한 신도시가 아니라 좁은 능선 위 소박한 석조 마을에서 성전산과 땅끝까지 하나님 나라가 확장되었습니다. 훌다 계단 앞 미크베에서 순례자들이 몸을 정결히 씻었습니다.',
         accentColor: '#d97706',
+        certainty: 'certain',
+        sourceNote: '다윗성 · 오펠 남쪽 미크베 발굴 유적(단순화 배치)',
       },
       {
         id: 'hs-antonia',
         titleKo: '안토니아 요새',
-        subtitleKo: '로마 수비대 · 성전산 북서 망대',
+        subtitleKo: '로마 수비대 · 성전 뜰 연결 계단',
         position: [L.antonia[0], L.antonia[1] + 34, L.antonia[2]],
-        cameraPosition: [L.antonia[0] - 185, L.antonia[1] + 85, L.antonia[2] - 145],
-        cameraTarget: [L.antonia[0], L.antonia[1] - 4, L.antonia[2]],
+        cameraPosition: [L.antonia[0] + 118, L.courtY + 56, L.antonia[2] + 148],
+        cameraTarget: [L.antonia[0] + 24, L.templeTopY + 12, L.antonia[2] + 34],
         verseRef: '사도행전 21:34-37',
         verseText:
           '소동 중에 로마 천부장이 바울을 영문(안토니아 요새) 계단으로 데려가자, 바울이 그 위에서 담대히 간증을 시작했습니다.',
         translation: 'SUMMARY',
         youthInsight:
-          '로마 군인들이 성전 마당을 내려다보던 4개의 망대 요새입니다. 억압의 상징이던 계단이 바울에게는 복음의 강단이 되었습니다.',
+          '로마 군인들이 성전 마당을 내려다보던 4개의 망대 요새입니다. 억압의 상징이던 성전 연결 계단이 바울에게는 복음의 강단이 되었습니다.',
         accentColor: '#a78bfa',
+        certainty: 'probable',
+        sourceNote: '요세푸스 전쟁사 5.243 · 계단 단수 및 세부 위치 추정',
       },
     ],
   },

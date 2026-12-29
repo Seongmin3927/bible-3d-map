@@ -31,7 +31,7 @@ export const TEMPLE_COURT_X = -8;
 export const TEMPLE_COURT_Z = -18;
 export const TEMPLE_SANCT_X = TEMPLE_COURT_X - 28; // -36
 export const TEMPLE_ALTAR_X = TEMPLE_SANCT_X + 64; // +28
-export const TEMPLE_ALTAR_HEIGHT = 9.5; // Updated to Middot 5.0m in M24a
+export const TEMPLE_ALTAR_HEIGHT = 5.0; // Middot 3:1-4 whitewashed stone altar (~5 m to horn tips)
 
 // Shared Antonia Fortress local Temple Mount coordinates (astride NW corner: lx -140..-48, lz -284..-224)
 export const ANTONIA_LOCAL_X = -94;

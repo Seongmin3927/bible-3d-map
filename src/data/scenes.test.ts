@@ -13,6 +13,8 @@ import {
   type SceneAtmosphereParams,
 } from '../components/scene/jerusalemShaders';
 import {
+  HULDA_TRIPLE_FOOT_X,
+  HULDA_TRIPLE_FOOT_Z,
   JERUSALEM_LANDMARKS,
   SILOAM_CENTER_X,
   SILOAM_CENTER_Z,
@@ -26,7 +28,7 @@ import {
   samplePilgrimageRoadPoints,
   templeMountToWorld,
   worldToTempleMount,
-} from '../components/scene/jerusalemHeightfield';
+} from '../components/scene/jerusalemMath';
 import { getPlaceById } from './places';
 import { BIBLICAL_SCENES, getSceneByPlaceId, has3DScene } from './scenes';
 
@@ -95,10 +97,14 @@ describe('jerusalem procedural heightfield', () => {
     expect(kidronFloor).toBeLessThan(templeGround - 50);
     expect(olivesPeak).toBeGreaterThan(kidronFloor + 120);
 
-    // Pilgrimage Road smoothly connects Siloam (-40, 770) to Southern Hulda Steps (18, 250)
+    // Pilgrimage Road smoothly connects Siloam (-40, 770) to Southern Hulda Triple Gate foot (+8 deg)
     expect(getPilgrimageRoadX(770)).toBeCloseTo(-40, 1);
-    expect(getPilgrimageRoadX(250)).toBeCloseTo(18, 1);
+    expect(getPilgrimageRoadX(HULDA_TRIPLE_FOOT_Z)).toBeCloseTo(HULDA_TRIPLE_FOOT_X, 1);
     expect(Number.isFinite(getPilgrimageRoadX(510))).toBe(true);
+    // Real-world Temple Mount north end tilts WEST (-X)
+    const [nwX] = templeMountToWorld(-140, 0, -224);
+    const [swX] = templeMountToWorld(-140, 0, 224);
+    expect(nwX).toBeLessThan(swX);
   });
 
   it('round-trips worldToTempleMount, flattens NE corner, carves Siloam basin, and syncs tomb', () => {
@@ -135,7 +141,7 @@ describe('jerusalem procedural heightfield', () => {
     const pilgrim = samplePilgrimageRoadPoints();
     expect(pilgrim.length).toBeGreaterThan(100);
     expect(pilgrim[0].z).toBeCloseTo(768, 1);
-    expect(pilgrim[pilgrim.length - 1].z).toBeCloseTo(256, 1);
+    expect(pilgrim[pilgrim.length - 1].z).toBeCloseTo(HULDA_TRIPLE_FOOT_Z, 1);
     for (let i = 0; i < pilgrim.length - 1; i += 1) {
       expect(Math.abs(pilgrim[i + 1].y - pilgrim[i].y)).toBeLessThanOrEqual(0.55);
     }
@@ -245,11 +251,11 @@ describe('M23 shaders, shadows, and static box batching', () => {
     }
   });
 
-  it('batches static box geometries dramatically below 80/100 draw calls', () => {
+  it('batches static box geometries and keeps draw calls under 68 headroom', () => {
     const stdWorld = buildJerusalemWorld('standard', sampleAtmo);
     const cinWorld = buildJerusalemWorld('cinematic', sampleAtmo);
-    expect(stdWorld.stats.drawCalls).toBeLessThan(80);
-    expect(cinWorld.stats.drawCalls).toBeLessThan(100);
+    expect(stdWorld.stats.drawCalls).toBeLessThan(68);
+    expect(cinWorld.stats.drawCalls).toBeLessThan(68);
     expect(stdWorld.stats.triangles).toBeGreaterThan(100000);
   });
 });

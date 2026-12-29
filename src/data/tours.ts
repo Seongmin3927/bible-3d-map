@@ -98,7 +98,7 @@ export const STORY_TOURS: StoryTour[] = [
         narration:
           '기드론 골짜기 너머 감람산에서 바라본 성전산. 구속사의 절정이자 땅끝까지 복음이 시작된 출발점입니다.',
         verseRef: '사도행전 1:8',
-        verseSnippet: '오직 성령이 너희에게 임하시면 예루살렘과 온 유대와 사마리아와 땅끝까지 이르러 내 증인이 되리라',
+        verseSnippet: '오직 성령이 너희에게 임하시면 너희가 권능을 받고 예루살렘과 온 유대와 사마리아와 땅 끝까지 이르러 내 증인이 되리라',
         useEyeLevel: true,
         atmosphere: 'sunset',
       },

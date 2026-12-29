@@ -1,4 +1,4 @@
-import { JERUSALEM_LANDMARKS } from '../components/scene/jerusalemHeightfield';
+import { JERUSALEM_LANDMARKS } from '../components/scene/jerusalemMath';
 import type { BiblicalSceneConfig } from '../types/bibleMap';
 
 const L = JERUSALEM_LANDMARKS;
@@ -12,9 +12,9 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
   {
     placeId: 'jerusalem',
     titleKo: '1세기 예루살렘 · 헤롯 성전',
-    eraLabel: '신약 복음서 시대 · GLSL 절차적 3D',
-    glbUrl: '/scenes/jerusalem_1c.glb',
-    dracoPath: '/draco/',
+    eraLabel: 'AD 30년경 · 신약 복음서 시대',
+    glbUrl: '',
+    dracoPath: '',
     modelTriangles: 0, // populated live from buildJerusalemWorld().stats
     modelSizeLabel: '순수 코드 실시간 생성',
     defaultViewpointId: 'olives',
@@ -54,7 +54,7 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
         subtitle: '서쪽 성문 밖 석회암 채석장 절벽 · 세 십자가 · 돌무덤',
         verseRef: '히브리서 13:12',
         verseText:
-          '그러므로 예수도 자기 피로써 백성을 거룩하게 하려고 성문 밖에서 고난을 받으셨느니라',
+          '예수님은 자신의 피로 백성을 거룩하게 하시려 성문 바깥에서 고난을 받으셨습니다.',
         translation: 'SUMMARY',
         youthInsight:
           '골고다는 화려한 성전 안이 아니라 성벽 바깥 버려진 채석장 바위 절벽이었습니다. 소외된 자리, 성문 밖에서 가장 큰 사랑이 완성되었습니다.',

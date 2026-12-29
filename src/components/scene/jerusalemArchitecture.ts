@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  ANTONIA_WORLD_X,
+  ANTONIA_WORLD_Z,
+  HULDA_TRIPLE_FOOT_Z,
   JERUSALEM_LANDMARKS,
   SILOAM_CENTER_X,
   SILOAM_CENTER_Z,
@@ -759,15 +762,19 @@ export function buildJerusalemWorld(
   veilMesh.rotation.y = Math.PI / 2;
   veilMesh.receiveShadow = true;
   tmGroup.add(veilMesh);
-  // Golden lintel & ornate grapevine relief frieze above portal!
+  // Golden lintel & ornate grapevine relief frieze above portal (instanced to save 8 draw calls!)
   addBoxMesh(tmGroup, 3.4, 2.2, 28, sanctX + 39.6, courtY + 38.8, sanctZ, mGold);
   addBoxMesh(tmGroup, 3.4, 1.8, 25, sanctX + 39.6, courtY + 33.8, sanctZ, mGold);
   addBoxMesh(tmGroup, 2.6, 4.2, 26, sanctX + 39.2, courtY + 36.2, sanctZ, mBronze);
+  const grapeMatrices: THREE.Matrix4[] = [];
   for (let gz = -11; gz <= 11; gz += 2.75) {
-    const grape = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), mGold);
-    grape.position.set(sanctX + 41.0, courtY + 36.3 + Math.sin(gz * 0.9) * 0.85, sanctZ + gz);
-    tmGroup.add(grape);
+    dummy.position.set(sanctX + 41.0, courtY + 36.3 + Math.sin(gz * 0.9) * 0.85, sanctZ + gz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    grapeMatrices.push(dummy.matrix.clone());
   }
+  tmGroup.add(makeInstanced(new THREE.DodecahedronGeometry(0.95, 0), mGold, grapeMatrices, false, true));
   // 4 engaged monumental fluted façade columns (inner columns at ±16 clear of golden lintel/grapevine!)
   for (const dz of [-22, -16, 16, 22]) {
     const [wx, wy, wz] = templeMountToWorld(sanctX + 40.4, courtY + 5.2, sanctZ + dz);
@@ -775,15 +782,19 @@ export function buildJerusalemWorld(
   }
   // Upper entablature connecting column capitals (+51.2) smoothly to upper gold cornice (+61.6)
   addBoxMesh(tmGroup, 5.2, 10.4, 54, sanctX + 40.4, courtY + 56.4, sanctZ, mMarble);
-  // Gleaming Gold Cornices & Roof Crown Spikes
+  // Gleaming Gold Cornices & Roof Crown Spikes (instanced to save 6 draw calls!)
   addBoxMesh(tmGroup, 19.4, 3.6, 62, sanctX + 30, courtY + 63.4, sanctZ, mGold);
   addBoxMesh(tmGroup, 19.0, 1.8, 61.2, sanctX + 30, courtY + 46.5, sanctZ, mGold);
   addBoxMesh(tmGroup, 57, 2.8, 37.5, sanctX, courtY + 53.8, sanctZ, mGold);
+  const spikeMatrices: THREE.Matrix4[] = [];
   for (let dz = -27; dz <= 27; dz += 9) {
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(1.15, 7.2, 6), mGold);
-    spike.position.set(sanctX + 30, courtY + 68.5, sanctZ + dz);
-    tmGroup.add(spike);
+    dummy.position.set(sanctX + 30, courtY + 68.5, sanctZ + dz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    spikeMatrices.push(dummy.matrix.clone());
   }
+  tmGroup.add(makeInstanced(new THREE.ConeGeometry(1.15, 7.2, 6), mGold, spikeMatrices, false, true));
 
   // Monumental Four-Horned Bronze Altar + Solid Stepped Masonry Approach Ramp + Glowing Coal Bed
   const altarX = TEMPLE_ALTAR_X;
@@ -819,10 +830,10 @@ export function buildJerusalemWorld(
   group.add(altarParticles.points);
 
   // =========================================================================
-  // B. ANTONIA FORTRESS (NW Corner — rotated -8° as one group, sunk below lowest corner)
+  // B. ANTONIA FORTRESS (NW Corner — rotated +8° with Temple Mount, sunk below lowest corner)
   // =========================================================================
-  const afX = -115;
-  const afZ = -245;
+  const afX = ANTONIA_WORLD_X;
+  const afZ = ANTONIA_WORLD_Z;
   const afY = Math.max(tmTop - 2, getTerrainHeight(afX, afZ));
   const antoniaGroup = new THREE.Group();
   antoniaGroup.position.set(afX, 0, afZ);
@@ -864,9 +875,11 @@ export function buildJerusalemWorld(
   const towerMatrices: THREE.Matrix4[] = [];
   const merlonMatrices: THREE.Matrix4[] = [];
 
+  const [tmNwX, , tmNwZ] = templeMountToWorld(-140, 0, -224);
+  const [tmSeX, , tmSeZ] = templeMountToWorld(140, 0, 224);
   const wallPath: [number, number][] = [
-    [-138, -222],
-    [-285, -210],
+    [tmNwX, tmNwZ], // joins Antonia / Temple Mount NW corner (+8° skew)
+    [-295, -195],
     [-395, -95], // Runs EAST of Golgotha (-545, -55)!
     [-455, 80],
     [-495, 280],
@@ -874,8 +887,8 @@ export function buildJerusalemWorld(
     [-245, 780],
     [-115, 905], // pushed past Pool of Siloam for crisp framing
     [55, 885],
-    [118, 620],
-    [107.5, 241.3], // exact Temple Mount SE retaining wall corner
+    [138, 620],
+    [tmSeX, tmSeZ], // exact Temple Mount SE retaining wall corner (+8° skew)
   ];
 
   for (let i = 0; i < wallPath.length - 1; i += 1) {
@@ -1240,22 +1253,24 @@ export function buildJerusalemWorld(
     count: number,
     scaleMult: number,
     domeChance: number,
+    districtSeed: number,
   ) => {
+    const dRng = mulberry32(districtSeed);
     let placed = 0;
     let attempts = 0;
     while (placed < count && attempts < count * 18) {
       attempts += 1;
-      const hx = xmin + rng() * (xmax - xmin);
-      const hz = zmin + rng() * (zmax - zmin);
-      // Keep clear of Temple Mount, Antonia, Siloam, Golgotha, and the Pilgrimage Road corridor
-      if (hx > -170 && hx < 170 && hz > -275 && hz < 255) continue;
+      const hx = xmin + dRng() * (xmax - xmin);
+      const hz = zmin + dRng() * (zmax - zmin);
+      // Keep clear of Temple Mount (+8 deg), Antonia, Siloam, Golgotha, and the Pilgrimage Road corridor
+      if (hx > -188 && hx < 188 && hz > -295 && hz < 262) continue;
       if (Math.hypot(hx - sx, hz - sz) < 76) continue;
       if (Math.hypot(hx - gx, hz - gz) < 118) continue;
-      if (hz > 250 && hz < 780 && Math.abs(hx - getPilgrimageRoadX(hz)) < 14) continue;
+      if (hz > HULDA_TRIPLE_FOOT_Z - 6 && hz < 780 && Math.abs(hx - getPilgrimageRoadX(hz)) < 14) continue;
 
-      const w = (8.5 + rng() * 9.5) * scaleMult;
-      const d = (8.5 + rng() * 9.5) * scaleMult;
-      const h = (6.0 + rng() * 7.0) * scaleMult;
+      const w = (8.5 + dRng() * 9.5) * scaleMult;
+      const d = (8.5 + dRng() * 9.5) * scaleMult;
+      const h = (6.0 + dRng() * 7.0) * scaleMult;
       const radFoot = Math.hypot(w, d) * 0.5;
       if (nearCityWall(hx, hz, radFoot + 6.5)) continue;
       let overlaps = false;
@@ -1270,7 +1285,7 @@ export function buildJerusalemWorld(
       placedHouses.push({ x: hx, z: hz, r: radFoot });
 
       const hy = getTerrainHeight(hx, hz);
-      const rot = (rng() - 0.5) * 0.42 + TEMPLE_MOUNT_SKEW_RAD;
+      const rot = (dRng() - 0.5) * 0.42 + TEMPLE_MOUNT_SKEW_RAD;
 
       // Sample 4 footprint corners so steep City of David houses NEVER float downhill!
       const hCos = Math.cos(rot);
@@ -1311,7 +1326,7 @@ export function buildJerusalemWorld(
       dummy.updateMatrix();
       houseDoorMats.push(dummy.matrix.clone());
 
-      const rPick = rng();
+      const rPick = dRng();
       if (rPick < domeChance) {
         dummy.position.set(hx, hy + h + 0.6, hz);
         const rad = Math.min(w, d) * 0.36;
@@ -1350,9 +1365,9 @@ export function buildJerusalemWorld(
   };
 
   const dense = quality === 'cinematic' ? 1.25 : 1.0;
-  scatterHouses(-95, 92, 265, 735, Math.round(185 * dense), 0.94, 0.18); // City of David
-  scatterHouses(-455, -145, -155, 625, Math.round(285 * dense), 1.08, 0.28); // Upper City / Zion
-  scatterHouses(-290, -25, -490, -260, Math.round(80 * dense), 0.98, 0.22); // North suburb
+  scatterHouses(-95, 130, 265, 735, Math.round(185 * dense), 0.94, 0.18, 1001); // City of David
+  scatterHouses(-455, -145, -155, 625, Math.round(285 * dense), 1.08, 0.28, 2002); // Upper City / Zion
+  scatterHouses(-290, -25, -490, -260, Math.round(80 * dense), 0.98, 0.22, 3003); // North suburb
 
   group.add(makeInstanced(unitBoxGeo, mHouseStone, houseBodyMats, true, true));
   group.add(makeInstanced(unitBoxGeo, mMarble, houseRimMats, false, true));

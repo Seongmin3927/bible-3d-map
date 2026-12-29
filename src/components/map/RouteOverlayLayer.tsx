@@ -19,6 +19,7 @@ export interface RouteOverlayLayerProps {
   activeStepIndex?: number;
   accentColor?: string;
   showStepBadges?: boolean;
+  pauseAnimation?: boolean;
 }
 
 const LINE_SOURCE_ID = 'bible-route-line-src';
@@ -325,10 +326,54 @@ export function RouteOverlayLayer({
   activeStepIndex = -1,
   accentColor = '#f59e0b',
   showStepBadges = true,
+  pauseAnimation = false,
 }: RouteOverlayLayerProps) {
   const markersRef = useRef<Marker[]>([]);
-  const rafRef = useRef<number | null>(null);
+  const dashRafRef = useRef<number | null>(null);
+  const legRafRef = useRef<number | null>(null);
+  const prevActiveIdxRef = useRef<number>(-1);
+  const syncAllRef = useRef<(() => void) | null>(null);
 
+  // Lifecycle effect: only attach styledata listener and tear down artifacts when `map` changes or unmounts.
+  useEffect(() => {
+    if (!map) return;
+
+    const handleStyleData = () => {
+      try {
+        if (map.getStyle() && !map.getSource(LINE_SOURCE_ID)) {
+          syncAllRef.current?.();
+        }
+      } catch {
+        // Ignore if map style is unavailable during teardown.
+      }
+    };
+
+    map.on('styledata', handleStyleData);
+
+    return () => {
+      if (dashRafRef.current !== null) {
+        window.cancelAnimationFrame(dashRafRef.current);
+        dashRafRef.current = null;
+      }
+      if (legRafRef.current !== null) {
+        window.cancelAnimationFrame(legRafRef.current);
+        legRafRef.current = null;
+      }
+      for (const marker of markersRef.current) {
+        try {
+          marker.remove();
+        } catch {
+          // Ignore already-removed markers.
+        }
+      }
+      markersRef.current = [];
+      map.off('styledata', handleStyleData);
+      removeOverlayArtifacts(map);
+      prevActiveIdxRef.current = -1;
+    };
+  }, [map]);
+
+  // Data-sync effect: reuse existing GeoJSON sources via setData() without tearing down layers.
   useEffect(() => {
     const clearMarkers = () => {
       for (const marker of markersRef.current) {
@@ -341,35 +386,69 @@ export function RouteOverlayLayer({
       markersRef.current = [];
     };
 
-    const stopAnimation = () => {
-      if (rafRef.current !== null) {
-        window.cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
+    const stopAnimations = () => {
+      if (dashRafRef.current !== null) {
+        window.cancelAnimationFrame(dashRafRef.current);
+        dashRafRef.current = null;
+      }
+      if (legRafRef.current !== null) {
+        window.cancelAnimationFrame(legRafRef.current);
+        legRafRef.current = null;
       }
     };
 
     if (!map) {
       clearMarkers();
-      stopAnimation();
+      stopAnimations();
+      syncAllRef.current = null;
+      prevActiveIdxRef.current = -1;
       return;
     }
 
     if (points.length === 0) {
       clearMarkers();
-      stopAnimation();
-      removeOverlayArtifacts(map);
+      stopAnimations();
+      syncAllRef.current = null;
+      prevActiveIdxRef.current = -1;
+      try {
+        (map.getSource(LINE_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+          EMPTY_COLLECTION,
+        );
+        (map.getSource(ACTIVE_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+          EMPTY_COLLECTION,
+        );
+        (map.getSource(POINTS_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+          EMPTY_COLLECTION,
+        );
+      } catch {
+        // Ignore if sources are not present.
+      }
       return;
     }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shouldAnimate = !pauseAnimation && !prefersReducedMotion;
 
     const allCoords: [number, number][] = points.map((pt) => [pt.lng, pt.lat]);
     const clampedActiveIdx =
       activeStepIndex >= 0
         ? Math.min(activeStepIndex, points.length - 1)
         : -1;
-    const activeCoords: [number, number][] =
+    const fullActiveCoords: [number, number][] =
       clampedActiveIdx >= 1 ? allCoords.slice(0, clampedActiveIdx + 1) : [];
+    const prevIdx = prevActiveIdxRef.current;
+    const animateLeg =
+      shouldAnimate &&
+      clampedActiveIdx >= 1 &&
+      prevIdx !== clampedActiveIdx &&
+      prevIdx >= 0 &&
+      clampedActiveIdx === prevIdx + 1;
+    prevActiveIdxRef.current = clampedActiveIdx;
 
-    const syncDataAndPaint = () => {
+    const syncDataAndPaint = (activeOverride?: [number, number][]) => {
       if (!ensureSourcesAndLayers(map, accentColor)) {
         return false;
       }
@@ -386,7 +465,9 @@ export function RouteOverlayLayer({
           | undefined;
 
         lineSrc?.setData(buildLineGeoJson(allCoords));
-        activeSrc?.setData(buildLineGeoJson(activeCoords));
+        activeSrc?.setData(
+          buildLineGeoJson(activeOverride ?? fullActiveCoords),
+        );
         pointsSrc?.setData(buildPointsGeoJson(points, clampedActiveIdx));
 
         if (map.getLayer(GLOW_LAYER_ID)) {
@@ -449,9 +530,51 @@ export function RouteOverlayLayer({
       }
     };
 
-    const startAnimation = () => {
-      stopAnimation();
-      if (points.length < 2) return;
+    const startLegAnimation = () => {
+      if (legRafRef.current !== null) {
+        window.cancelAnimationFrame(legRafRef.current);
+        legRafRef.current = null;
+      }
+      if (!animateLeg) return;
+
+      const baseCoords = allCoords.slice(0, clampedActiveIdx);
+      const from = allCoords[clampedActiveIdx - 1];
+      const to = allCoords[clampedActiveIdx];
+      const startTime = performance.now();
+      const durationMs = 650;
+
+      const stepLeg = (now: number) => {
+        const rawT = Math.min(1, (now - startTime) / durationMs);
+        const eased = 1 - Math.pow(1 - rawT, 3);
+        const interp: [number, number] = [
+          from[0] + (to[0] - from[0]) * eased,
+          from[1] + (to[1] - from[1]) * eased,
+        ];
+        try {
+          const activeSrc = map.getSource(ACTIVE_SOURCE_ID) as
+            | GeoJSONSource
+            | undefined;
+          activeSrc?.setData(buildLineGeoJson([...baseCoords, interp]));
+        } catch {
+          legRafRef.current = null;
+          return;
+        }
+        if (rawT < 1) {
+          legRafRef.current = window.requestAnimationFrame(stepLeg);
+        } else {
+          legRafRef.current = null;
+        }
+      };
+
+      legRafRef.current = window.requestAnimationFrame(stepLeg);
+    };
+
+    const startDashAnimation = () => {
+      if (dashRafRef.current !== null) {
+        window.cancelAnimationFrame(dashRafRef.current);
+        dashRafRef.current = null;
+      }
+      if (points.length < 2 || !shouldAnimate) return;
 
       let step = 0;
       let lastTime = 0;
@@ -469,31 +592,30 @@ export function RouteOverlayLayer({
               );
             }
           } catch {
-            stopAnimation();
+            dashRafRef.current = null;
             return;
           }
         }
-        rafRef.current = window.requestAnimationFrame(animateDash);
+        dashRafRef.current = window.requestAnimationFrame(animateDash);
       };
 
-      rafRef.current = window.requestAnimationFrame(animateDash);
+      dashRafRef.current = window.requestAnimationFrame(animateDash);
     };
 
     const init = () => {
-      if (syncDataAndPaint()) {
+      const initialActive = animateLeg
+        ? allCoords.slice(0, clampedActiveIdx)
+        : undefined;
+      if (syncDataAndPaint(initialActive)) {
         syncMarkers();
-        startAnimation();
+        startLegAnimation();
+        startDashAnimation();
       }
     };
 
-    const handleStyleData = () => {
-      // Re-attach overlay sources/layers after basemap style swaps.
-      try {
-        if (!map.getSource(LINE_SOURCE_ID)) {
-          syncDataAndPaint();
-        }
-      } catch {
-        // Ignore if map style is unavailable during teardown.
+    syncAllRef.current = () => {
+      if (syncDataAndPaint()) {
+        syncMarkers();
       }
     };
 
@@ -503,16 +625,11 @@ export function RouteOverlayLayer({
       map.once('load', init);
     }
 
-    map.on('styledata', handleStyleData);
-
     return () => {
-      stopAnimation();
-      clearMarkers();
+      stopAnimations();
       map.off('load', init);
-      map.off('styledata', handleStyleData);
-      removeOverlayArtifacts(map);
     };
-  }, [map, points, activeStepIndex, accentColor, showStepBadges]);
+  }, [map, points, activeStepIndex, accentColor, showStepBadges, pauseAnimation]);
 
   return null;
 }

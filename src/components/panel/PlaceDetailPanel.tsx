@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   Eye,
+  History,
   Navigation,
   Orbit,
   Route,
@@ -44,6 +45,8 @@ export interface PlaceDetailPanelProps {
   onStartCompare?: (placeId: string) => void;
   has3DScene?: boolean;
   onEnter3DScene?: (placeId: string) => void;
+  pastPresentCompare?: boolean;
+  onTogglePastPresent?: () => void;
   headerAction?: ReactNode;
 }
 
@@ -72,6 +75,8 @@ export function PlaceDetailPanel({
   onStartCompare,
   has3DScene = false,
   onEnter3DScene,
+  pastPresentCompare = false,
+  onTogglePastPresent,
   headerAction,
 }: PlaceDetailPanelProps) {
   const [copiedVerseId, setCopiedVerseId] = useState<string | null>(null);
@@ -223,6 +228,22 @@ export function PlaceDetailPanel({
               <span>고도 비교</span>
             </button>
           )}
+          {place.modernInfo && onTogglePastPresent && (
+            <button
+              type="button"
+              onClick={onTogglePastPresent}
+              aria-pressed={pastPresentCompare}
+              title="성경 시대와 오늘날의 위치·국경선을 비교합니다"
+              className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 text-[11.5px] font-medium whitespace-nowrap transition ${
+                pastPresentCompare
+                  ? 'btn-primary-apple'
+                  : 'glass-well text-[#e5e5ea] hover:bg-white/[0.11]'
+              }`}
+            >
+              <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>과거↔현재</span>
+            </button>
+          )}
           {onFocusPlace && (
             <button
               type="button"
@@ -322,6 +343,21 @@ export function PlaceDetailPanel({
         <div className="h-px bg-white/[0.07]" aria-hidden="true" />
 
         {/* Geography & History context */}
+        {pastPresentCompare && place.modernInfo && (
+          <div className="apple-enter glass-well rounded-2xl border border-[#74b9e8]/30 bg-[#74b9e8]/[0.06] px-3.5 py-3">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#b7dbf4]">
+              <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>오늘날 이곳은? (과거 ↔ 현재 비교)</span>
+            </div>
+            <p className={`mt-1.5 text-[#e5e5ea] ${SUMMARY_TEXT_CLASS[fontScale]}`}>
+              {place.modernInfo}
+            </p>
+            <p className="mt-1.5 text-[10.5px] text-[#a1a1a6]">
+              지도에 현대 국경선이 함께 표시되고 있습니다.
+            </p>
+          </div>
+        )}
+
         <div className="space-y-3">
           <div>
             <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-[#8e8e93]">

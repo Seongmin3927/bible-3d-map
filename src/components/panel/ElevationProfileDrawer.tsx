@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowLeftRight,
   Clock,
@@ -10,7 +10,11 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import type { BiblePlace, TerrainProfileResult } from '../../types/bibleMap';
+import type {
+  BiblePlace,
+  ElevationPoint,
+  TerrainProfileResult,
+} from '../../types/bibleMap';
 import { POPULAR_COMPARE_PAIRS } from '../../utils/terrainProfile';
 
 export interface ElevationProfileDrawerProps {
@@ -21,6 +25,7 @@ export interface ElevationProfileDrawerProps {
   onChangePair: (fromId: string, toId: string) => void;
   onSwap: () => void;
   onFitRoute: () => void;
+  onHoverPoint?: (point: ElevationPoint | null) => void;
   onClose: () => void;
 }
 
@@ -55,8 +60,24 @@ function formatWalkDuration(hours: number, days: number): {
   };
 }
 
-function ElevationSvgChart({ profile }: { profile: TerrainProfileResult }) {
+function formatElevationAnalogy(elevMeters: number): string {
+  const abs = Math.abs(Math.round(elevMeters));
+  if (abs < 25) return '해수면 부근';
+  const suffix = elevMeters < 0 ? ' 해저' : ' 해발';
+  if (abs < 400) return `남산 약 ${(abs / 262).toFixed(1)}배${suffix}`;
+  if (abs < 1200) return `롯데타워 약 ${(abs / 555).toFixed(1)}배${suffix}`;
+  return `한라산 약 ${(abs / 1947).toFixed(1)}배${suffix}`;
+}
+
+function ElevationSvgChart({
+  profile,
+  onHoverPoint,
+}: {
+  profile: TerrainProfileResult;
+  onHoverPoint?: (point: ElevationPoint | null) => void;
+}) {
   const gradientId = useId();
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const { points, minElevationMeters, maxElevationMeters, fromPlace, toPlace } =
     profile;
 
@@ -130,12 +151,42 @@ function ElevationSvgChart({ profile }: { profile: TerrainProfileResult }) {
     ? Math.min(baselineY + 2, endY + 15)
     : Math.max(13, endY - 10);
 
+  const hoverPt =
+    hoverIdx !== null && points[hoverIdx] ? points[hoverIdx] : null;
+
+  const handlePointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || points.length === 0) return;
+    const svgX = ((e.clientX - rect.left) / rect.width) * SVG_WIDTH;
+    const ratio = Math.max(0, Math.min(1, (svgX - PAD_LEFT) / PLOT_WIDTH));
+    const idx = Math.round(ratio * (points.length - 1));
+    setHoverIdx(idx);
+    onHoverPoint?.(points[idx]);
+  };
+
+  const handlePointerLeave = () => {
+    setHoverIdx(null);
+    onHoverPoint?.(null);
+  };
+
   return (
     <div className="glass-well rounded-2xl px-3 py-2.5">
       <div className="mb-1 flex items-center justify-between gap-2 px-0.5 text-[10.5px]">
-        <span className="text-[#a1a1a6] tabular-nums">
-          최고 {formatSignedMeters(maxElevationMeters)} · 최저{' '}
-          {formatSignedMeters(minElevationMeters)}
+        <span className="truncate text-[#a1a1a6] tabular-nums">
+          {hoverPt ? (
+            <>
+              <span className="font-semibold text-[#f0d095]">
+                {hoverPt.distanceKm.toFixed(1)}km ·{' '}
+                {formatSignedMeters(hoverPt.elevationMeters)}
+              </span>{' '}
+              ({formatElevationAnalogy(hoverPt.elevationMeters)})
+            </>
+          ) : (
+            <>
+              최고 {formatSignedMeters(maxElevationMeters)} · 최저{' '}
+              {formatSignedMeters(minElevationMeters)} · 그래프 위에 마우스를 올려 위치 확인
+            </>
+          )}
         </span>
         <span
           className={`text-[10px] font-medium tabular-nums ${
@@ -152,7 +203,10 @@ function ElevationSvgChart({ profile }: { profile: TerrainProfileResult }) {
 
       <svg
         viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
-        className="h-auto w-full overflow-visible"
+        className="h-auto w-full touch-none overflow-visible cursor-crosshair"
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        onPointerCancel={handlePointerLeave}
         role="img"
         aria-label={`${fromPlace.nameKo}에서 ${toPlace.nameKo}까지 지형 단면도. 최고 ${formatSignedMeters(maxElevationMeters)}, 최저 ${formatSignedMeters(minElevationMeters)}`}
       >
@@ -288,6 +342,29 @@ function ElevationSvgChart({ profile }: { profile: TerrainProfileResult }) {
         </g>
 
         {/* Bottom axis labels */}
+        {hoverPt && (
+          <g pointerEvents="none">
+            <line
+              x1={xFor(hoverPt.distanceKm)}
+              y1={PAD_TOP}
+              x2={xFor(hoverPt.distanceKm)}
+              y2={baselineY}
+              stroke="#f0d095"
+              strokeWidth="1.2"
+              strokeDasharray="3 3"
+              strokeOpacity="0.85"
+            />
+            <circle
+              cx={xFor(hoverPt.distanceKm)}
+              cy={yFor(hoverPt.elevationMeters)}
+              r="5"
+              fill="#f0d095"
+              stroke="#141418"
+              strokeWidth="2"
+            />
+          </g>
+        )}
+
         <text
           x={PAD_LEFT}
           y={SVG_HEIGHT - 8}
@@ -325,6 +402,7 @@ export function ElevationProfileDrawer({
   onChangePair,
   onSwap,
   onFitRoute,
+  onHoverPoint,
   onClose,
 }: ElevationProfileDrawerProps) {
   const walkDuration = profile
@@ -431,7 +509,7 @@ export function ElevationProfileDrawer({
 
         {profile ? (
           <>
-            <ElevationSvgChart profile={profile} />
+            <ElevationSvgChart profile={profile} onHoverPoint={onHoverPoint} />
 
             {/* Clean Apple Fitness-style 4-metric strip */}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

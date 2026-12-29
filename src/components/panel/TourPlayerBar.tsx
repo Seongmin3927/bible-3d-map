@@ -5,6 +5,7 @@ import {
   Eye,
   Footprints,
   Orbit,
+  Ship,
   X,
 } from 'lucide-react';
 import type {
@@ -17,6 +18,7 @@ import {
   haversineDistanceKm,
 } from '../../utils/terrainProfile';
 import {
+  TRANSLATION_META,
   formatElevationLabel,
   formatSignedMeters,
 } from '../common/placeMeta';
@@ -52,6 +54,10 @@ export function TourPlayerBar({
   const progressPct = ((clampedIndex + 1) / Math.max(1, totalSteps)) * 100;
   const isFirst = clampedIndex <= 0;
   const isLast = clampedIndex >= totalSteps - 1;
+  const isSeaLeg = step?.travelMode === 'sea';
+  const transMeta = step?.verseTranslation
+    ? TRANSLATION_META[step.verseTranslation]
+    : null;
 
   const hasEyeLevel = Boolean(currentPlace?.eyeLevelView);
   const isEyeLevel = hasEyeLevel && viewPerspective === 'eye-level';
@@ -66,17 +72,19 @@ export function TourPlayerBar({
     const gain = elevDiff > 0 ? elevDiff : 0;
     const loss = elevDiff < 0 ? Math.abs(elevDiff) : 0;
     const walking = estimateWalkingStats(straightKm, gain, loss);
-    const walkLabel =
-      walking.walkHours >= 10
+    const seaDays = Math.max(0.5, Math.round((straightKm / 120) * 2) / 2);
+    const travelLabel = isSeaLeg
+      ? `항해 약 ${seaDays % 1 === 0 ? seaDays.toFixed(0) : seaDays.toFixed(1)}일`
+      : walking.walkHours >= 10
         ? `도보 약 ${walking.walkDays % 1 === 0 ? walking.walkDays.toFixed(0) : walking.walkDays.toFixed(1)}일`
         : `도보 약 ${walking.walkHours.toFixed(1)}시간`;
 
     return {
       straightKm,
       elevDiff,
-      walkLabel,
+      travelLabel,
     };
-  }, [currentPlace, prevPlace]);
+  }, [currentPlace, prevPlace, isSeaLeg]);
 
   if (!step) return null;
 
@@ -117,10 +125,14 @@ export function TourPlayerBar({
             {!compact && (legSummary ? (
               <span className="inline-flex items-center gap-1 text-[#a1a1a6] tabular-nums">
                 <span className="text-[#48484a]">·</span>
-                <Footprints className="h-3 w-3 shrink-0 text-[#e5b869]" aria-hidden="true" />
+                {isSeaLeg ? (
+                  <Ship className="h-3 w-3 shrink-0 text-[#74b9e8]" aria-hidden="true" />
+                ) : (
+                  <Footprints className="h-3 w-3 shrink-0 text-[#e5b869]" aria-hidden="true" />
+                )}
                 <span>{legSummary.straightKm.toFixed(1)}km</span>
-                <span>({formatSignedMeters(legSummary.elevDiff)})</span>
-                <span className="text-[#d1d1d6]">{legSummary.walkLabel}</span>
+                {!isSeaLeg && <span>({formatSignedMeters(legSummary.elevDiff)})</span>}
+                <span className="text-[#d1d1d6]">{legSummary.travelLabel}</span>
               </span>
             ) : currentPlace ? (
               <span className="text-[#a1a1a6] tabular-nums">
@@ -181,8 +193,40 @@ export function TourPlayerBar({
                     {step.verseRef}
                   </span>
                 )}
+                {transMeta && (
+                  <span className="ml-1.5 inline-flex items-center rounded-full bg-white/[0.08] px-1.5 py-0.5 font-sans text-[9.5px] font-medium text-[#d1d1d6]">
+                    {transMeta.labelKo}
+                  </span>
+                )}
               </p>
             )}
+            {prevPlace && currentPlace && !isSeaLeg && (() => {
+              const fromE = prevPlace.elevationMeters;
+              const toE = currentPlace.elevationMeters;
+              const diff = toE - fromE;
+              const minE = Math.min(fromE, toE, 0);
+              const maxE = Math.max(fromE, toE, 100);
+              const span = Math.max(100, maxE - minE);
+              const y1 = 22 - ((fromE - minE) / span) * 16;
+              const y2 = 22 - ((toE - minE) / span) * 16;
+              const color = diff < 0 ? '#74b9e8' : diff > 0 ? '#7cc4a6' : '#e5b869';
+              return (
+                <div className="glass-well flex items-center gap-3 rounded-xl px-3 py-1.5 text-[10.5px] tabular-nums">
+                  <span className="shrink-0 text-[#a1a1a6]">
+                    {prevPlace.nameKo} {formatSignedMeters(fromE)}
+                  </span>
+                  <svg viewBox="0 0 120 26" className="h-5 flex-1 overflow-visible" aria-hidden="true">
+                    <line x1="4" y1={y1} x2="116" y2={y2} stroke={color} strokeWidth="2" strokeLinecap="round" />
+                    <circle cx="4" cy={y1} r="2.8" fill="#e5b869" />
+                    <circle cx="116" cy={y2} r="2.8" fill={color} />
+                  </svg>
+                  <span className="shrink-0 text-[#d1d1d6]">
+                    {currentPlace.nameKo} {formatSignedMeters(toE)}{' '}
+                    <span style={{ color }}>({formatSignedMeters(diff)})</span>
+                  </span>
+                </div>
+              );
+            })()}
           </div>
         )}
 

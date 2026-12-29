@@ -63,6 +63,7 @@ import type {
   BasemapId,
   BiblePlace,
   CameraView,
+  ElevationPoint,
   FilterState,
   FontScale,
   RegionId,
@@ -198,9 +199,12 @@ function BibleMapApp() {
   // Layer & border controls (Phase 1)
   const [labelMode, setLabelMode] = useState<LabelMode>('ko');
   const [showModernBorders, setShowModernBorders] = useState(false);
+  const [pastPresentCompare, setPastPresentCompare] = useState(false);
+  const prevModernBordersRef = useRef<boolean | null>(null);
   const [borderEra, setBorderEra] = useState<BorderEra>('none');
   const [borderError, setBorderError] = useState<string | null>(null);
   const [showShortcutToast, setShowShortcutToast] = useState(false);
+  const hoverMarkerRef = useRef<maplibregl.Marker | null>(null);
 
   const preTourStateRef = useRef<{
     atmosphere: AtmospherePreset;
@@ -256,15 +260,70 @@ function BibleMapApp() {
 
   // Re-sample live DEM elevation profile on map moveend while drawer is open
   useEffect(() => {
-    if (!mapInstance || !compareOpen) return;
+    if (!mapInstance || !compareOpen) {
+      if (hoverMarkerRef.current) {
+        hoverMarkerRef.current.remove();
+        hoverMarkerRef.current = null;
+      }
+      return;
+    }
     const handleMoveEnd = () => {
       setTerrainRevision((prev) => prev + 1);
     };
     mapInstance.on('moveend', handleMoveEnd);
     return () => {
       mapInstance.off('moveend', handleMoveEnd);
+      if (hoverMarkerRef.current) {
+        hoverMarkerRef.current.remove();
+        hoverMarkerRef.current = null;
+      }
     };
   }, [mapInstance, compareOpen]);
+
+  const handleElevationHoverPoint = useCallback(
+    (point: ElevationPoint | null) => {
+      if (!mapInstance || !point) {
+        if (hoverMarkerRef.current) {
+          hoverMarkerRef.current.remove();
+          hoverMarkerRef.current = null;
+        }
+        return;
+      }
+      if (!hoverMarkerRef.current) {
+        const el = document.createElement('div');
+        el.style.width = '14px';
+        el.style.height = '14px';
+        el.style.borderRadius = '9999px';
+        el.style.backgroundColor = '#f0d095';
+        el.style.border = '2.5px solid #141418';
+        el.style.boxShadow = '0 0 0 4px rgba(240, 208, 149, 0.35), 0 4px 12px rgba(0,0,0,0.5)';
+        el.style.pointerEvents = 'none';
+        hoverMarkerRef.current = new maplibregl.Marker({
+          element: el,
+          anchor: 'center',
+        })
+          .setLngLat([point.lng, point.lat])
+          .addTo(mapInstance);
+      } else {
+        hoverMarkerRef.current.setLngLat([point.lng, point.lat]);
+      }
+    },
+    [mapInstance],
+  );
+
+  const handleTogglePastPresent = useCallback(() => {
+    setPastPresentCompare((prev) => {
+      const next = !prev;
+      if (next) {
+        prevModernBordersRef.current = showModernBorders;
+        setShowModernBorders(true);
+      } else if (prevModernBordersRef.current !== null) {
+        setShowModernBorders(prevModernBordersRef.current);
+        prevModernBordersRef.current = null;
+      }
+      return next;
+    });
+  }, [showModernBorders]);
 
   // Reset link-copied state when changing selected place
   useEffect(() => {
@@ -462,6 +521,9 @@ function BibleMapApp() {
       if (step.atmosphere) {
         setAtmosphere(step.atmosphere);
       }
+      if (typeof step.exaggeration === 'number' && Number.isFinite(step.exaggeration)) {
+        setExaggeration(step.exaggeration);
+      }
 
       if (place) {
         setSelectedPlaceId(place.id);
@@ -470,6 +532,9 @@ function BibleMapApp() {
         if (step.useEyeLevel && place.eyeLevelView) {
           setViewPerspective('eye-level');
           flyToCamera(place.eyeLevelView.camera);
+        } else if (step.camera) {
+          setViewPerspective('aerial');
+          flyToCamera(step.camera);
         } else {
           setViewPerspective('aerial');
           flyToCamera(getAerialCamera(place));
@@ -1356,6 +1421,7 @@ function BibleMapApp() {
                     onChangePair={handleChangeComparePair}
                     onSwap={handleSwapCompare}
                     onFitRoute={handleFitCompareRoute}
+                    onHoverPoint={handleElevationHoverPoint}
                     onClose={() => setActiveOverlay({ kind: 'none' })}
                   />
                 </div>
@@ -1417,6 +1483,8 @@ function BibleMapApp() {
                   onStartCompare={handleStartCompareFromPlace}
                   has3DScene={has3DScene(selectedPlace.id)}
                   onEnter3DScene={handleEnter3DScene}
+                  pastPresentCompare={pastPresentCompare}
+                  onTogglePastPresent={handleTogglePastPresent}
                   headerAction={
                     <button
                       type="button"

@@ -16,6 +16,8 @@
         "verseSnippet": "베들레헴 에브라다야 너는 유다 족속 중에 작을찌라도 이스라엘을 다스릴 자가 네게서 내게로 나올 것이라",
         "useEyeLevel": false,
         "atmosphere": "night",
+        "exaggeration": 1.8,
+        "camera": { "center": [35.2075, 31.7042], "zoom": 13.4, "pitch": 62, "bearing": -24 },
         "verseTranslation": "KRV",
         "travelMode": "walk"
       },
@@ -88,6 +90,7 @@
         "verseSnippet": "돌무화과나무 위 삭개오의 이름을 부르시며 그 집에 구원이 임했음을 선포하셨습니다.",
         "useEyeLevel": true,
         "atmosphere": "sunset",
+        "exaggeration": 2.2,
         "verseTranslation": "SUMMARY",
         "travelMode": "walk"
       },
@@ -122,6 +125,7 @@
         "verseSnippet": "연기와 불 가운데 임재하신 하나님이 모세를 불러 백성과 언약을 체결하셨습니다.",
         "useEyeLevel": true,
         "atmosphere": "sunset",
+        "exaggeration": 2.0,
         "verseTranslation": "SUMMARY",
         "travelMode": "walk"
       },
@@ -274,6 +278,7 @@
         "verseSnippet": "유다 산지 정상 예루살렘에서 동쪽 유다 광야로 접어드는 가파른 길의 시작점입니다.",
         "useEyeLevel": true,
         "atmosphere": "day",
+        "exaggeration": 2.2,
         "verseTranslation": "SUMMARY",
         "travelMode": "walk"
       },
@@ -286,6 +291,7 @@
         "verseSnippet": "험난한 광야 길 위에서 진짜 이웃은 누가 되었는지, 우리에게도 같은 질문을 던집니다.",
         "useEyeLevel": true,
         "atmosphere": "sunset",
+        "exaggeration": 2.2,
         "verseTranslation": "SUMMARY",
         "travelMode": "walk"
       }

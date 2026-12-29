@@ -136,8 +136,14 @@ export function buildKoreaComparison(
     distanceCompare = '서울~대전(약 140km) 정도 거리';
   } else if (absKm < 285) {
     distanceCompare = '서울~대구(약 240km) 정도 거리';
-  } else {
+  } else if (absKm < 390) {
     distanceCompare = '서울~부산(약 325km) 정도 거리';
+  } else if (absKm < 650) {
+    distanceCompare = '서울~제주(약 450km) 정도 거리';
+  } else if (absKm < 1400) {
+    distanceCompare = '서울~도쿄(약 1,150km) 정도 거리';
+  } else {
+    distanceCompare = '서울~홍콩(약 2,100km) 정도 거리';
   }
 
   const absDiff = Math.abs(Math.round(elevationDiffMeters));
@@ -251,7 +257,23 @@ export function sampleTerrainProfile(
     });
   }
 
-  const usedLiveTerrainCount = validIndices.length;
+  // Guard unloaded DEM returning flat 0m across non-sea-level endpoints.
+  let effectiveValidIndices = validIndices;
+  if (
+    validIndices.length > 0 &&
+    Math.max(
+      Math.abs(fromPlace.elevationMeters),
+      Math.abs(toPlace.elevationMeters),
+    ) > 30 &&
+    validIndices.every((idx) => Math.abs(rawSamples[idx].elevation ?? 0) < 0.01)
+  ) {
+    effectiveValidIndices = [];
+    for (const idx of validIndices) {
+      rawSamples[idx].elevation = null;
+    }
+  }
+
+  const usedLiveTerrainCount = effectiveValidIndices.length;
   const resolvedElevations: number[] = new Array<number>(count);
 
   if (usedLiveTerrainCount === 0) {
@@ -262,11 +284,11 @@ export function sampleTerrainProfile(
         (toPlace.elevationMeters - fromPlace.elevationMeters) * t;
     }
   } else {
-    for (const validIdx of validIndices) {
+    for (const validIdx of effectiveValidIndices) {
       resolvedElevations[validIdx] = rawSamples[validIdx].elevation as number;
     }
 
-    const firstValid = validIndices[0];
+    const firstValid = effectiveValidIndices[0];
     if (firstValid > 0) {
       const endElev = resolvedElevations[firstValid];
       for (let i = 0; i < firstValid; i += 1) {
@@ -276,9 +298,9 @@ export function sampleTerrainProfile(
       }
     }
 
-    for (let v = 0; v < validIndices.length - 1; v += 1) {
-      const leftIdx = validIndices[v];
-      const rightIdx = validIndices[v + 1];
+    for (let v = 0; v < effectiveValidIndices.length - 1; v += 1) {
+      const leftIdx = effectiveValidIndices[v];
+      const rightIdx = effectiveValidIndices[v + 1];
       const leftElev = resolvedElevations[leftIdx];
       const rightElev = resolvedElevations[rightIdx];
       const span = rightIdx - leftIdx;
@@ -289,7 +311,7 @@ export function sampleTerrainProfile(
       }
     }
 
-    const lastValid = validIndices[validIndices.length - 1];
+    const lastValid = effectiveValidIndices[effectiveValidIndices.length - 1];
     if (lastValid < count - 1) {
       const startElev = resolvedElevations[lastValid];
       const span = count - 1 - lastValid;

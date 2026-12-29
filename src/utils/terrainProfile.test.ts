@@ -89,6 +89,26 @@ describe('terrainProfile utilities', () => {
     const crossCountry = buildKoreaComparison(330, -3244);
     expect(crossCountry.distanceCompare).toContain('서울~부산');
     expect(crossCountry.elevationCompare).toContain('백두산(2,744m)');
+
+    expect(buildKoreaComparison(450, 200).distanceCompare).toContain('서울~제주');
+    expect(buildKoreaComparison(1150, 200).distanceCompare).toContain('서울~도쿄');
+    expect(buildKoreaComparison(2100, 200).distanceCompare).toContain('서울~홍콩');
+  });
+
+  it('treats all-zero DEM samples as unloaded when endpoints are away from sea level', () => {
+    const jerusalem = requirePlace('jerusalem');
+    const jericho = requirePlace('jericho');
+
+    const mockMap = {
+      getTerrain: vi.fn(() => ({ source: 'aws-terrain', exaggeration: 1.5 })),
+      queryTerrainElevation: vi.fn(() => 0),
+    } as unknown as MapLibreMap;
+
+    const result = sampleTerrainProfile(mockMap, jerusalem, jericho, 10);
+    expect(result.usedLiveTerrainCount).toBe(0);
+    expect(result.points[0].elevationMeters).toBe(jerusalem.elevationMeters);
+    expect(result.points[9].elevationMeters).toBe(jericho.elevationMeters);
+    expect(result.points.every((p) => !p.sampledFromTerrain)).toBe(true);
   });
 
   it('falls back to smooth endpoint interpolation when map is null', () => {

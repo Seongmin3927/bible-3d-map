@@ -50,7 +50,7 @@ import {
   getPlaceById,
   getPlacesByRegion,
 } from './data/places';
-import { DEFAULT_REGION_ID, REGIONS, getRegionById } from './data/regions';
+import { ALL_REGIONS_CAMERA, DEFAULT_REGION_ID, REGIONS, getRegionById } from './data/regions';
 import { getSceneByPlaceId, has3DScene } from './data/scenes';
 import { STORY_TOURS } from './data/tours';
 
@@ -79,7 +79,6 @@ import {
 } from './utils/urlParams';
 
 const VALID_PLACE_IDS = new Set(ALL_PLACES.map((place) => place.id));
-const ISRAEL_PLACE_COUNT = getPlacesByRegion('israel-core').length;
 const DEFAULT_COMPARE_FROM = 'jerusalem';
 const DEFAULT_COMPARE_TO = 'jericho';
 
@@ -220,8 +219,18 @@ function BibleMapApp() {
   const lastMapCameraRef = useRef<CameraView>(initialStateRef.current.camera);
 
   const activeRegion = useMemo(
-    () => getRegionById(filter.region) ?? REGIONS[0],
+    () => (filter.region === 'all' ? null : (getRegionById(filter.region) ?? REGIONS[0])),
     [filter.region],
+  );
+  const activeRegionCamera = activeRegion?.initialCamera ?? ALL_REGIONS_CAMERA;
+  const regionCounts = useMemo<Record<'all' | RegionId, number>>(
+    () => ({
+      all: ALL_PLACES.length,
+      'israel-core': getPlacesByRegion('israel-core').length,
+      'roman-empire': getPlacesByRegion('roman-empire').length,
+      'exodus-mesopotamia': getPlacesByRegion('exodus-mesopotamia').length,
+    }),
+    [],
   );
 
   const [bearing, setBearing] = useState<number>(
@@ -338,8 +347,6 @@ function BibleMapApp() {
     () => getPlacesByRegion(filter.region),
     [filter.region],
   );
-
-  const israelPlaces = useMemo(() => getPlacesByRegion('israel-core'), []);
 
   const filteredPlaces = useFilteredPlaces(ALL_PLACES, filter);
 
@@ -700,7 +707,18 @@ function BibleMapApp() {
   }, []);
 
   const handleSelectRegion = useCallback(
-    (regionId: RegionId) => {
+    (regionId: 'all' | RegionId) => {
+      if (regionId === 'all') {
+        setFilter({
+          query: '',
+          region: 'all',
+          era: 'all',
+          category: 'all',
+        });
+        flyToCamera(ALL_REGIONS_CAMERA);
+        return;
+      }
+
       const nextRegion = getRegionById(regionId);
       if (!nextRegion) return;
 
@@ -852,12 +870,12 @@ function BibleMapApp() {
 
   const handleResetOverview = useCallback(() => {
     setViewPerspective('aerial');
-    flyToCamera(activeRegion.initialCamera);
-  }, [activeRegion.initialCamera, flyToCamera]);
+    flyToCamera(activeRegionCamera);
+  }, [activeRegionCamera, flyToCamera]);
 
   const visibleTileError =
     tileError && tileError !== dismissedTileError ? tileError : null;
-  const isPlannedRegion = activeRegion.status === 'planned';
+  const isPlannedRegion = activeRegion?.status === 'planned';
   const effectiveFontScale: FontScale = sermonMode ? fontScale : 'md';
 
   // Mutually exclusive bottom-center overlay priority:
@@ -1257,8 +1275,8 @@ function BibleMapApp() {
                   totalCount={regionPlaces.length}
                   filter={filter}
                   selectedPlaceId={selectedPlaceId}
-                  regionStatus={activeRegion.status}
-                  regionPreviewNote={activeRegion.previewNote}
+                  regionStatus={activeRegion?.status ?? 'active'}
+                  regionPreviewNote={activeRegion?.previewNote}
                   activeTab={sidebarTab}
                   onChangeTab={setSidebarTab}
                   tours={STORY_TOURS}
@@ -1276,7 +1294,7 @@ function BibleMapApp() {
                     <RegionSwitcher
                       regions={REGIONS}
                       activeRegionId={filter.region}
-                      activeRegionCount={ISRAEL_PLACE_COUNT}
+                      regionCounts={regionCounts}
                       onSelectRegion={handleSelectRegion}
                     />
                   }
@@ -1356,7 +1374,25 @@ function BibleMapApp() {
                 <span>{borderError}</span>
                 <button
                   type="button"
+                  onClick={() => {
+                    const prevEra = borderEra;
+                    const prevModern = showModernBorders;
+                    setBorderError(null);
+                    setBorderEra('none');
+                    setShowModernBorders(false);
+                    window.requestAnimationFrame(() => {
+                      setBorderEra(prevEra);
+                      setShowModernBorders(prevModern);
+                    });
+                  }}
+                  className="shrink-0 cursor-pointer rounded-full bg-white/[0.12] px-2.5 py-0.5 text-[10.5px] font-medium text-[#f0d095] hover:bg-white/[0.2]"
+                >
+                  재시도
+                </button>
+                <button
+                  type="button"
                   onClick={() => setBorderError(null)}
+                  aria-label="경계선 오류 닫기"
                   className="cursor-pointer rounded-full p-0.5 hover:bg-white/[0.12]"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -1414,7 +1450,7 @@ function BibleMapApp() {
               >
                 <div className="pointer-events-auto w-full max-w-[760px]">
                   <ElevationProfileDrawer
-                    places={israelPlaces}
+                    places={ALL_PLACES}
                     fromId={compareFromId}
                     toId={compareToId}
                     profile={terrainProfile}

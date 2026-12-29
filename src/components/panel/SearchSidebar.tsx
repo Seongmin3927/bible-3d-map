@@ -113,7 +113,7 @@ export function SearchSidebar({
               성경 3D 아틀라스
             </h1>
             <p className="mt-0.5 text-[11px] text-[#8e8e93]">
-              이스라엘 · 중동 지형
+              이스라엘 · 로마 · 고대 근동 지형
             </p>
           </div>
           <button

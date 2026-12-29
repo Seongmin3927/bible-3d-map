@@ -1,1 +1,774 @@
-[]
+[
+  {
+    "id": "damascus",
+    "nameKo": "다메섹",
+    "nameEn": "Damascus",
+    "aliases": ["다마스쿠스", "Damaskos"],
+    "region": "roman-empire",
+    "era": "both",
+    "category": "city",
+    "lat": 33.5138,
+    "lng": 36.2765,
+    "elevationNote": "해발 약 690m",
+    "elevationMeters": 690,
+    "scaleCompare": "예루살렘에서 북동쪽 직선 약 220km (서울~대구 가까운 거리)",
+    "youthInsight": "그리스도인을 체포하러 먼 사막 길을 달려오던 사울이 정오 태양보다 밝은 빛 앞에 무너진 곳입니다. 인생의 방향이 180도 바뀐 극적인 회심의 현장입니다.",
+    "camera": { "zoom": 11.4, "pitch": 56, "bearing": -22 },
+    "summary": "안티레바논 산맥 동쪽 오아시스에 세워진 세계에서 가장 오래된 상주 도시 중 하나입니다. 예루살렘에서 북동쪽으로 이어지는 주요 교역로에 있었으며, 사울(바울)이 부활하신 예수님을 만나 눈이 멀고 아나니아의 안수로 새 사명을 받은 초대교회 전환점입니다.",
+    "modernInfo": "오늘날 시리아의 수도 다마스쿠스(구시가지 '직가'와 아나니아 기념 예배당 전승지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "damascus-acts-9-3-5",
+        "reference": "사도행전 9:3-5",
+        "osis": "Acts.9.3-Acts.9.5",
+        "translation": "SUMMARY",
+        "eventTitle": "다메섹 도상에서 빛으로 나타나신 예수님",
+        "text": "다메섹 가까이 이르렀을 때 홀연히 하늘의 빛이 사울을 둘러 비추었고, 땅에 엎드러진 사울은 자신이 박해하는 나사렛 예수님의 음성을 들었습니다."
+      },
+      {
+        "id": "damascus-acts-9-15",
+        "reference": "사도행전 9:15",
+        "osis": "Acts.9.15",
+        "translation": "SUMMARY",
+        "eventTitle": "이방인을 위한 택한 그릇",
+        "text": "주님께서 아나니아에게 사울이 이방인과 임금들과 이스라엘 자손 앞에 주의 이름을 전하기 위해 택하신 그릇임을 알려 주셨습니다."
+      }
+    ]
+  },
+  {
+    "id": "antioch-syria",
+    "nameKo": "수리아 안디옥",
+    "nameEn": "Antioch (Syria)",
+    "aliases": ["안디옥", "안타키아", "Antakya"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 36.2021,
+    "lng": 36.1606,
+    "elevationNote": "해발 약 75m",
+    "elevationMeters": 75,
+    "scaleCompare": "예루살렘에서 북쪽 직선 약 500km (서울~부산보다 먼 거리)",
+    "youthInsight": "유대인과 헬라인이 함께 모여 기도하다 처음으로 '그리스도인'이라는 별명을 얻은 다문화 교회입니다. 세계 선교의 비행기가 이륙한 첫 번째 활주로였습니다.",
+    "camera": { "zoom": 11.4, "pitch": 58, "bearing": -35 },
+    "summary": "오론테스 강변의 로마 제국 3대 도시 중 하나로, 헬레니즘과 동방 문화가 교차하는 국제 상업 도시였습니다. 예루살렘 박해 이후 흩어진 성도들이 이방인에게도 복음을 전하며 바나바와 바울이 사역했고, 제1~3차 전도여행의 파송 본부가 되었습니다.",
+    "modernInfo": "오늘날 튀르키예 하타이 주 안타키아(고대 안디옥 터와 베드로 동굴 교회 전승지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "antioch-syria-acts-11-26",
+        "reference": "사도행전 11:26",
+        "osis": "Acts.11.26",
+        "translation": "KRV",
+        "eventTitle": "처음으로 불린 '그리스도인'",
+        "text": "만나매 안디옥에 데리고 와서 둘이 교회에 일 년간 모여 있어 큰 무리를 가르쳤고 제자들이 안디옥에서 비로소 그리스도인이라 일컬음을 받게 되었더라"
+      },
+      {
+        "id": "antioch-syria-acts-13-2-3",
+        "reference": "사도행전 13:2-3",
+        "osis": "Acts.13.2-Acts.13.3",
+        "translation": "SUMMARY",
+        "eventTitle": "바나바와 사울의 선교 파송",
+        "text": "안디옥 교회가 주를 섬겨 금식할 때 성령께서 바나바와 사울을 따로 세우라 명하셨고, 교회는 안수하여 두 사람을 첫 선교 여행으로 파송했습니다."
+      }
+    ]
+  },
+  {
+    "id": "tarsus",
+    "nameKo": "다소",
+    "nameEn": "Tarsus",
+    "aliases": ["타르수스", "길리기아 다소"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 36.9165,
+    "lng": 34.8952,
+    "elevationNote": "해발 약 25m",
+    "elevationMeters": 25,
+    "scaleCompare": "수리아 안디옥에서 북서쪽 직선 약 138km (서울~대전 거리)",
+    "youthInsight": "로마 시민권, 그리스 철학, 유대 율법이라는 세 개의 언어와 문화를 동시에 익힌 글로벌 허브 도시였습니다. 바울이 태어난 배경 자체가 선교를 위한 준비였습니다.",
+    "camera": { "zoom": 11.4, "pitch": 55, "bearing": 10 },
+    "summary": "타우루스 산맥 남쪽 비옥한 평야와 기드누스 강변에 자리한 길리기아의 수도입니다. 아테네·알렉산드리아와 견주는 학문과 직조(천막) 산업의 중심지였으며, 사도 바울이 태어나 로마 시민권을 지니게 된 고향입니다.",
+    "modernInfo": "오늘날 튀르키예 남부 메르신 주 타르수스(클레오파트라 문과 바울 생가 터 전승지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "tarsus-acts-21-39",
+        "reference": "사도행전 21:39",
+        "osis": "Acts.21.39",
+        "translation": "SUMMARY",
+        "eventTitle": "적지 않은 성읍 다소 출신의 바울",
+        "text": "예루살렘에서 천부장 앞에 선 바울은 자신이 길리기아 다소의 시민이며 결코 하찮지 않은 성읍의 사람이라고 담대히 밝혔습니다."
+      },
+      {
+        "id": "tarsus-acts-9-30",
+        "reference": "사도행전 9:30",
+        "osis": "Acts.9.30",
+        "translation": "SUMMARY",
+        "eventTitle": "다소로 내려가 기다린 준비 기간",
+        "text": "회심 후 살해 위협을 겪던 사울을 형제들이 가이사랴로 데리고 내려가 고향 다소로 보냈고, 바나바가 찾아올 때까지 그곳에서 머물렀습니다."
+      }
+    ]
+  },
+  {
+    "id": "salamis",
+    "nameKo": "살라미",
+    "nameEn": "Salamis",
+    "aliases": ["살라미스", "구브로 동부 항구"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 35.1847,
+    "lng": 33.9025,
+    "elevationNote": "해발 약 5m",
+    "elevationMeters": 5,
+    "scaleCompare": "안디옥 외항 실루기아에서 바다 건너 약 210km",
+    "youthInsight": "바울의 첫 선교 여행이 첫발을 내디딘 항구입니다. 거창한 계획보다 가장 가까운 회당부터 들어가 복음을 전하는 실행력이 돋보입니다.",
+    "camera": { "zoom": 11.6, "pitch": 54, "bearing": -50 },
+    "summary": "구브로(키프로스) 섬 동쪽 해안의 번성한 무역항으로 유대인 공동체와 여러 회당이 있었습니다. 제1차 전도여행에 나선 바나바와 바울, 요한 마가가 실루기아에서 배를 타고 도착해 처음으로 하나님의 말씀을 전한 항구 도시입니다.",
+    "modernInfo": "오늘날 키프로스(북키프로스) 파마구스타 북쪽의 살라미스 고대 유적지.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "salamis-acts-13-4-5",
+        "reference": "사도행전 13:4-5",
+        "osis": "Acts.13.4-Acts.13.5",
+        "translation": "SUMMARY",
+        "eventTitle": "구브로 살라미 회당에서의 첫 설교",
+        "text": "성령의 보내심을 받은 바나바와 사울이 실루기아에서 배를 타고 구브로에 건너가 살라미의 여러 유대인 회당에서 하나님의 말씀을 전파했습니다."
+      }
+    ]
+  },
+  {
+    "id": "paphos",
+    "nameKo": "바보",
+    "nameEn": "Paphos",
+    "aliases": ["파포스", "네아 파포스"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 34.7568,
+    "lng": 32.4044,
+    "elevationNote": "해발 약 10m",
+    "elevationMeters": 10,
+    "scaleCompare": "살라미에서 섬을 가로질러 서쪽으로 약 145km",
+    "youthInsight": "로마 총독 앞에서 마술사와 영적 대결이 벌어진 현장입니다. 바로 여기서부터 '사울'이 로마식 이름 '바울'로 전면에 등장합니다.",
+    "camera": { "zoom": 11.6, "pitch": 55, "bearing": 40 },
+    "summary": "로마 시대 구브로 속주의 수도이자 행정 중심 항구였습니다. 바울과 바나바가 섬 전체를 가로질러 이곳에 이르렀을 때, 마술사 엘루마의 방해를 뚫고 총독 서기오 바울이 주의 가르침에 놀라며 믿음을 고백했습니다.",
+    "modernInfo": "오늘날 키프로스 서남부 파포스(유네스코 세계문화유산 고고학 공원 및 바울의 기둥 전승지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "paphos-acts-13-6-12",
+        "reference": "사도행전 13:6-12",
+        "osis": "Acts.13.6-Acts.13.12",
+        "translation": "SUMMARY",
+        "eventTitle": "총독 서기오 바울의 회심",
+        "text": "총독이 말씀을 듣고자 청하자 거짓 선지자 엘루마가 방해했지만, 성령 충만한 바울의 책망 뒤 총독이 주의 가르침을 놀랍게 여기며 믿었습니다."
+      }
+    ]
+  },
+  {
+    "id": "perga",
+    "nameKo": "버가",
+    "nameEn": "Perga",
+    "aliases": ["페르게", "Perge"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 36.9609,
+    "lng": 30.8532,
+    "elevationNote": "해발 약 45m",
+    "elevationMeters": 45,
+    "scaleCompare": "바보에서 북서쪽 지중해를 건너 약 280km",
+    "youthInsight": "험준한 타우루스 산맥을 넘기 직전, 동행하던 요한 마가가 지쳐 예루살렘으로 되돌아간 갈등의 항구입니다. 신앙 여정에는 포기하고 싶은 고개 앞이 늘 찾아옵니다.",
+    "camera": { "zoom": 11.6, "pitch": 58, "bearing": -15 },
+    "summary": "밤빌리아 평야에 자리한 유력 도시로, 지중해에서 내륙 갈라디아 고원으로 오르는 관문이었습니다. 바보에서 항해해 온 바울 일행이 상륙했고, 요한 마가가 여기서 떠나 예루살렘으로 돌아갔으며, 1차 여행 귀환 길에 복음이 전해졌습니다.",
+    "modernInfo": "오늘날 튀르키예 안탈리아 동쪽 아크수 인근 페르게 고대 유적지.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "perga-acts-13-13",
+        "reference": "사도행전 13:13",
+        "osis": "Acts.13.13",
+        "translation": "SUMMARY",
+        "eventTitle": "밤빌리아 버가 상륙과 요한 마가의 귀환",
+        "text": "바울과 동행자들이 바보에서 배를 타고 밤빌리아의 버가에 이르렀으나, 요한은 그들에게서 떠나 예루살렘으로 돌아갔습니다."
+      },
+      {
+        "id": "perga-acts-14-25",
+        "reference": "사도행전 14:25",
+        "osis": "Acts.14.25",
+        "translation": "SUMMARY",
+        "eventTitle": "귀환 길에 버가에서 전한 말씀",
+        "text": "내륙 갈라디아 사역을 마치고 되돌아온 바울과 바나바가 버가에서 말씀을 전한 뒤 항구 앗달리아로 내려갔습니다."
+      }
+    ]
+  },
+  {
+    "id": "antioch-pisidia",
+    "nameKo": "비시디아 안디옥",
+    "nameEn": "Pisidian Antioch",
+    "aliases": ["피시디아 안디옥", "얄바츠"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 38.3056,
+    "lng": 31.1897,
+    "elevationNote": "해발 약 1,230m",
+    "elevationMeters": 1230,
+    "scaleCompare": "버가에서 북쪽으로 타우루스 산맥을 넘어 해발 1,230m 고지대(약 150km)",
+    "youthInsight": "바닷가 평지 버가에서 무려 한라산 중턱 높이(1,230m)의 험한 산길을 걸어 올라온 곳입니다. 바울이 '이방인의 빛' 선언을 선포하며 선교의 판이 완전히 커졌습니다.",
+    "camera": { "zoom": 11.4, "pitch": 62, "bearing": -25 },
+    "summary": "아나톨리아 고원 남서부, 타우루스 산맥을 넘어 만나는 해발 1,230m의 로마 식민 도시입니다. 사도행전에 기록된 바울의 첫 장문 설교가 회당에서 선포된 곳이며, 유대인의 반대 속에서 복음이 온 이방 세계로 향하는 전환점이 되었습니다.",
+    "modernInfo": "오늘날 튀르키예 이스파르타 주 얄바츠 인근 피시디아 안티오크 유적지.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "antioch-pisidia-acts-13-47",
+        "reference": "사도행전 13:47",
+        "osis": "Acts.13.47",
+        "translation": "SUMMARY",
+        "eventTitle": "이방인의 빛이 되라는 사명",
+        "text": "바울과 바나바가 주님께서 자신들을 이방의 빛으로 삼아 땅끝까지 구원을 전하게 하셨다고 담대히 선포하며 이방인들에게 향했습니다."
+      },
+      {
+        "id": "antioch-pisidia-acts-13-38-39",
+        "reference": "사도행전 13:38-39",
+        "osis": "Acts.13.38-Acts.13.39",
+        "translation": "SUMMARY",
+        "eventTitle": "믿는 자마다 얻는 의롭다 하심",
+        "text": "율법으로 의롭다 하심을 얻지 못하던 모든 일에서 예수 그리스도를 힘입어 죄 사함과 의롭다 하심을 얻는 복음이 선포되었습니다."
+      }
+    ]
+  },
+  {
+    "id": "iconium",
+    "nameKo": "이고니온",
+    "nameEn": "Iconium",
+    "aliases": ["코니아", "Konya"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.8714,
+    "lng": 32.4846,
+    "elevationNote": "해발 약 1,020m",
+    "elevationMeters": 1020,
+    "scaleCompare": "비시디아 안디옥에서 동남쪽 고원길 약 125km",
+    "youthInsight": "성 안에서 유대인과 이방인이 둘로 갈릴 만큼 복음의 파장이 컸습니다. 반대가 거센 상황에서도 주님을 의지해 오래 머물며 담대히 전한 인내의 무대입니다.",
+    "camera": { "zoom": 11.2, "pitch": 56, "bearing": 12 },
+    "summary": "중앙 아나톨리아 광활한 고원에 자리한 고대 상업 도시로, 로마 제국 동서 도로가 지나는 요충지였습니다. 바울과 바나바가 유대인 회당에서 전도해 많은 무리가 믿었으나, 박해 음모가 일어나자 루스드라와 더베로 피신했습니다.",
+    "modernInfo": "오늘날 튀르키예 중부 대도시 코니아(Konya).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "iconium-acts-14-3",
+        "reference": "사도행전 14:3",
+        "osis": "Acts.14.3",
+        "translation": "SUMMARY",
+        "eventTitle": "주님을 힘입은 담대한 증언과 표적",
+        "text": "두 사도가 오래 머물며 주님을 의지해 담대히 복음을 전하자, 주님께서 표적과 기사를 행하셔서 은혜의 말씀을 친히 증언해 주셨습니다."
+      }
+    ]
+  },
+  {
+    "id": "lystra",
+    "nameKo": "루스드라",
+    "nameEn": "Lystra",
+    "aliases": ["리스트라", "하툰사라이"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.5758,
+    "lng": 32.4547,
+    "elevationNote": "해발 약 1,100m",
+    "elevationMeters": 1100,
+    "scaleCompare": "이고니온에서 남쪽으로 약 33km (서울~수원 거리)",
+    "youthInsight": "어제는 바울을 신이라며 절하다가 오늘은 돌로 쳐 성 밖에 버린 변덕스러운 군중의 도시입니다. 바로 그 상처의 땅에서 젊은 제자 디모데가 자라났습니다.",
+    "camera": { "zoom": 11.6, "pitch": 56, "bearing": -18 },
+    "summary": "루가오니아 지방의 로마 군사 식민 도시입니다. 바울이 나면서 걷지 못한 사람을 치유하자 주민들이 제우스와 헤르메스라 부르며 제사하려 했고, 곧이어 선동당한 무리에게 돌에 맞아 죽을 뻔했으나 다시 일어선 곳이며 디모데의 고향입니다.",
+    "modernInfo": "오늘날 튀르키예 코니아 남서쪽 하툰사라이 인근의 미발굴 언덕 유적(텔).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "lystra-acts-14-19-20",
+        "reference": "사도행전 14:19-20",
+        "osis": "Acts.14.19-Acts.14.20",
+        "translation": "SUMMARY",
+        "eventTitle": "돌에 맞고 다시 일어선 사도",
+        "text": "무리에게 돌로 맞아 성 밖에 끌려 나간 바울을 제자들이 둘러섰을 때, 그가 다시 일어나 성으로 들어가 다음 날 더베로 여정을 이어 갔습니다."
+      },
+      {
+        "id": "lystra-acts-16-1-2",
+        "reference": "사도행전 16:1-2",
+        "osis": "Acts.16.1-Acts.16.2",
+        "translation": "SUMMARY",
+        "eventTitle": "신실한 동역자 디모데를 만남",
+        "text": "2차 선교 여행 중 루스드라와 이고니온 형제들에게 칭찬받던 젊은 제자 디모데를 만나 바울의 평생 동역자로 세웠습니다."
+      }
+    ]
+  },
+  {
+    "id": "troas",
+    "nameKo": "드로아",
+    "nameEn": "Troas",
+    "aliases": ["알렉산드리아 드로아", "Alexandria Troas"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 39.7575,
+    "lng": 26.1561,
+    "elevationNote": "해발 약 25m",
+    "elevationMeters": 25,
+    "scaleCompare": "에게해를 건너 유럽(빌립보)까지 직선 약 210km",
+    "youthInsight": "아시아 전도의 문이 막히고 밤중에 '마게도냐로 건너오라'는 환상이 열린 항구입니다. 막힌 문은 실패가 아니라 더 큰 대륙(유럽)으로 향하는 신호였습니다.",
+    "camera": { "zoom": 11.4, "pitch": 56, "bearing": -55 },
+    "summary": "고대 트로이 남쪽 에게해 연안의 중요한 항구 도시입니다. 2차 전도여행 중 바울이 밤에 마게도냐인의 환상을 보고 복음을 들고 유럽으로 건너가는 결단을 내린 관문이며, 3차 여행 때 유두고 사건이 일어난 곳입니다.",
+    "modernInfo": "오늘날 튀르키예 차나칼레 주 에지네 인근 알렉산드리아 트로아스 유적지.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "troas-acts-16-9-10",
+        "reference": "사도행전 16:9-10",
+        "osis": "Acts.16.9-Acts.16.10",
+        "translation": "SUMMARY",
+        "eventTitle": "마게도냐인의 환상과 유럽 출발",
+        "text": "밤에 마게도냐 사람 하나가 건너와서 도우라고 청하는 환상을 본 뒤, 바울 일행은 하나님이 복음 전파를 위해 부르신 줄 확신하고 즉시 항해 준비를 했습니다."
+      },
+      {
+        "id": "troas-acts-20-7-12",
+        "reference": "사도행전 20:7-12",
+        "osis": "Acts.20.7-Acts.20.12",
+        "translation": "SUMMARY",
+        "eventTitle": "다락방 밤샘 강론과 유두고의 회복",
+        "text": "안식 후 첫날 떡을 떼려 모인 자리에서 바울의 강론이 길어져 삼층 창에서 떨어진 청년 유두고가 다시 살아나 성도들이 크게 위로를 받았습니다."
+      }
+    ]
+  },
+  {
+    "id": "philippi",
+    "nameKo": "빌립보",
+    "nameEn": "Philippi",
+    "aliases": ["필리피", "에그나티아 도로"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 41.0131,
+    "lng": 24.2844,
+    "elevationNote": "해발 약 75m",
+    "elevationMeters": 75,
+    "scaleCompare": "드로아에서 바다를 건너 네압볼리 경유 약 215km",
+    "youthInsight": "유럽 땅 첫 교회가 로마 극장이나 광장이 아니라 강가 기도처에서 한 여성(루디아)과 감옥 찬송으로 시작됐습니다. 가장 어두운 감옥이 가장 밝은 예배당이 된 곳입니다.",
+    "camera": { "zoom": 11.4, "pitch": 58, "bearing": -20 },
+    "summary": "로마를 동방과 잇는 간선도로(비아 에그나티아) 위의 로마 식민 도시로, 퇴역 군인들이 많이 살았습니다. 바울이 루디아를 만나 유럽 첫 교회를 세우고, 옥중 한밤중 찬송으로 간수 가정이 구원받은 기쁨의 공동체입니다.",
+    "modernInfo": "오늘날 그리스 북부 동마케도니아 카발라 인근 필리피 고고학 유적지(유네스코 세계유산).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "philippi-acts-16-25-31",
+        "reference": "사도행전 16:25-31",
+        "osis": "Acts.16.25-Acts.16.31",
+        "translation": "SUMMARY",
+        "eventTitle": "한밤중 감옥의 찬송과 간수의 구원",
+        "text": "깊은 옥에 갇혀 발이 착고에 채워진 채로도 바울과 실라가 기도하고 찬송하자 큰 지진이 일어나 옥터가 움직였고, 떨며 엎드린 간수에게 주 예수를 믿으라 선포했습니다."
+      },
+      {
+        "id": "philippi-phil-4-4",
+        "reference": "빌립보서 4:4",
+        "osis": "Phil.4.4",
+        "translation": "KRV",
+        "eventTitle": "주 안에서 항상 기뻐하라",
+        "text": "주 안에서 항상 기뻐하라 내가 다시 말하노니 기뻐하라"
+      }
+    ]
+  },
+  {
+    "id": "thessalonica",
+    "nameKo": "데살로니가",
+    "nameEn": "Thessalonica",
+    "aliases": ["테살로니키", "Thessaloniki"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 40.6401,
+    "lng": 22.9444,
+    "elevationNote": "해발 약 20m",
+    "elevationMeters": 20,
+    "scaleCompare": "빌립보에서 서쪽 로마 도로 따라 약 120km (서울~천안 이상)",
+    "youthInsight": "바울이 불과 몇 주만 머물렀는데도 온 헬라 지역에 믿음의 소문이 퍼져 나간 역동적인 도시입니다. 짧고 진한 복음의 임팩트가 무엇인지 보여 줍니다.",
+    "camera": { "zoom": 11.2, "pitch": 55, "bearing": 15 },
+    "summary": "마게도냐 속주의 수도이자 에게해 북부의 거대한 항구 도시였습니다. 바울이 세 안식일 동안 회당에서 성경을 강론해 경건한 헬라인과 귀부인들이 믿었으며, 훗날 바울이 가장 먼저 보낸 서신 중 하나인 데살로니가전서의 수신지입니다.",
+    "modernInfo": "오늘날 그리스 제2의 도시 테살로니키(Thessaloniki).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "thessalonica-acts-17-2-4",
+        "reference": "사도행전 17:2-4",
+        "osis": "Acts.17.2-Acts.17.4",
+        "translation": "SUMMARY",
+        "eventTitle": "성경으로 그리스도를 변론한 세 안식일",
+        "text": "바울이 회당에 들어가 세 안식일에 걸쳐 성경을 가지고 그리스도가 해를 받고 죽은 자 가운데서 살아나야 함을 설명하자 많은 이가 믿고 따랐습니다."
+      },
+      {
+        "id": "thessalonica-1thess-5-16-18",
+        "reference": "데살로니가전서 5:16-18",
+        "osis": "1Thess.5.16-1Thess.5.18",
+        "translation": "KRV",
+        "eventTitle": "기쁨·기도·감사의 삶",
+        "text": "항상 기뻐하라 쉬지 말고 기도하라 범사에 감사하라 이는 그리스도 예수 안에서 너희를 향하신 하나님의 뜻이니라"
+      }
+    ]
+  },
+  {
+    "id": "berea",
+    "nameKo": "베뢰아",
+    "nameEn": "Berea",
+    "aliases": ["베리아", "Veria", "Beroea"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 40.5244,
+    "lng": 22.2024,
+    "elevationNote": "해발 약 130m",
+    "elevationMeters": 130,
+    "scaleCompare": "데살로니가에서 서남쪽 약 65km (서울~평택 거리)",
+    "youthInsight": "설교를 무조건 삼키지 않고 '진짜 성경에 그렇게 써 있는지' 매일 팩트체크했던 청년부 모델 같은 교회입니다. 질문하는 건강한 신앙의 상징입니다.",
+    "camera": { "zoom": 11.6, "pitch": 58, "bearing": -30 },
+    "summary": "데살로니가 서남쪽 베르미온 산기슭에 자리한 평온한 내륙 성읍입니다. 밤중에 데살로니가를 떠난 바울과 실라를 따뜻이 맞았고, 간절한 마음으로 말씀을 받으며 날마다 성경을 상고한 모범적 공동체로 칭찬받았습니다.",
+    "modernInfo": "오늘날 그리스 북부 이마티아 현 베리아(Veria, 사도 바울의 설교단 기념비).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "berea-acts-17-11",
+        "reference": "사도행전 17:11",
+        "osis": "Acts.17.11",
+        "translation": "SUMMARY",
+        "eventTitle": "날마다 성경을 상고한 베뢰아 사람들",
+        "text": "베뢰아 사람들은 데살로니가 사람들보다 더 너그러워서 간절한 마음으로 말씀을 받고, 이것이 사실인지 확인하려고 날마다 성경을 깊이 살펴보았습니다."
+      }
+    ]
+  },
+  {
+    "id": "athens",
+    "nameKo": "아덴",
+    "nameEn": "Athens",
+    "aliases": ["아테네", "아레오바고", "Areopagus"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.9715,
+    "lng": 23.7257,
+    "elevationNote": "해발 약 70m (아크로폴리스 150m)",
+    "elevationMeters": 70,
+    "scaleCompare": "베뢰아에서 남쪽 해안 따라 직선 약 310km (서울~부산 가까운 거리)",
+    "youthInsight": "수많은 신상 사이 '알지 못하는 신에게'라는 제단을 보고 그 틈을 파고든 바울의 문화 변증 현장이었습니다. 세상의 질문을 복음의 다리로 바꿨습니다.",
+    "camera": { "zoom": 12.2, "pitch": 62, "bearing": -25 },
+    "summary": "철학과 민주주의, 예술이 꽃핀 고대 그리스 지성의 중심지입니다. 우상이 가득한 도시에 마음이 격분한 바울은 아크로폴리스 옆 아레오바고 언덕에서 스토아·에피쿠로스 철학자들을 향해 창조주 하나님과 부활을 선포했습니다.",
+    "modernInfo": "오늘날 그리스의 수도 아테네(파르테논 신전과 아레오바고 바위 언덕).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "athens-acts-17-22-24",
+        "reference": "사도행전 17:22-24",
+        "osis": "Acts.17.22-Acts.17.24",
+        "translation": "SUMMARY",
+        "eventTitle": "알지 못하는 신과 천지 창조주 하나님",
+        "text": "바울이 아레오바고 가운데 서서 '알지 못하는 신에게'라는 단을 출발점 삼아, 우주와 만물을 지으시고 손으로 지은 전에 계시지 않는 하나님을 전했습니다."
+      },
+      {
+        "id": "athens-acts-17-30-31",
+        "reference": "사도행전 17:30-31",
+        "osis": "Acts.17.30-Acts.17.31",
+        "translation": "SUMMARY",
+        "eventTitle": "부활로 확증하신 회개의 요청",
+        "text": "하나님께서 이제 모든 사람에게 회개할 것을 명하시며, 예수님을 죽은 자 가운데서 다시 살리셔서 모든 사람에게 믿을 만한 증거를 주셨다고 선포했습니다."
+      }
+    ]
+  },
+  {
+    "id": "corinth",
+    "nameKo": "고린도",
+    "nameEn": "Corinth",
+    "aliases": ["코린토스", "Korinthos"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.9061,
+    "lng": 22.8805,
+    "elevationNote": "해발 약 80m",
+    "elevationMeters": 80,
+    "scaleCompare": "아덴에서 서쪽으로 지협을 따라 약 75km (서울~천안 거리)",
+    "youthInsight": "두 바다를 잇는 지협 위의 화려하고 타락한 무역 도시였습니다. 오늘날 대도시와 닮은 이 환경 속에서 바울은 무려 1년 6개월 동안 교회를 세웠습니다.",
+    "camera": { "zoom": 11.8, "pitch": 58, "bearing": 28 },
+    "summary": "에게해와 이오니아해를 가르는 좁은 지협에 자리한 로마 아가야 속주의 수도입니다. 동서 항해가 교차해 상업이 번창하고 도덕적 혼란도 컸던 곳으로, 바울이 아굴라·브리스길라와 함께 천막을 지으며 1년 6개월간 사역했습니다.",
+    "modernInfo": "오늘날 그리스 펠로폰네소스 반도 고린도 운하 인근 고대 코린토스 유적지.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "corinth-acts-18-9-11",
+        "reference": "사도행전 18:9-11",
+        "osis": "Acts.18.9-Acts.18.11",
+        "translation": "SUMMARY",
+        "eventTitle": "두려워 말고 말하라는 주님의 환상",
+        "text": "밤에 주님께서 환상 중에 두려워하지 말고 침묵하지 말라, 이 성중에 내 백성이 많다고 위로하시자 바울이 1년 6개월간 머물며 말씀을 가르쳤습니다."
+      },
+      {
+        "id": "corinth-1cor-13-13",
+        "reference": "고린도전서 13:13",
+        "osis": "1Cor.13.13",
+        "translation": "KRV",
+        "eventTitle": "그 중에 제일은 사랑이라",
+        "text": "그런즉 믿음, 소망, 사랑, 이 세 가지는 항상 있을 것인데 그 중에 제일은 사랑이라"
+      }
+    ]
+  },
+  {
+    "id": "ephesus",
+    "nameKo": "에베소",
+    "nameEn": "Ephesus",
+    "aliases": ["에페소", "셀추크", "Efes"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.9411,
+    "lng": 27.3419,
+    "elevationNote": "해발 약 15m",
+    "elevationMeters": 15,
+    "scaleCompare": "고린도에서 에게해를 동쪽으로 가로질러 약 390km (서울~부산 이상)",
+    "youthInsight": "세계 7대 불가사의 아데미 신전과 2만 5천 석 원형극장이 있던 소아시아 최고의 메가시티입니다. 두란노 서원에서 매일 2년간 가르쳐 온 아시아에 말씀이 퍼졌습니다.",
+    "camera": { "zoom": 12.2, "pitch": 60, "bearing": -40 },
+    "summary": "로마 아시아 속주의 중심 항구 도시이자 아데미(아르테미스) 신전으로 유명한 경제·종교 거점이었습니다. 바울이 제3차 전도여행 때 약 3년간 집중 사역하며 두란노 서원에서 제자를 길러냈고, 요한계시록 일곱 교회의 첫 수신지입니다.",
+    "modernInfo": "오늘날 튀르키예 이즈미르 주 셀추크 인근 에페스 고고학 유적지(유네스코 세계유산).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "ephesus-acts-19-9-10",
+        "reference": "사도행전 19:9-10",
+        "osis": "Acts.19.9-Acts.19.10",
+        "translation": "SUMMARY",
+        "eventTitle": "두란노 서원 2년 제자 훈련",
+        "text": "바울이 제자들을 따로 세우고 두란노 서원에서 날마다 두 해 동안 강론하자, 아시아에 사는 유대인과 헬라인이 모두 주의 말씀을 듣게 되었습니다."
+      },
+      {
+        "id": "ephesus-rev-2-4",
+        "reference": "요한계시록 2:4",
+        "osis": "Rev.2.4",
+        "translation": "SUMMARY",
+        "eventTitle": "처음 사랑을 회복하라는 권면",
+        "text": "에베소 교회의 수고와 인내는 칭찬받았으나, 처음 사랑을 잃어버렸음을 기억하고 돌이키라는 준엄한 말씀이 전해졌습니다."
+      }
+    ]
+  },
+  {
+    "id": "miletus",
+    "nameKo": "밀레도",
+    "nameEn": "Miletus",
+    "aliases": ["밀레토스", "Milet"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.5305,
+    "lng": 27.2784,
+    "elevationNote": "해발 약 10m",
+    "elevationMeters": 10,
+    "scaleCompare": "에베소에서 남쪽으로 직선 약 46km (서울~수원 거리)",
+    "youthInsight": "바울이 다시는 얼굴을 보지 못할 에베소 장로들을 해변에 불러 무릎 꿇고 기도하며 눈물로 작별한 항구입니다. 자신의 생명보다 사명을 귀히 여긴 리더의 고백이 담겨 있습니다.",
+    "camera": { "zoom": 11.8, "pitch": 56, "bearing": 30 },
+    "summary": "소아시아 서남 해안의 유서 깊은 항구 도시로, 탈레스 같은 고대 철학자들을 배출한 이오니아의 중심지였습니다. 예루살렘으로 급히 돌아가던 바울이 에베소 장로들을 이곳으로 초청해 눈물의 고별 설교와 기도를 남겼습니다.",
+    "modernInfo": "오늘날 튀르키예 아이든 주 발라트 인근 밀레토스 고대 극장 유적지(퇴적으로 해안선이 멀어짐).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "miletus-acts-20-24",
+        "reference": "사도행전 20:24",
+        "osis": "Acts.20.24",
+        "translation": "KRV",
+        "eventTitle": "생명보다 귀한 은혜의 복음 증언",
+        "text": "나의 달려갈 길과 주 예수께 받은 사명 곧 하나님의 은혜의 복음 증거하는 일을 마치려 함에는 나의 생명을 조금도 귀한 것으로 여기지 아니하노라"
+      }
+    ]
+  },
+  {
+    "id": "patmos",
+    "nameKo": "밧모섬",
+    "nameEn": "Patmos",
+    "aliases": ["파트모스", "Patmos Island"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "wilderness",
+    "lat": 37.309,
+    "lng": 26.5471,
+    "elevationNote": "해발 약 140m (최고봉 269m)",
+    "elevationMeters": 140,
+    "scaleCompare": "밀레도에서 서남쪽 에게해 건너 약 70km 작은 바위섬",
+    "youthInsight": "로마 제국의 유배지라는 가장 갇힌 섬이었지만, 역설적으로 하늘 문이 열려 온 인류의 마지막 희망을 본 곳이 되었습니다. 고립이 곧 계시의 창문이 될 수 있습니다.",
+    "camera": { "zoom": 11.8, "pitch": 58, "bearing": -25 },
+    "summary": "소아시아 서쪽 에게해에 떠 있는 작고 바위가 많은 섬으로, 로마 시대의 유배지였습니다. 사도 요한이 하나님 말씀과 예수 증거 때문에 이곳에 갇혀 있던 중, 주의 날에 성령에 감동되어 요한계시록의 환상을 기록했습니다.",
+    "modernInfo": "오늘날 그리스 도데카니사 제도 파트모스 섬(요한계시록 동굴 및 수도원 유네스코 세계유산).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "patmos-rev-1-9-11",
+        "reference": "요한계시록 1:9-11",
+        "osis": "Rev.1.9-Rev.1.11",
+        "translation": "SUMMARY",
+        "eventTitle": "밧모섬 유배와 아시아 일곱 교회를 향한 계시",
+        "text": "하나님 말씀과 예수 증언 때문에 밧모섬에 있던 요한이 주의 날에 나팔 소리 같은 큰 음성을 듣고, 본 환상을 아시아 일곱 교회에 써 보내라는 명을 받았습니다."
+      }
+    ]
+  },
+  {
+    "id": "fair-havens",
+    "nameKo": "미항",
+    "nameEn": "Fair Havens",
+    "aliases": ["칼리 리메네스", "Kali Limenes"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "water",
+    "lat": 34.9261,
+    "lng": 24.805,
+    "elevationNote": "해발 약 2m",
+    "elevationMeters": 2,
+    "scaleCompare": "가이사랴에서 서쪽으로 지중해를 건너 약 960km",
+    "youthInsight": "바울이 겨울 폭풍을 경고하며 이곳에 머물자고 했지만, 선장과 다수의 의견이 더 좋은 항구로 가자고 밀어붙였습니다. 다수결이 언제나 안전한 길은 아닙니다.",
+    "camera": { "zoom": 11.4, "pitch": 56, "bearing": 25 },
+    "summary": "크레타(그레데) 섬 남쪽 해안에 자리한 작은 만 항구입니다. 죄수 신분으로 로마에 압송되던 바울이 탄 알렉산드리아 배가 잠시 머물렀고, 바울이 항해의 위험을 경고했으나 무리는 겨울을 나기 위해 출항하다 유라굴로 광풍을 만났습니다.",
+    "modernInfo": "오늘날 그리스 크레타 섬 남부 칼리 리메네스(Kali Limenes) 해안.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "fair-havens-acts-27-8-12",
+        "reference": "사도행전 27:8-12",
+        "osis": "Acts.27.8-Acts.27.12",
+        "translation": "SUMMARY",
+        "eventTitle": "바울의 경고와 뵈닉스로 향한 출항",
+        "text": "미항에 머물렀던 일행에게 바울이 이번 항해가 큰 손해와 위험을 부를 것이라 경고했지만, 선장과 대다수는 겨울을 나기 좋은 뵈닉스로 가기로 결정했습니다."
+      }
+    ]
+  },
+  {
+    "id": "malta",
+    "nameKo": "멜리데",
+    "nameEn": "Malta",
+    "aliases": ["몰타", "멜리데 섬", "St. Paul's Bay"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "wilderness",
+    "lat": 35.9482,
+    "lng": 14.3979,
+    "elevationNote": "해발 약 40m",
+    "elevationMeters": 40,
+    "scaleCompare": "미항에서 폭풍에 밀려 서쪽으로 약 940km 표류",
+    "youthInsight": "14일간의 폭풍 속에 배는 완전히 부서졌지만, 276명 전원이 목숨을 건졌습니다. 난파된 섬에서도 바울은 독사에게 물린 채로 사람들을 치유하며 복음을 전했습니다.",
+    "camera": { "zoom": 11.2, "pitch": 54, "bearing": -20 },
+    "summary": "시칠리아 남쪽 지중해 한가운데 있는 석회암 섬입니다. 유라굴로 광풍에 2주간 표류하던 바울의 배가 이곳 해안에 난파되었으나, 276명 모두가 상륙해 주민들의 따뜻한 환대를 받고 겨울 3개월 동안 치유 사역이 이어졌습니다.",
+    "modernInfo": "오늘날 지중해 섬나라 몰타(세인트 폴스 베이, 성 바울 난파 기념 전승지).",
+    "reviewStatus": "verified",
+    "certainty": "probable",
+    "verses": [
+      {
+        "id": "malta-acts-28-1-2",
+        "reference": "사도행전 28:1-2",
+        "osis": "Acts.28.1-Acts.28.2",
+        "translation": "SUMMARY",
+        "eventTitle": "멜리데 상륙과 주민들의 환대",
+        "text": "배가 파선한 뒤 모두 구조되어 도착한 섬 이름이 멜리데임을 알게 되었고, 비가 오고 추운 날 원주민들이 불을 피우며 극진히 동정했습니다."
+      },
+      {
+        "id": "malta-acts-28-8-9",
+        "reference": "사도행전 28:8-9",
+        "osis": "Acts.28.8-Acts.28.9",
+        "translation": "SUMMARY",
+        "eventTitle": "보블리오의 부친과 섬 주민 치유",
+        "text": "열병과 이질에 걸린 섬 추장 보블리오의 아버지를 바울이 기도하고 안수해 고치자, 섬의 다른 병자들도 찾아와 고침을 받았습니다."
+      }
+    ]
+  },
+  {
+    "id": "puteoli",
+    "nameKo": "보디올",
+    "nameEn": "Puteoli",
+    "aliases": ["포추올리", "Pozzuoli"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 40.8229,
+    "lng": 14.1223,
+    "elevationNote": "해발 약 10m",
+    "elevationMeters": 10,
+    "scaleCompare": "멜리데에서 북쪽 이탈리아 본토로 약 540km 항해",
+    "youthInsight": "로마에 닿기 전 지친 죄수 바울을 형제들이 7일간 대접하며 숨을 돌려 준 항구입니다. 긴 여정 끝의 진짜 힘은 목적지 앞에서 만나는 동역자들입니다.",
+    "camera": { "zoom": 11.4, "pitch": 55, "bearing": 18 },
+    "summary": "이탈리아 나폴리 만 북쪽에 있던 로마 최대의 곡물 무역항이었습니다. 멜리데에서 겨울을 난 바울이 봄에 다른 알렉산드리아 배를 타고 상륙해, 그곳 그리스도인들을 만나 이레 동안 머무르며 로마로 갈 힘을 얻었습니다.",
+    "modernInfo": "오늘날 이탈리아 캄파니아 주 나폴리 서쪽 포추올리(Pozzuoli) 항구 도시.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "puteoli-acts-28-13-14",
+        "reference": "사도행전 28:13-14",
+        "osis": "Acts.28.13-Acts.28.14",
+        "translation": "SUMMARY",
+        "eventTitle": "보디올 상륙과 형제들의 환대",
+        "text": "순풍을 타고 보디올에 상륙한 바울이 그곳에서 형제들을 만나 이레 동안 함께 머물렀고, 이어서 로마로 가는 육로 여정에 올랐습니다."
+      }
+    ]
+  },
+  {
+    "id": "rome",
+    "nameKo": "로마",
+    "nameEn": "Rome",
+    "aliases": ["로마 제국 수도", "Roma"],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 41.8902,
+    "lng": 12.4922,
+    "elevationNote": "해발 약 20m",
+    "elevationMeters": 20,
+    "scaleCompare": "보디올에서 아피아 가도를 따라 북서쪽 약 185km (서울~대전 이상)",
+    "youthInsight": "예루살렘에서 시작된 복음이 30년 만에 제국의 심장 로마에 닿았습니다. 사슬에 묶인 채로도 바울이 2년간 거침없이 복음을 전하자 제국 전역의 문이 열렸습니다.",
+    "camera": { "zoom": 11.4, "pitch": 58, "bearing": -20 },
+    "summary": "고대 지중해 세계를 다스리던 로마 제국의 수도로, 사도행전 1:8의 '땅끝' 비전을 상징하는 도착지입니다. 가택 연금 상태로 2년간 셋집에 머물며 바울이 찾아오는 모든 이에게 하나님 나라와 예수 그리스도를 담대히 전파했습니다.",
+    "modernInfo": "오늘날 이탈리아의 수도 로마(포로 로마노, 아피아 가도, 성 바울 성당 등).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "rome-acts-28-30-31",
+        "reference": "사도행전 28:30-31",
+        "osis": "Acts.28.30-Acts.28.31",
+        "translation": "SUMMARY",
+        "eventTitle": "제국의 심장에서 거침없이 전한 복음",
+        "text": "바울이 온 이태를 자기 셋집에 머무르며 찾아오는 모든 사람을 영접하고, 아무 금하는 자 없이 담대하게 하나님 나라와 예수 그리스도에 관하여 가르쳤습니다."
+      },
+      {
+        "id": "rome-rom-1-16",
+        "reference": "로마서 1:16",
+        "osis": "Rom.1.16",
+        "translation": "KRV",
+        "eventTitle": "구원을 주시는 하나님의 능력 복음",
+        "text": "내가 복음을 부끄러워하지 아니하노니 이 복음은 모든 믿는 자에게 구원을 주시는 하나님의 능력이 됨이라"
+      }
+    ]
+  }
+]

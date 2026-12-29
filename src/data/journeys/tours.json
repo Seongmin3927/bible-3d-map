@@ -296,5 +296,307 @@
         "travelMode": "walk"
       }
     ]
+  },
+  {
+    "id": "abraham-calling",
+    "titleKo": "아브라함의 부르심",
+    "subtitle": "갈대아 우르의 기득권을 내려놓고 약속의 땅 가나안을 걸은 믿음의 여정",
+    "era": "old-testament",
+    "estimatedMinutes": 6,
+    "accentColor": "#f59e0b",
+    "steps": [
+      {
+        "id": "abraham-1-ur",
+        "placeId": "ur",
+        "titleKo": "1. 갈대아 우르에서의 부르심",
+        "narration": "거대한 지구라트가 솟은 문명의 대도시 우르를 떠나 하나님이 보여 주실 땅으로 향한 첫걸음입니다.",
+        "verseRef": "창세기 12:1",
+        "verseSnippet": "고향과 친척과 아버지 집을 떠나 내가 네게 보여 줄 땅으로 가라고 부르셨습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "dawn",
+        "camera": { "center": [46.1031, 30.9628], "zoom": 10.6, "pitch": 56, "bearing": -25 },
+        "exaggeration": 1.6
+      },
+      {
+        "id": "abraham-2-haran",
+        "placeId": "haran",
+        "titleKo": "2. 하란에서의 재출발",
+        "narration": "아버지 데라와 머물던 교차로 도시 하란. 75세 아브라함은 안주하지 않고 약속을 따라 다시 떠났습니다.",
+        "verseRef": "창세기 12:4",
+        "verseSnippet": "여호와의 말씀을 따라 하란을 떠날 때 그의 나이가 칠십오 세였습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "day"
+      },
+      {
+        "id": "abraham-3-shechem",
+        "placeId": "shechem",
+        "titleKo": "3. 세겜 · 첫 제단",
+        "narration": "가나안 중앙 산지 세겜 모레 상수리나무에서 이 땅을 후손에게 주시겠다는 약속을 듣고 첫 제단을 쌓았습니다.",
+        "verseRef": "창세기 12:7",
+        "verseSnippet": "여호와께서 나타나시자 아브람이 그곳에서 감사의 제단을 쌓았습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "day"
+      },
+      {
+        "id": "abraham-4-bethel",
+        "placeId": "bethel",
+        "titleKo": "4. 벧엘 · 여호와의 이름을 부름",
+        "narration": "산지 능선 벧엘과 아이 사이에 장막을 치고 여호와의 이름을 부르며 예배의 자리를 세웠습니다.",
+        "verseRef": "창세기 12:8",
+        "verseSnippet": "동쪽과 서쪽이 보이는 산지 위에서 제단을 쌓고 주님의 이름을 불렀습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "sunset"
+      },
+      {
+        "id": "abraham-5-hebron",
+        "placeId": "hebron",
+        "titleKo": "5. 헤브론 마므레 상수리 수풀",
+        "narration": "유다 산지 최고지대 헤브론에 장막을 펴고 롯과 헤어진 뒤 더 넓은 땅의 약속을 확인했습니다.",
+        "verseRef": "창세기 13:18",
+        "verseSnippet": "마므레 상수리 수풀 근처로 장막을 옮겨 거주하며 여호와께 제단을 쌓았습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "day"
+      },
+      {
+        "id": "abraham-6-beersheba",
+        "placeId": "beersheba",
+        "titleKo": "6. 브엘세바 · 영원하신 하나님",
+        "narration": "광야의 관문 브엘세바에서 에셀 나무를 심고 영원하신 하나님 여호와의 이름을 찬양했습니다.",
+        "verseRef": "창세기 21:33",
+        "verseSnippet": "우물 언약 뒤에 에셀 나무를 심고 영원하신 하나님을 예배했습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "sunset"
+      }
+    ]
+  },
+  {
+    "id": "elijah-carmel-horeb",
+    "titleKo": "엘리야 · 갈멜산에서 호렙산으로",
+    "subtitle": "불의 응답 승리 뒤 지친 영혼이 40주야 광야를 걸어 세미한 음성을 듣기까지",
+    "era": "old-testament",
+    "estimatedMinutes": 5,
+    "accentColor": "#a78bfa",
+    "steps": [
+      {
+        "id": "elijah-1-carmel",
+        "placeId": "mount-carmel",
+        "titleKo": "1. 갈멜산의 불의 응답",
+        "narration": "비와 풍요의 신 바알 숭배가 강하던 지중해 능선에서, 엘리야의 기도에 하늘의 불이 내려왔습니다.",
+        "verseRef": "열왕기상 18:38",
+        "verseSnippet": "이에 여호와의 불이 내려서 번제물과 나무와 돌과 흙을 태우고 또 도랑의 물을 핥은지라",
+        "verseTranslation": "KRV",
+        "travelMode": "walk",
+        "useEyeLevel": true,
+        "atmosphere": "sunset",
+        "exaggeration": 1.9
+      },
+      {
+        "id": "elijah-2-shechem",
+        "placeId": "shechem",
+        "titleKo": "2. 북이스라엘 산지를 지나 남쪽으로",
+        "narration": "이세벨의 위협 속에 승리의 기쁨이 순식간에 두려움으로 바뀌고, 엘리야는 중앙 산지를 따라 도망쳤습니다.",
+        "verseRef": "열왕기상 19:2-3",
+        "verseSnippet": "이세벨의 위협을 들은 엘리야가 생명을 건지려 일어나 유다 땅으로 급히 피했습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "dawn"
+      },
+      {
+        "id": "elijah-3-beersheba",
+        "placeId": "beersheba",
+        "titleKo": "3. 브엘세바 광야 로뎀나무",
+        "narration": "사환을 남기고 홀로 광야로 들어간 엘리야. 하나님은 지친 선지자를 책망하는 대신 떡과 물로 먼저 먹이셨습니다.",
+        "verseRef": "열왕기상 19:4-7",
+        "verseSnippet": "로뎀나무 아래 쓰러진 엘리야를 천사가 어루만지며 일어나 먹으라고 힘을 주었습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "day"
+      },
+      {
+        "id": "elijah-4-sinai",
+        "placeId": "mount-sinai",
+        "titleKo": "4. 호렙산의 세미한 음성",
+        "narration": "사십 주야를 걸어 닿은 하나님의 산 호렙. 큰 바람과 지진과 불 뒤의 세미한 음성으로 새 사명이 주어졌습니다.",
+        "verseRef": "열왕기상 19:11-12",
+        "verseSnippet": "바람과 지진과 불을 지나 조용하고 세미한 음성으로 말씀하시는 하나님을 만났습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "useEyeLevel": true,
+        "atmosphere": "night",
+        "exaggeration": 2.0
+      }
+    ]
+  },
+  {
+    "id": "paul-missionary-journeys",
+    "titleKo": "바울의 선교 여행",
+    "subtitle": "수리아 안디옥에서 구브로·갈라디아·에게해를 건너 유럽과 에베소까지",
+    "era": "new-testament",
+    "estimatedMinutes": 9,
+    "accentColor": "#38bdf8",
+    "steps": [
+      {
+        "id": "paul-1-antioch",
+        "placeId": "antioch-syria",
+        "titleKo": "1. 파송 본부 수리아 안디옥",
+        "narration": "성도들이 처음으로 '그리스도인'이라 불린 다문화 교회. 세계 선교의 첫 출발점입니다.",
+        "verseRef": "사도행전 11:26",
+        "verseSnippet": "제자들이 안디옥에서 비로소 그리스도인이라 일컬음을 받게 되었더라",
+        "verseTranslation": "KRV",
+        "travelMode": "walk",
+        "atmosphere": "day",
+        "camera": { "center": [36.1606, 36.2021], "zoom": 9.2, "pitch": 52, "bearing": -20 }
+      },
+      {
+        "id": "paul-2-paphos",
+        "placeId": "paphos",
+        "titleKo": "2. 구브로 바보 · 서기오 바울 회심",
+        "narration": "지중해를 건너 구브로 서쪽 끝 총독 관저까지 닿아 마술사의 방해를 뚫고 복음을 전했습니다.",
+        "verseRef": "사도행전 13:12",
+        "verseSnippet": "로마 총독 서기오 바울이 주의 가르침을 놀랍게 여기며 믿음을 고백했습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "sea",
+        "atmosphere": "day"
+      },
+      {
+        "id": "paul-3-pisidia",
+        "placeId": "antioch-pisidia",
+        "titleKo": "3. 해발 1,230m 비시디아 안디옥",
+        "narration": "타우루스 산맥을 넘어 오른 고원 도시에서 '이방인의 빛' 선언이 힘차게 선포되었습니다.",
+        "verseRef": "사도행전 13:47",
+        "verseSnippet": "주님께서 우리를 이방의 빛으로 삼아 땅끝까지 구원을 전하게 하셨습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "sunset",
+        "exaggeration": 1.9
+      },
+      {
+        "id": "paul-4-troas",
+        "placeId": "troas",
+        "titleKo": "4. 드로아 · 마게도냐인의 환상",
+        "narration": "아시아 길이 막힌 밤, 에게해 건너 유럽으로 건너오라는 부르심이 열렸습니다.",
+        "verseRef": "사도행전 16:9-10",
+        "verseSnippet": "마게도냐로 건너와서 도우라는 환상을 보고 유럽행 배에 올랐습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "night"
+      },
+      {
+        "id": "paul-5-philippi",
+        "placeId": "philippi",
+        "titleKo": "5. 빌립보 · 유럽 첫 교회",
+        "narration": "에게해를 건너 도착한 로마 식민 도시. 루디아의 집과 한밤중 감옥의 찬송으로 유럽 교회가 태어났습니다.",
+        "verseRef": "빌립보서 4:4",
+        "verseSnippet": "주 안에서 항상 기뻐하라 내가 다시 말하노니 기뻐하라",
+        "verseTranslation": "KRV",
+        "travelMode": "sea",
+        "atmosphere": "dawn"
+      },
+      {
+        "id": "paul-6-athens",
+        "placeId": "athens",
+        "titleKo": "6. 아덴 · 아레오바고 변증",
+        "narration": "그리스 철학의 심장부에서 '알지 못하는 신에게'라는 제단을 다리 삼아 부활을 증언했습니다.",
+        "verseRef": "사도행전 17:22-24",
+        "verseSnippet": "천지 만물을 지으신 창조주 하나님과 부활의 증거를 철학자들에게 전했습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "day"
+      },
+      {
+        "id": "paul-7-corinth",
+        "placeId": "corinth",
+        "titleKo": "7. 고린도 · 1년 6개월의 동역",
+        "narration": "번화하고 혼란한 항구 도시에서 아굴라·브리스길라와 천막을 지으며 말씀을 가르쳤습니다.",
+        "verseRef": "고린도전서 13:13",
+        "verseSnippet": "그런즉 믿음, 소망, 사랑, 이 세 가지는 항상 있을 것인데 그 중에 제일은 사랑이라",
+        "verseTranslation": "KRV",
+        "travelMode": "walk",
+        "atmosphere": "sunset"
+      },
+      {
+        "id": "paul-8-ephesus",
+        "placeId": "ephesus",
+        "titleKo": "8. 에베소 · 두란노 서원",
+        "narration": "에게해를 건너 도착한 소아시아 중심지. 매일 2년간 가르쳐 온 아시아가 말씀을 들었습니다.",
+        "verseRef": "사도행전 19:10",
+        "verseSnippet": "두 해 동안 두란노 서원에서 강론하자 아시아 주민 모두가 주의 말씀을 들었습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "sea",
+        "atmosphere": "day"
+      }
+    ]
+  },
+  {
+    "id": "paul-voyage-to-rome",
+    "titleKo": "바울의 로마 압송 항해",
+    "subtitle": "가이사랴에서 유라굴로 광풍과 멜리데 난파를 넘어 제국의 심장 로마까지",
+    "era": "new-testament",
+    "estimatedMinutes": 6,
+    "accentColor": "#f472b6",
+    "steps": [
+      {
+        "id": "rome-1-caesarea",
+        "placeId": "caesarea-maritima",
+        "titleKo": "1. 가이사랴 항구 출항",
+        "narration": "로마 황제에게 상소한 바울이 백부장 율리오의 호송을 받으며 서쪽 지중해로 떠났습니다.",
+        "verseRef": "사도행전 27:1-2",
+        "verseSnippet": "이탈리아로 배를 타고 가리라 정해진 뒤 바울과 다른 죄수들이 아드라뭇데노 배에 올랐습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "walk",
+        "atmosphere": "day"
+      },
+      {
+        "id": "rome-2-fair-havens",
+        "placeId": "fair-havens",
+        "titleKo": "2. 크레타 미항 · 폭풍 전 경고",
+        "narration": "바울이 겨울 항해의 위험을 경고했지만, 다수는 더 좋은 항구로 나아가다 유라굴로 광풍을 만났습니다.",
+        "verseRef": "사도행전 27:10",
+        "verseSnippet": "이번 항해가 배와 생명에도 큰 손해를 끼칠 것이라고 바울이 미리 경고했습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "sea",
+        "atmosphere": "sunset",
+        "camera": { "center": [24.805, 34.9261], "zoom": 8.4, "pitch": 52, "bearing": 15 }
+      },
+      {
+        "id": "rome-3-malta",
+        "placeId": "malta",
+        "titleKo": "3. 멜리데 섬 난파와 구조",
+        "narration": "2주간 폭풍에 표류해 배는 파선했지만, 약속대로 276명 전원이 살아나 섬 주민들의 환대를 받았습니다.",
+        "verseRef": "사도행전 28:1-2",
+        "verseSnippet": "무사히 구조되어 멜리데에 닿자 비가 오는 추위 속에 주민들이 불을 피워 맞아 주었습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "sea",
+        "atmosphere": "night"
+      },
+      {
+        "id": "rome-4-puteoli",
+        "placeId": "puteoli",
+        "titleKo": "4. 보디올 상륙 · 동역자들의 위로",
+        "narration": "이탈리아 본토 나폴리 만에 닿은 바울은 형제들과 7일간 함께 머물며 새 힘을 얻었습니다.",
+        "verseRef": "사도행전 28:14",
+        "verseSnippet": "그곳에서 형제들을 만나 이레 동안 함께 머문 뒤 로마로 육로 이동했습니다.",
+        "verseTranslation": "SUMMARY",
+        "travelMode": "sea",
+        "atmosphere": "dawn"
+      },
+      {
+        "id": "rome-5-rome",
+        "placeId": "rome",
+        "titleKo": "5. 로마 · 거침없이 전한 복음",
+        "narration": "사슬에 묶인 채로도 제국의 수도 셋집에서 2년간 하나님 나라와 예수 그리스도를 담대히 전했습니다.",
+        "verseRef": "로마서 1:16",
+        "verseSnippet": "내가 복음을 부끄러워하지 아니하노니 이 복음은 모든 믿는 자에게 구원을 주시는 하나님의 능력이 됨이라",
+        "verseTranslation": "KRV",
+        "travelMode": "walk",
+        "atmosphere": "sunset"
+      }
+    ]
   }
 ]

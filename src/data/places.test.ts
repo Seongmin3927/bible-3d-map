@@ -17,19 +17,25 @@ describe('regions configuration', () => {
     expect(israel?.initialCamera.zoom).toBeLessThanOrEqual(16);
   });
 
-  it('includes roman-empire expansion slot as planned', () => {
+  it('activates roman-empire and exodus-mesopotamia expansion regions', () => {
     const roman = getRegionById('roman-empire');
+    const exodus = getRegionById('exodus-mesopotamia');
     expect(roman).toBeDefined();
-    expect(roman?.status).toBe('planned');
-    expect(roman?.previewNote?.trim().length).toBeGreaterThan(0);
-    expect(REGIONS.map((r) => r.id)).toEqual(['israel-core', 'roman-empire']);
+    expect(roman?.status).toBe('active');
+    expect(exodus).toBeDefined();
+    expect(exodus?.status).toBe('active');
+    expect(REGIONS.map((r) => r.id)).toEqual([
+      'israel-core',
+      'roman-empire',
+      'exodus-mesopotamia',
+    ]);
   });
 });
 
-describe('israel core places integrity', () => {
-  it('contains at least 30 curated biblical places with unique IDs', () => {
+describe('biblical places integrity', () => {
+  it('contains at least 60 curated biblical places with unique IDs', () => {
     expect(ISRAEL_PLACES.length).toBeGreaterThanOrEqual(30);
-    expect(ALL_PLACES.length).toBe(ISRAEL_PLACES.length);
+    expect(ALL_PLACES.length).toBeGreaterThanOrEqual(60);
 
     const ids = ALL_PLACES.map((place) => place.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -102,9 +108,11 @@ describe('israel core places integrity', () => {
 });
 
 describe('places lookup helpers', () => {
-  it('filters places by region', () => {
+  it('filters places by region including all', () => {
     expect(getPlacesByRegion('israel-core').length).toBeGreaterThanOrEqual(30);
-    expect(getPlacesByRegion('roman-empire')).toEqual([]);
+    expect(getPlacesByRegion('roman-empire').length).toBeGreaterThanOrEqual(20);
+    expect(getPlacesByRegion('exodus-mesopotamia').length).toBeGreaterThanOrEqual(8);
+    expect(getPlacesByRegion('all').length).toBe(ALL_PLACES.length);
   });
 
   it('safely returns undefined for invalid or empty IDs', () => {

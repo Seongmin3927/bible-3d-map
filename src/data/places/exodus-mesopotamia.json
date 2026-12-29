@@ -1,1 +1,306 @@
-[]
+[
+  {
+    "id": "ur",
+    "nameKo": "우르",
+    "nameEn": "Ur",
+    "aliases": ["갈대아 우르", "텔 엘무카야르", "Ur of the Chaldeans"],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 30.9628,
+    "lng": 46.1031,
+    "elevationNote": "해발 약 15m",
+    "elevationMeters": 15,
+    "scaleCompare": "예루살렘에서 동쪽 사막 건너 직선 약 1,050km (서울~도쿄 가까운 거리)",
+    "youthInsight": "달 신 지구라트가 우뚝 솟은 당대 최첨단 메가시티였습니다. 아브라함의 부르심은 시골 떠나기가 아니라, 가장 안전하고 화려한 기득권을 내려놓는 믿음의 결단이었습니다.",
+    "camera": { "zoom": 11.4, "pitch": 58, "bearing": -25 },
+    "summary": "유프라테스강 하류 비옥한 충적 평야에 번성했던 수메르·바벨론 문명의 대도시입니다. 거대한 지구라트와 발달된 상업·문자 문화를 자랑했으며, 하나님께서 아브라함에게 본토와 친척과 아비 집을 떠나 약속의 땅으로 가라 부르신 출발점입니다.",
+    "modernInfo": "오늘날 이라크 남부 디카르 주 나시리야 인근 텔 엘무카야르(우르 지구라트 유적지).",
+    "reviewStatus": "verified",
+    "certainty": "probable",
+    "verses": [
+      {
+        "id": "ur-gen-11-31",
+        "reference": "창세기 11:31",
+        "osis": "Gen.11.31",
+        "translation": "SUMMARY",
+        "eventTitle": "갈대아 우르를 떠나 하란으로",
+        "text": "데라가 아들 아브람과 며느리 사래와 손자 롯을 데리고 가나안 땅으로 가고자 갈대아인의 우르를 떠나 하란에 이르러 머물렀습니다."
+      },
+      {
+        "id": "ur-gen-12-1",
+        "reference": "창세기 12:1",
+        "osis": "Gen.12.1",
+        "translation": "SUMMARY",
+        "eventTitle": "보여 줄 땅으로 떠나라는 부르심",
+        "text": "여호와께서 아브람에게 고향과 친척과 아버지 집을 떠나 내가 네게 보여 줄 땅으로 가라고 언약의 부르심을 주셨습니다."
+      }
+    ]
+  },
+  {
+    "id": "haran",
+    "nameKo": "하란",
+    "nameEn": "Haran",
+    "aliases": ["하란 성읍", "Harran"],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 36.865,
+    "lng": 39.0315,
+    "elevationNote": "해발 약 375m",
+    "elevationMeters": 375,
+    "scaleCompare": "우르에서 북서쪽 유프라테스강 따라 약 930km",
+    "youthInsight": "우르를 떠났지만 아버지 데라를 따라 잠시 안주한 중간 기착지입니다. 75세 아브라함은 안정된 중간 지점에 주저앉지 않고 다시 약속을 향해 출발했습니다.",
+    "camera": { "zoom": 11.4, "pitch": 55, "bearing": 12 },
+    "summary": "유프라테스강 상류 지류 발리흐강 평야에 자리한 고대 교역로('도로/교차로')의 중심지였습니다. 아브라함 가족이 머물다가 데라가 별세한 곳이며, 이삭의 아내 리브가와 야곱의 네 아내가 나온 족장 가문의 고향입니다.",
+    "modernInfo": "오늘날 튀르키예 동남부 샨르우르파 주 하란(전통 벌집 모양 흙집 마을과 고대 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "haran-gen-12-4",
+        "reference": "창세기 12:4",
+        "osis": "Gen.12.4",
+        "translation": "SUMMARY",
+        "eventTitle": "75세에 다시 출발한 순종의 발걸음",
+        "text": "아브람이 여호와의 말씀을 따라 하란을 떠날 때 그의 나이가 75세였으며, 조카 롯도 함께 가나안 땅으로 길을 나섰습니다."
+      },
+      {
+        "id": "haran-gen-28-10",
+        "reference": "창세기 28:10",
+        "osis": "Gen.28.10",
+        "translation": "SUMMARY",
+        "eventTitle": "형 에서를 피해 하란으로 간 야곱",
+        "text": "야곱이 브엘세바를 떠나 외삼촌 라반이 사는 하란으로 향하다 벧엘에서 하늘에 닿는 사닥다리 환상을 만났습니다."
+      }
+    ]
+  },
+  {
+    "id": "goshen",
+    "nameKo": "고센",
+    "nameEn": "Goshen",
+    "aliases": ["고센 땅", "아바리스", "라암셋 인근"],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "region",
+    "lat": 30.785,
+    "lng": 31.825,
+    "elevationNote": "해발 약 10m",
+    "elevationMeters": 10,
+    "scaleCompare": "예루살렘에서 서남쪽 해안길 약 340km (서울~부산 거리)",
+    "youthInsight": "나일강 삼각주 동쪽의 비옥한 목초지였기에 유목민 야곱 가문이 애굽 문화에 섞이지 않고 큰 민족으로 자랄 수 있었습니다. 출애굽의 밤이 밝은 첫 출발점입니다.",
+    "camera": { "zoom": 10.6, "pitch": 50, "bearing": 20 },
+    "summary": "이집트 나일강 삼각주(델타) 동부에 펼쳐진 비옥한 지역으로, 요셉 덕분에 야곱의 가족 70명이 정착한 땅입니다. 약 430년 동안 큰 민족으로 번성했고, 애굽 재앙 가운데 하나님의 보호가 임했으며 출애굽 대장정이 시작된 무대입니다.",
+    "modernInfo": "오늘날 이집트 샤르키야 주(와디 투밀라트·텔 엘다바 인근 나일 삼각주 동부 평야).",
+    "reviewStatus": "verified",
+    "certainty": "probable",
+    "verses": [
+      {
+        "id": "goshen-gen-47-6",
+        "reference": "창세기 47:6",
+        "osis": "Gen.47.6",
+        "translation": "SUMMARY",
+        "eventTitle": "가장 좋은 고센 땅 정착",
+        "text": "바로가 요셉에게 애굽 땅 가장 좋은 곳인 고센 땅에 아버지와 형들을 거주하게 하라고 허락했습니다."
+      },
+      {
+        "id": "goshen-exod-12-37",
+        "reference": "출애굽기 12:37",
+        "osis": "Exod.12.37",
+        "translation": "SUMMARY",
+        "eventTitle": "라암셋에서 시작된 출애굽 행렬",
+        "text": "유월절 밤 이후 이스라엘 자손이 라암셋을 떠나 숙곳에 이르니, 아이들 외에 보행하는 장정이 육십만 명가량이었습니다."
+      }
+    ]
+  },
+  {
+    "id": "red-sea-crossing",
+    "nameKo": "홍해 도하 지점",
+    "nameEn": "Red Sea Crossing",
+    "aliases": ["갈대바다", "얌 수프", "Yam Suph"],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "water",
+    "lat": 30.25,
+    "lng": 32.55,
+    "elevationNote": "해발 약 0m",
+    "elevationMeters": 0,
+    "scaleCompare": "고센에서 동남쪽 약 90km · 시내산까지 약 210km",
+    "youthInsight": "앞에는 거친 바다, 뒤에는 애굽 병거가 쫓아오는 완벽한 막다른 골목이었습니다. 정확한 지점은 학계마다 후보가 다르지만, '길 없는 곳에 길을 내시는 하나님'이라는 핵심은 분명합니다.",
+    "camera": { "zoom": 9.8, "pitch": 52, "bearing": 45 },
+    "summary": "히브리어 '얌 수프(갈대바다)'로 불리는 출애굽 도하 지점입니다. 수에즈 만 북부 호수 지대(고대 씀수/비터 호수 포함)가 대표 후보이며, 시나이 동쪽 아카바 만 등 여러 학설이 논쟁 중입니다. 모세가 지팡이를 들자 밤새 동풍으로 바다가 갈라진 구원의 기적을 상징합니다.",
+    "modernInfo": "오늘날 이집트 수에즈 운하 중·남부 호수 및 홍해 수에즈 만 일대(정확한 도하 지점은 학계 논쟁 중).",
+    "reviewStatus": "verified",
+    "certainty": "disputed",
+    "verses": [
+      {
+        "id": "red-sea-exod-14-21-22",
+        "reference": "출애굽기 14:21-22",
+        "osis": "Exod.14.21-Exod.14.22",
+        "translation": "SUMMARY",
+        "eventTitle": "바다 한가운데 마른 땅을 건넘",
+        "text": "모세가 바다 위로 손을 내밀자 여호와께서 밤새 큰 동풍으로 바닷물을 물러가게 하셔서, 물이 좌우 벽이 된 채 이스라엘이 마른 땅을 건넜습니다."
+      },
+      {
+        "id": "red-sea-exod-15-1-2",
+        "reference": "출애굽기 15:1-2",
+        "osis": "Exod.15.1-Exod.15.2",
+        "translation": "SUMMARY",
+        "eventTitle": "모세의 구원 찬송",
+        "text": "건너편에 선 모세와 백성은 여호와는 나의 힘과 노래이며 구원이 되셨다고 함께 찬양했습니다."
+      }
+    ]
+  },
+  {
+    "id": "kadesh-barnea",
+    "nameKo": "가데스 바네아",
+    "nameEn": "Kadesh-Barnea",
+    "aliases": ["가데스", "아인 엘쿠데이라트", "Ein el-Qudeirat"],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "wilderness",
+    "lat": 30.6481,
+    "lng": 34.4219,
+    "elevationNote": "해발 약 460m",
+    "elevationMeters": 460,
+    "scaleCompare": "브엘세바에서 남서쪽 약 78km · 시내산에서 북쪽으로 약 240km",
+    "youthInsight": "약속의 땅 코앞까지 와서 12정탐꾼의 불신앙 보고 때문에 무려 38년을 다시 맴돌게 된 갈림길입니다. 두려움이 믿음을 이기면 광야가 길어집니다.",
+    "camera": { "zoom": 11.4, "pitch": 58, "bearing": -25 },
+    "summary": "네게브와 바란 광야 경계에 솟아나는 귀중한 오아시스입니다. 이스라엘 백성이 열두 정탐꾼을 가나안으로 파송했다가 악평을 듣고 원망하여 38년간 광야 방황이 결정된 곳이자, 미리암이 별세하고 므리바 반석 사건이 일어난 곳입니다.",
+    "modernInfo": "오늘날 이집트 시나이 반도 동북부 국경 인근 아인 엘쿠데이라트 오아시스.",
+    "reviewStatus": "verified",
+    "certainty": "probable",
+    "verses": [
+      {
+        "id": "kadesh-num-13-26-30",
+        "reference": "민수기 13:26-30",
+        "osis": "Num.13.26-Num.13.30",
+        "translation": "SUMMARY",
+        "eventTitle": "정탐꾼 보고와 갈렙의 담대한 믿음",
+        "text": "가데스로 돌아온 열 정탐꾼이 거인들을 두려워하며 낙심시켰으나, 갈렙은 백성을 조용히 시키며 곧 올라가 취할 수 있다고 믿음으로 외쳤습니다."
+      },
+      {
+        "id": "kadesh-num-20-11",
+        "reference": "민수기 20:11",
+        "osis": "Num.20.11",
+        "translation": "SUMMARY",
+        "eventTitle": "므리바 반석에서 솟아난 물",
+        "text": "목마른 백성 앞에서 모세가 하나님의 말씀과 달리 반석을 지팡이로 두 번 쳐서 물이 쏟아져 나왔고, 이로 인해 가나안 입성이 허락되지 않았습니다."
+      }
+    ]
+  },
+  {
+    "id": "babylon",
+    "nameKo": "바벨론",
+    "nameEn": "Babylon",
+    "aliases": ["바빌론", "신바빌로니아"],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 32.5425,
+    "lng": 44.4208,
+    "elevationNote": "해발 약 30m",
+    "elevationMeters": 30,
+    "scaleCompare": "예루살렘에서 동쪽 직선 약 870km (서울~도쿄 거리 가까운 대장정)",
+    "youthInsight": "유다 백성이 가장 절망했던 포로의 땅이었지만, 역설적으로 그곳 강가에서 회당 예배와 성경 연구가 태동했고 다니엘처럼 세속 제국 한복판의 신앙인이 자라났습니다.",
+    "camera": { "zoom": 11.4, "pitch": 56, "bearing": -20 },
+    "summary": "유프라테스강 양안에 걸쳐 있던 메소포타미아 최대의 고대 제국 수도입니다. 느부갓네살 왕이 예루살렘을 함락해 유다 백성을 포로로 끌고 온 곳이며, 다니엘과 세 친구가 믿음을 지키고 예레미야·에스겔의 위로가 선포된 장소입니다.",
+    "modernInfo": "오늘날 이라크 바빌 주 힐라 북쪽 바빌론 고대 유적지(유네스코 세계유산).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "babylon-ps-137-1",
+        "reference": "시편 137:1",
+        "osis": "Ps.137.1",
+        "translation": "SUMMARY",
+        "eventTitle": "바벨론 강변의 눈물과 시온 그리움",
+        "text": "포로로 끌려간 백성들이 바벨론 여러 강변에 앉아 시온을 기억하며 눈물 흘렸던 슬픈 탄식의 시편입니다."
+      },
+      {
+        "id": "babylon-dan-6-10",
+        "reference": "다니엘 6:10",
+        "osis": "Dan.6.10",
+        "translation": "SUMMARY",
+        "eventTitle": "예루살렘을 향한 하루 세 번의 기도",
+        "text": "금령이 찍힌 것을 알고도 다니엘은 예전처럼 집 창문을 예루살렘 쪽으로 열어 둔 채 무릎 꿇고 하루 세 번 하나님께 감사 기도했습니다."
+      }
+    ]
+  },
+  {
+    "id": "susa",
+    "nameKo": "수산",
+    "nameEn": "Susa",
+    "aliases": ["수산 성", "슈쉬", "Shush"],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 32.1889,
+    "lng": 48.2436,
+    "elevationNote": "해발 약 80m",
+    "elevationMeters": 80,
+    "scaleCompare": "바벨론에서 동쪽 약 360km · 예루살렘에서 약 1,230km",
+    "youthInsight": "성경책 중 '하나님'이라는 단어가 한 번도 안 나오는 에스더서의 무대입니다. 하지만 에스더가 '죽으면 죽으리이다'고 결단한 순간, 보이지 않는 섭리가 역사를 뒤집었습니다.",
+    "camera": { "zoom": 11.4, "pitch": 56, "bearing": 15 },
+    "summary": "페르시아 제국의 겨울 수도이자 화려한 왕궁 성채가 있던 도시입니다. 왕비 에스더가 민족 구원을 위해 결단하고, 술 관원 느헤미야가 예루살렘 성벽의 비보를 듣고 눈물로 기도하며 귀환 허락을 받은 역사적 무대입니다.",
+    "modernInfo": "오늘날 이란 후제스탄 주 슈쉬(Shush) 고대 수산 궁터 유적(유네스코 세계유산).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "susa-esth-4-16",
+        "reference": "에스더 4:16",
+        "osis": "Esth.4.16",
+        "translation": "SUMMARY",
+        "eventTitle": "죽으면 죽으리이다",
+        "text": "에스더가 수산의 모든 유다인에게 삼 일간 금식 기도를 요청하며, 규례를 어겨서라도 왕에게 나아가겠다고 생명을 건 결단을 내렸습니다."
+      },
+      {
+        "id": "susa-neh-1-1-4",
+        "reference": "느헤미야 1:1-4",
+        "osis": "Neh.1.1-Neh.1.4",
+        "translation": "SUMMARY",
+        "eventTitle": "수산 궁에서 드린 느헤미야의 눈물 기도",
+        "text": "예루살렘 성벽이 허물어졌다는 소식을 들은 느헤미야가 수산 궁에서 수일 동안 앉아 울고 금식하며 하늘의 하나님께 기도했습니다."
+      }
+    ]
+  },
+  {
+    "id": "nineveh",
+    "nameKo": "니느웨",
+    "nameEn": "Nineveh",
+    "aliases": ["니네베", "모술 맞은편", "Tell Kuyunjik"],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 36.3596,
+    "lng": 43.1526,
+    "elevationNote": "해발 약 230m",
+    "elevationMeters": 230,
+    "scaleCompare": "예루살렘에서 북동쪽 직선 약 890km (하란에서 동남쪽 약 370km)",
+    "youthInsight": "이스라엘을 괴롭히던 최악의 적국 수도였습니다. 하나님이 도망치는 선지자 요나까지 붙들어 보내신 건, 가장 밉고 멀어 보이는 사람에게도 회개의 기회를 주시는 사랑 때문입니다.",
+    "camera": { "zoom": 11.4, "pitch": 56, "bearing": -30 },
+    "summary": "티그리스강 동쪽 기슭에 세워진 앗수르 제국의 거대한 수도로, 성경에서 '사흘 동안 걸을 만큼 큰 성읍'으로 묘사됩니다. 선지자 요나가 외친 짧은 심판 경고에 왕부터 백성까지 베옷을 입고 회개해 심판을 거두신 극적인 은혜의 현장입니다.",
+    "modernInfo": "오늘날 이라크 북부 모술 동쪽 티그리스강 건너편 쿠윤지크 언덕(니느웨 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "nineveh-jonah-3-4-5",
+        "reference": "요나 3:4-5",
+        "osis": "Jonah.3.4-Jonah.3.5",
+        "translation": "SUMMARY",
+        "eventTitle": "사십 일 경고와 온 성의 회개",
+        "text": "요나가 성읍에 들어가 사십 일이 지나면 니느웨가 무너질 것이라 외치자, 백성들이 하나님을 믿고 금식을 선포하며 가장 높은 이부터 낮은 이까지 굵은 베옷을 입었습니다."
+      },
+      {
+        "id": "nineveh-jonah-4-11",
+        "reference": "요나 4:11",
+        "osis": "Jonah.4.11",
+        "translation": "SUMMARY",
+        "eventTitle": "12만 영혼을 아끼시는 하나님",
+        "text": "좌우를 분변하지 못하는 십이만 명 넘는 사람들과 많은 가축이 있는 이 큰 성읍을 어찌 내가 아끼지 않겠느냐고 하나님께서 요나에게 물으셨습니다."
+      }
+    ]
+  }
+]

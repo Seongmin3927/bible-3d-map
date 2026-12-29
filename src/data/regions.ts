@@ -1,12 +1,19 @@
-import type { RegionConfig, RegionId } from '../types/bibleMap';
+import type { CameraView, RegionConfig, RegionId } from '../types/bibleMap';
 
 export const DEFAULT_REGION_ID: RegionId = 'israel-core';
+
+export const ALL_REGIONS_CAMERA: CameraView = {
+  center: [31.5, 34.8],
+  zoom: 4.3,
+  pitch: 40,
+  bearing: 0,
+};
 
 export const REGIONS: RegionConfig[] = [
   {
     id: 'israel-core',
-    nameKo: '이스라엘 핵심',
-    nameEn: 'Israel Core',
+    nameKo: '이스라엘·유다',
+    nameEn: 'Israel & Judea',
     description: '갈릴리·사마리아·유다·사해·시내산 등 구약과 신약의 핵심 성경 지형 30곳',
     status: 'active',
     initialCamera: {
@@ -18,18 +25,29 @@ export const REGIONS: RegionConfig[] = [
   },
   {
     id: 'roman-empire',
-    nameKo: '로마 전역 (준비 중)',
-    nameEn: 'Roman Empire (Planned)',
-    description: '안디옥·에베소·빌립보·고린도·로마 등 바울 전도여행과 초대교회 확장 무대',
-    status: 'planned',
+    nameKo: '로마·지중해',
+    nameEn: 'Roman Empire',
+    description: '수리아 안디옥·에베소·빌립보·아덴·고린도·로마 등 바울 전도여행과 초대교회 확장 무대 22곳',
+    status: 'active',
     initialCamera: {
-      center: [21.5, 38.8],
-      zoom: 4.4,
-      pitch: 38,
+      center: [25.0, 38.2],
+      zoom: 4.9,
+      pitch: 44,
       bearing: 0,
     },
-    previewNote:
-      '현재 버전은 이스라엘·인접 중동 핵심 30곳이 활성화되어 있습니다. 추후 src/data/places/roman-empire.ts 데이터를 연결하면 엔진 수정 없이 지중해 로마 전역과 바울의 전도여행 경로로 확장할 수 있습니다.',
+  },
+  {
+    id: 'exodus-mesopotamia',
+    nameKo: '출애굽·메소포타미아',
+    nameEn: 'Exodus & Mesopotamia',
+    description: '우르·하란·고센·홍해·바벨론·수산·니느웨 등 구약 언약과 포로·귀환의 무대 8곳',
+    status: 'active',
+    initialCamera: {
+      center: [39.5, 31.8],
+      zoom: 4.8,
+      pitch: 44,
+      bearing: 0,
+    },
   },
 ];
 

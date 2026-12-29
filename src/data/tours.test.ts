@@ -3,8 +3,8 @@ import { getPlaceById } from './places';
 import { STORY_TOURS, getTourById } from './tours';
 
 describe('story tours integrity', () => {
-  it('defines at least 4 unique youth-focused story tours', () => {
-    expect(STORY_TOURS.length).toBeGreaterThanOrEqual(4);
+  it('defines at least 8 unique youth-focused story tours', () => {
+    expect(STORY_TOURS.length).toBeGreaterThanOrEqual(8);
     const ids = STORY_TOURS.map((tour) => tour.id);
     expect(new Set(ids).size).toBe(ids.length);
   });

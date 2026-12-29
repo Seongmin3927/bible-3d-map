@@ -16,12 +16,19 @@ import {
 import { AttributionModal } from './components/common/AttributionModal';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import {
+  BordersOverlayLayer,
+  type BorderEra,
+} from './components/map/BordersOverlayLayer';
+import {
   Map3DView,
   type ElevationSample,
   type MapTargetCamera,
 } from './components/map/Map3DView';
-import { DEFAULT_TERRAIN_EXAGGERATION } from './components/map/mapStyle';
-import { PlaceMarkers } from './components/map/PlaceMarkers';
+import {
+  ATMOSPHERE_IDS,
+  DEFAULT_TERRAIN_EXAGGERATION,
+} from './components/map/mapStyle';
+import { PlaceMarkers, type LabelMode } from './components/map/PlaceMarkers';
 import {
   RouteOverlayLayer,
   type RoutePoint,
@@ -108,6 +115,14 @@ function getAerialCamera(place: BiblePlace): CameraView {
   };
 }
 
+type ActiveOverlayState =
+  | { kind: 'none' }
+  | { kind: 'journey'; tour: StoryTour; stepIndex: number }
+  | { kind: 'elevation'; fromId: string; toId: string }
+  | { kind: 'builder' };
+
+const SHORTCUT_TOAST_KEY = 'bible-3d-map:hide-shortcut-toast';
+
 function BibleMapApp() {
   const initialStateRef = useRef<{
     place: BiblePlace | null;
@@ -167,15 +182,31 @@ function BibleMapApp() {
   );
   const [linkCopied, setLinkCopied] = useState(false);
 
-  // Story Tour state
-  const [activeTour, setActiveTour] = useState<StoryTour | null>(null);
-  const [tourStepIndex, setTourStepIndex] = useState(0);
-
-  // Terrain elevation comparison state
-  const [compareOpen, setCompareOpen] = useState(false);
-  const [compareFromId, setCompareFromId] = useState<string>(DEFAULT_COMPARE_FROM);
-  const [compareToId, setCompareToId] = useState<string>(DEFAULT_COMPARE_TO);
+  // Unified mutually exclusive overlay state
+  const [activeOverlay, setActiveOverlay] = useState<ActiveOverlayState>({
+    kind: 'none',
+  });
+  const activeTour = activeOverlay.kind === 'journey' ? activeOverlay.tour : null;
+  const tourStepIndex = activeOverlay.kind === 'journey' ? activeOverlay.stepIndex : 0;
+  const compareOpen = activeOverlay.kind === 'elevation';
+  const compareFromId =
+    activeOverlay.kind === 'elevation' ? activeOverlay.fromId : DEFAULT_COMPARE_FROM;
+  const compareToId =
+    activeOverlay.kind === 'elevation' ? activeOverlay.toId : DEFAULT_COMPARE_TO;
   const [terrainRevision, setTerrainRevision] = useState(0);
+
+  // Layer & border controls (Phase 1)
+  const [labelMode, setLabelMode] = useState<LabelMode>('ko');
+  const [showModernBorders, setShowModernBorders] = useState(false);
+  const [borderEra, setBorderEra] = useState<BorderEra>('none');
+  const [borderError, setBorderError] = useState<string | null>(null);
+  const [showShortcutToast, setShowShortcutToast] = useState(false);
+
+  const preTourStateRef = useRef<{
+    atmosphere: AtmospherePreset;
+    exaggeration: number;
+  } | null>(null);
+  const shortcutToastTimerRef = useRef<number | null>(null);
 
   // Live terrain elevation HUD readout
   const [liveElevation, setLiveElevation] = useState<ElevationSample | null>(null);
@@ -418,9 +449,12 @@ function BibleMapApp() {
       const step = tour.steps[index];
       const place = getPlaceById(step.placeId);
 
-      setActiveTour(tour);
-      setTourStepIndex(index);
-      setCompareOpen(false);
+      setActiveOverlay((prev) => {
+        if (prev.kind !== 'journey') {
+          preTourStateRef.current = { atmosphere, exaggeration };
+        }
+        return { kind: 'journey', tour, stepIndex: index };
+      });
       if (typeof window !== 'undefined' && window.innerWidth < 1440) {
         setSidebarOpen(false);
       }
@@ -442,7 +476,7 @@ function BibleMapApp() {
         }
       }
     },
-    [flyToCamera],
+    [atmosphere, exaggeration, flyToCamera],
   );
 
   const handleStartTour = useCallback(
@@ -453,8 +487,12 @@ function BibleMapApp() {
   );
 
   const handleExitTour = useCallback(() => {
-    setActiveTour(null);
-    setTourStepIndex(0);
+    setActiveOverlay({ kind: 'none' });
+    if (preTourStateRef.current) {
+      setAtmosphere(preTourStateRef.current.atmosphere);
+      setExaggeration(preTourStateRef.current.exaggeration);
+      preTourStateRef.current = null;
+    }
   }, []);
 
   const handleTourPrev = useCallback(() => {
@@ -469,10 +507,7 @@ function BibleMapApp() {
 
   const handleOpenComparePair = useCallback(
     (fromId: string, toId: string) => {
-      setActiveTour(null);
-      setCompareFromId(fromId);
-      setCompareToId(toId);
-      setCompareOpen(true);
+      setActiveOverlay({ kind: 'elevation', fromId, toId });
       setTerrainRevision((prev) => prev + 1);
 
       if (typeof window !== 'undefined' && window.innerWidth < 1440) {
@@ -501,16 +536,14 @@ function BibleMapApp() {
 
   const handleChangeComparePair = useCallback(
     (nextFromId: string, nextToId: string) => {
-      setCompareFromId(nextFromId);
-      setCompareToId(nextToId);
+      setActiveOverlay({ kind: 'elevation', fromId: nextFromId, toId: nextToId });
       setTerrainRevision((prev) => prev + 1);
     },
     [],
   );
 
   const handleSwapCompare = useCallback(() => {
-    setCompareFromId(compareToId);
-    setCompareToId(compareFromId);
+    setActiveOverlay({ kind: 'elevation', fromId: compareToId, toId: compareFromId });
     setTerrainRevision((prev) => prev + 1);
   }, [compareFromId, compareToId]);
 
@@ -522,8 +555,7 @@ function BibleMapApp() {
 
   const handleSelectPlace = useCallback(
     (place: BiblePlace) => {
-      setActiveTour(null);
-      setCompareOpen(false);
+      setActiveOverlay({ kind: 'none' });
       setSelectedPlaceId(place.id);
       setDetailOpen(true);
       setViewPerspective('aerial');
@@ -615,8 +647,7 @@ function BibleMapApp() {
       });
 
       if (nextRegion.status === 'planned') {
-        setActiveTour(null);
-        setCompareOpen(false);
+        setActiveOverlay({ kind: 'none' });
         setDetailOpen(false);
         setSelectedPlaceId(null);
         setViewPerspective('aerial');
@@ -639,6 +670,20 @@ function BibleMapApp() {
     setSubtitleMode(true);
     setSidebarOpen(false);
     setFontScale('lg');
+    try {
+      if (window.localStorage.getItem(SHORTCUT_TOAST_KEY) !== '1') {
+        setShowShortcutToast(true);
+        if (shortcutToastTimerRef.current !== null) {
+          window.clearTimeout(shortcutToastTimerRef.current);
+        }
+        shortcutToastTimerRef.current = window.setTimeout(() => {
+          setShowShortcutToast(false);
+          shortcutToastTimerRef.current = null;
+        }, 3200);
+      }
+    } catch {
+      // Ignore storage errors
+    }
   }, [sidebarOpen]);
 
   const handleExitSermonMode = useCallback(() => {
@@ -756,15 +801,15 @@ function BibleMapApp() {
   // 3. compareOpen -> ElevationProfileDrawer only
   // 4. sermonMode && subtitleMode && selectedPlace && detailOpen -> CinematicSubtitleBar only
   // 5. Default -> Jerusalem CTA (when detail closed) or right PlaceDetailPanel
+  // Independent subtitle bar works BOTH for single places AND alongside compact TourPlayerBar
   const showTourPlayer = !hudHidden && activeTour !== null;
   const showCompareDrawer = !hudHidden && !showTourPlayer && compareOpen;
   const showSubtitleBar =
     !hudHidden &&
-    !showTourPlayer &&
     !showCompareDrawer &&
     sermonMode &&
     subtitleMode &&
-    Boolean(selectedPlace && detailOpen);
+    Boolean((showTourPlayer && tourCurrentPlace) || (selectedPlace && detailOpen));
   const showDetailPanel =
     !hudHidden &&
     !showTourPlayer &&
@@ -806,7 +851,7 @@ function BibleMapApp() {
         }
         if (compareOpen) {
           event.preventDefault();
-          setCompareOpen(false);
+          setActiveOverlay({ kind: 'none' });
           return;
         }
         if (showDetailPanel || showSubtitleBar) {
@@ -833,13 +878,29 @@ function BibleMapApp() {
 
       if (attributionOpen) return;
 
-      if (event.key === 'h' || event.key === 'H') {
+      const isActionableFocus =
+        event.target instanceof HTMLButtonElement ||
+        event.target instanceof HTMLAnchorElement;
+
+      if (event.code === 'KeyH') {
         event.preventDefault();
         setHudHidden((prev) => !prev);
         return;
       }
 
-      if (event.key === 'v' || event.key === 'V') {
+      if (event.code === 'KeyF') {
+        event.preventDefault();
+        handleToggleFullscreen();
+        return;
+      }
+
+      if (event.code === 'KeyC') {
+        event.preventDefault();
+        if (sermonMode) handleToggleSubtitleMode();
+        return;
+      }
+
+      if (event.code === 'KeyV') {
         const place = activeTour ? tourCurrentPlace : selectedPlace;
         if (place?.eyeLevelView && (activeTour || showDetailPanel || showSubtitleBar)) {
           event.preventDefault();
@@ -848,12 +909,23 @@ function BibleMapApp() {
         return;
       }
 
+      // Atmosphere presets 1-5 on the MapLibre view
+      if (/^Digit[1-5]$/.test(event.code)) {
+        const idx = Number(event.code.slice(5)) - 1;
+        const preset = ATMOSPHERE_IDS[idx];
+        if (preset) {
+          event.preventDefault();
+          setAtmosphere(preset);
+          return;
+        }
+      }
+
       // Active Story Tour navigation shortcuts
       if (activeTour) {
         if (
-          event.key === 'PageDown' ||
-          event.key === ' ' ||
-          event.key === 'ArrowRight'
+          event.code === 'PageDown' ||
+          (!isActionableFocus && event.code === 'Space') ||
+          event.code === 'ArrowRight'
         ) {
           event.preventDefault();
           if (tourStepIndex < activeTour.steps.length - 1) {
@@ -861,7 +933,7 @@ function BibleMapApp() {
           }
           return;
         }
-        if (event.key === 'PageUp' || event.key === 'ArrowLeft') {
+        if (event.code === 'PageUp' || event.code === 'ArrowLeft') {
           event.preventDefault();
           if (tourStepIndex > 0) {
             handleTourPrev();
@@ -882,7 +954,7 @@ function BibleMapApp() {
         return;
       }
 
-      if (event.key === 'r' || event.key === 'R') {
+      if (event.code === 'KeyR') {
         event.preventDefault();
         handleResetOverview();
         return;
@@ -890,7 +962,7 @@ function BibleMapApp() {
 
       if (
         (showDetailPanel || showSubtitleBar) &&
-        event.key === 'ArrowLeft' &&
+        (event.code === 'ArrowLeft' || event.code === 'PageUp') &&
         adjacentPlaces.prevPlace
       ) {
         event.preventDefault();
@@ -900,7 +972,7 @@ function BibleMapApp() {
 
       if (
         (showDetailPanel || showSubtitleBar) &&
-        event.key === 'ArrowRight' &&
+        (event.code === 'ArrowRight' || event.code === 'PageDown' || (!isActionableFocus && event.code === 'Space')) &&
         adjacentPlaces.nextPlace
       ) {
         event.preventDefault();
@@ -927,6 +999,8 @@ function BibleMapApp() {
     handleCloseDetail,
     handleExitSermonMode,
     handleTogglePerspective,
+    handleToggleFullscreen,
+    handleToggleSubtitleMode,
     handleTourNext,
     handleTourPrev,
     handleResetOverview,
@@ -943,9 +1017,9 @@ function BibleMapApp() {
     return (
       <main className="relative h-full w-full overflow-hidden bg-[#0c0c0f] font-sans text-[#f5f5f7]">
         <ErrorBoundary
-          key={activeSceneConfig.glbUrl}
+          key={activeSceneConfig.placeId}
           title="3D 현장 뷰어를 불러오지 못했습니다"
-          description="로컬 미리보기 서버(npm run preview 또는 npm run dev)가 실행 중인지 확인하거나, 3D 지도로 돌아가 다시 시도해 주세요."
+          description="네트워크 상태가 불안정하거나 새 버전이 반영되었을 수 있습니다. 페이지를 새로고침하거나 3D 지도로 돌아가 다시 시도해 주세요."
           resetLabel="지도로 돌아가기"
           onReset={handleExit3DScene}
         >
@@ -983,6 +1057,13 @@ function BibleMapApp() {
         onElevationSample={setLiveElevation}
         onTileError={handleTileError}
       >
+        <BordersOverlayLayer
+          map={mapInstance}
+          borderEra={borderEra}
+          showModernBorders={showModernBorders}
+          onError={setBorderError}
+        />
+
         <RouteOverlayLayer
           map={mapInstance}
           points={routeOverlay.points}
@@ -996,6 +1077,7 @@ function BibleMapApp() {
           places={filteredPlaces}
           selectedPlaceId={highlightedMarkerId}
           labelScale={effectiveFontScale}
+          labelMode={labelMode}
           onSelectPlace={handleSelectPlace}
         />
 
@@ -1155,58 +1237,106 @@ function BibleMapApp() {
                     {filteredPlaces.length}
                   </span>
                 </button>
-
-                {!sermonMode && (
-                  <button
-                    type="button"
-                    onClick={handleToggleSermonMode}
-                    aria-label="설교 프레젠테이션 모드 켜기"
-                    title="강대상 프로젝터용 설교 모드"
-                    className="glass-island flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.12] md:hidden"
-                  >
-                    <Presentation className="h-4 w-4 text-[#e5b869]" />
-                    <span className="hidden sm:inline">설교</span>
-                  </button>
-                )}
               </div>
             )}
 
-            {/* Desktop top-right one-click Sermon Mode trigger (when not active & detail panel closed) */}
-            {!sermonMode && !showDetailPanel && (
-              <div className="pointer-events-auto absolute top-4 right-4 z-20 hidden md:block">
+            {/* Single top-right Sermon Mode trigger (slides smoothly via transform when detail panel opens) */}
+            {!sermonMode && (
+              <div
+                style={{
+                  transform: showDetailPanel ? 'translateX(-372px)' : 'translateX(0)',
+                }}
+                className="pointer-events-auto absolute top-3 right-3 z-25 transition-transform duration-300 ease-out sm:top-4 sm:right-4"
+              >
                 <button
                   type="button"
                   onClick={handleToggleSermonMode}
                   aria-label="설교 프레젠테이션 모드 켜기"
                   title="강대상 프로젝터용 설교 모드 (큰 글씨 · 5종 분위기 · 자막 모드 · 전체화면)"
-                  className="glass-island flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[12.5px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.12]"
+                  className="glass-island flex h-10 cursor-pointer items-center gap-2 rounded-full px-3 text-[12.5px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.12] sm:px-4"
                 >
                   <Presentation className="h-4 w-4 text-[#e5b869]" />
-                  <span>설교 모드</span>
+                  <span className="hidden sm:inline">설교 모드</span>
                 </button>
               </div>
             )}
 
-            {/* Priority 2: Active Story Tour Player */}
+            {/* One-time dismissible shortcut hint toast on sermon mode entry */}
+            {showShortcutToast && sermonMode && (
+              <div className="glass-popover apple-enter pointer-events-auto absolute right-16 bottom-6 z-40 flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[11px] text-[#e5e5ea]">
+                <span>단축키: ←/→·Space 이동 · 1–5 조명 · C 자막 · F 전체화면 · H UI 숨김</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowShortcutToast(false);
+                    try {
+                      window.localStorage.setItem(SHORTCUT_TOAST_KEY, '1');
+                    } catch {
+                      // Ignore storage errors
+                    }
+                  }}
+                  className="shrink-0 cursor-pointer rounded-full bg-white/[0.1] px-2 py-0.5 text-[10px] text-[#f0d095] hover:bg-white/[0.18]"
+                >
+                  다시 보지 않기
+                </button>
+              </div>
+            )}
+
+            {borderError && (
+              <div
+                role="alert"
+                className="glass-island pointer-events-auto absolute top-[62px] left-1/2 z-35 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-xs text-[#f0cdb6]"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{borderError}</span>
+                <button
+                  type="button"
+                  onClick={() => setBorderError(null)}
+                  className="cursor-pointer rounded-full p-0.5 hover:bg-white/[0.12]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Priority 2: Active Story Tour Player (+ independent Subtitle Bar when active!) */}
             {showTourPlayer && activeTour && (
               <div
-                className={`pointer-events-none absolute right-3 bottom-3 left-3 z-25 flex justify-center sm:right-4 sm:bottom-4 sm:left-4 md:right-[84px] ${
+                className={`pointer-events-none absolute right-3 bottom-3 left-3 z-25 flex flex-col items-center gap-2 sm:right-4 sm:bottom-4 sm:left-4 md:right-[84px] ${
                   sidebarOpen ? 'md:left-[332px]' : 'md:left-4'
                 }`}
               >
-                <div className="w-full max-w-[760px]">
+                <div className="w-full max-w-[780px]">
                   <TourPlayerBar
                     tour={activeTour}
                     stepIndex={tourStepIndex}
                     currentPlace={tourCurrentPlace}
                     prevPlace={tourPrevPlace}
                     viewPerspective={viewPerspective}
+                    compact={showSubtitleBar}
                     onTogglePerspective={handleTogglePerspective}
                     onPrev={handleTourPrev}
                     onNext={handleTourNext}
                     onExit={handleExitTour}
                   />
                 </div>
+                {showSubtitleBar && tourCurrentPlace && (
+                  <div className="w-full max-w-[820px]">
+                    <CinematicSubtitleBar
+                      place={tourCurrentPlace}
+                      fontScale={effectiveFontScale}
+                      viewPerspective={viewPerspective}
+                      prevPlace={null}
+                      nextPlace={null}
+                      onTogglePerspective={handleTogglePerspective}
+                      onOpenDetail={handleOpenDetailFromSubtitle}
+                      has3DScene={has3DScene(tourCurrentPlace.id)}
+                      onEnter3DScene={handleEnter3DScene}
+                      onNavigate={handleNavigateAdjacent}
+                      onClose={() => setSubtitleMode(false)}
+                    />
+                  </div>
+                )}
               </div>
             )}
 
@@ -1226,14 +1356,14 @@ function BibleMapApp() {
                     onChangePair={handleChangeComparePair}
                     onSwap={handleSwapCompare}
                     onFitRoute={handleFitCompareRoute}
-                    onClose={() => setCompareOpen(false)}
+                    onClose={() => setActiveOverlay({ kind: 'none' })}
                   />
                 </div>
               </div>
             )}
 
-            {/* Priority 4: Cinematic Subtitle Bar (Sermon + Subtitle mode) */}
-            {showSubtitleBar && selectedPlace && (
+            {/* Priority 4: Cinematic Subtitle Bar (Sermon + Subtitle mode for single place) */}
+            {!showTourPlayer && showSubtitleBar && selectedPlace && (
               <div
                 className={`pointer-events-none absolute right-3 bottom-3 left-3 z-25 flex justify-center sm:right-4 sm:bottom-4 sm:left-4 md:right-[84px] ${
                   sidebarOpen ? 'md:left-[332px]' : 'md:left-4'
@@ -1341,8 +1471,14 @@ function BibleMapApp() {
                 exaggeration={exaggeration}
                 liveElevation={liveElevation}
                 hillshadeEnabled={hillshadeEnabled}
+                labelMode={labelMode}
+                showModernBorders={showModernBorders}
+                borderEra={borderEra}
                 dimmed={sermonMode}
                 onToggleHillshade={() => setHillshadeEnabled((prev) => !prev)}
+                onChangeLabelMode={setLabelMode}
+                onToggleModernBorders={() => setShowModernBorders((prev) => !prev)}
+                onChangeBorderEra={setBorderEra}
                 onZoomIn={handleZoomIn}
                 onZoomOut={handleZoomOut}
                 onResetNorth={handleResetNorth}
@@ -1350,26 +1486,6 @@ function BibleMapApp() {
                 onChangeExaggeration={setExaggeration}
                 onChangeBasemap={setBasemap}
                 onOpenAttribution={() => setAttributionOpen(true)}
-                extraControls={
-                  <button
-                    type="button"
-                    onClick={handleToggleSermonMode}
-                    aria-pressed={sermonMode}
-                    aria-label={sermonMode ? '설교 모드 종료' : '설교 모드 켜기'}
-                    title={
-                      sermonMode
-                        ? '설교 모드 종료 (Esc)'
-                        : '설교 프레젠테이션 모드'
-                    }
-                    className={`flex h-8 w-8 cursor-pointer items-center justify-center transition focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#e5b869] md:h-9 md:w-9 ${
-                      sermonMode
-                        ? 'bg-white/[0.16] text-[#e5b869] hover:bg-white/[0.22]'
-                        : 'text-[#d1d1d6] hover:bg-white/[0.1] hover:text-white'
-                    }`}
-                  >
-                    <Presentation className="h-4 w-4" />
-                  </button>
-                }
               />
             </div>
 

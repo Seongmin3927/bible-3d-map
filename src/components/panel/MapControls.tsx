@@ -8,6 +8,8 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import type { BasemapId } from '../../types/bibleMap';
+import type { BorderEra } from '../map/BordersOverlayLayer';
+import type { LabelMode } from '../map/PlaceMarkers';
 import { formatElevationLabel } from '../common/placeMeta';
 import type { ElevationSample } from '../map/Map3DView';
 import {
@@ -21,8 +23,14 @@ export interface MapControlsProps {
   exaggeration: number;
   liveElevation?: ElevationSample | null;
   hillshadeEnabled?: boolean;
+  labelMode?: LabelMode;
+  showModernBorders?: boolean;
+  borderEra?: BorderEra;
   dimmed?: boolean;
   onToggleHillshade?: () => void;
+  onChangeLabelMode?: (mode: LabelMode) => void;
+  onToggleModernBorders?: () => void;
+  onChangeBorderEra?: (era: BorderEra) => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetNorth: () => void;
@@ -39,8 +47,14 @@ export function MapControls({
   exaggeration,
   liveElevation = null,
   hillshadeEnabled = true,
+  labelMode = 'ko',
+  showModernBorders = false,
+  borderEra = 'none',
   dimmed = false,
   onToggleHillshade,
+  onChangeLabelMode,
+  onToggleModernBorders,
+  onChangeBorderEra,
   onZoomIn,
   onZoomOut,
   onResetNorth,
@@ -175,7 +189,7 @@ export function MapControls({
 
         {/* Consolidated Layers & Terrain popover */}
         {layersOpen && (
-          <div className="glass-popover apple-enter absolute right-full bottom-0 mr-2.5 w-56 space-y-3 rounded-2xl p-3.5 text-[#f5f5f7]">
+          <div className="glass-popover apple-enter absolute right-full bottom-0 mr-2.5 w-60 space-y-3 rounded-2xl p-3.5 text-[#f5f5f7]">
             <div>
               <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">
                 위성 베이스맵
@@ -256,6 +270,104 @@ export function MapControls({
                     }`}
                   />
                 </button>
+              </div>
+            )}
+
+            {onChangeLabelMode && (
+              <div className="border-t border-white/[0.08] pt-2.5">
+                <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">
+                  지명 라벨 표기
+                </p>
+                <div
+                  className="seg-track grid grid-cols-3 gap-0.5"
+                  role="group"
+                  aria-label="지명 라벨 표기 모드"
+                >
+                  {(
+                    [
+                      ['ko-en', '한영'],
+                      ['ko', '한글만'],
+                      ['hidden', '숨김'],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => onChangeLabelMode(mode)}
+                      aria-pressed={labelMode === mode}
+                      className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
+                        labelMode === mode
+                          ? 'seg-active'
+                          : 'text-[#a1a1a6] hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {onToggleModernBorders && (
+              <div className="flex items-center justify-between border-t border-white/[0.08] pt-2.5">
+                <span className="text-[11.5px] font-medium text-[#d1d1d6]">
+                  현대 국경선
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showModernBorders}
+                  aria-label={showModernBorders ? '현대 국경선 숨기기' : '현대 국경선 표시'}
+                  onClick={onToggleModernBorders}
+                  className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
+                    showModernBorders ? 'bg-[#e5b869]' : 'bg-white/15'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      showModernBorders ? 'translate-x-4' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
+
+            {onChangeBorderEra && (
+              <div className="border-t border-white/[0.08] pt-2.5">
+                <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">
+                  시대별 성경 경계 <span className="text-[#6e6e73]">(개략)</span>
+                </p>
+                <div className="space-y-1" role="radiogroup" aria-label="시대별 성경 경계">
+                  {(
+                    [
+                      ['none', '꺼짐'],
+                      ['jesus-era', '예수님 시대 (AD 30년경)'],
+                      ['roman-provinces', '바울 시대 (로마 속주)'],
+                    ] as const
+                  ).map(([era, label]) => (
+                    <button
+                      key={era}
+                      type="button"
+                      role="radio"
+                      aria-checked={borderEra === era}
+                      onClick={() => onChangeBorderEra(era)}
+                      className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition ${
+                        borderEra === era
+                          ? 'bg-white/[0.16] text-[#f0d095]'
+                          : 'text-[#a1a1a6] hover:bg-white/[0.08] hover:text-white'
+                      }`}
+                    >
+                      <span>{label}</span>
+                      <span
+                        className={`h-2 w-2 rounded-full border ${
+                          borderEra === era
+                            ? 'border-[#e5b869] bg-[#e5b869]'
+                            : 'border-white/30'
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>

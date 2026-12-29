@@ -843,6 +843,31 @@ export function JerusalemSceneViewer({
         return;
       }
 
+      if (event.code === 'KeyF' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        if (document.fullscreenElement) {
+          void document.exitFullscreen?.().catch(() => {});
+        } else {
+          void document.documentElement.requestFullscreen?.().catch(() => {});
+        }
+        return;
+      }
+
+      if (
+        (event.code === 'Space' || event.code === 'PageDown' || event.code === 'PageUp') &&
+        !(event.target instanceof HTMLButtonElement) &&
+        !(event.target instanceof HTMLAnchorElement)
+      ) {
+        event.preventDefault();
+        const curIdx = sceneConfig.viewpoints.findIndex((vp) => vp.id === activeViewpointId);
+        const delta = event.code === 'PageUp' ? -1 : 1;
+        const nextIdx =
+          (Math.max(0, curIdx) + delta + sceneConfig.viewpoints.length) %
+          sceneConfig.viewpoints.length;
+        handleSelectViewpoint(sceneConfig.viewpoints[nextIdx]);
+        return;
+      }
+
       const num = Number(event.key);
       if (Number.isInteger(num) && num >= 1 && num <= sceneConfig.viewpoints.length) {
         event.preventDefault();
@@ -867,7 +892,7 @@ export function JerusalemSceneViewer({
       window.removeEventListener('blur', handleBlur);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hudHidden, activeHotspotId, sceneConfig.viewpoints, onExit]);
+  }, [hudHidden, activeHotspotId, activeViewpointId, sceneConfig.viewpoints, onExit]);
 
   const transMeta = TRANSLATION_META[caption.translation];
 

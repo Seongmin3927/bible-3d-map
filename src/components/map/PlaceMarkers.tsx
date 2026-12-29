@@ -3,12 +3,16 @@ import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import type { BiblePlace, FontScale, PlaceCategory } from '../../types/bibleMap';
 import { CATEGORY_META } from '../common/placeMeta';
 
+export type LabelMode = 'ko-en' | 'ko' | 'hidden';
+
 export interface PlaceMarkersProps {
   map: MapLibreMap | null;
   places: readonly BiblePlace[];
   selectedPlaceId: string | null;
   onSelectPlace: (place: BiblePlace) => void;
   labelScale?: FontScale;
+  labelMode?: LabelMode;
+  showModernSubtitle?: boolean;
 }
 
 interface MarkerEntry {
@@ -146,10 +150,16 @@ function getLabelFontSize(scale: FontScale): string {
   return '11px';
 }
 
+function getLabelText(place: BiblePlace, labelMode: LabelMode): string {
+  if (labelMode === 'ko-en') return `${place.nameKo} · ${place.nameEn}`;
+  return place.nameKo;
+}
+
 function applyMarkerVisualState(
   entry: MarkerEntry,
   isSelected: boolean,
   labelScale: FontScale,
+  labelMode: LabelMode,
 ): void {
   const meta = CATEGORY_META[entry.place.category];
 
@@ -160,10 +170,12 @@ function applyMarkerVisualState(
   // Inner wrapper scales smoothly without touching MapLibre's outer transform
   entry.inner.style.transform = isSelected ? 'scale(1.12)' : 'scale(1)';
 
+  entry.label.textContent = getLabelText(entry.place, labelMode);
   entry.label.style.fontSize = getLabelFontSize(labelScale);
+  entry.label.style.display = labelMode === 'hidden' && !isSelected ? 'none' : 'inline-block';
   entry.label.style.background = isSelected
-    ? 'rgba(20, 20, 24, 0.90)'
-    : 'rgba(18, 18, 22, 0.72)';
+    ? 'rgba(20, 20, 24, 0.94)'
+    : 'rgba(18, 18, 22, 0.86)';
   entry.label.style.color = isSelected ? '#f5f5f7' : 'rgba(245, 245, 247, 0.92)';
   entry.label.style.borderColor = isSelected
     ? 'rgba(229, 184, 105, 0.75)'
@@ -191,6 +203,7 @@ function createMarkerEntry(
   place: BiblePlace,
   onSelect: (place: BiblePlace) => void,
   labelScale: FontScale,
+  labelMode: LabelMode,
 ): MarkerEntry {
   const meta = CATEGORY_META[place.category];
 
@@ -217,7 +230,7 @@ function createMarkerEntry(
   inner.style.transformOrigin = 'bottom center';
   inner.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
 
-  // Korean place label pill (Apple Maps frosted obsidian capsule)
+  // Korean place label pill (opaque frosted capsule — zero per-marker blur for Intel UHD 60fps!)
   const label = document.createElement('span');
   label.textContent = place.nameKo;
   label.style.fontFamily =
@@ -229,8 +242,6 @@ function createMarkerEntry(
   label.style.borderWidth = '1px';
   label.style.marginBottom = '4px';
   label.style.letterSpacing = '-0.015em';
-  label.style.backdropFilter = 'blur(12px) saturate(160%)';
-  label.style.setProperty('-webkit-backdrop-filter', 'blur(12px) saturate(160%)');
   label.style.transition =
     'background-color 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease';
 
@@ -317,7 +328,7 @@ function createMarkerEntry(
     }
   });
 
-  applyMarkerVisualState(entry, false, labelScale);
+  applyMarkerVisualState(entry, false, labelScale, labelMode);
   return entry;
 }
 
@@ -327,16 +338,19 @@ export function PlaceMarkers({
   selectedPlaceId,
   onSelectPlace,
   labelScale = 'md',
+  labelMode = 'ko',
 }: PlaceMarkersProps) {
   const markersRef = useRef<Map<string, MarkerEntry>>(new Map());
   const onSelectRef = useRef(onSelectPlace);
   const selectedIdRef = useRef(selectedPlaceId);
   const labelScaleRef = useRef(labelScale);
+  const labelModeRef = useRef(labelMode);
   const declutterRafRef = useRef<number | null>(null);
 
   onSelectRef.current = onSelectPlace;
   selectedIdRef.current = selectedPlaceId;
   labelScaleRef.current = labelScale;
+  labelModeRef.current = labelMode;
 
   const scheduleDeclutter = useRef<() => void>(() => {});
   scheduleDeclutter.current = () => {
@@ -369,8 +383,18 @@ export function PlaceMarkers({
 
       for (const entry of entries) {
         const isSelected = entry.place.id === selectedIdRef.current;
+        if (labelModeRef.current === 'hidden' && !isSelected) {
+          entry.label.dataset.decluttered = 'true';
+          entry.label.style.opacity = '0';
+          entry.label.style.pointerEvents = 'none';
+          entry.root.style.zIndex = '6';
+          continue;
+        }
         const pt = map.project([entry.place.lng, entry.place.lat]);
-        const width = estimateLabelWidth(entry.place.nameKo, fontSizePx);
+        const width = estimateLabelWidth(
+          getLabelText(entry.place, labelModeRef.current),
+          fontSizePx,
+        );
         const box = {
           l: pt.x - width / 2 - padX,
           r: pt.x + width / 2 + padX,
@@ -455,18 +479,21 @@ export function PlaceMarkers({
           existing,
           place.id === selectedIdRef.current,
           labelScaleRef.current,
+          labelModeRef.current,
         );
       } else {
         const entry = createMarkerEntry(
           place,
           (clickedPlace) => onSelectRef.current(clickedPlace),
           labelScaleRef.current,
+          labelModeRef.current,
         );
         entry.marker.addTo(map);
         applyMarkerVisualState(
           entry,
           place.id === selectedIdRef.current,
           labelScaleRef.current,
+          labelModeRef.current,
         );
         entries.set(place.id, entry);
       }
@@ -474,13 +501,13 @@ export function PlaceMarkers({
     scheduleDeclutter.current();
   }, [map, places]);
 
-  // Update visual selection & label scale in place without rebuilding DOM markers
+  // Update visual selection, label scale & label mode in place without rebuilding DOM markers
   useEffect(() => {
     for (const [id, entry] of markersRef.current.entries()) {
-      applyMarkerVisualState(entry, id === selectedPlaceId, labelScale);
+      applyMarkerVisualState(entry, id === selectedPlaceId, labelScale, labelMode);
     }
     scheduleDeclutter.current();
-  }, [selectedPlaceId, labelScale]);
+  }, [selectedPlaceId, labelScale, labelMode]);
 
   return null;
 }

@@ -106,6 +106,7 @@ export default function JerichoSceneViewer({
               id: 'jericho-replay',
               labelKo: '함락 다시 재생',
               active: true,
+              isAction: true,
               onToggle: () => setCollapseSeq((n) => n + 1),
             },
             {

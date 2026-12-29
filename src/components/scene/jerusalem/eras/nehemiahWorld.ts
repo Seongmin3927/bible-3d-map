@@ -77,11 +77,12 @@ export function buildNehemiahWorld(
   const mPlaster = new THREE.MeshStandardMaterial({ color: '#ddd2bc', roughness: 0.9, metalness: 0.01 });
   const mGateAccent = new THREE.MeshStandardMaterial({ color: '#b47842', roughness: 0.72, metalness: 0.1 });
 
-  // Modest Second Temple platform & Zerubbabel's Temple (noticeably simpler than Solomon's gold!)
+  // Modest Second Temple platform + 1.8m inner court foundation slab (zero floating!)
   const cx = 0;
   const cz = -25;
   const courtY = Math.max(getH(cx, cz), 144.2);
   batcher.add(group, createWorldScaledBoxGeometry(156, 18, 178, 14), cx, courtY - 9, cz, mStonePatch);
+  batcher.add(group, createWorldScaledBoxGeometry(88, 1.8, 62, 12), cx + 2, courtY + 0.9, cz, mStone);
   // Zerubbabel temple building (modest dressed limestone + timber roof)
   const tx = cx - 16;
   const floorY = courtY + 1.8;

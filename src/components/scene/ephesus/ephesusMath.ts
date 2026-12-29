@@ -38,6 +38,10 @@ export function getEphesusHeight(x: number, z: number): number {
     (1 - smoothstep(105, 165, Math.abs(x + 32))) *
     (1 - smoothstep(115, 185, Math.abs(z - 22)));
   h = h * (1 - plainMask * 0.94) + 6.5 * (plainMask * 0.94);
+  // Carve flat Great Theater orchestra bowl into the toe of Mount Pion (x=85, z=0)
+  const theaterDist = Math.hypot((x - 86) / 34, z / 38);
+  const bowlMask = 1 - smoothstep(0.65, 1.35, theaterDist);
+  h = h * (1 - bowlMask) + 6.5 * bowlMask;
   h = h * (1 - artFlat * 0.92) + 12.0 * (artFlat * 0.92);
   h = h * (1 - seaMask) + -12.0 * seaMask;
   return h;

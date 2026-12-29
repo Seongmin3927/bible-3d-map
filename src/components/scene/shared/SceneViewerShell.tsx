@@ -47,6 +47,7 @@ export interface SceneEventToggle {
   id: string;
   labelKo: string;
   active: boolean;
+  isAction?: boolean;
   onToggle: () => void;
 }
 
@@ -1206,7 +1207,7 @@ export function SceneViewerShell({
                 <button
                   key={tg.id}
                   type="button"
-                  aria-pressed={tg.active}
+                  aria-pressed={tg.isAction ? undefined : tg.active}
                   onClick={tg.onToggle}
                   className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-medium whitespace-nowrap transition ${
                     tg.active

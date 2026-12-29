@@ -88,23 +88,31 @@ export function buildHezekiahWorld(
   for (let i = 0; i < wallPts.length - 1; i += 1) {
     const [x0, z0] = wallPts[i];
     const [x1, z1] = wallPts[i + 1];
-    const dx = x1 - x0;
-    const dz = z1 - z0;
-    const len = Math.hypot(dx, dz);
-    const mx = (x0 + x1) * 0.5;
-    const mz = (z0 + z1) * 0.5;
-    const minY = Math.min(getH(x0, z0), getH(x1, z1));
-    const maxY = Math.max(getH(x0, z0), getH(x1, z1));
-    const h = maxY - minY + 18;
-    batcher.add(
-      group,
-      createWorldScaledBoxGeometry(len + 5, h, 5.2, 12),
-      mx,
-      minY + h * 0.5 - 6,
-      mz,
-      mats.limestoneDark,
-      -Math.atan2(dz, dx),
-    );
+    const spanLen = Math.hypot(x1 - x0, z1 - z0);
+    const subCount = Math.max(1, Math.ceil(spanLen / 24));
+    for (let s = 0; s < subCount; s += 1) {
+      const t0 = s / subCount;
+      const t1 = (s + 1) / subCount;
+      const sx0 = x0 + (x1 - x0) * t0;
+      const sz0 = z0 + (z1 - z0) * t0;
+      const sx1 = x0 + (x1 - x0) * t1;
+      const sz1 = z0 + (z1 - z0) * t1;
+      const len = Math.hypot(sx1 - sx0, sz1 - sz0);
+      const mx = (sx0 + sx1) * 0.5;
+      const mz = (sz0 + sz1) * 0.5;
+      const minY = Math.min(getH(sx0, sz0), getH(mx, mz), getH(sx1, sz1));
+      const maxY = Math.max(getH(sx0, sz0), getH(mx, mz), getH(sx1, sz1));
+      const h = maxY - minY + 18;
+      batcher.add(
+        group,
+        createWorldScaledBoxGeometry(len + 4, h, 5.2, 10),
+        mx,
+        minY + h * 0.5 - 6,
+        mz,
+        mats.limestoneDark,
+        -Math.atan2(sz1 - sz0, sx1 - sx0),
+      );
+    }
   }
 
   // City of David + dense Western Hill refugee housing w/ doorways, windows & pergolas!

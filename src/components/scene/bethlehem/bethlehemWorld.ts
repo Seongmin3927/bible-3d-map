@@ -169,15 +169,15 @@ export function buildBethlehemWorld(
     hCount += 1;
   }
 
-  // Bethlehem town well / cistern at village center (2 Sam 23:15!)
+  // Bethlehem town well / cistern at village center (2 Sam 23:15 — shaft offset above rim to avoid z-fighting!)
   const wX = -102;
   const wZ = -6;
   const wY = getBethlehemHeight(wX, wZ);
-  batcher.add(group, createWorldScaledBoxGeometry(6.5, 2.2, 6.5, 3), wX, wY + 0.5, wZ, mStoneDark);
-  batcher.add(group, createWorldScaledBoxGeometry(4.2, 1.4, 4.2, 2), wX, wY + 0.9, wZ, mCaveDark);
+  batcher.add(group, createWorldScaledBoxGeometry(6.5, 2.0, 6.5, 3), wX, wY + 0.5, wZ, mStoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(4.2, 0.28, 4.2, 2), wX, wY + 1.56, wZ, mCaveDark);
 
-  // 3. Carved Rock-Cut Cave Manger Shelter (`traditional` Judean limestone grotto)
-  // Rock overhang + dark interior chamber + carved arched mouth + timber lean-to porch
+  // 3. Carved Rock-Cut Cave Manger Shelter (`traditional` Judean limestone grotto) + level forecourt plinth!
+  batcher.add(group, createWorldScaledBoxGeometry(17, 11, 18, 6), mx + 10.0, my - 6.1, mz, mStoneDark);
   batcher.add(group, createWorldScaledBoxGeometry(19, 13, 16, 6), mx - 1.5, my + 2.2, mz, mStoneWarm);
   batcher.add(group, createWorldScaledBoxGeometry(14, 4.2, 13, 5), mx - 1.0, my + 9.8, mz, mStoneWarm);
   batcher.add(group, createWorldScaledBoxGeometry(2.6, 5.8, 7.6, 3), mx + 7.2, my + 1.4, mz, mCaveDark);
@@ -231,24 +231,23 @@ export function buildBethlehemWorld(
   }
   addSheepFlock(group, sheepCoords, getBethlehemHeight);
 
-  // Subtle shepherd & village silhouettes
+  // Subtle shepherd & village silhouettes (manger visitors sit flush on forecourt plinth!)
   addDistantSilhouettes(
     group,
     [
       [sx - 12, sz - 8], [sx + 10, sz + 14], [sx + 18, sz - 16],
       [mx + 13.5, mz - 1.0], [mx + 13.2, mz + 1.2],
     ],
-    getBethlehemHeight,
+    (px, pz) => (px >= mx + 2 && px <= mx + 18 && Math.abs(pz - mz) <= 8.5 ? my - 0.6 : getBethlehemHeight(px, pz)),
     '#4a3c2f',
   );
 
-  // Animated campfires (Shepherds' Field + village entrance + grotto lantern glow!)
+  // Animated campfires (Shepherds' Field terrain-sampled + grotto lantern glow — NO fire on town well!)
   const fires = createCampfirePoints(
     [
-      [sx + 8, sy + 0.2, sz + 2],
-      [sx + 19, sy + 0.2, sz - 12],
+      [sx + 8, getBethlehemHeight(sx + 8, sz + 2) + 0.25, sz + 2],
+      [sx + 19, getBethlehemHeight(sx + 19, sz - 12) + 0.25, sz - 12],
       [mx + 9.2, my + 2.8, mz - 3.6],
-      [-102, wY + 1.8, -6],
     ],
     0.85,
   );
@@ -272,10 +271,10 @@ export function buildBethlehemWorld(
   addTreeGroves(group, oliveCoords, getBethlehemHeight, 'olive');
   addTreeGroves(group, cypressCoords, getBethlehemHeight, 'cypress');
 
-  // 7. Radiant Multi-Ray Star of Bethlehem & soft volumetric beam!
+  // 7. Radiant Multi-Ray Star of Bethlehem & soft volumetric beam (framed above grotto!)
   let starCtrl: ReturnType<typeof createBethlehemStarGroup> | null = null;
   if (starNight) {
-    starCtrl = createBethlehemStarGroup(mx + 10, my + 48, my, mz);
+    starCtrl = createBethlehemStarGroup(mx + 10, my + 34, my - 0.6, mz);
     group.add(starCtrl.group);
   }
 

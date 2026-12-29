@@ -143,8 +143,7 @@ export function buildEphesusWorld(
   for (const dz of [-14, 0, 14]) {
     batcher.add(group, createWorldScaledBoxGeometry(0.6, 5.2, 4.0, 2), tx - 32.3, baseY + 2.8, tz + dz, mDark);
   }
-  const orch = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 0.9, 20, 1, false, Math.PI * 0.5, Math.PI), mMarble);
-  orch.rotation.y = Math.PI;
+  const orch = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 0.9, 20, 1, false, 0, Math.PI), mMarble);
   orch.position.set(tx - 10, baseY + 0.3, tz);
   orch.receiveShadow = true;
   group.add(orch);
@@ -157,8 +156,8 @@ export function buildEphesusWorld(
       const ang = -Math.PI * 0.48 + (s / (segCount - 1)) * Math.PI * 0.96;
       const sx = tx - 8 + Math.cos(ang) * r;
       const sz = tz + Math.sin(ang) * r;
-      const topY = Math.max(seatH, getEphesusHeight(sx, sz) + 3.2);
-      const colH = Math.max(5.5, topY - (baseY - 2));
+      const topY = seatH;
+      const colH = Math.max(5.5, topY - (baseY - 4));
       // Diazoma horizontal aisle band at tier 5
       const mat = tier === 5 ? mStoneDark : tier % 2 === 0 ? mMarble : mStone;
       batcher.add(group, createWorldScaledBoxGeometry(4.8, colH, (r * Math.PI) / segCount + 1.4, 4), sx, topY - colH * 0.5, sz, mat, -ang);
@@ -221,19 +220,24 @@ export function buildEphesusWorld(
   const [tyx, tyy, tyz] = EPHESUS_LANDMARKS.tyrannus;
   addDetailedHouse(group, batcher, tyx, tyy, tyz, 24, 15, 8.2, 0, mMarble, mRoof, mStone, mDark, { pitchedRoof: true });
 
-  // 5. Dipteral Temple of Artemis w/ Triangular Pediment (distance-compressed from 2.1km!)
+  // 5. Dipteral Temple of Artemis facing WEST (-X) w/ true double column rows (distance-compressed from 2.1km!)
   const [rx, ry, rz] = EPHESUS_LANDMARKS.artemis;
-  batcher.add(group, createWorldScaledBoxGeometry(64, 5.2, 106, 12), rx, ry + 1.0, rz, mMarble);
-  batcher.add(group, createWorldScaledBoxGeometry(34, 14.5, 62, 10), rx, ry + 10.5, rz, mMarble);
-  batcher.add(group, createWorldScaledBoxGeometry(58, 2.2, 98, 12), rx, ry + 18.8, rz, mMarble);
-  addClassicalPediment(group, batcher, rx, ry + 19.9, rz, 58, 9.2, 100, mMarble, mRoof, 0);
-  // Monumental Artemis courtyard altar west of temple
-  batcher.add(group, createWorldScaledBoxGeometry(16, 4.2, 12, 4), rx - 46, ry + 2.0, rz, mMarble);
-  for (let i = -2; i <= 2; i += 1) {
-    colPositions.push([rx + i * 11, ry + 3.6, rz - 46, 1.0], [rx + i * 11, ry + 3.6, rz + 46, 1.0]);
-  }
-  for (let j = -3; j <= 3; j += 1) {
-    colPositions.push([rx - 26, ry + 3.6, rz + j * 13, 1.0], [rx + 26, ry + 3.6, rz + j * 13, 1.0]);
+  batcher.add(group, createWorldScaledBoxGeometry(106, 5.2, 64, 12), rx, ry + 1.0, rz, mMarble);
+  batcher.add(group, createWorldScaledBoxGeometry(62, 14.5, 34, 10), rx, ry + 10.5, rz, mMarble);
+  batcher.add(group, createWorldScaledBoxGeometry(98, 2.2, 58, 12), rx, ry + 18.8, rz, mMarble);
+  addClassicalPediment(group, batcher, rx, ry + 19.9, rz, 58, 9.2, 100, mMarble, mRoof, Math.PI * 0.5);
+  // Monumental Artemis courtyard altar west of front facade
+  batcher.add(group, createWorldScaledBoxGeometry(12, 4.2, 16, 4), rx - 66, ry + 2.0, rz, mMarble);
+  // Outer + inner dipteral colonnade rows (same InstancedMesh -> 0 extra draw calls!)
+  for (const offset of [0, -7]) {
+    for (let i = -2; i <= 2; i += 1) {
+      const cz = rz + i * (11 + (offset === 0 ? 0 : -1.4));
+      colPositions.push([rx - 46 - offset, ry + 3.6, cz, 1.0], [rx + 46 + offset, ry + 3.6, cz, 1.0]);
+    }
+    for (let j = -3; j <= 3; j += 1) {
+      const cx = rx + j * (13 + (offset === 0 ? 0 : -1.6));
+      colPositions.push([cx, ry + 3.6, rz - 26 - offset * 0.7, 1.0], [cx, ry + 3.6, rz + 26 + offset * 0.7, 1.0]);
+    }
   }
 
   const colGeo = createFlutedColumnGeometry(0.9, 15.2, 8);
@@ -302,15 +306,15 @@ export function buildEphesusWorld(
   let torches: ReturnType<typeof createCampfirePoints> | null = null;
   if (riotActive) {
     const tPos: Array<[number, number, number]> = [
-      [tx - 16, baseY + 1.5, tz - 12], [tx - 16, baseY + 1.5, tz], [tx - 16, baseY + 1.5, tz + 12],
-      [tx - 4, baseY + 1.5, tz - 8], [tx - 4, baseY + 1.5, tz + 8],
+      [tx - 18, baseY + 1.6, tz - 10], [tx - 18, baseY + 1.6, tz], [tx - 18, baseY + 1.6, tz + 10],
+      [tx - 8, baseY + 1.6, tz - 7], [tx - 8, baseY + 1.6, tz + 7],
     ];
     torches = createCampfirePoints(tPos, 1.15);
     group.add(torches.points);
     addDistantSilhouettes(
       group,
-      [[tx - 14, tz - 6], [tx - 12, tz + 4], [tx - 8, tz - 2], [tx - 6, tz + 6], [tx - 18, tz]],
-      getEphesusHeight,
+      [[tx - 14, tz - 6], [tx - 12, tz + 4], [tx - 8, tz - 2], [tx - 16, tz + 5], [tx - 18, tz]],
+      () => baseY + 0.8,
       '#3a2e28',
     );
   }

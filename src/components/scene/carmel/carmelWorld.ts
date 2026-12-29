@@ -189,7 +189,11 @@ export function buildCarmelWorld(
   tentSpots.forEach(([tx, tz, rot], idx) => {
     const ty = getCarmelHeight(tx, tz);
     addPitchedTent(group, batcher, tx, ty, tz, 6.2, 7.6, 3.6, rot, idx % 2 === 0 ? mTent : mTentLight, mWood);
-    if (idx % 2 === 0) campfirePositions.push([tx + 3.2, ty + 0.2, tz + 2.5]);
+    if (idx % 2 === 0) {
+      const fx = tx + Math.sin(rot) * 6.4;
+      const fz = tz + Math.cos(rot) * 6.4;
+      campfirePositions.push([fx, getCarmelHeight(fx, fz) + 0.25, fz]);
+    }
   });
 
   // Distant Jezreel Valley farmsteads for monumental altitude scale!
@@ -227,33 +231,31 @@ export function buildCarmelWorld(
   const campfires = addCampfirePointsSafe(campfirePositions);
   group.add(campfires.points);
 
-  // CHOREOGRAPHED FIRE FROM HEAVEN SEQUENCE + Gathering Mediterranean Storm Clouds!
+  // Always build Mediterranean storm cloud bank (subtle small distant cloud when calm, rolling closer on fire!)
   let fireballCtrl: FireballSequenceController | null = null;
   const stormClouds = new THREE.Group();
   if (fireFromHeaven) {
     fireballCtrl = createDescendingFireballAndAltarBlaze([ex, ey + 2.8, ez], 0, 225, 5.6);
     group.add(fireballCtrl.group);
-
-    // Multi-cluster billowing Mediterranean storm cloud bank rising over the western horizon!
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: '#6b7482',
-      roughness: 0.96,
-      transparent: true,
-      opacity: 0.92,
-    });
-    const puffGeo = new THREE.DodecahedronGeometry(34, 1);
-    const puffs: Array<[number, number, number, number]> = [
-      [-455, 86, -28, 1.4], [-420, 98, 22, 1.2], [-485, 108, 55, 1.5],
-      [-440, 114, -85, 1.3], [-410, 78, -55, 1.0],
-    ];
-    for (const [cx, cy, cz, sc] of puffs) {
-      const m = new THREE.Mesh(puffGeo, cloudMat);
-      m.position.set(cx, cy, cz);
-      m.scale.set(sc * 1.4, sc * 0.62, sc * 1.2);
-      stormClouds.add(m);
-    }
-    group.add(stormClouds);
   }
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: fireFromHeaven ? '#6b7482' : '#dce2eb',
+    roughness: 0.96,
+  });
+  const puffGeo = new THREE.DodecahedronGeometry(34, 1);
+  const puffs: Array<[number, number, number, number]> = [
+    [-455, 118, -28, 1.4], [-420, 130, 22, 1.2], [-485, 140, 55, 1.5],
+    [-440, 146, -85, 1.3], [-410, 112, -55, 1.0],
+  ];
+  for (const [cx, cy, cz, sc] of puffs) {
+    const m = new THREE.Mesh(puffGeo, cloudMat);
+    m.position.set(cx, cy, cz);
+    const k = fireFromHeaven ? sc : sc * 0.72;
+    m.scale.set(k * 1.4, k * 0.62, k * 1.2);
+    stormClouds.add(m);
+  }
+  stormClouds.position.x = fireFromHeaven ? 0 : -45;
+  group.add(stormClouds);
 
   batcher.flush();
 
@@ -281,6 +283,9 @@ export function buildCarmelWorld(
         const p = fireballCtrl.getIntensity();
         stormClouds.position.x = -70 * (1 - p) + Math.sin(elapsedSec * 0.35) * 14;
         stormClouds.position.y = Math.sin(elapsedSec * 0.5) * 6;
+      } else {
+        stormClouds.position.x = -45 + Math.sin(elapsedSec * 0.25) * 10;
+        stormClouds.position.y = Math.sin(elapsedSec * 0.4) * 3.5;
       }
     },
   };

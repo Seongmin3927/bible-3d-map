@@ -23,11 +23,19 @@ export function getJerichoHeight(x: number, z: number): number {
 
   let h = 4 + westCliff + tellCore * 22 + roll * (1 - tellFlat * 0.9);
   h = h * (1 - tellFlat * 0.9) + 26 * (tellFlat * 0.9);
+
+  // Carve visible spring basin directly east (later known as "엘리사의 샘")
+  const springDist = Math.hypot(x - 135, z - 18);
+  const basinMask = 1 - smoothstep(14, 26, springDist);
+  h = h * (1 - basinMask) + 2.8 * basinMask;
   return h;
 }
+
+const RAHAB_X = -51;
+const RAHAB_Z = -62;
 
 export const JERICHO_LANDMARKS = {
   tellTop: [0, 26, 0] as [number, number, number],
   spring: [135, 4.5, 18] as [number, number, number],
-  rahabHouse: [-62, 26, -68] as [number, number, number],
+  rahabHouse: [RAHAB_X, getJerichoHeight(RAHAB_X, RAHAB_Z), RAHAB_Z] as [number, number, number],
 };

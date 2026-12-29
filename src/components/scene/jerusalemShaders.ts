@@ -254,7 +254,8 @@ export function createLimestoneTerrainMaterial(
 
         // Exposed pale quarry limestone around Golgotha (-545, -55)
         float golgDist = length(vWorldPos.xz - vec2(-545.0, -55.0));
-        float golgMask = exp(-pow(golgDist / 96.0, 2.0)) * uGolgothaMaskStrength;
+        float gd = golgDist / 96.0;
+        float golgMask = exp(-(gd * gd)) * uGolgothaMaskStrength;
         vec3 golgRock = mix(srgbToLin(vec3(0.46, 0.38, 0.28)), srgbToLin(vec3(0.71, 0.62, 0.49)), strata * 0.65 + med * 0.35);
         albedo = mix(albedo, golgRock, golgMask * (0.55 + 0.35 * rockMask));
 
@@ -267,7 +268,8 @@ export function createLimestoneTerrainMaterial(
         // Kidron Valley dry stony bed (matches getKidronCenterX in jerusalemMath.ts)
         float kidronSouthCurve = smoothstep(80.0, 620.0, vWorldPos.z) * 168.0;
         float kidronX = 252.0 - 0.05 * vWorldPos.z - kidronSouthCurve + 18.0 * sin(vWorldPos.z * 0.0032);
-        float kidronMask = exp(-pow((vWorldPos.x - kidronX) / 56.0, 2.0));
+        float kd = (vWorldPos.x - kidronX) / 56.0;
+        float kidronMask = exp(-(kd * kd));
         albedo = mix(albedo, wadiBed, kidronMask * 0.58);
 
         // Micro pebble & soil darkening (stays razor-sharp when zoomed in!)
@@ -280,7 +282,8 @@ export function createLimestoneTerrainMaterial(
 
         // Perturb normal slightly for crisp raking cliff relief
         float bumpGradX = (vnoise(vWorldPos.xz * 0.22 + vec2(0.05, 0.0)) - micro) * 0.55 * nearFade;
-        float bumpGradY = (strataWave - sin((vWorldPos.y + 0.2) * 0.58 + macro * 7.5)) * 0.32 * rockMask;
+        float strataWaveNext = sin((vWorldPos.y + 0.2) * 0.16 + macro * 5.2 + wallGrain * 2.8) * 0.5 + 0.5;
+        float bumpGradY = (strataWave - strataWaveNext) * 0.32 * rockMask;
         vec3 Np = normalize(N + vec3(bumpGradX, bumpGradY, bumpGradX * 0.7));
 
         // Shadowed wrap-diffuse sunlight + cool sky fill + warm stone bounce
@@ -415,7 +418,7 @@ export function createHerodianAshlarMaterial(
 
         float stoneVar = hash21(id) - 0.5;
         float fine = fbm3(uv * 0.52 + id * 0.31);
-        float dustGrime = smoothstep(uWeatherBaseY + 26.0, uWeatherBaseY, vWorldPos.y) * 0.18;
+        float dustGrime = (1.0 - smoothstep(uWeatherBaseY, uWeatherBaseY + 26.0, vWorldPos.y)) * 0.18;
 
         vec3 stoneCol = uBaseColor * (0.94 + stoneVar * 0.11 + (fine - 0.5) * 0.14);
         stoneCol *= (0.95 + 0.05 * marginBevel);

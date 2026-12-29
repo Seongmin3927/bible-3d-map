@@ -71,20 +71,21 @@ export function addFirstTempleComplex(
     mats.plaster,
   );
 
-  // Low inner courtyard parapet wall with eastern gate opening
+  // Low inner courtyard parapet wall seated flush on the terrace plinth (zero floating!)
   if (opts.includeCourtWall !== false) {
     const wallH = 4.6;
-    const wallY = courtY + 1.2 + wallH * 0.5;
+    const wallY = courtY + wallH * 0.5;
     batcher.add(group, createWorldScaledBoxGeometry(platW, wallH, 2.2, 12), cx, wallY, cz - platL * 0.5 + 1.1, mats.limestone);
     batcher.add(group, createWorldScaledBoxGeometry(platW, wallH, 2.2, 12), cx, wallY, cz + platL * 0.5 - 1.1, mats.limestone);
     batcher.add(group, createWorldScaledBoxGeometry(2.2, wallH, platL, 12), cx - platW * 0.5 + 1.1, wallY, cz, mats.limestone);
     // East wall split for main approach gate
     batcher.add(group, createWorldScaledBoxGeometry(2.2, wallH, 68, 10), cx + platW * 0.5 - 1.1, wallY, cz - 52, mats.limestone);
     batcher.add(group, createWorldScaledBoxGeometry(2.2, wallH, 68, 10), cx + platW * 0.5 - 1.1, wallY, cz + 52, mats.limestone);
-    // Gatehouse flanking towers
-    batcher.add(group, createWorldScaledBoxGeometry(7, wallH + 4.5, 9, 6), cx + platW * 0.5 - 2, wallY + 2.2, cz - 16, mats.limestone);
-    batcher.add(group, createWorldScaledBoxGeometry(7, wallH + 4.5, 9, 6), cx + platW * 0.5 - 2, wallY + 2.2, cz + 16, mats.limestone);
-    batcher.add(group, createWorldScaledBoxGeometry(7, 2.2, 24, 6), cx + platW * 0.5 - 2, wallY + wallH + 1.4, cz, mats.cedar);
+    // Gatehouse flanking towers extended flush onto plinth
+    const towerH = wallH + 5.7;
+    batcher.add(group, createWorldScaledBoxGeometry(7, towerH, 9, 6), cx + platW * 0.5 - 2, courtY + towerH * 0.5 - 0.6, cz - 16, mats.limestone);
+    batcher.add(group, createWorldScaledBoxGeometry(7, towerH, 9, 6), cx + platW * 0.5 - 2, courtY + towerH * 0.5 - 0.6, cz + 16, mats.limestone);
+    batcher.add(group, createWorldScaledBoxGeometry(7, 2.2, 24, 6), cx + platW * 0.5 - 2, courtY + towerH - 0.2, cz, mats.cedar);
   }
 
   // First Temple main house (60 x 20 x 30 cubits, East-facing porch at +X)
@@ -193,8 +194,8 @@ export function addFirstTempleComplex(
     const palX = cx - 4;
     const palZ = cz + 126;
     const palY = heightFn(palX, palZ);
-    // Deep terrace foundation so nothing floats on the Ophel slope
-    batcher.add(group, createWorldScaledBoxGeometry(72, 24, 58, 12), palX, palY - 6, palZ, mats.limestoneDark);
+    // Deep terrace foundation covering BOTH palace & Forest of Lebanon wing (palZ + 44!)
+    batcher.add(group, createWorldScaledBoxGeometry(92, 24, 82, 12), palX - 10, palY - 6, palZ + 12, mats.limestoneDark);
     batcher.add(group, createWorldScaledBoxGeometry(50, 12, 34, 8), palX, palY + 12, palZ - 4, mats.limestone);
     batcher.add(group, createWorldScaledBoxGeometry(52, 1.4, 36, 8), palX, palY + 18.6, palZ - 4, mats.cedar);
     // House of the Forest of Lebanon colonnade wing (1 Kgs 7:2)

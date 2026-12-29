@@ -138,7 +138,7 @@ export function createDescendingFireballAndAltarBlaze(
       void main() {
         float edge = abs(dot(normalize(vNormal), normalize(vViewPos)));
         float n = fbm3(vec2(vUv.x * 6.0, vUv.y * 4.0 - uTime * 9.5));
-        float tailFade = pow(1.0 - vUv.y, 1.35) * smoothstep(0.0, 0.14, vUv.y);
+        float tailFade = pow(max(1.0 - vUv.y, 0.0), 1.35) * smoothstep(0.0, 0.14, vUv.y);
         float alpha = tailFade * smoothstep(0.05, 0.65, edge) * (0.45 + 0.85 * n) * uOpacity;
         vec3 col = mix(vec3(1.5, 0.38, 0.05), vec3(1.8, 1.35, 0.65), (1.0 - vUv.y) * 0.8 + n * 0.25);
         gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
@@ -245,6 +245,7 @@ export function createDescendingFireballAndAltarBlaze(
     `,
   });
   const flamePoints = new THREE.Points(fGeo, flameMat);
+  flamePoints.frustumCulled = false;
   group.add(flamePoints);
 
   // 5. Rising dark smoke plume + sizzling white trench steam (ONE Points draw call!)
@@ -308,7 +309,13 @@ export function createDescendingFireballAndAltarBlaze(
     `,
   });
   const smokePoints = new THREE.Points(sGeo, smokeMat);
+  smokePoints.frustumCulled = false;
   group.add(smokePoints);
+
+  const reducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const eventLight: SceneEventLightState = {
     position: [tx, ty + 24, tz],
@@ -339,10 +346,11 @@ export function createDescendingFireballAndAltarBlaze(
         const fy = ty + dropHeight * (1 - eased);
         const fx = tx - 28 * (1 - eased);
         coreMesh.visible = true;
+        coreMesh.scale.set(1, 1, 1);
         trailMesh.visible = true;
         coreMesh.position.set(fx, fy, tz);
         trailMesh.position.set(fx - 4, fy + 34, tz);
-        trailMesh.rotation.z = -0.12;
+        trailMesh.rotation.z = 0.12;
         coreMat.uniforms.uOpacity.value = 1;
         trailMat.uniforms.uOpacity.value = 1;
         shockMat.uniforms.uOpacity.value = 0;
@@ -378,7 +386,7 @@ export function createDescendingFireballAndAltarBlaze(
         const burnUp = Math.min(1, after / 0.45);
         flameMat.uniforms.uStrength.value = burnUp * (0.9 + 0.1 * Math.sin(elapsedSec * 7.5));
         smokeMat.uniforms.uStrength.value = Math.min(1, after / 0.95);
-        const flashSpike = Math.max(0, 1 - after / 0.65) * 3.8;
+        const flashSpike = Math.max(0, 1 - after / 0.65) * (reducedMotion ? 1.1 : 3.8);
         const flicker = 0.88 + 0.12 * Math.sin(elapsedSec * 8.3) * Math.cos(elapsedSec * 5.1);
         intensity = 1;
         eventLight.position = [tx, ty + 14, tz];
@@ -579,14 +587,19 @@ export function createDustBurstPlume(
   });
   void startTimeSec;
   let seqStart: number | null = null;
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
   return {
-    points: new THREE.Points(geo, mat),
+    points: pts,
     replay: (elapsedSec: number) => {
       seqStart = elapsedSec;
+      pts.visible = true;
     },
     update: (elapsedSec: number) => {
       if (seqStart === null) seqStart = elapsedSec;
-      mat.uniforms.uElapsed.value = Math.max(0, elapsedSec - seqStart);
+      const localT = Math.max(0, elapsedSec - seqStart);
+      mat.uniforms.uElapsed.value = localT;
+      pts.visible = localT <= 4.3;
     },
   };
 }

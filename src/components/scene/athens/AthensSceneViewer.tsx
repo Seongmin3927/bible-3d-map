@@ -26,7 +26,7 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
     labelKo: '아레오바고 설교',
     subtitle: '바위 언덕과 왕의 스토아(Stoa Basileios) 학설 병기',
     verseRef: '사도행전 17:23',
-    verseText: '내가 두루 다니며 너희가 위하는 것들을 보다가 알지 못하는 신에게라고 새긴 단도 보았으니',
+    verseText: '내가 두루 다니며 너희의 위하는 것들을 보다가 알지 못하는 신에게라고 새긴 단도 보았으니',
     translation: 'KRV',
     youthInsight: '파우사니아스·필로스트라토스 문헌에는 복수형 "알지 못하는 신들" 제단 기록이 전해집니다. 바울은 당대 문화의 언어를 다리로 삼아 복음을 변증했습니다.',
     cameraPosition: [-145, 86, 86],

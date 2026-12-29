@@ -124,7 +124,7 @@ export function buildCapernaumWorld(
   // 2. Animated Sea of Galilee water surface (storm vertex waves!)
   const waterGeo = new THREE.PlaneGeometry(2400, 1500, 96, 72);
   waterGeo.rotateX(-Math.PI / 2);
-  const waterMat = createWaveWaterMaterial(sharedUniforms, stormUniform, '#2d7d8a', '#0c3554');
+  const waterMat = createWaveWaterMaterial(sharedUniforms, stormUniform, '#2d7d8a', '#0c3554', true);
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
   waterMesh.position.set(160, 0, 820);
   group.add(waterMesh);

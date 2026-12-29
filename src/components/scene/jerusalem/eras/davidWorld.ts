@@ -95,7 +95,7 @@ export function buildDavidWorld(
   batcher.add(group, createWorldScaledBoxGeometry(36, 18, 28, 8), palX, palY + 2, palZ, mStone);
   batcher.add(group, createWorldScaledBoxGeometry(38, 1.4, 30, 8), palX, palY + 11.4, palZ, mCedar);
   for (let i = 0; i < 4; i += 1) {
-    batcher.add(group, createWorldScaledBoxGeometry(1.1, 7.5, 1.1, 2), palX - 11 + i * 7.3, palY + 7.2, palZ + 15.2, mCedar);
+    batcher.add(group, createWorldScaledBoxGeometry(1.1, 15.5, 1.1, 2), palX - 11 + i * 7.3, palY + 3.2, palZ + 15.2, mCedar);
   }
 
   // Compact 4-5ha terraced mudbrick/stone houses inside City of David ONLY (doorways, windows, parapets!)

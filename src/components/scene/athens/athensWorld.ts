@@ -127,12 +127,11 @@ export function buildAthensWorld(
   const [acx, acy, acz] = ATHENS_LANDMARKS.acropolis;
   const colPositions: Array<[number, number, number, number]> = []; // [x, baseY, z, heightScale]
 
-  // 1. Cliff-hugging Acropolis fortification wall & paved sanctuary plateau (zero overhang!)
+  // 1. Cliff-hugging Acropolis fortification wall & flush perimeter parapet rim (zero overhang!)
   batcher.add(group, createWorldScaledBoxGeometry(144, 56, 68, 12), acx, acy - 26, acz, mStone);
-  // Subtle perimeter parapet rim
-  batcher.add(group, createWorldScaledBoxGeometry(149, 2.2, 2.2, 12), acx, acy + 2.5, acz - 36, mStoneDark);
-  batcher.add(group, createWorldScaledBoxGeometry(149, 2.2, 2.2, 12), acx, acy + 2.5, acz + 36, mStoneDark);
-  batcher.add(group, createWorldScaledBoxGeometry(2.2, 2.2, 74, 10), acx + 73, acy + 2.5, acz, mStoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(144, 2.2, 2.2, 12), acx, acy + 2.5, acz - 33, mStoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(144, 2.2, 2.2, 12), acx, acy + 2.5, acz + 33, mStoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(2.2, 2.2, 68, 10), acx + 71, acy + 2.5, acz, mStoneDark);
 
   // 2. AUTHENTIC CLASSICAL DORIC 8x17 PARTHENON
   const px = acx + 12;
@@ -220,30 +219,33 @@ export function buildAthensWorld(
   batcher.add(group, createWorldScaledBoxGeometry(2.1, 9.8, 1.8, 2), acx - 34, pBaseY + 9.2, acz + 2, mBronze);
   batcher.add(group, createWorldScaledBoxGeometry(0.28, 14.2, 0.28, 1), acx - 32.8, pBaseY + 12.2, acz + 3.0, mGold);
 
-  // 6. Areopagus rocky hill (Acts 17) — carved rock steps, bema & Unknown God Altar w/ FLAME!
+  // 6. Areopagus rocky hill (Acts 17) — grounded carved rock steps, bema & Unknown God Altar w/ FLAME!
   const [arx, ary, arz] = ATHENS_LANDMARKS.areopagus;
   for (let s = 0; s < 5; s += 1) {
-    batcher.add(group, createWorldScaledBoxGeometry(4.2, 1.2, 7.5, 2), arx + 10 + s * 1.4, ary + 1.2 - s * 0.65, arz - 12 + s * 1.2, mStone);
+    const sx = arx + 10 + s * 1.6;
+    const sz = arz - 12 + s * 1.4;
+    const sy = getAthensHeight(sx, sz);
+    batcher.add(group, createWorldScaledBoxGeometry(4.2, 6.0, 7.5, 2), sx, sy - 2.1, sz, mStone);
   }
-  batcher.add(group, createWorldScaledBoxGeometry(10, 1.6, 8, 3), arx - 4, ary + 0.6, arz + 2, mStone);
+  batcher.add(group, createWorldScaledBoxGeometry(10, 4.0, 8, 3), arx - 4, ary - 0.6, arz + 2, mStone);
   batcher.add(group, createWorldScaledBoxGeometry(3.2, 3.8, 3.2, 2), arx - 4, ary + 2.4, arz + 2, mMarble);
   batcher.add(group, createWorldScaledBoxGeometry(3.8, 0.7, 3.8, 2), arx - 4, ary + 4.6, arz + 2, mBronze);
   addDistantSilhouettes(
     group,
     [[arx - 1, arz + 1], [arx - 10, arz + 5], [arx - 9, arz - 2], [arx - 7, arz + 8], [arx - 2, arz - 6]],
-    getAthensHeight,
+    (sx, sz) => (Math.hypot(sx - (arx - 4), sz - (arz + 2)) < 5.5 ? ary + 1.4 : getAthensHeight(sx, sz)),
     '#3e332c',
   );
 
   // 7. Classical Agora: 2-story Stoa of Attalos, Stoa Basileios, Tholos & Hephaisteion!
   const [agx, agy, agz] = ATHENS_LANDMARKS.agora;
   batcher.add(group, createWorldScaledBoxGeometry(96, 1.0, 96, 12), agx, agy + 0.3, agz, mStone);
-  // Panathenaic Way paved diagonal ribbon linking Agora to base of Acropolis (skip steep cliff!)
-  for (let t = 0; t <= 5; t += 1) {
+  // Panathenaic Way paved diagonal ribbon linking Agora to base of Areopagus (stop before steep cliff!)
+  for (let t = 0; t <= 4; t += 1) {
     const k = t / 8;
     const wx = agx + (prX - 12 - agx) * k;
     const wz = agz + (prZ - agz) * k;
-    batcher.add(group, createWorldScaledBoxGeometry(9.0, 6.0, 18.0, 5), wx, getAthensHeight(wx, wz) - 2.6, wz, mMarbleWarm, -0.35);
+    batcher.add(group, createWorldScaledBoxGeometry(9.0, 6.0, 15.0, 5), wx, getAthensHeight(wx, wz) - 2.6, wz, mMarbleWarm, -0.35);
   }
   // 2-story Stoa of Attalos (east side of Agora)
   batcher.add(group, createWorldScaledBoxGeometry(15, 13.5, 88, 8), agx + 44, agy + 7.0, agz, mMarble);
@@ -253,7 +255,7 @@ export function buildAthensWorld(
   }
   // Stoa Basileios (north-west council hall — alternative Areopagus location!)
   batcher.add(group, createWorldScaledBoxGeometry(44, 8.8, 12, 6), agx - 16, agy + 4.7, agz - 42, mMarble);
-  addClassicalPediment(group, batcher, agx - 16, agy + 9.1, agz - 42, 13.5, 2.8, 45, mMarble, mRoof, 0);
+  addClassicalPediment(group, batcher, agx - 16, agy + 9.1, agz - 42, 13.5, 2.8, 45, mMarble, mRoof, Math.PI * 0.5);
   // Round Tholos (prytaneion civic council house)
   const tholos = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 7.6, 16), mMarbleWarm);
   tholos.position.set(agx - 36, agy + 4.2, agz + 18);

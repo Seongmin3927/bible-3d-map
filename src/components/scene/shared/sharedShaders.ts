@@ -233,6 +233,7 @@ export function createWaveWaterMaterial(
   stormUniform: { value: number },
   shallowColor = '#2d7d8a',
   deepColor = '#0c3554',
+  shoreFoam = false,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -249,6 +250,7 @@ export function createWaveWaterMaterial(
       uStorm: stormUniform,
       uShallow: { value: new THREE.Color(shallowColor) },
       uDeep: { value: new THREE.Color(deepColor) },
+      uShoreFoam: { value: shoreFoam ? 1.0 : 0.0 },
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
@@ -290,6 +292,7 @@ export function createWaveWaterMaterial(
       uniform float uStorm;
       uniform vec3 uShallow;
       uniform vec3 uDeep;
+      uniform float uShoreFoam;
       varying vec3 vWorldPos;
       varying vec3 vNormal;
       varying float vViewDist;
@@ -353,7 +356,7 @@ export function createWaveWaterMaterial(
         float distShore = vWorldPos.z - shoreZ;
         float surfBand = exp(-pow(max(distShore, 0.0) / (6.0 + uStorm * 9.0), 2.0)) * step(-6.0, distShore);
         float surfWave = 0.5 + 0.5 * sin(distShore * 0.65 - uTime * (1.8 + uStorm * 1.4) + n2 * 4.0);
-        float surfFoam = surfBand * smoothstep(0.35, 0.85, surfWave * 0.75 + n2 * 0.45) * (0.35 + uStorm * 0.45);
+        float surfFoam = uShoreFoam * surfBand * smoothstep(0.35, 0.85, surfWave * 0.75 + n2 * 0.45) * (0.35 + uStorm * 0.45);
 
         col = mix(col, vec3(0.86, 0.91, 0.95), clamp(foam + surfFoam, 0.0, 0.82));
         col *= mix(1.0, 0.56, uStorm * 0.42);

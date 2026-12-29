@@ -40,8 +40,8 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
     verseText: '일곱 번째 이르러서는 바다에서 사람의 손 만한 작은 구름이 일어난다고 보고했습니다.',
     translation: 'SUMMARY',
     youthInsight: '엘리야가 응답이 올 때까지 일곱 번 기도한 끝에 지중해 수평선에서 큰 비의 징조가 몰려왔습니다.',
-    cameraPosition: [-145, 202, 52],
-    cameraTarget: [-435, 76, -22],
+    cameraPosition: [-145, 162, 52],
+    cameraTarget: [-435, 118, -22],
     recommendedAtmosphere: 'sunset',
   },
 ];
@@ -108,6 +108,7 @@ export default function CarmelSceneViewer({
               id: 'carmel-fire-replay',
               labelKo: '불 내리기 다시 재생',
               active: true,
+              isAction: true,
               onToggle: () => setFireSeq((n) => n + 1),
             },
             {

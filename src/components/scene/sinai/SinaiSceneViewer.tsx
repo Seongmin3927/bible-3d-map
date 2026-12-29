@@ -26,7 +26,7 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
     labelKo: '성막 안뜰 · 지성소',
     subtitle: '상단 [성막 덮개 투시]로 성소 기구를 확인해 보세요',
     verseRef: '출애굽기 25:8',
-    verseText: '내가 그들 중에 거할 성소를 그들이 나를 위하여 짓되',
+    verseText: '내가 그들 중에 거할 성소를 그들을 시켜 나를 위하여 짓되',
     translation: 'KRV',
     youthInsight: '청색·자색·홍색 동쪽 문을 지나 번제단·물두멍, 그리고 성소(등잔대·떡상·분향단)와 지성소(언약궤)로 이어집니다.',
     cameraPosition: [12, 26, 152],

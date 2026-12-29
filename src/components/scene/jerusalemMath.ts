@@ -54,6 +54,22 @@ export const HEROD_PALACE_CENTER_Z = (HEROD_PALACE_MIN_Z + HEROD_PALACE_MAX_Z) *
 export const KIDRON_TOMBS_X = 336;
 export const KIDRON_TOMBS_Z = 138;
 
+// Gihon Spring true historical position along the shifted Kidron floor
+// (matches Hezekiah's Tunnel ~0.34m drop down to Siloam water Y = 23.96)
+export const GIHON_SPRING_X = 80;
+export const GIHON_SPRING_Z = 555;
+export const GIHON_WATER_Y = 24.3;
+
+/**
+ * Shared Kidron Valley thalweg curve (all 5 Jerusalem eras).
+ * Runs east of Temple Mount (x ≈ 252 at z=0), curving SSW directly through
+ * the historical Gihon Spring at (80, 555).
+ */
+export function getKidronCenterX(z: number): number {
+  const southCurve = smoothstep(80, 620, z) * 168;
+  return 252 - 0.05 * z - southCurve + 18 * Math.sin(z * 0.0032);
+}
+
 /**
  * Matches Three.js right-handed rotation.y(TEMPLE_MOUNT_SKEW_RAD):
  * worldX = lx * cos + lz * sin, worldZ = -lx * sin + lz * cos
@@ -134,8 +150,8 @@ export function getNaturalJerusalemHeight(x: number, z: number): number {
   // Base Judean plateau around 738 m ASL (Y = 138)
   let h = 138;
 
-  // Deep Kidron Valley curving N->S along eastern side of Temple Mount & City of David
-  const kidronCenterX = 278 - 0.08 * z + 28 * Math.sin(z * 0.0032);
+  // Deep Kidron Valley curving N->S along eastern side of Temple Mount & through Gihon Spring (80, 555)
+  const kidronCenterX = getKidronCenterX(z);
   const kidronDist = (x - kidronCenterX) / 145;
   h -= 92 * Math.exp(-kidronDist * kidronDist);
 
@@ -176,6 +192,13 @@ export function getNaturalJerusalemHeight(x: number, z: number): number {
   const ridgeNoise = fbm2D(x * 0.0022 + 3.1, z * 0.0022 - 1.7, 5);
   const detailNoise = fbm2D(x * 0.0085 - 5.2, z * 0.0085 + 2.4, 3);
   h += ridgeNoise * 24 + detailNoise * 5.2;
+
+  // Shared Gihon Spring floor alignment (exact Y = 24.3, +0.34m above Siloam water Y=23.96)
+  const gihDx = x - GIHON_SPRING_X;
+  const gihDz = z - GIHON_SPRING_Z;
+  const gihDist = Math.sqrt(gihDx * gihDx + gihDz * gihDz);
+  const gihBlend = 1 - smoothstep(22, 68, gihDist);
+  h = h * (1 - gihBlend) + GIHON_WATER_Y * gihBlend;
 
   return h;
 }
@@ -369,9 +392,9 @@ export function sampleKidronPathPoints(): RoadPoint[] {
     [182, 24],        // Descent leg 1 (south-east along upper west slope)
     [202, -48],       // Switchback leg 2 (north-east across mid-west slope)
     [232, 18],        // Switchback leg 3 (south-east toward lower gorge)
-    [258, -32],       // Switchback leg 4 (north-east into Kidron floor)
-    [282, -8],        // Kidron floor crossing
-    [304, -76],       // Ascent leg 1 (north-east along lower east slope)
+    [244, -32],       // Switchback leg 4 (north-east into Kidron floor)
+    [252, -8],        // Kidron floor crossing (aligned with shifted getKidronCenterX)
+    [282, -76],       // Ascent leg 1 (north-east along lower east slope)
     [324, -44],       // Switchback leg 2 (south-east across mid-east slope)
     [340, -104],      // Ascent leg 3 (north-east toward Gethsemane terrace)
     [347, -145],      // Gethsemane west entrance gate

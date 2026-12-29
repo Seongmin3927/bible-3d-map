@@ -1,45 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { getTerrainHeight } from './jerusalemMath';
+import {
+  GIHON_SPRING_X,
+  GIHON_SPRING_Z,
+  GIHON_WATER_Y,
+  getKidronCenterX,
+  getTerrainHeight,
+} from './jerusalemMath';
 
 /**
- * Golden AD 30 heightfield snapshot captured at commit 562ced6 (pre-Wave 1a).
- * Ensures pure structural refactors (createHeightfield factory) preserve exact heights.
- * Update intentionally ONLY in the dedicated Kidron Valley西 shift commit.
+ * Golden AD 30 heightfield snapshot after Wave 1a-2 Kidron Valley west shift
+ * (aligned through historical Gihon Spring at (80, 555), Y = 24.3 m).
  */
 const AD30_GOLDEN_SAMPLES: ReadonlyArray<[number, number, number]> = [
   [-600, -600, 146.02995653],
   [-600, -300, 141.17283814],
   [-600, 0, 176.26397983],
   [-600, 300, 147.24660642],
-  [-600, 600, 112.15413513],
-  [-600, 900, 31.73011268],
-  [-300, -600, 142.87050766],
-  [-300, -300, 145.85943384],
-  [-300, 0, 157.95442675],
-  [-300, 300, 136.9896056],
-  [-300, 600, 98.08733048],
-  [-300, 900, 6.90855064],
-  [0, -600, 136.90016227],
-  [0, -300, 130.97050826],
-  [0, 0, 142.93775358],
-  [0, 300, 116.05079859],
-  [0, 600, 88.09852485],
-  [0, 900, 17.84937839],
-  [300, -600, 50.67150952],
-  [300, -300, 37.69678399],
-  [300, 0, 34.60840004],
-  [300, 300, 25.07184354],
-  [300, 600, 7.31869462],
-  [300, 900, 6],
-  [600, -600, 218.4246223],
-  [600, -300, 193.392448],
-  [600, 0, 191.77966433],
-  [600, 300, 179.5211045],
-  [600, 600, 141.61380903],
-  [600, 900, 105.41396304],
+  [-600, 600, 112.15413509],
+  [-600, 900, 31.73011243],
+  [-300, -600, 142.87048776],
+  [-300, -300, 145.85939862],
+  [-300, 0, 157.95439156],
+  [-300, 300, 136.98864554],
+  [-300, 600, 97.95805424],
+  [-300, 900, 6.57443774],
+  [0, -600, 134.93133069],
+  [0, -300, 128.77548019],
+  [0, 0, 142.33361135],
+  [0, 300, 102.16505426],
+  [0, 600, 17.66426981],
+  [0, 900, 6],
+  [300, -600, 64.89090469],
+  [300, -300, 55.2605992],
+  [300, 0, 51.80195145],
+  [300, 300, 79.93138465],
+  [300, 600, 93.2485161],
+  [300, 900, 53.8612261],
+  [600, -600, 219.2426839],
+  [600, -300, 193.78588681],
+  [600, 0, 192.15362872],
+  [600, 300, 180.13166996],
+  [600, 600, 141.94771792],
+  [600, 900, 105.48874313],
 ];
 
-describe('AD 30 Jerusalem golden heightfield baseline', () => {
+describe('AD 30 Jerusalem heightfield (shifted Kidron + Gihon Spring)', () => {
   it('matches all 30 golden samples within 1e-7m', () => {
     for (const [x, z, expected] of AD30_GOLDEN_SAMPLES) {
       expect(
@@ -47,5 +52,13 @@ describe('AD 30 Jerusalem golden heightfield baseline', () => {
         `height mismatch at (${x}, ${z})`,
       ).toBeCloseTo(expected, 7);
     }
+  });
+
+  it('aligns Kidron Valley thalweg directly through Gihon Spring at Y ~ 24.3 m', () => {
+    const kidronX = getKidronCenterX(GIHON_SPRING_Z);
+    expect(kidronX).toBeGreaterThanOrEqual(76);
+    expect(kidronX).toBeLessThanOrEqual(85);
+    const gihonY = getTerrainHeight(GIHON_SPRING_X, GIHON_SPRING_Z);
+    expect(gihonY).toBeCloseTo(GIHON_WATER_Y, 1);
   });
 });

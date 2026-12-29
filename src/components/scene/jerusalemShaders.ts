@@ -158,6 +158,7 @@ export function createSharedUniforms(p: SceneAtmosphereParams): ShaderLightingUn
 
 export function createLimestoneTerrainMaterial(
   shared: ShaderLightingUniforms,
+  golgothaMaskStrength = 1.0,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     lights: true,
@@ -175,6 +176,7 @@ export function createLimestoneTerrainMaterial(
       uEventLightColor: shared.uEventLightColor,
       uEventLightRadius: shared.uEventLightRadius,
       uEventLightIntensity: shared.uEventLightIntensity,
+      uGolgothaMaskStrength: { value: golgothaMaskStrength },
     },
     vertexShader: /* glsl */ `
       #include <common>
@@ -210,6 +212,7 @@ export function createLimestoneTerrainMaterial(
       uniform vec3 uFogColor;
       uniform float uFogDensity;
       uniform float uSepiaFactor;
+      uniform float uGolgothaMaskStrength;
 
       varying vec3 vWorldPos;
       varying vec3 vWorldNormal;
@@ -251,7 +254,7 @@ export function createLimestoneTerrainMaterial(
 
         // Exposed pale quarry limestone around Golgotha (-545, -55)
         float golgDist = length(vWorldPos.xz - vec2(-545.0, -55.0));
-        float golgMask = exp(-pow(golgDist / 96.0, 2.0));
+        float golgMask = exp(-pow(golgDist / 96.0, 2.0)) * uGolgothaMaskStrength;
         vec3 golgRock = mix(srgbToLin(vec3(0.46, 0.38, 0.28)), srgbToLin(vec3(0.71, 0.62, 0.49)), strata * 0.65 + med * 0.35);
         albedo = mix(albedo, golgRock, golgMask * (0.55 + 0.35 * rockMask));
 
@@ -261,8 +264,9 @@ export function createLimestoneTerrainMaterial(
         float vegMask = olivesEast * vegNoise * (1.0 - rockMask * 0.8) * 0.78;
         albedo = mix(albedo, oliveScrub, vegMask);
 
-        // Kidron Valley dry stony bed
-        float kidronX = 278.0 - 0.08 * vWorldPos.z + 28.0 * sin(vWorldPos.z * 0.0032);
+        // Kidron Valley dry stony bed (matches getKidronCenterX in jerusalemMath.ts)
+        float kidronSouthCurve = smoothstep(80.0, 620.0, vWorldPos.z) * 168.0;
+        float kidronX = 252.0 - 0.05 * vWorldPos.z - kidronSouthCurve + 18.0 * sin(vWorldPos.z * 0.0032);
         float kidronMask = exp(-pow((vWorldPos.x - kidronX) / 56.0, 2.0));
         albedo = mix(albedo, wadiBed, kidronMask * 0.58);
 

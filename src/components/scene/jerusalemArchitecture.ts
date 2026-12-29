@@ -1,11 +1,20 @@
 import * as THREE from 'three';
 import {
   JERUSALEM_LANDMARKS,
+  TEMPLE_ALTAR_X,
+  TEMPLE_COURT_X,
+  TEMPLE_COURT_Z,
   TEMPLE_MOUNT_SKEW_RAD,
+  TEMPLE_SANCT_X,
   buildTerrainGeometry,
   fbm2D,
   getTerrainHeight,
+  templeMountToWorld,
 } from './jerusalemHeightfield';
+import {
+  createMarbleTextureSet,
+  createTerracottaTextureSet,
+} from './jerusalemTextures';
 import {
   createAltarSmokeAndEmbers,
   createAtmosphericSkyMaterial,
@@ -162,24 +171,39 @@ export function buildJerusalemWorld(
   const mWall = createHerodianAshlarMaterial('#ab9679', '#6e5e49', 9.5, 4.2, shared, 65, 0.54);
   const mHouseStone = createHerodianAshlarMaterial('#cab89c', '#9c8b72', 7.5, 3.8, shared, 50, 0.24);
   const mCourtyard = createHerodianAshlarMaterial('#d5c7af', '#ab9b82', 6.5, 6.5, shared, 165, 0.28);
+  const marbleTex = createMarbleTextureSet(3, 3);
   const mMarble = new THREE.MeshStandardMaterial({
-    color: '#ede5d5',
-    roughness: 0.42,
+    color: '#f3ede0',
+    ...marbleTex,
+    bumpScale: 0.14,
+    roughness: 0.85,
     metalness: 0.04,
+    envMapIntensity: 0.85,
   });
   const mGold = new THREE.MeshStandardMaterial({
-    color: '#e6b23a',
-    roughness: 0.2,
-    metalness: 0.92,
+    color: '#ebc04a',
+    roughness: 0.22,
+    metalness: 0.9,
+    envMapIntensity: 1.35,
   });
   const mBronze = new THREE.MeshStandardMaterial({
-    color: '#6b4728',
-    roughness: 0.42,
-    metalness: 0.78,
+    color: '#78512e',
+    roughness: 0.36,
+    metalness: 0.8,
+    envMapIntensity: 1.15,
   });
+  const terracottaTex = createTerracottaTextureSet(5, 2);
   const mTerracotta = new THREE.MeshStandardMaterial({
-    color: '#8f442a',
-    roughness: 0.82,
+    color: terracottaTex.map ? '#ffffff' : '#8f442a',
+    ...terracottaTex,
+    bumpScale: 0.22,
+    roughness: 0.92,
+    metalness: 0.02,
+    envMapIntensity: 0.65,
+  });
+  const mPoolBed = new THREE.MeshStandardMaterial({
+    color: '#3b4a4b',
+    roughness: 0.88,
     metalness: 0.02,
   });
   const mDarkInterior = new THREE.MeshStandardMaterial({
@@ -262,16 +286,6 @@ export function buildJerusalemWorld(
   const tmL = 448;
   group.add(tmGroup);
 
-  const cosR = Math.cos(TEMPLE_MOUNT_SKEW_RAD);
-  const sinR = Math.sin(TEMPLE_MOUNT_SKEW_RAD);
-  // Matches Three.js right-handed rotation.y(TEMPLE_MOUNT_SKEW_RAD):
-  // worldX = x*cos + z*sin, worldZ = -x*sin + z*cos
-  const tmToWorld = (lx: number, ly: number, lz: number): [number, number, number] => [
-    lx * cosR + lz * sinR,
-    ly,
-    -lx * sinR + lz * cosR,
-  ];
-
   // Massive bossed Herodian retaining wall platform
   addBoxMesh(tmGroup, tmW, tmH, tmL, 0, (tmTop + tmBase) * 0.5, 0, mAshlar, 0, true, true);
   // Courtyard stone paving slab
@@ -319,17 +333,17 @@ export function buildJerusalemWorld(
   addBoxMesh(tmGroup, tmW * 0.72, 9.5, 16, 0, tmTop + stoaH + 10.5, stoaZ, mMarble);
   addBoxMesh(tmGroup, tmW * 0.75, 4.2, 19, 0, tmTop + stoaH + 16.5, stoaZ, mTerracotta);
   for (let lx = -126; lx <= 126; lx += 14) {
-    const [wx, wy, wz] = tmToWorld(lx, tmTop + 1.2, stoaZ - 20);
+    const [wx, wy, wz] = templeMountToWorld(lx, tmTop + 1.2, stoaZ - 20);
     pushColumn(wx, wy, wz, 21, 1.45, TEMPLE_MOUNT_SKEW_RAD);
-    const [wx2, wy2, wz2] = tmToWorld(lx, tmTop + 1.2, stoaZ - 32);
+    const [wx2, wy2, wz2] = templeMountToWorld(lx, tmTop + 1.2, stoaZ - 32);
     pushColumn(wx2, wy2, wz2, 21, 1.35, TEMPLE_MOUNT_SKEW_RAD);
   }
 
   // Solomon's Portico (East Colonnade)
   for (let lz = -196; lz <= 168; lz += 15) {
-    const [wx, wy, wz] = tmToWorld(tmW * 0.5 - 20, tmTop + 1.2, lz);
+    const [wx, wy, wz] = templeMountToWorld(tmW * 0.5 - 20, tmTop + 1.2, lz);
     pushColumn(wx, wy, wz, 16.5, 1.22, TEMPLE_MOUNT_SKEW_RAD);
-    const [wx2, wy2, wz2] = tmToWorld(tmW * 0.5 - 9, tmTop + 1.2, lz);
+    const [wx2, wy2, wz2] = templeMountToWorld(tmW * 0.5 - 9, tmTop + 1.2, lz);
     pushColumn(wx2, wy2, wz2, 16.5, 1.15, TEMPLE_MOUNT_SKEW_RAD);
   }
   addBoxMesh(tmGroup, 20, 2.4, 386, tmW * 0.5 - 12, tmTop + 18.2, -14, mAshlar);
@@ -337,21 +351,21 @@ export function buildJerusalemWorld(
 
   // West & North Porticoes
   for (let lz = -196; lz <= 168; lz += 17) {
-    const [wx, wy, wz] = tmToWorld(-tmW * 0.5 + 17, tmTop + 1.2, lz);
+    const [wx, wy, wz] = templeMountToWorld(-tmW * 0.5 + 17, tmTop + 1.2, lz);
     pushColumn(wx, wy, wz, 15, 1.15, TEMPLE_MOUNT_SKEW_RAD);
   }
   addBoxMesh(tmGroup, 17, 2.2, 386, -tmW * 0.5 + 10.5, tmTop + 16.6, -14, mAshlar);
   addBoxMesh(tmGroup, 19, 1.8, 388, -tmW * 0.5 + 10.5, tmTop + 18.3, -14, mTerracotta);
   for (let lx = -120; lx <= 120; lx += 18) {
-    const [wx, wy, wz] = tmToWorld(lx, tmTop + 1.2, -tmL * 0.5 + 18);
+    const [wx, wy, wz] = templeMountToWorld(lx, tmTop + 1.2, -tmL * 0.5 + 18);
     pushColumn(wx, wy, wz, 15, 1.15, TEMPLE_MOUNT_SKEW_RAD);
   }
   addBoxMesh(tmGroup, tmW - 8, 2.2, 17, 0, tmTop + 16.6, -tmL * 0.5 + 11, mAshlar);
   addBoxMesh(tmGroup, tmW - 6, 1.8, 19, 0, tmTop + 18.3, -tmL * 0.5 + 11, mTerracotta);
 
   // Inner Sacred Precinct (Soreg -> Court of Women -> Inner Court)
-  const courtX = -8;
-  const courtZ = -18;
+  const courtX = TEMPLE_COURT_X;
+  const courtZ = TEMPLE_COURT_Z;
   const courtY = JERUSALEM_LANDMARKS.courtY;
   addBoxMesh(tmGroup, 154, 6.5, 108, courtX, tmTop + 3.25, courtZ, mCourtyard);
   // Soreg outer low balustrade
@@ -376,7 +390,7 @@ export function buildJerusalemWorld(
   }
 
   // HERO: Herod's Temple Sanctuary (Fluted façade columns, golden vine, spikes!)
-  const sanctX = courtX - 28;
+  const sanctX = TEMPLE_SANCT_X;
   const sanctZ = courtZ;
   // Stepped white marble podium
   addBoxMesh(tmGroup, 78, 5.2, 64, sanctX + 10, courtY + 2.6, sanctZ, mMarble);
@@ -401,7 +415,7 @@ export function buildJerusalemWorld(
   }
   // 4 engaged monumental fluted façade columns (properly outside east façade!)
   for (const dz of [-22, -11, 11, 22]) {
-    const [wx, wy, wz] = tmToWorld(sanctX + 40.4, courtY + 5.2, sanctZ + dz);
+    const [wx, wy, wz] = templeMountToWorld(sanctX + 40.4, courtY + 5.2, sanctZ + dz);
     pushColumn(wx, wy, wz, 46, 2.05, TEMPLE_MOUNT_SKEW_RAD);
   }
   // Gleaming Gold Cornices & Roof Crown Spikes
@@ -415,7 +429,7 @@ export function buildJerusalemWorld(
   }
 
   // Monumental Four-Horned Bronze Altar + Inclined Stone Ramp + Glowing Coal Bed
-  const altarX = sanctX + 64;
+  const altarX = TEMPLE_ALTAR_X;
   addBoxMesh(tmGroup, 17, 9.5, 17, altarX, courtY + 4.75, sanctZ, mBronze);
   // 4 Altar Horns
   for (const [dx, dz] of [[-7.4, -7.4], [7.4, -7.4], [-7.4, 7.4], [7.4, 7.4]]) {
@@ -427,8 +441,8 @@ export function buildJerusalemWorld(
   // Glowing ember bed
   addBoxMesh(tmGroup, 11.5, 1.6, 11.5, altarX, courtY + 9.8, sanctZ, mEmber, 0, false, false);
 
-  // Live GPU rising incense/smoke plume + glowing embers above altar
-  const altarPosWorld = new THREE.Vector3(...JERUSALEM_LANDMARKS.altarLight);
+  // Live GPU rising incense/smoke plume + glowing embers directly above ember bed
+  const altarPosWorld = new THREE.Vector3(...JERUSALEM_LANDMARKS.altarOrigin);
   const altarParticles = createAltarSmokeAndEmbers(altarPosWorld);
   group.add(altarParticles.points);
 
@@ -512,7 +526,7 @@ export function buildJerusalemWorld(
     }
   }
   const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
-  group.add(makeInstanced(unitBoxGeo, mWall, wallMatrices, true, true));
+  // wallMatrices is finalized after Gethsemane adds its slope-hugging segments (0 extra draw calls)
   group.add(makeInstanced(unitBoxGeo, mWall, towerMatrices, true, true));
   group.add(makeInstanced(unitBoxGeo, mAshlar, merlonMatrices, false, true));
 
@@ -608,37 +622,42 @@ export function buildJerusalemWorld(
 
   const poolW = 78;
   const poolL = 54;
-  // Wide limestone outer plaza deck sunk deeply into bedrock
+  // Wide limestone outer plaza deck sunk deeply into bedrock (top at local y = -0.2)
   addBoxMesh(poolGroup, poolW + 30, 34, poolL + 30, 0, -17.2, 0, mCourtyard, 0, false, true);
-  // Outer 4 concentric stepped stone rings descending into the water (NO center bar!)
+  // Outer 4 concentric stepped stone rings grounded solidly down to -0.2 (NO center bar, NO floating rims)
   for (let st = 0; st < 4; st += 1) {
     const stepW = poolW + 18 - st * 5.2;
     const stepL = poolL + 18 - st * 5.2;
-    const stepY = 3.2 - st * 0.9;
+    const stepTopY = 3.4 - st * 0.9; // 3.4, 2.5, 1.6, 0.7
+    const stepH = stepTopY - -0.2; // 3.6, 2.7, 1.8, 0.9
+    const stepCenterY = -0.2 + stepH * 0.5;
     const rim = 3.4;
-    addBoxMesh(poolGroup, stepW, 1.1, rim, 0, stepY, -stepL * 0.5 + rim * 0.5, mMarble);
-    addBoxMesh(poolGroup, stepW, 1.1, rim, 0, stepY, stepL * 0.5 - rim * 0.5, mMarble);
-    addBoxMesh(poolGroup, rim, 1.1, stepL, -stepW * 0.5 + rim * 0.5, stepY, 0, mMarble);
-    addBoxMesh(poolGroup, rim, 1.1, stepL, stepW * 0.5 - rim * 0.5, stepY, 0, mMarble);
+    addBoxMesh(poolGroup, stepW, stepH, rim, 0, stepCenterY, -stepL * 0.5 + rim * 0.5, mMarble);
+    addBoxMesh(poolGroup, stepW, stepH, rim, 0, stepCenterY, stepL * 0.5 - rim * 0.5, mMarble);
+    addBoxMesh(poolGroup, rim, stepH, stepL, -stepW * 0.5 + rim * 0.5, stepCenterY, 0, mMarble);
+    addBoxMesh(poolGroup, rim, stepH, stepL, stepW * 0.5 - rim * 0.5, stepCenterY, 0, mMarble);
   }
-  // Real-time GLSL animated wave / Fresnel / caustics water surface!
-  const waterGeo = new THREE.PlaneGeometry(poolW - 10, poolL - 10, 28, 20);
+  // Explicit wet stone basin floor so submerged steps & caustics read cleanly
+  addBoxMesh(poolGroup, poolW - 2, 0.4, poolL - 2, 0, 0.0, 0, mPoolBed, 0, false, true);
+  // Real-time GLSL animated wave / Fresnel / caustics water surface (tucks inside steps, 0m gap!)
+  const waterGeo = new THREE.PlaneGeometry(poolW + 2, poolL + 2, 28, 20);
   waterGeo.rotateX(-Math.PI / 2);
   const waterMesh = new THREE.Mesh(waterGeo, mWater);
-  waterMesh.position.set(0, 2.35, 0);
+  waterMesh.position.set(0, 1.85, 0);
   poolGroup.add(waterMesh);
 
-  // North fluted-column portico along Pool of Siloam
+  // North fluted-column portico along Pool of Siloam grounded on continuous stylobate (-0.2 .. +2.0)
+  const porticoZ = -poolL * 0.5 - 10;
+  addBoxMesh(poolGroup, poolW + 14, 2.2, 9.5, 0, 0.9, porticoZ, mAshlar, 0, true, true);
   const silCos = Math.cos(-0.21);
   const silSin = Math.sin(-0.21);
   for (let lx = -34; lx <= 34; lx += 11.3) {
-    const lz = -poolL * 0.5 - 10;
-    const wx = sx + lx * silCos + lz * silSin;
-    const wz = sz - lx * silSin + lz * silCos;
-    pushColumn(wx, sBaseY + 2.5, wz, 13.5, 0.95, -0.21);
+    const wx = sx + lx * silCos + porticoZ * silSin;
+    const wz = sz - lx * silSin + porticoZ * silCos;
+    pushColumn(wx, sBaseY + 2.0, wz, 13.5, 0.95, -0.21);
   }
-  addBoxMesh(poolGroup, poolW + 10, 1.8, 9, 0, 16.5, -poolL * 0.5 - 10, mAshlar);
-  addBoxMesh(poolGroup, poolW + 12, 2.0, 10.5, 0, 18.2, -poolL * 0.5 - 10, mTerracotta);
+  addBoxMesh(poolGroup, poolW + 10, 1.8, 9, 0, 16.4, porticoZ, mAshlar);
+  addBoxMesh(poolGroup, poolW + 12, 2.0, 10.5, 0, 18.2, porticoZ, mTerracotta);
 
   // Stepped Pilgrim Street climbing North from Siloam toward City of David
   for (let st = 0; st < 16; st += 1) {
@@ -799,15 +818,83 @@ export function buildJerusalemWorld(
     }
   };
 
-  // Gethsemane walled olive garden
+  // Gethsemane 4-sided slope-hugging walled olive garden (merged into wallMatrices -> 0 extra draw calls!)
   const [gethX, , gethZ] = JERUSALEM_LANDMARKS.gethsemane;
-  const gethY = getTerrainHeight(gethX, gethZ);
-  addBoxMesh(group, 96, 6.2, 2.8, gethX, gethY + 2.0, gethZ - 48, mWall, 0.12);
-  addBoxMesh(group, 2.8, 6.2, 96, gethX - 48, gethY + 2.0, gethZ, mWall, 0.12);
-  // Ancient stone olive press wheel at Gethsemane
-  const press = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 3.8, 2.2, 16), mAshlar);
-  press.position.set(gethX - 10, gethY + 1.4, gethZ + 6);
-  group.add(press);
+  const gethHalf = 48;
+  const gethYaw = 0.12;
+  const gCos = Math.cos(gethYaw);
+  const gSin = Math.sin(gethYaw);
+  const gethToWorld = (lx: number, lz: number): [number, number] => [
+    gethX + lx * gCos + lz * gSin,
+    gethZ - lx * gSin + lz * gCos,
+  ];
+  const gethSides: Array<[[number, number], [number, number]]> = [
+    [[-gethHalf, -gethHalf], [gethHalf, -gethHalf]], // North
+    [[gethHalf, -gethHalf], [gethHalf, gethHalf]],   // East
+    [[gethHalf, gethHalf], [-gethHalf, gethHalf]],   // South
+    [[-gethHalf, gethHalf], [-gethHalf, -gethHalf]], // West (faces Kidron/Temple)
+  ];
+  const gethSegs = 8;
+  for (let side = 0; side < gethSides.length; side += 1) {
+    const [[lx1, lz1], [lx2, lz2]] = gethSides[side];
+    for (let s = 0; s < gethSegs; s += 1) {
+      // Leave a natural garden entrance facing Kidron/Temple on the western wall
+      if (side === 3 && (s === 3 || s === 4)) continue;
+      const t0 = s / gethSegs;
+      const t1 = (s + 1) / gethSegs;
+      const [xA, zA] = gethToWorld(lx1 + (lx2 - lx1) * t0, lz1 + (lz2 - lz1) * t0);
+      const [xB, zB] = gethToWorld(lx1 + (lx2 - lx1) * t1, lz1 + (lz2 - lz1) * t1);
+      const mx = (xA + xB) * 0.5;
+      const mz = (zA + zB) * 0.5;
+      const yA = getTerrainHeight(xA, zA);
+      const yB = getTerrainHeight(xB, zB);
+      const yMid = getTerrainHeight(mx, mz);
+      const minY = Math.min(yA, yB, yMid);
+      const maxY = Math.max(yA, yB, yMid);
+      const baseY = minY - 6.0;
+      const topY = maxY + 3.6;
+      const segH = topY - baseY;
+      const segLen = Math.hypot(xB - xA, zB - zA);
+      dummy.position.set(mx, baseY + segH * 0.5, mz);
+      dummy.rotation.set(0, -Math.atan2(zB - zA, xB - xA), 0);
+      dummy.scale.set(segLen + 0.8, segH, 2.6);
+      dummy.updateMatrix();
+      wallMatrices.push(dummy.matrix.clone());
+    }
+  }
+  // Finalize city + Gethsemane walls in a single InstancedMesh draw call
+  group.add(makeInstanced(unitBoxGeo, mWall, wallMatrices, true, true));
+
+  // Ancient stone olive press basin & millstone wheel grounded to exact local terrain height
+  const pressX = gethX - 10;
+  const pressZ = gethZ + 6;
+  const pressGroundY = getTerrainHeight(pressX, pressZ);
+  const pressMinY = Math.min(
+    pressGroundY,
+    getTerrainHeight(pressX - 3.8, pressZ),
+    getTerrainHeight(pressX + 3.8, pressZ),
+    getTerrainHeight(pressX, pressZ - 3.8),
+    getTerrainHeight(pressX, pressZ + 3.8),
+  );
+  const pressBaseBottom = pressMinY - 2.0;
+  const pressTopY = pressGroundY + 1.4;
+  const pressBaseH = pressTopY - pressBaseBottom;
+  const pressBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.2, 4.5, pressBaseH, 16),
+    mAshlar,
+  );
+  pressBase.position.set(pressX, pressBaseBottom + pressBaseH * 0.5, pressZ);
+  pressBase.castShadow = true;
+  pressBase.receiveShadow = true;
+  group.add(pressBase);
+  const pressWheel = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.6, 2.6, 1.3, 16),
+    mAshlar,
+  );
+  pressWheel.position.set(pressX, pressTopY + 0.65, pressZ);
+  pressWheel.castShadow = true;
+  pressWheel.receiveShadow = true;
+  group.add(pressWheel);
 
   for (let i = 0; i < 48; i += 1) {
     pushOliveTree(gethX + (rng() - 0.5) * 115, gethZ + (rng() - 0.5) * 115, 1.05 + rng() * 0.42);

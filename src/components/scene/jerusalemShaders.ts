@@ -36,6 +36,7 @@ export interface SceneAtmosphereParams {
   nightFactor: number;
   sepiaFactor: number;
   exposure: number;
+  envIntensity: number;
   altarLightIntensity: number;
 }
 

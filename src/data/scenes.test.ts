@@ -1,7 +1,12 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   JERUSALEM_LANDMARKS,
+  TEMPLE_ALTAR_X,
+  TEMPLE_COURT_Z,
+  TEMPLE_MOUNT_SKEW_RAD,
   getTerrainHeight,
+  templeMountToWorld,
 } from '../components/scene/jerusalemHeightfield';
 import { getPlaceById } from './places';
 import { BIBLICAL_SCENES, getSceneByPlaceId, has3DScene } from './scenes';
@@ -28,6 +33,36 @@ describe('jerusalem procedural heightfield', () => {
     // Landmarks stay finite
     expect(Number.isFinite(JERUSALEM_LANDMARKS.templeTopY)).toBe(true);
     expect(Number.isFinite(JERUSALEM_LANDMARKS.siloamWaterY)).toBe(true);
+  });
+
+  it('matches Three.js right-handed rotation.y and aligns altar light/smoke with altar center', () => {
+    const samples: Array<[number, number, number]> = [
+      [28, 12, -18],
+      [-36, 5, -18],
+      [120, 0, 180],
+    ];
+    for (const [lx, ly, lz] of samples) {
+      const [wx, wy, wz] = templeMountToWorld(lx, ly, lz);
+      const v = new THREE.Vector3(lx, ly, lz).applyAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        TEMPLE_MOUNT_SKEW_RAD,
+      );
+      expect(Math.abs(wx - v.x)).toBeLessThan(1e-6);
+      expect(Math.abs(wy - v.y)).toBeLessThan(1e-6);
+      expect(Math.abs(wz - v.z)).toBeLessThan(1e-6);
+    }
+
+    const [ax, , az] = templeMountToWorld(TEMPLE_ALTAR_X, 0, TEMPLE_COURT_Z);
+    const lightDist = Math.hypot(
+      JERUSALEM_LANDMARKS.altarLight[0] - ax,
+      JERUSALEM_LANDMARKS.altarLight[2] - az,
+    );
+    const originDist = Math.hypot(
+      JERUSALEM_LANDMARKS.altarOrigin[0] - ax,
+      JERUSALEM_LANDMARKS.altarOrigin[2] - az,
+    );
+    expect(lightDist).toBeLessThan(0.01);
+    expect(originDist).toBeLessThan(0.01);
   });
 });
 

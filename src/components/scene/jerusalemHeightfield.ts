@@ -13,6 +13,26 @@ export const TERRAIN_HALF_EXTENT_M = TERRAIN_EXTENT_M / 2;
 export const BASE_ELEVATION_M = 600;
 export const TEMPLE_MOUNT_SKEW_RAD = (-8 * Math.PI) / 180; // historical -8 deg skew
 
+// Shared Temple Mount local layout constants (single source of truth with jerusalemArchitecture.ts)
+export const TEMPLE_COURT_X = -8;
+export const TEMPLE_COURT_Z = -18;
+export const TEMPLE_SANCT_X = TEMPLE_COURT_X - 28; // -36
+export const TEMPLE_ALTAR_X = TEMPLE_SANCT_X + 64; // +28
+
+/**
+ * Matches Three.js right-handed rotation.y(TEMPLE_MOUNT_SKEW_RAD):
+ * worldX = lx * cos + lz * sin, worldZ = -lx * sin + lz * cos
+ */
+export function templeMountToWorld(
+  lx: number,
+  ly: number,
+  lz: number,
+): [number, number, number] {
+  const cosR = Math.cos(TEMPLE_MOUNT_SKEW_RAD);
+  const sinR = Math.sin(TEMPLE_MOUNT_SKEW_RAD);
+  return [lx * cosR + lz * sinR, ly, -lx * sinR + lz * cosR];
+}
+
 function hash2(ix: number, iz: number): number {
   const n = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453123;
   return n - Math.floor(n);
@@ -135,6 +155,7 @@ export interface JerusalemLandmarkCoords {
   temple: [number, number, number];
   templeTopY: number;
   courtY: number;
+  altarOrigin: [number, number, number];
   altarLight: [number, number, number];
   antonia: [number, number, number];
   golgotha: [number, number, number];
@@ -152,13 +173,6 @@ export function computeJerusalemLandmarks(): JerusalemLandmarkCoords {
   const tmGround = getTerrainHeight(0, 0);
   const templeTopY = tmGround + 28; // monumental retaining wall height
   const courtY = templeTopY + 6.5;
-  const cosR = Math.cos(TEMPLE_MOUNT_SKEW_RAD);
-  const sinR = Math.sin(TEMPLE_MOUNT_SKEW_RAD);
-  const toWorld = (lx: number, lz: number, ly: number): [number, number, number] => [
-    lx * cosR - lz * sinR,
-    ly,
-    lx * sinR + lz * cosR,
-  ];
 
   const golgothaY = getTerrainHeight(-545, -55);
   const siloamBaseY = getTerrainHeight(-40, 815);
@@ -169,16 +183,17 @@ export function computeJerusalemLandmarks(): JerusalemLandmarkCoords {
   const olivesY = getTerrainHeight(840, 10);
 
   return {
-    temple: toWorld(-24, -18, courtY + 34),
+    temple: templeMountToWorld(TEMPLE_SANCT_X + 12, courtY + 34, TEMPLE_COURT_Z),
     templeTopY,
     courtY,
-    altarLight: toWorld(34, -18, courtY + 18),
+    altarOrigin: templeMountToWorld(TEMPLE_ALTAR_X, courtY + 11.2, TEMPLE_COURT_Z),
+    altarLight: templeMountToWorld(TEMPLE_ALTAR_X, courtY + 17.5, TEMPLE_COURT_Z),
     antonia: [-115, antoniaY + 34, -245],
     golgotha: [-545, golgothaY + 26, -55],
     golgothaCrestY: golgothaY,
     tomb: [-592, getTerrainHeight(-592, -92) + 8, -92],
     siloam: [-40, siloamBaseY + 16, 815],
-    siloamWaterY: siloamBaseY + 2.4,
+    siloamWaterY: siloamBaseY + 1.85,
     david: [-15, davidY + 24, 480],
     kidron: [265, kidronY + 18, 110],
     gethsemane: [395, gethY + 22, -145],

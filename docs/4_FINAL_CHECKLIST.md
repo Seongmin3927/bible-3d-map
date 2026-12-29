@@ -56,3 +56,15 @@
 - [x] 실시간 **`표준` (`188,342 tris`) ↔ `시네마틱` (`271,686 tris`)** 품질 전환 및 `12m` 초근접 줌 / 거리 비례 `WASD` 이동 / 화면 공간 핫스팟 충돌 방지 검증
 - [x] 2차 브라우저 시각 검증(`감람산 노을`, `헤롯 성전 한낮 표준/시네마틱`, `골고다 노을`, `실로암 못 새벽`, `지도로 돌아가기`): 콘솔·WebGL·GLSL 셰이더 오류 **0건**, 번들 에셋 실패 **0건**
 - [x] 테스트(`6개 파일 / 41개 통과`) · 타입체크 · 빌드(`JerusalemSceneViewer-BMuf6ZwA.js` `110.68 kB` gzip) · 보안/저작권 감사 통과
+
+---
+
+## 4.8 M20 예루살렘 3D `[P0]` 수학·접지 교정 & `[P1]` 시각 퀄리티 고도화 검증
+- [x] `[P0 1-1]` `templeMountToWorld` 단일화 및 번제단 연기(`altarOrigin`)·불빛(`altarLight`) `0.00m` 정중앙 정렬 (`scenes.test.ts` 회귀 테스트 추가)
+- [x] `[P0 1-2]` 실로암 못 수면 `80×56m`·높이 `1.85m`(계단 틈 `0m`), 젖은 석판 수조 바닥, 4단 계단 광장 밀착 및 북쪽 열주 스타일로베이트(`-0.2 ~ +2.0m`) 접지
+- [x] `[P0 1-3]` 겟세마네 4면 분할 담장 `wallMatrices`(`InstancedMesh`) 통합(드로우콜 증가 0개) 및 올리브 압착기 석조 기단 접지
+- [x] `[P1 2-1]` `RoomEnvironment` + `PMREMGenerator` 마운트 1회 생성, 시간대별 `scene.environmentIntensity` 조절 및 언마운트 시 `envRT`/`pmremGenerator` 해제
+- [x] `[P1 2-2]` `jerusalemTextures.ts` 경량 절차적 `CanvasTexture`(`256×256`, `map`/`bumpMap`/`roughnessMap`)를 `MeshStandardMaterial`(`mMarble`, `mTerracotta`)에 적용해 `receiveShadow`·PMREM 반사 유지
+- [x] `[P1 2-3]` `scene.add(sun.target)` + 3단계 이산 절두체(`sc = 280 / 540 / 1120` 히스테리시스) + 광원 공간 텍셀 스냅으로 근접 그림자 선명화 및 떨림 방지
+- [x] `pixelRatio` 정책(`standard 1.5 / cinematic 2.0`) 유지, 브라우저 검증(`표준 188,766 tris` / `시네마틱 272,110 tris` / `235 draw calls`) 콘솔·WebGL·GLSL 오류 **0건**
+- [x] 테스트(`6개 파일 / 42개 통과`) · 타입체크 · 빌드(`JerusalemSceneViewer-DEvJWsWp.js` `113.67 kB` gzip) · 보안/저작권 감사 통과 *(원격 GitHub 푸시 및 `[P2]` 고증 확장은 별도 확인 후 진행)*

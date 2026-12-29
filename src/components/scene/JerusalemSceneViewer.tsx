@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   AlertCircle,
   ArrowLeft,
@@ -51,6 +52,7 @@ const ATMOSPHERE_PARAMS: Record<AtmospherePreset, SceneAtmosphereParams> = {
     nightFactor: 0,
     sepiaFactor: 0,
     exposure: 1.0,
+    envIntensity: 0.75,
     altarLightIntensity: 650,
   },
   dawn: {
@@ -66,6 +68,7 @@ const ATMOSPHERE_PARAMS: Record<AtmospherePreset, SceneAtmosphereParams> = {
     nightFactor: 0.12,
     sepiaFactor: 0,
     exposure: 1.0,
+    envIntensity: 0.58,
     altarLightIntensity: 2400,
   },
   sunset: {
@@ -81,6 +84,7 @@ const ATMOSPHERE_PARAMS: Record<AtmospherePreset, SceneAtmosphereParams> = {
     nightFactor: 0.18,
     sepiaFactor: 0,
     exposure: 1.04,
+    envIntensity: 0.65,
     altarLightIntensity: 4800,
   },
   night: {
@@ -96,6 +100,7 @@ const ATMOSPHERE_PARAMS: Record<AtmospherePreset, SceneAtmosphereParams> = {
     nightFactor: 1.0,
     sepiaFactor: 0,
     exposure: 0.96,
+    envIntensity: 0.2,
     altarLightIntensity: 11500,
   },
   sepia: {
@@ -111,6 +116,7 @@ const ATMOSPHERE_PARAMS: Record<AtmospherePreset, SceneAtmosphereParams> = {
     nightFactor: 0,
     sepiaFactor: 0.58,
     exposure: 0.98,
+    envIntensity: 0.52,
     altarLightIntensity: 2200,
   },
 };
@@ -188,6 +194,7 @@ export function JerusalemSceneViewer({
   } | null>(null);
 
   const engineRefs = useRef<{
+    scene: THREE.Scene;
     camera: THREE.PerspectiveCamera;
     controls: OrbitControls;
     sun: THREE.DirectionalLight;
@@ -199,6 +206,7 @@ export function JerusalemSceneViewer({
     altarLight: THREE.PointLight | null;
     renderer: THREE.WebGLRenderer;
     baseAltarIntensity: number;
+    updateShadowCamera: (force?: boolean) => void;
   } | null>(null);
 
   const savedCameraRef = useRef<{
@@ -335,6 +343,15 @@ export function JerusalemSceneViewer({
     };
     controls.addEventListener('start', cancelFlight);
 
+    // Mount-once procedural PMREM environment map (no external HDR download!)
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = initialParams.envIntensity;
+
     // Directional sun & hemisphere fill for MeshStandardMaterials (marble, gold, bronze, wood)
     const hemi = new THREE.HemisphereLight(
       initialParams.ambientColor,
@@ -356,13 +373,15 @@ export function JerusalemSceneViewer({
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.camera.near = 100;
     sun.shadow.camera.far = 4200;
-    const sc = 1120;
-    sun.shadow.camera.left = -sc;
-    sun.shadow.camera.right = sc;
-    sun.shadow.camera.top = sc;
-    sun.shadow.camera.bottom = -sc;
-    sun.shadow.bias = -0.0006;
+    let currentShadowExtent = 1120;
+    sun.shadow.camera.left = -currentShadowExtent;
+    sun.shadow.camera.right = currentShadowExtent;
+    sun.shadow.camera.top = currentShadowExtent;
+    sun.shadow.camera.bottom = -currentShadowExtent;
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.08;
     scene.add(sun);
+    scene.add(sun.target);
 
     let altarLight: THREE.PointLight | null = null;
     if (sceneConfig.altarLightPosition) {
@@ -386,6 +405,9 @@ export function JerusalemSceneViewer({
     } catch (error) {
       console.error('Failed to build procedural Jerusalem world:', error);
       setLoadError('3D 절차적 지형 생성 중 오류가 발생했습니다.');
+      scene.environment = null;
+      envRT.dispose();
+      pmremGenerator.dispose();
       controls.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -394,7 +416,79 @@ export function JerusalemSceneViewer({
       return;
     }
 
+    // Texel-snapped dynamic shadow frustum (sharp close-ups, zero swimming!)
+    const shadowWorldUp = new THREE.Vector3(0, 1, 0);
+    const shadowLightDir = new THREE.Vector3();
+    const shadowRight = new THREE.Vector3();
+    const shadowUp = new THREE.Vector3();
+    const snappedShadowCenter = new THREE.Vector3();
+    const lastShadowCenter = new THREE.Vector3(Infinity, Infinity, Infinity);
+
+    const pickShadowExtent = (dist: number, current: number): number => {
+      const h = 35; // hysteresis band to prevent tier thrashing
+      if (current === 280) {
+        if (dist <= 260 + h) return 280;
+        if (dist <= 650) return 540;
+        return 1120;
+      }
+      if (current === 540) {
+        if (dist <= 260 - h) return 280;
+        if (dist <= 650 + h) return 540;
+        return 1120;
+      }
+      if (dist <= 260 - h) return 280;
+      if (dist <= 650 - h) return 540;
+      return 1120;
+    };
+
+    const updateShadowCamera = (force = false) => {
+      const dist = camera.position.distanceTo(controls.target);
+      const nextSc = pickShadowExtent(dist, currentShadowExtent);
+      const moveThresh = Math.max(24, nextSc * 0.12);
+      if (
+        !force &&
+        nextSc === currentShadowExtent &&
+        controls.target.distanceTo(lastShadowCenter) < moveThresh
+      ) {
+        return;
+      }
+      shadowLightDir.copy(world.sharedUniforms.uSunDir.value).normalize();
+      if (Math.abs(shadowLightDir.y) > 0.99) {
+        shadowRight.set(1, 0, 0);
+      } else {
+        shadowRight.crossVectors(shadowWorldUp, shadowLightDir).normalize();
+      }
+      shadowUp.crossVectors(shadowLightDir, shadowRight).normalize();
+
+      const texelSize = (nextSc * 2) / shadowSize;
+      const u = Math.round(controls.target.dot(shadowRight) / texelSize) * texelSize;
+      const v = Math.round(controls.target.dot(shadowUp) / texelSize) * texelSize;
+      const w = controls.target.dot(shadowLightDir);
+      snappedShadowCenter
+        .set(0, 0, 0)
+        .addScaledVector(shadowRight, u)
+        .addScaledVector(shadowUp, v)
+        .addScaledVector(shadowLightDir, w);
+
+      sun.target.position.copy(snappedShadowCenter);
+      sun.target.updateMatrixWorld();
+      sun.position.copy(snappedShadowCenter).addScaledVector(shadowLightDir, 1550);
+
+      if (nextSc !== currentShadowExtent || force) {
+        sun.shadow.camera.left = -nextSc;
+        sun.shadow.camera.right = nextSc;
+        sun.shadow.camera.top = nextSc;
+        sun.shadow.camera.bottom = -nextSc;
+        sun.shadow.camera.updateProjectionMatrix();
+        currentShadowExtent = nextSc;
+      }
+      lastShadowCenter.copy(controls.target);
+    };
+
+    updateShadowCamera(true);
+
     engineRefs.current = {
+      scene,
       camera,
       controls,
       sun,
@@ -406,6 +500,7 @@ export function JerusalemSceneViewer({
       altarLight,
       renderer,
       baseAltarIntensity: initialParams.altarLightIntensity,
+      updateShadowCamera,
     };
 
     const handleResize = () => {
@@ -446,7 +541,12 @@ export function JerusalemSceneViewer({
             : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
         camera.position.lerpVectors(fly.fromPos, fly.toPos, eased);
         controls.target.lerpVectors(fly.fromTarget, fly.toTarget, eased);
-        if (rawT >= 1) flyAnimRef.current = null;
+        if (rawT >= 1) {
+          flyAnimRef.current = null;
+          updateShadowCamera(true);
+        }
+      } else {
+        updateShadowCamera(false);
       }
 
       // Distance-adaptive WASD / Arrow horizontal navigation
@@ -591,6 +691,9 @@ export function JerusalemSceneViewer({
       controls.removeEventListener('start', cancelFlight);
       controls.dispose();
       disposeObject3D(scene);
+      scene.environment = null;
+      envRT.dispose();
+      pmremGenerator.dispose();
       renderer.dispose();
       try {
         renderer.forceContextLoss();
@@ -629,9 +732,10 @@ export function JerusalemSceneViewer({
     eng.fog.density = p.fogDensity;
     eng.sun.color.set(p.sunColor);
     eng.sun.intensity = p.sunIntensity;
-    eng.sun.position.copy(dir).multiplyScalar(1550);
+    eng.updateShadowCamera(true);
     eng.hemi.color.set(p.ambientColor);
     eng.hemi.intensity = p.ambientIntensity;
+    eng.scene.environmentIntensity = p.envIntensity;
     eng.renderer.toneMappingExposure = p.exposure;
     eng.baseAltarIntensity = p.altarLightIntensity;
     if (eng.altarLight) {

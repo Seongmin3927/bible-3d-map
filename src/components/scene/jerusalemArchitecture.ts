@@ -297,16 +297,20 @@ function makeInstanced(
 export function buildJerusalemWorld(
   quality: SceneQuality,
   initialAtmosphere: SceneAtmosphereParams,
+  externalShared?: ShaderLightingUniforms,
+  skipSkyDome = false,
 ): JerusalemWorld {
   const rng = mulberry32(70);
   const group = new THREE.Group();
-  const shared = createSharedUniforms(initialAtmosphere);
+  const shared = externalShared ?? createSharedUniforms(initialAtmosphere);
 
   // 1. Physical Sky Dome (Rayleigh/Mie + Clouds + Night Stars)
   const skyMat = createAtmosphericSkyMaterial(initialAtmosphere, shared);
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5400, 32, 20), skyMat);
-  skyDome.frustumCulled = false;
-  group.add(skyDome);
+  if (!skipSkyDome) {
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5400, 32, 20), skyMat);
+    skyDome.frustumCulled = false;
+    group.add(skyDome);
+  }
 
   // 2. Infinite-Detail Triplanar Judean Limestone Terrain
   const terrainSegs = quality === 'cinematic' ? 220 : 156;

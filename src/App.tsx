@@ -1092,6 +1092,11 @@ function BibleMapApp() {
           setActiveOverlay({ kind: 'none' });
           return;
         }
+        if (builderOpen) {
+          event.preventDefault();
+          setActiveOverlay({ kind: 'none' });
+          return;
+        }
         if (showDetailPanel || showSubtitleBar) {
           event.preventDefault();
           handleCloseDetail();

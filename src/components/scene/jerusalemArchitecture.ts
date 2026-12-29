@@ -161,7 +161,9 @@ class StaticBoxBatcher {
           : mergeGeometries(bucket.geos, false);
       if (!merged) {
         for (const g of bucket.geos) g.dispose();
-        continue;
+        throw new Error(
+          `StaticBoxBatcher failed to merge ${bucket.geos.length} geometries`,
+        );
       }
       if (bucket.geos.length > 1) {
         for (const g of bucket.geos) g.dispose();

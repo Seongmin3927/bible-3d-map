@@ -169,10 +169,11 @@ describe('biblical 3D scenes integrity', () => {
     expect(getPlaceById(jerusalem!.placeId)).toBeDefined();
   });
 
-  it('has unique viewpoints and hotspots with finite coordinates and required emphasis landmarks', () => {
+  it('enforces generic multi-scene contract for all registered 3D scenes', () => {
     for (const scene of BIBLICAL_SCENES) {
-      expect(scene.viewpoints.length).toBeGreaterThanOrEqual(5);
-      expect(scene.hotspots.length).toBeGreaterThanOrEqual(6);
+      expect(getPlaceById(scene.placeId)).toBeDefined();
+      expect(scene.viewpoints.length).toBeGreaterThanOrEqual(3);
+      expect(scene.hotspots.length).toBeGreaterThanOrEqual(4);
 
       const vpIds = scene.viewpoints.map((vp) => vp.id);
       expect(new Set(vpIds).size).toBe(vpIds.length);
@@ -180,10 +181,6 @@ describe('biblical 3D scenes integrity', () => {
 
       const hsIds = scene.hotspots.map((hs) => hs.id);
       expect(new Set(hsIds).size).toBe(hsIds.length);
-
-      expect(vpIds).toContain('temple');
-      expect(vpIds).toContain('golgotha');
-      expect(vpIds).toContain('siloam');
 
       for (const vp of scene.viewpoints) {
         expect(vp.labelKo.trim().length).toBeGreaterThan(0);
@@ -204,13 +201,22 @@ describe('biblical 3D scenes integrity', () => {
           expect(Number.isFinite(n)).toBe(true);
         }
       }
-      // Middot 3:1-4 altar height constant drives altarOrigin / altarLight cleanly
-      expect(TEMPLE_ALTAR_HEIGHT).toBe(5.0);
-      expect(JERUSALEM_LANDMARKS.altarOrigin[1]).toBeCloseTo(
-        JERUSALEM_LANDMARKS.courtY + TEMPLE_ALTAR_HEIGHT + 1.7,
-        4,
-      );
     }
+  });
+
+  it('enforces AD 30 Jerusalem-specific viewpoints and Middot altar geometry', () => {
+    const jerusalem = getSceneByPlaceId('jerusalem')!;
+    const vpIds = jerusalem.viewpoints.map((vp) => vp.id);
+    expect(vpIds.length).toBeGreaterThanOrEqual(5);
+    expect(jerusalem.hotspots.length).toBeGreaterThanOrEqual(6);
+    expect(vpIds).toContain('temple');
+    expect(vpIds).toContain('golgotha');
+    expect(vpIds).toContain('siloam');
+    expect(TEMPLE_ALTAR_HEIGHT).toBe(5.0);
+    expect(JERUSALEM_LANDMARKS.altarOrigin[1]).toBeCloseTo(
+      JERUSALEM_LANDMARKS.courtY + TEMPLE_ALTAR_HEIGHT + 1.7,
+      4,
+    );
   });
 });
 
@@ -260,7 +266,7 @@ describe('M23 shaders, shadows, and static box batching', () => {
     }
   });
 
-  it('batches static box geometries and keeps draw calls under 68 headroom', () => {
+  it('batches static box geometries and keeps draw calls under 80 draw-call ceiling', () => {
     const stdWorld = buildJerusalemWorld('standard', sampleAtmo);
     const cinWorld = buildJerusalemWorld('cinematic', sampleAtmo);
     expect(stdWorld.stats.drawCalls).toBeLessThan(80);

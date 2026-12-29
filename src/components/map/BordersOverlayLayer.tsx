@@ -1,7 +1,13 @@
 import { useEffect, useRef } from 'react';
 import maplibregl, { type GeoJSONSource, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
+import { loadGeoJson } from '../../utils/geoJsonLoader';
 
-export type BorderEra = 'none' | 'jesus-era' | 'roman-provinces';
+export type BorderEra =
+  | 'none'
+  | 'twelve-tribes'
+  | 'divided-kingdom'
+  | 'jesus-era'
+  | 'roman-provinces';
 
 export interface BordersOverlayLayerProps {
   map: MapLibreMap | null;
@@ -10,30 +16,19 @@ export interface BordersOverlayLayerProps {
   onError?: (message: string | null) => void;
 }
 
+const BORDER_ERA_URLS: Record<Exclude<BorderEra, 'none'>, string> = {
+  'twelve-tribes': '/data/borders/twelve-tribes.geojson',
+  'divided-kingdom': '/data/borders/divided-kingdom.geojson',
+  'jesus-era': '/data/borders/jesus-era.geojson',
+  'roman-provinces': '/data/borders/roman-provinces.geojson',
+};
+
 const ERA_SRC = 'bible-era-borders-src';
 const ERA_FILL = 'bible-era-borders-fill';
 const ERA_LINE = 'bible-era-borders-line';
 const MODERN_SRC = 'bible-modern-borders-src';
 const MODERN_LINE = 'bible-modern-borders-line';
 const MODERN_DISPUTED_LINE = 'bible-modern-disputed-line';
-
-const geoJsonCache = new Map<string, GeoJSON.FeatureCollection>();
-
-async function loadGeoJson(url: string): Promise<GeoJSON.FeatureCollection> {
-  const cached = geoJsonCache.get(url);
-  if (cached) return cached;
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status} loading ${url}`);
-  }
-  const contentType = res.headers.get('content-type') ?? '';
-  if (contentType.includes('text/html')) {
-    throw new Error(`Unexpected HTML fallback for ${url}`);
-  }
-  const data = (await res.json()) as GeoJSON.FeatureCollection;
-  geoJsonCache.set(url, data);
-  return data;
-}
 
 function clearEraMarkers(markers: Marker[]): void {
   while (markers.length > 0) {
@@ -70,10 +65,7 @@ export function BordersOverlayLayer({
       return;
     }
 
-    const url =
-      borderEra === 'jesus-era'
-        ? '/data/borders/jesus-era.geojson'
-        : '/data/borders/roman-provinces.geojson';
+    const url = BORDER_ERA_URLS[borderEra];
 
     void loadGeoJson(url)
       .then((data) => {

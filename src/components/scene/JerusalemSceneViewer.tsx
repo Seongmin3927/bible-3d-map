@@ -167,6 +167,14 @@ function disposeObject3D(root: THREE.Object3D): void {
             v.dispose();
           }
         }
+        if (m instanceof THREE.ShaderMaterial && m.uniforms) {
+          for (const u of Object.values(m.uniforms)) {
+            if (u && u.value instanceof THREE.Texture && !texs.has(u.value)) {
+              texs.add(u.value);
+              u.value.dispose();
+            }
+          }
+        }
         m.dispose();
       }
     }
@@ -544,6 +552,35 @@ export function JerusalemSceneViewer({
       renderer.shadowMap.needsUpdate = true;
     };
 
+    // Apply atmosphere right after build so quality switches at night keep uNightFactor synced.
+    const applyAtmosphereNow = (atmoKey: AtmospherePreset) => {
+      const eng = engineRefs.current;
+      if (!eng) return;
+      const p = ATMOSPHERE_PARAMS[atmoKey];
+      const dir = new THREE.Vector3(...p.sunDir).normalize();
+      eng.sharedUniforms.uSunDir.value.copy(dir);
+      eng.sharedUniforms.uSunColor.value.set(p.sunColor);
+      eng.sharedUniforms.uSunIntensity.value = p.sunIntensity;
+      eng.sharedUniforms.uAmbientColor.value.set(p.ambientColor);
+      eng.sharedUniforms.uAmbientIntensity.value = p.ambientIntensity;
+      eng.sharedUniforms.uFogColor.value.set(p.fogColor);
+      eng.sharedUniforms.uFogDensity.value = p.fogDensity;
+      eng.sharedUniforms.uNightFactor.value = p.nightFactor;
+      eng.sharedUniforms.uSepiaFactor.value = p.sepiaFactor;
+      eng.skyMat.uniforms.uTopColor.value.set(p.skyTop);
+      eng.skyMat.uniforms.uHorizonColor.value.set(p.skyHorizon);
+      eng.altarParticleMat.uniforms.uNightFactor.value = p.nightFactor;
+      eng.fog.color.set(p.fogColor);
+      eng.fog.density = p.fogDensity;
+      eng.sun.color.set(p.sunColor);
+      eng.sun.intensity = p.sunIntensity;
+      eng.hemi.color.set(p.ambientColor);
+      eng.hemi.intensity = p.ambientIntensity;
+      eng.scene.environmentIntensity = p.envIntensity;
+      eng.renderer.toneMappingExposure = p.exposure;
+      eng.baseAltarIntensity = p.altarLightIntensity;
+    };
+    applyAtmosphereNow(atmosphere);
     updateShadowCamera(true);
 
     engineRefs.current = {
@@ -602,7 +639,36 @@ export function JerusalemSceneViewer({
         controls.target.lerpVectors(fly.fromTarget, fly.toTarget, eased);
         if (rawT >= 1) {
           flyAnimRef.current = null;
-          updateShadowCamera(true);
+          // Apply atmosphere right after build so quality switches at night keep uNightFactor synced.
+    const applyAtmosphereNow = (atmoKey: AtmospherePreset) => {
+      const eng = engineRefs.current;
+      if (!eng) return;
+      const p = ATMOSPHERE_PARAMS[atmoKey];
+      const dir = new THREE.Vector3(...p.sunDir).normalize();
+      eng.sharedUniforms.uSunDir.value.copy(dir);
+      eng.sharedUniforms.uSunColor.value.set(p.sunColor);
+      eng.sharedUniforms.uSunIntensity.value = p.sunIntensity;
+      eng.sharedUniforms.uAmbientColor.value.set(p.ambientColor);
+      eng.sharedUniforms.uAmbientIntensity.value = p.ambientIntensity;
+      eng.sharedUniforms.uFogColor.value.set(p.fogColor);
+      eng.sharedUniforms.uFogDensity.value = p.fogDensity;
+      eng.sharedUniforms.uNightFactor.value = p.nightFactor;
+      eng.sharedUniforms.uSepiaFactor.value = p.sepiaFactor;
+      eng.skyMat.uniforms.uTopColor.value.set(p.skyTop);
+      eng.skyMat.uniforms.uHorizonColor.value.set(p.skyHorizon);
+      eng.altarParticleMat.uniforms.uNightFactor.value = p.nightFactor;
+      eng.fog.color.set(p.fogColor);
+      eng.fog.density = p.fogDensity;
+      eng.sun.color.set(p.sunColor);
+      eng.sun.intensity = p.sunIntensity;
+      eng.hemi.color.set(p.ambientColor);
+      eng.hemi.intensity = p.ambientIntensity;
+      eng.scene.environmentIntensity = p.envIntensity;
+      eng.renderer.toneMappingExposure = p.exposure;
+      eng.baseAltarIntensity = p.altarLightIntensity;
+    };
+    applyAtmosphereNow(atmosphere);
+    updateShadowCamera(true);
         }
       }
       updateShadowCamera(false);

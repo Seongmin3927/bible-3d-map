@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Camera,
   EyeOff,
   Layers,
   Maximize2,
@@ -32,6 +33,7 @@ export interface SermonToolbarProps {
   onToggleHillshade: () => void;
   onToggleSubtitleMode: () => void;
   onToggleFullscreen: () => void;
+  onCaptureSlide?: () => void;
   onHideHud: () => void;
   onExit: () => void;
 }
@@ -64,6 +66,7 @@ export function SermonToolbar({
   onToggleHillshade,
   onToggleSubtitleMode,
   onToggleFullscreen,
+  onCaptureSlide,
   onHideHud,
   onExit,
 }: SermonToolbarProps) {
@@ -275,6 +278,19 @@ export function SermonToolbar({
       </div>
 
       {/* Hide HUD */}
+      {onCaptureSlide && (
+        <button
+          type="button"
+          onClick={onCaptureSlide}
+          aria-label="슬라이드 저장 (16:9 PNG)"
+          title="슬라이드 저장 (16:9 PNG · 1920×1080)"
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap text-[#e5e5ea] transition hover:bg-white/[0.12] hover:text-white"
+        >
+          <Camera className="h-3.5 w-3.5 text-[#e5b869]" aria-hidden="true" />
+          <span className="hidden lg:inline">PNG</span>
+        </button>
+      )}
+
       <button
         type="button"
         onClick={onHideHud}

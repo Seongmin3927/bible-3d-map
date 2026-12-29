@@ -34,6 +34,7 @@ import {
   type RoutePoint,
 } from './components/map/RouteOverlayLayer';
 import { CinematicSubtitleBar } from './components/panel/CinematicSubtitleBar';
+import { CustomJourneyBuilder } from './components/panel/CustomJourneyBuilder';
 import { ElevationProfileDrawer } from './components/panel/ElevationProfileDrawer';
 import { MapControls } from './components/panel/MapControls';
 import { PlaceDetailPanel } from './components/panel/PlaceDetailPanel';
@@ -52,7 +53,7 @@ import {
 } from './data/places';
 import { ALL_REGIONS_CAMERA, DEFAULT_REGION_ID, REGIONS, getRegionById } from './data/regions';
 import { getSceneByPlaceId, has3DScene } from './data/scenes';
-import { STORY_TOURS } from './data/tours';
+import { STORY_TOURS, getTourById } from './data/tours';
 
 const JerusalemSceneViewer = lazy(
   () => import('./components/scene/JerusalemSceneViewer'),
@@ -71,21 +72,60 @@ import type {
   ViewPerspective,
 } from './types/bibleMap';
 import { copyTextSafely } from './utils/clipboard';
+import {
+  MAX_CUSTOM_STOPS,
+  decodeCustomJourney,
+  deleteCustomJourney,
+  draftToStoryTour,
+  loadSavedCustomJourneys,
+  saveCustomJourney,
+  type CustomJourneyDraft,
+} from './utils/customJourney';
+import { captureMapSlidePng } from './utils/slideCapture';
 import { sampleTerrainProfile } from './utils/terrainProfile';
 import {
   buildPlaceShareUrl,
-  parsePlaceIdFromSearch,
+  parseRouteFromLocation,
   syncPlaceParamInUrl,
+  syncRouteInUrl,
 } from './utils/urlParams';
 
 const VALID_PLACE_IDS = new Set(ALL_PLACES.map((place) => place.id));
+const VALID_TOUR_IDS = new Set(STORY_TOURS.map((tour) => tour.id));
 const DEFAULT_COMPARE_FROM = 'jerusalem';
 const DEFAULT_COMPARE_TO = 'jericho';
 
-function getInitialDeepLinkPlace(): BiblePlace | null {
-  if (typeof window === 'undefined') return null;
-  const parsedId = parsePlaceIdFromSearch(window.location.search, VALID_PLACE_IDS);
-  return parsedId ? (getPlaceById(parsedId) ?? null) : null;
+function getInitialDeepLink(): {
+  place: BiblePlace | null;
+  tour: StoryTour | null;
+} {
+  if (typeof window === 'undefined') return { place: null, tour: null };
+  const route = parseRouteFromLocation(
+    window.location.pathname,
+    window.location.search,
+    VALID_PLACE_IDS,
+    VALID_TOUR_IDS,
+  );
+  if (route.customParam) {
+    const customTour = decodeCustomJourney(
+      route.customParam,
+      VALID_PLACE_IDS,
+      getPlaceById,
+    );
+    if (customTour) {
+      const firstPlace = getPlaceById(customTour.steps[0]?.placeId) ?? null;
+      return { place: firstPlace, tour: customTour };
+    }
+  }
+  if (route.tourId) {
+    const tour = getTourById(route.tourId) ?? null;
+    if (tour) {
+      const firstPlace = getPlaceById(tour.steps[0]?.placeId) ?? null;
+      return { place: firstPlace, tour };
+    }
+  }
+  const place = route.placeId ? (getPlaceById(route.placeId) ?? null) : null;
+  return { place, tour: null };
 }
 
 function getInitialSidebarOpen(hasDeepLink: boolean): boolean {
@@ -126,25 +166,28 @@ const SHORTCUT_TOAST_KEY = 'bible-3d-map:hide-shortcut-toast';
 function BibleMapApp() {
   const initialStateRef = useRef<{
     place: BiblePlace | null;
+    tour: StoryTour | null;
     camera: CameraView;
     sidebarOpen: boolean;
   } | null>(null);
 
   if (initialStateRef.current === null) {
-    const deepLinkPlace = getInitialDeepLinkPlace();
+    const deepLink = getInitialDeepLink();
     const defaultRegion = getRegionById(DEFAULT_REGION_ID) ?? REGIONS[0];
-    const initialCamera: CameraView = deepLinkPlace
-      ? getAerialCamera(deepLinkPlace)
+    const initialCamera: CameraView = deepLink.place
+      ? getAerialCamera(deepLink.place)
       : defaultRegion.initialCamera;
 
     initialStateRef.current = {
-      place: deepLinkPlace,
+      place: deepLink.place,
+      tour: deepLink.tour,
       camera: initialCamera,
-      sidebarOpen: getInitialSidebarOpen(Boolean(deepLinkPlace)),
+      sidebarOpen: getInitialSidebarOpen(Boolean(deepLink.place || deepLink.tour)),
     };
   }
 
   const initialPlace = initialStateRef.current.place;
+  const initialTour = initialStateRef.current.tour;
 
   const [mapInstance, setMapInstance] = useState<MapLibreMap | null>(null);
   const [filter, setFilter] = useState<FilterState>(() => ({
@@ -183,17 +226,31 @@ function BibleMapApp() {
   const [linkCopied, setLinkCopied] = useState(false);
 
   // Unified mutually exclusive overlay state
-  const [activeOverlay, setActiveOverlay] = useState<ActiveOverlayState>({
-    kind: 'none',
-  });
+  const [activeOverlay, setActiveOverlay] = useState<ActiveOverlayState>(() =>
+    initialTour
+      ? { kind: 'journey', tour: initialTour, stepIndex: 0 }
+      : { kind: 'none' },
+  );
   const activeTour = activeOverlay.kind === 'journey' ? activeOverlay.tour : null;
   const tourStepIndex = activeOverlay.kind === 'journey' ? activeOverlay.stepIndex : 0;
   const compareOpen = activeOverlay.kind === 'elevation';
+  const builderOpen = activeOverlay.kind === 'builder';
   const compareFromId =
     activeOverlay.kind === 'elevation' ? activeOverlay.fromId : DEFAULT_COMPARE_FROM;
   const compareToId =
     activeOverlay.kind === 'elevation' ? activeOverlay.toId : DEFAULT_COMPARE_TO;
   const [terrainRevision, setTerrainRevision] = useState(0);
+  const [capturingSlide, setCapturingSlide] = useState(false);
+
+  // Custom no-DB sermon journey builder state (Phase 4)
+  const [savedCustomJourneys, setSavedCustomJourneys] = useState<CustomJourneyDraft[]>(
+    () => loadSavedCustomJourneys(),
+  );
+  const [builderDraft, setBuilderDraft] = useState<CustomJourneyDraft>({
+    id: `custom-${Date.now()}`,
+    title: '나만의 설교 동선',
+    stops: [],
+  });
 
   // Layer & border controls (Phase 1)
   const [labelMode, setLabelMode] = useState<LabelMode>('ko');
@@ -535,7 +592,9 @@ function BibleMapApp() {
       if (place) {
         setSelectedPlaceId(place.id);
         setDetailOpen(true);
-        syncPlaceParamInUrl(place.id);
+        if (!tour.id.startsWith('custom-')) {
+          syncRouteInUrl({ tourId: tour.id });
+        }
         if (step.useEyeLevel && place.eyeLevelView) {
           setViewPerspective('eye-level');
           flyToCamera(place.eyeLevelView.camera);
@@ -560,12 +619,13 @@ function BibleMapApp() {
 
   const handleExitTour = useCallback(() => {
     setActiveOverlay({ kind: 'none' });
+    syncRouteInUrl({ placeId: selectedPlaceId });
     if (preTourStateRef.current) {
       setAtmosphere(preTourStateRef.current.atmosphere);
       setExaggeration(preTourStateRef.current.exaggeration);
       preTourStateRef.current = null;
     }
-  }, []);
+  }, [selectedPlaceId]);
 
   const handleTourPrev = useCallback(() => {
     if (!activeTour || tourStepIndex <= 0) return;
@@ -627,6 +687,20 @@ function BibleMapApp() {
 
   const handleSelectPlace = useCallback(
     (place: BiblePlace) => {
+      if (builderOpen) {
+        setBuilderDraft((prev) => {
+          if (prev.stops.length >= MAX_CUSTOM_STOPS) return prev;
+          return {
+            ...prev,
+            stops: [
+              ...prev.stops,
+              { placeId: place.id, perspective: 'aerial', memo: '' },
+            ],
+          };
+        });
+        flyToCamera(getAerialCamera(place));
+        return;
+      }
       setActiveOverlay({ kind: 'none' });
       setSelectedPlaceId(place.id);
       setDetailOpen(true);
@@ -637,8 +711,85 @@ function BibleMapApp() {
       }
       flyToCamera(getAerialCamera(place));
     },
-    [flyToCamera],
+    [builderOpen, flyToCamera],
   );
+
+  const handleOpenBuilder = useCallback(() => {
+    setBuilderDraft({
+      id: `custom-${Date.now()}`,
+      title: '나만의 설교 동선',
+      stops: [],
+    });
+    setActiveOverlay({ kind: 'builder' });
+    if (typeof window !== 'undefined' && window.innerWidth < 1440) {
+      setSidebarOpen(false);
+    }
+  }, []);
+
+  const handleSaveCustomDraft = useCallback((draft: CustomJourneyDraft) => {
+    const next = saveCustomJourney(draft);
+    setSavedCustomJourneys(next);
+  }, []);
+
+  const handlePlayCustomDraft = useCallback(
+    (draft: CustomJourneyDraft) => {
+      const tour = draftToStoryTour(draft, getPlaceById);
+      applyTourStep(tour, 0);
+    },
+    [applyTourStep],
+  );
+
+  const handleDeleteCustomDraft = useCallback((id: string) => {
+    setSavedCustomJourneys(deleteCustomJourney(id));
+  }, []);
+
+  const handleCaptureMapSlide = useCallback(async () => {
+    if (!mapInstance) return;
+    setCapturingSlide(true);
+    try {
+      const activePlace = activeTour ? tourCurrentPlace : selectedPlace;
+      const featuredVerse = activeTour
+        ? tourCurrentStep
+          ? {
+              ref: tourCurrentStep.verseRef,
+              text: tourCurrentStep.verseSnippet,
+            }
+          : null
+        : activePlace
+          ? (() => {
+              const v =
+                activePlace.verses.find((item) => item.translation === 'KRV') ??
+                activePlace.verses[0];
+              return v ? { ref: v.reference, text: v.text } : null;
+            })()
+          : null;
+
+      await captureMapSlidePng({
+        map: mapInstance,
+        title: activeTour ? activeTour.titleKo : activePlace?.nameKo,
+        subtitle: activeTour
+          ? tourCurrentStep?.titleKo
+          : activePlace?.elevationNote ?? activePlace?.nameEn,
+        verseRef: featuredVerse?.ref,
+        verseText: featuredVerse?.text,
+        places: filteredPlaces,
+        selectedPlaceId: activePlace?.id ?? null,
+        routePoints: routeOverlay.points,
+        activeStepIndex: routeOverlay.activeStepIndex,
+        accentColor: routeOverlay.accentColor,
+      });
+    } finally {
+      setCapturingSlide(false);
+    }
+  }, [
+    mapInstance,
+    activeTour,
+    tourCurrentPlace,
+    tourCurrentStep,
+    selectedPlace,
+    filteredPlaces,
+    routeOverlay,
+  ]);
 
   const handleNavigateAdjacent = useCallback(
     (placeId: string) => {
@@ -887,9 +1038,11 @@ function BibleMapApp() {
   // Independent subtitle bar works BOTH for single places AND alongside compact TourPlayerBar
   const showTourPlayer = !hudHidden && activeTour !== null;
   const showCompareDrawer = !hudHidden && !showTourPlayer && compareOpen;
+  const showBuilderDrawer = !hudHidden && !showTourPlayer && !showCompareDrawer && builderOpen;
   const showSubtitleBar =
     !hudHidden &&
     !showCompareDrawer &&
+    !showBuilderDrawer &&
     sermonMode &&
     subtitleMode &&
     Boolean((showTourPlayer && tourCurrentPlace) || (selectedPlace && detailOpen));
@@ -897,17 +1050,19 @@ function BibleMapApp() {
     !hudHidden &&
     !showTourPlayer &&
     !showCompareDrawer &&
+    !showBuilderDrawer &&
     !showSubtitleBar &&
     Boolean(selectedPlace && detailOpen);
   const showJerusalemCta =
     !hudHidden &&
     !showTourPlayer &&
     !showCompareDrawer &&
+    !showBuilderDrawer &&
     !showSubtitleBar &&
     !showDetailPanel &&
     !isPlannedRegion &&
     Boolean(jerusalemPlace);
-  const hasBottomOverlay = showTourPlayer || showCompareDrawer || showSubtitleBar;
+  const hasBottomOverlay = showTourPlayer || showCompareDrawer || showBuilderDrawer || showSubtitleBar;
 
   // Global keyboard shortcuts (skipped when inside Three.js 3D diorama)
   useEffect(() => {
@@ -1153,6 +1308,7 @@ function BibleMapApp() {
           activeStepIndex={routeOverlay.activeStepIndex}
           accentColor={routeOverlay.accentColor}
           showStepBadges={routeOverlay.showStepBadges}
+          pauseAnimation={capturingSlide}
         />
 
         <PlaceMarkers
@@ -1214,6 +1370,7 @@ function BibleMapApp() {
                     }
                     onToggleSubtitleMode={handleToggleSubtitleMode}
                     onToggleFullscreen={handleToggleFullscreen}
+                    onCaptureSlide={() => void handleCaptureMapSlide()}
                     onHideHud={() => setHudHidden(true)}
                     onExit={handleExitSermonMode}
                   />
@@ -1282,6 +1439,10 @@ function BibleMapApp() {
                   tours={STORY_TOURS}
                   activeTourId={activeTour?.id ?? null}
                   onStartTour={handleStartTour}
+                  savedCustomJourneys={savedCustomJourneys}
+                  onOpenBuilder={handleOpenBuilder}
+                  onPlayCustomJourney={handlePlayCustomDraft}
+                  onDeleteCustomJourney={handleDeleteCustomDraft}
                   compareOpen={compareOpen}
                   onOpenComparePair={handleOpenComparePair}
                   onChangeFilter={setFilter}
@@ -1458,6 +1619,26 @@ function BibleMapApp() {
                     onSwap={handleSwapCompare}
                     onFitRoute={handleFitCompareRoute}
                     onHoverPoint={handleElevationHoverPoint}
+                    onClose={() => setActiveOverlay({ kind: 'none' })}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Priority 3b: Custom Journey Builder (No-DB + QR) */}
+            {showBuilderDrawer && (
+              <div
+                className={`pointer-events-none absolute right-0 bottom-0 left-0 z-25 flex justify-center md:right-[84px] md:bottom-4 ${
+                  sidebarOpen ? 'md:left-[332px]' : 'md:left-4'
+                }`}
+              >
+                <div className="pointer-events-auto w-full max-w-[760px]">
+                  <CustomJourneyBuilder
+                    places={ALL_PLACES}
+                    draft={builderDraft}
+                    onChangeDraft={setBuilderDraft}
+                    onSaveDraft={handleSaveCustomDraft}
+                    onPlayDraft={handlePlayCustomDraft}
                     onClose={() => setActiveOverlay({ kind: 'none' })}
                   />
                 </div>

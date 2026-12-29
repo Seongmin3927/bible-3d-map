@@ -5,12 +5,15 @@ import {
   Mountain,
   PanelLeftClose,
   Play,
+  Plus,
   Route,
   Search,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   X,
 } from 'lucide-react';
+import type { CustomJourneyDraft } from '../../utils/customJourney';
 import type {
   BiblePlace,
   FilterState,
@@ -35,6 +38,10 @@ export interface SearchSidebarProps {
   tours?: readonly StoryTour[];
   activeTourId?: string | null;
   onStartTour?: (tour: StoryTour) => void;
+  savedCustomJourneys?: readonly CustomJourneyDraft[];
+  onOpenBuilder?: () => void;
+  onPlayCustomJourney?: (draft: CustomJourneyDraft) => void;
+  onDeleteCustomJourney?: (id: string) => void;
   compareOpen?: boolean;
   onOpenComparePair?: (fromId: string, toId: string) => void;
   onChangeFilter: (next: FilterState) => void;
@@ -64,6 +71,10 @@ export function SearchSidebar({
   tours = [],
   activeTourId = null,
   onStartTour,
+  savedCustomJourneys = [],
+  onOpenBuilder,
+  onPlayCustomJourney,
+  onDeleteCustomJourney,
   compareOpen = false,
   onOpenComparePair,
   onChangeFilter,
@@ -373,7 +384,55 @@ export function SearchSidebar({
             )}
           </div>
         ) : effectiveTab === 'tours' ? (
-          <div className="space-y-1.5 p-1" role="list" aria-label="성경 스토리 여정 목록">
+          <div className="space-y-2 p-1" role="list" aria-label="성경 스토리 여정 목록">
+            {onOpenBuilder && (
+              <button
+                type="button"
+                onClick={onOpenBuilder}
+                className="btn-primary-apple flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-3 text-[12px] font-semibold"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>나만의 설교 동선 만들기</span>
+              </button>
+            )}
+
+            {savedCustomJourneys.length > 0 && (
+              <div className="space-y-1.5 pb-1">
+                <p className="px-2 pt-1 text-[10.5px] font-medium text-[#e5b869]">
+                  저장된 내 동선 · {savedCustomJourneys.length}
+                </p>
+                {savedCustomJourneys.map((draft) => (
+                  <div
+                    key={draft.id}
+                    className="glass-well flex items-center justify-between gap-2 rounded-2xl px-3 py-2"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onPlayCustomJourney?.(draft)}
+                      className="min-w-0 flex-1 cursor-pointer text-left"
+                    >
+                      <p className="truncate text-[12.5px] font-medium text-[#f5f5f7]">
+                        {draft.title}
+                      </p>
+                      <p className="text-[10.5px] text-[#8e8e93]">
+                        {draft.stops.length}곳 · 재생하기
+                      </p>
+                    </button>
+                    {onDeleteCustomJourney && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCustomJourney(draft.id)}
+                        aria-label={`${draft.title} 삭제`}
+                        className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#8e8e93] hover:bg-red-500/20 hover:text-red-200"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {tours.map((tour) => {
               const isActive = activeTourId === tour.id;
               return (

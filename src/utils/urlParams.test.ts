@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildJourneyShareUrl,
   buildPlaceShareUrl,
   parsePlaceIdFromSearch,
+  parseRouteFromLocation,
   syncPlaceParamInUrl,
 } from './urlParams';
 
@@ -10,6 +12,12 @@ const VALID_IDS = new Set([
   'bethlehem',
   'sea-of-galilee',
   'mount-sinai',
+  'capernaum',
+]);
+
+const VALID_TOUR_IDS = new Set([
+  'jesus-ministry',
+  'paul-missionary-journeys',
 ]);
 
 describe('parsePlaceIdFromSearch', () => {
@@ -53,19 +61,38 @@ describe('parsePlaceIdFromSearch', () => {
   });
 });
 
-describe('buildPlaceShareUrl', () => {
-  it('builds a clean absolute URL with the place query param', () => {
-    expect(buildPlaceShareUrl('https://example.com/', 'jerusalem')).toBe(
-      'https://example.com/?place=jerusalem',
-    );
+describe('parseRouteFromLocation', () => {
+  it('parses clean /place/:id and /journey/:id paths', () => {
     expect(
-      buildPlaceShareUrl('https://example.com/map?place=old&view=3d', 'Sea-Of-Galilee'),
-    ).toBe('https://example.com/map?place=sea-of-galilee&view=3d');
+      parseRouteFromLocation('/place/capernaum', '', VALID_IDS, VALID_TOUR_IDS),
+    ).toEqual({ placeId: 'capernaum', tourId: null, customParam: null });
+
+    expect(
+      parseRouteFromLocation('/journey/jesus-ministry/', '', VALID_IDS, VALID_TOUR_IDS),
+    ).toEqual({ placeId: null, tourId: 'jesus-ministry', customParam: null });
   });
 
-  it('handles relative paths safely without throwing', () => {
-    expect(buildPlaceShareUrl('/bible-map?foo=1#top', 'bethlehem')).toBe(
-      '/bible-map?foo=1&place=bethlehem#top',
+  it('falls back to legacy ?place= and reads ?custom= safely', () => {
+    expect(
+      parseRouteFromLocation('/', '?place=bethlehem', VALID_IDS, VALID_TOUR_IDS),
+    ).toEqual({ placeId: 'bethlehem', tourId: null, customParam: null });
+
+    expect(
+      parseRouteFromLocation('/', '?custom=abc123', VALID_IDS, VALID_TOUR_IDS),
+    ).toEqual({ placeId: null, tourId: null, customParam: 'abc123' });
+  });
+});
+
+describe('buildPlaceShareUrl & buildJourneyShareUrl', () => {
+  it('builds clean path URLs without stacking ?place= onto /place/:old', () => {
+    expect(buildPlaceShareUrl('https://example.com/', 'jerusalem')).toBe(
+      'https://example.com/place/jerusalem',
+    );
+    expect(
+      buildPlaceShareUrl('https://example.com/place/capernaum?place=old', 'Sea-Of-Galilee'),
+    ).toBe('https://example.com/place/sea-of-galilee');
+    expect(buildJourneyShareUrl('https://example.com/place/old', 'jesus-ministry')).toBe(
+      'https://example.com/journey/jesus-ministry',
     );
   });
 

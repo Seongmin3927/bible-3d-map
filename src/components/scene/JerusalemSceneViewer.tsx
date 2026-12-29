@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import {
   AlertCircle,
   ArrowLeft,
+  Camera,
   Eye,
   EyeOff,
   HelpCircle,
@@ -17,6 +18,7 @@ import {
   Sunset,
   X,
 } from 'lucide-react';
+import { captureThreeSlidePng } from '../../utils/slideCapture';
 import type {
   AtmospherePreset,
   BiblicalSceneConfig,
@@ -1107,6 +1109,29 @@ export function JerusalemSceneViewer({
               }`}
             >
               <HelpCircle className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const eng = engineRefs.current;
+                if (!eng) return;
+                void captureThreeSlidePng({
+                  renderAndGetCanvas: () => {
+                    eng.renderer.render(eng.scene, eng.camera);
+                    return eng.renderer.domElement;
+                  },
+                  title: caption.title,
+                  subtitle: `${sceneConfig.eraLabel} · ${caption.subtitle}`,
+                  verseRef: caption.verseRef,
+                  verseText: caption.verseText,
+                });
+              }}
+              aria-label="슬라이드 저장 (16:9 PNG)"
+              title="16:9 슬라이드 PNG 저장 (1920×1080)"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#e5e5ea] transition hover:bg-white/[0.12] hover:text-white [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+            >
+              <Camera className="h-3.5 w-3.5 text-[#e5b869]" aria-hidden="true" />
             </button>
 
             <button

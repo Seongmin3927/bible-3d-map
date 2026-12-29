@@ -16,6 +16,8 @@ export type SceneLoader = () => Promise<{ default: ComponentType<GenericSceneVie
 export const SCENE_LOADERS: Record<string, SceneLoader> = {
   jerusalem: () => import('./JerusalemSceneEntry'),
   capernaum: () => import('./capernaum/CapernaumSceneViewer'),
+  'mount-sinai': () => import('./sinai/SinaiSceneViewer'),
+  ephesus: () => import('./ephesus/EphesusSceneViewer'),
 };
 
 export function getSceneLoader(placeId: string | null | undefined): SceneLoader | undefined {

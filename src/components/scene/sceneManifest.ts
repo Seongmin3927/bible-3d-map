@@ -19,6 +19,16 @@ export const SCENE_MANIFEST: readonly SceneManifestEntry[] = [
     titleKo: '가버나움 · 갈릴리 호수',
     eraLabel: 'AD 30년경 · 예수님 공생애',
   },
+  {
+    placeId: 'mount-sinai',
+    titleKo: '시내산 · 광야 성막',
+    eraLabel: '출애굽기 · 전승 위치',
+  },
+  {
+    placeId: 'ephesus',
+    titleKo: '에베소 · 사도 바울',
+    eraLabel: 'AD 55년경 · 3차 전도여행',
+  },
 ];
 
 const MANIFEST_SET = new Set(SCENE_MANIFEST.map((e) => e.placeId));

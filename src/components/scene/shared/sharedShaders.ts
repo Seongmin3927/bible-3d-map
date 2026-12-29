@@ -178,11 +178,12 @@ export function createBiomeTerrainMaterial(
         float macro = fbm3(vWorldPos.xz * uNoiseScale);
         float med = fbm3(vWorldPos.xz * uNoiseScale * 6.0);
         float micro = vnoise(vWorldPos.xz * 0.24);
-        float strata = smoothstep(-0.4, 0.6, sin(vWorldPos.y * 0.45 + macro * 6.5));
+        float strataWave = sin(vWorldPos.y * 0.14 + macro * 5.2 + med * 2.4) * 0.5 + 0.5;
+        float strata = mix(med, strataWave, 0.28);
 
         vec3 albedo = mix(uSoilWarm, uSoilCool, macro * 0.55 + med * 0.45);
-        float rockMask = smoothstep(0.10, 0.36, slope);
-        albedo = mix(albedo, mix(uCliffDark, uCliffLight, strata * 0.7 + med * 0.3), rockMask);
+        float rockMask = smoothstep(0.14, 0.44, slope);
+        albedo = mix(albedo, mix(uCliffDark, uCliffLight, strata * 0.62 + macro * 0.38), rockMask);
 
         float vegNoise = smoothstep(0.35, 0.78, macro * 0.7 + med * 0.3);
         float vegAlt = smoothstep(uVegMinY, uVegMinY + 6.0, vWorldPos.y);

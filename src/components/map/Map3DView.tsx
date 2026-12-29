@@ -564,16 +564,16 @@ export function Map3DView({
   const atmosphereClass = `map-atmo-${effectiveAtmosphere}`;
 
   const renderFallbackCard = (isContextLost: boolean) => (
-    <div className="max-w-md rounded-2xl border border-stone-800 bg-stone-900/90 p-6 text-center shadow-2xl backdrop-blur-md">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-500/15 text-amber-300">
+    <div className="glass-panel max-w-md rounded-3xl p-6 text-center">
+      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-white/[0.08] text-[#e5b869]">
         <Globe className="h-6 w-6" />
       </div>
-      <h2 className="font-serif text-lg font-semibold text-stone-100">
+      <h2 className="font-serif text-lg font-semibold text-[#f5f5f7]">
         {isContextLost
           ? '3D 지도 그래픽 연결이 잠시 중단되었습니다'
           : '이 환경에서는 3D 지도를 표시할 수 없습니다'}
       </h2>
-      <p className="mt-2 text-sm leading-relaxed text-stone-400">
+      <p className="mt-2 text-sm leading-relaxed text-[#a1a1a6]">
         {isContextLost
           ? '그래픽 메모리 상태가 변경되어 3D 화면이 멈췄습니다. 잠시 후 복구되지 않으면 페이지를 새로고침해 주세요.'
           : '브라우저에서 WebGL 3D 가속을 사용할 수 없습니다. 최신 Chrome·Edge·Safari를 사용하거나 하드웨어 가속을 켜 주세요. 장소 목록과 성경 구절은 계속 열람할 수 있습니다.'}
@@ -581,7 +581,7 @@ export function Map3DView({
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="mt-5 inline-flex items-center justify-center rounded-xl bg-amber-400 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+        className="btn-primary-apple mt-5 inline-flex cursor-pointer items-center justify-center rounded-full px-5 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e5b869]"
       >
         페이지 새로고침
       </button>
@@ -590,7 +590,7 @@ export function Map3DView({
 
   if (mapInitBlocked) {
     return (
-      <div className="relative flex h-full w-full items-center justify-center bg-stone-950 p-6 text-stone-100">
+      <div className="relative flex h-full w-full items-center justify-center bg-[#0c0c0f] p-6 text-[#f5f5f7]">
         {renderFallbackCard(false)}
         {children}
       </div>
@@ -598,14 +598,14 @@ export function Map3DView({
   }
 
   return (
-    <div className={`relative h-full w-full overflow-hidden bg-stone-950 ${atmosphereClass}`}>
+    <div className={`relative h-full w-full overflow-hidden bg-[#0c0c0f] ${atmosphereClass}`}>
       <div
         ref={containerRef}
         className="relative z-0 isolate h-full w-full"
         aria-label="성경 3D 지형 지도"
       />
       {fallbackReason === 'context-lost' && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-stone-950/85 p-6 text-stone-100 backdrop-blur-sm">
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0c0c0f]/80 p-6 text-[#f5f5f7] backdrop-blur-md">
           {renderFallbackCard(true)}
         </div>
       )}

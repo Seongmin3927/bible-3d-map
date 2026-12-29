@@ -2,8 +2,25 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 @theme {
-  --font-sans: "Noto Sans KR", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-serif: "Noto Serif KR", ui-serif, Georgia, serif;
+  --font-sans: "Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont,
+    "Apple SD Gothic Neo", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Noto Serif KR", "AppleMyungjo", ui-serif, Georgia, serif;
+
+  /* Apple Neutral Obsidian Palette */
+  --color-obsidian-950: #0c0c0f;
+  --color-obsidian-900: #141418;
+  --color-obsidian-850: #1c1c21;
+  --color-ink-primary: #f5f5f7;
+  --color-ink-secondary: #a1a1a6;
+  --color-ink-tertiary: #6e6e73;
+
+  /* Single Restrained Sacred Accent */
+  --color-gold-accent: #e5b869;
+  --color-gold-soft: #f0d095;
+  --color-gold-deep: #c49648;
+
+  /* Motion */
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -15,22 +32,131 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 }
 
-/* MapLibre control overrides for cohesive dark glass theme */
+/* Sacred Obsidian Glass — Apple Maps / visionOS material system */
+@layer components {
+  .glass-panel {
+    background: rgba(14, 14, 18, 0.80);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.15),
+      0 20px 56px rgba(0, 0, 0, 0.52);
+  }
+
+  .glass-island {
+    background: rgba(14, 14, 18, 0.74);
+    -webkit-backdrop-filter: blur(24px) saturate(175%);
+    backdrop-filter: blur(24px) saturate(175%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 10px 30px rgba(0, 0, 0, 0.40);
+  }
+
+  .glass-popover {
+    background: rgba(16, 16, 22, 0.90);
+    -webkit-backdrop-filter: blur(32px) saturate(185%);
+    backdrop-filter: blur(32px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      0 18px 48px rgba(0, 0, 0, 0.58);
+  }
+
+  .glass-well {
+    background: rgba(255, 255, 255, 0.055);
+  }
+
+  .glass-hairline {
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .btn-primary-apple {
+    background: #f5f5f7;
+    color: #141418;
+    font-weight: 600;
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn-primary-apple:hover {
+    background: #ffffff;
+  }
+  .btn-primary-apple:active {
+    transform: scale(0.98);
+  }
+
+  .btn-gold-hero {
+    background: linear-gradient(180deg, #ecd098 0%, #d8a956 100%);
+    color: #141418;
+    font-weight: 700;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 8px 24px rgba(216, 169, 86, 0.24);
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .btn-gold-hero:hover {
+    filter: brightness(1.06);
+  }
+  .btn-gold-hero:active {
+    transform: scale(0.98);
+  }
+
+  .seg-track {
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    padding: 3px;
+  }
+
+  .seg-active {
+    background: rgba(255, 255, 255, 0.18);
+    color: #f5f5f7;
+    box-shadow:
+      0 2px 8px rgba(0, 0, 0, 0.28),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+}
+
+/* Smooth Apple-style panel & popover entrance */
+@keyframes apple-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.apple-enter {
+  animation: apple-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* MapLibre control overrides for cohesive obsidian glass theme */
 .maplibregl-ctrl-attrib {
-  background: rgba(12, 10, 9, 0.65) !important;
-  color: rgba(231, 229, 228, 0.72) !important;
+  background: rgba(18, 18, 22, 0.62) !important;
+  color: rgba(245, 245, 247, 0.68) !important;
   font-size: 10px !important;
-  backdrop-filter: blur(8px);
-  border-radius: 6px !important;
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  border-radius: 8px !important;
   margin: 0 8px 8px 0 !important;
   padding: 2px 6px !important;
 }
 
 .maplibregl-ctrl-attrib a {
-  color: rgba(251, 191, 36, 0.85) !important;
+  color: rgba(229, 184, 105, 0.9) !important;
 }
 
 .maplibregl-ctrl-attrib-button {
@@ -77,7 +203,7 @@
 
 /* Custom slim scrollbars for side panels and toolbars */
 .thin-scroll::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
   height: 4px;
 }
 
@@ -86,12 +212,21 @@
 }
 
 .thin-scroll::-webkit-scrollbar-thumb {
-  background: rgba(168, 162, 158, 0.35);
+  background: rgba(255, 255, 255, 0.18);
   border-radius: 9999px;
 }
 
 .thin-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(214, 211, 209, 0.55);
+  background: rgba(255, 255, 255, 0.34);
+}
+
+/* Hide scrollbars cleanly for horizontal pill rows */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Safe-area padding helper for mobile bottom sheets */
@@ -109,7 +244,7 @@
 }
 
 .bible-marker:focus-visible {
-  outline: 2px solid #fbbf24;
+  outline: 2px solid #e5b869;
   outline-offset: 4px;
   border-radius: 9999px;
 }
@@ -117,18 +252,28 @@
 @keyframes bible-pulse {
   0% {
     transform: scale(1);
-    opacity: 0.75;
+    opacity: 0.7;
   }
   70% {
-    transform: scale(2.1);
+    transform: scale(2.05);
     opacity: 0;
   }
   100% {
-    transform: scale(2.1);
+    transform: scale(2.05);
     opacity: 0;
   }
 }
 
 .marker-pulse-ring {
-  animation: bible-pulse 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: bible-pulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

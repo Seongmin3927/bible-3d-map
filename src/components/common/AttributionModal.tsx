@@ -64,60 +64,57 @@ export function AttributionModal({ open, onClose }: AttributionModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="attribution-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-stone-700/70 bg-stone-900/95 text-stone-100 shadow-2xl"
+        className="glass-popover apple-enter w-full max-w-lg overflow-hidden rounded-3xl text-[#f5f5f7]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between border-b border-stone-800 px-5 py-4">
+        <div className="flex items-start justify-between border-b border-white/[0.08] px-6 py-4">
           <div>
             <h2
               id="attribution-modal-title"
-              className="font-serif text-lg font-semibold text-amber-300"
+              className="font-serif text-lg font-semibold text-[#f5f5f7]"
             >
               데이터 출처 및 저작권 안내
             </h2>
-            <p className="mt-0.5 text-xs text-stone-400">
-              성경 3D 지형 지도는 API 키 없는 공개 데이터와 퍼블릭 도메인 자료로 구성됩니다.
+            <p className="mt-0.5 text-xs text-[#8e8e93]">
+              API 키 없는 공개 지형 데이터와 퍼블릭 도메인 자료로 구성됩니다.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="출처 안내 닫기"
-            className="rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-800 hover:text-stone-100 focus-visible:outline-2 focus-visible:outline-amber-300"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-[#a1a1a6] transition hover:bg-white/[0.15] hover:text-white focus-visible:outline-2 focus-visible:outline-[#e5b869]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="thin-scroll max-h-[65vh] space-y-3 overflow-y-auto px-5 py-4">
+        <div className="thin-scroll max-h-[65vh] divide-y divide-white/[0.07] overflow-y-auto px-6 py-2">
           {DATA_SOURCES.map((source) => {
             const Icon = source.icon;
             return (
-              <div
-                key={source.title}
-                className="rounded-xl border border-stone-800 bg-stone-950/60 p-3.5"
-              >
+              <div key={source.title} className="py-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/12 text-amber-300">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/[0.07] text-[#e5b869]">
                       <Icon className="h-3.5 w-3.5" />
                     </span>
-                    <h3 className="text-sm font-semibold text-stone-100">
+                    <h3 className="text-[13px] font-medium text-[#f5f5f7]">
                       {source.title}
                     </h3>
                   </div>
-                  <span className="shrink-0 rounded-full border border-stone-700 bg-stone-800/80 px-2 py-0.5 text-[10px] font-medium text-stone-300">
+                  <span className="shrink-0 rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] text-[#a1a1a6]">
                     {source.license}
                   </span>
                 </div>
-                <p className="mt-2 pl-9 text-xs leading-relaxed text-stone-400">
+                <p className="mt-1.5 pl-9 text-xs leading-relaxed text-[#a1a1a6]">
                   {source.detail}
                 </p>
               </div>
@@ -125,12 +122,12 @@ export function AttributionModal({ open, onClose }: AttributionModalProps) {
           })}
         </div>
 
-        <div className="flex items-center justify-between border-t border-stone-800 bg-stone-950/50 px-5 py-3 text-[11px] text-stone-500">
+        <div className="flex items-center justify-between border-t border-white/[0.08] px-6 py-3.5 text-[11px] text-[#6e6e73]">
           <span>지도 엔진: MapLibre GL JS (BSD-3-Clause)</span>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-semibold text-stone-950 transition hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-amber-300"
+            className="btn-primary-apple cursor-pointer rounded-full px-4 py-1.5 text-xs focus-visible:outline-2 focus-visible:outline-[#e5b869]"
           >
             확인
           </button>

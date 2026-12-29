@@ -90,10 +90,10 @@ function createSvgElement(
 function createCategoryIcon(category: PlaceCategory): SVGElement {
   const svg = createSvgElement('svg', {
     viewBox: '0 0 24 24',
-    width: '13',
-    height: '13',
+    width: '12',
+    height: '12',
     fill: 'none',
-    stroke: '#0c0a09',
+    stroke: '#141418',
     'stroke-width': '2.3',
     'stroke-linecap': 'round',
     'stroke-linejoin': 'round',
@@ -158,33 +158,33 @@ function applyMarkerVisualState(
   entry.root.dataset.selected = isSelected ? 'true' : 'false';
 
   // Inner wrapper scales smoothly without touching MapLibre's outer transform
-  entry.inner.style.transform = isSelected ? 'scale(1.16)' : 'scale(1)';
+  entry.inner.style.transform = isSelected ? 'scale(1.12)' : 'scale(1)';
 
   entry.label.style.fontSize = getLabelFontSize(labelScale);
   entry.label.style.background = isSelected
-    ? 'rgba(28, 25, 23, 0.96)'
-    : 'rgba(12, 10, 9, 0.8)';
-  entry.label.style.color = isSelected ? '#fde68a' : '#f5f5f4';
+    ? 'rgba(20, 20, 24, 0.90)'
+    : 'rgba(18, 18, 22, 0.72)';
+  entry.label.style.color = isSelected ? '#f5f5f7' : 'rgba(245, 245, 247, 0.92)';
   entry.label.style.borderColor = isSelected
-    ? 'rgba(251, 191, 36, 0.85)'
-    : 'rgba(168, 162, 158, 0.35)';
+    ? 'rgba(229, 184, 105, 0.75)'
+    : 'rgba(255, 255, 255, 0.16)';
   entry.label.style.boxShadow = isSelected
-    ? '0 6px 18px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(251, 191, 36, 0.35)'
-    : '0 2px 10px rgba(0, 0, 0, 0.45)';
-  entry.label.style.fontWeight = isSelected ? '700' : '600';
+    ? '0 8px 20px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.16)'
+    : '0 3px 12px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.10)';
+  entry.label.style.fontWeight = isSelected ? '600' : '500';
 
   entry.pulse.style.display = isSelected ? 'block' : 'none';
   entry.pulse.style.background = meta.color;
 
   entry.pin.style.background = meta.color;
   entry.pin.style.border = isSelected
-    ? '2.5px solid #fef3c7'
+    ? '2px solid #f5f5f7'
     : '1.5px solid rgba(255, 255, 255, 0.85)';
   entry.pin.style.boxShadow = isSelected
-    ? `0 0 0 3px rgba(251, 191, 36, 0.45), 0 6px 18px rgba(0, 0, 0, 0.65)`
-    : '0 3px 10px rgba(0, 0, 0, 0.55)';
+    ? '0 0 0 3px rgba(229, 184, 105, 0.42), 0 6px 18px rgba(0, 0, 0, 0.55)'
+    : '0 3px 10px rgba(0, 0, 0, 0.45)';
 
-  entry.stem.style.background = isSelected ? '#fef3c7' : meta.color;
+  entry.stem.style.background = isSelected ? '#f5f5f7' : meta.color;
 }
 
 function createMarkerEntry(
@@ -217,20 +217,22 @@ function createMarkerEntry(
   inner.style.transformOrigin = 'bottom center';
   inner.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
 
-  // Korean place label pill
+  // Korean place label pill (Apple Maps frosted obsidian capsule)
   const label = document.createElement('span');
   label.textContent = place.nameKo;
-  label.style.fontFamily = '"Noto Sans KR", ui-sans-serif, system-ui, sans-serif';
+  label.style.fontFamily =
+    '"Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif';
   label.style.whiteSpace = 'nowrap';
-  label.style.padding = '2px 7px';
+  label.style.padding = '2.5px 8px';
   label.style.borderRadius = '9999px';
   label.style.borderStyle = 'solid';
   label.style.borderWidth = '1px';
   label.style.marginBottom = '4px';
-  label.style.letterSpacing = '-0.01em';
-  label.style.backdropFilter = 'blur(6px)';
+  label.style.letterSpacing = '-0.015em';
+  label.style.backdropFilter = 'blur(12px) saturate(160%)';
+  label.style.setProperty('-webkit-backdrop-filter', 'blur(12px) saturate(160%)');
   label.style.transition =
-    'background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 160ms ease';
+    'background-color 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease';
 
   // Pin wrapper holds pulse ring + circular pin badge
   const pinWrap = document.createElement('span');
@@ -388,11 +390,11 @@ export function PlaceMarkers({
           entry.label.style.pointerEvents = 'none';
           entry.root.style.zIndex = '5';
         } else {
-          const prio = LABEL_PRIORITY_MAP.get(entry.place.id) ?? 30;
+          const prio = LABEL_PRIORITY_MAP.get(entry.place.id) ?? 19;
           entry.label.dataset.decluttered = 'false';
           entry.label.style.opacity = '1';
           entry.label.style.pointerEvents = 'auto';
-          entry.root.style.zIndex = isSelected ? '60' : String(40 - prio);
+          entry.root.style.zIndex = isSelected ? '30' : String(Math.max(6, 25 - prio));
           placed.push(box);
         }
       }

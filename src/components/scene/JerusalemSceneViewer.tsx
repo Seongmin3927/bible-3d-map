@@ -5,12 +5,16 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import {
   AlertCircle,
   ArrowLeft,
-  Compass,
   Eye,
   EyeOff,
+  HelpCircle,
   MapPin,
+  Moon,
+  ScrollText,
   Sparkles,
   Sun,
+  Sunrise,
+  Sunset,
   X,
 } from 'lucide-react';
 import type {
@@ -224,6 +228,19 @@ export function JerusalemSceneViewer({
   const [showHotspots, setShowHotspots] = useState(true);
   const [hudHidden, setHudHidden] = useState(false);
   const [showInsight, setShowInsight] = useState(false);
+  const [showControlsTip, setShowControlsTip] = useState(false);
+
+  const showDebugTelemetry =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('debug') === '1';
+
+  const atmosphereIconMap: Record<AtmospherePreset, typeof Sun> = {
+    day: Sun,
+    dawn: Sunrise,
+    sunset: Sunset,
+    night: Moon,
+    sepia: ScrollText,
+  };
 
   activeHotspotIdRef.current = activeHotspotId;
 
@@ -799,12 +816,12 @@ export function JerusalemSceneViewer({
   return (
     <section
       aria-label={`${sceneConfig.titleKo} 3D 현장 뷰어`}
-      className="relative h-full w-full overflow-hidden bg-stone-950 text-stone-100"
+      className="relative h-full w-full overflow-hidden bg-[#0c0c0f] text-[#f5f5f7]"
     >
       {/* Isolated WebGL canvas layer (strictly below HUD overlays) */}
       <div ref={containerRef} className="relative z-0 isolate h-full w-full" />
 
-      {/* 3D projected hotspot pills with smart overlap decluttering */}
+      {/* 3D projected hotspot pills — Apple Maps spatial glass callouts */}
       {!loadError && showHotspots && !hudHidden && (
         <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
           {sceneConfig.hotspots.map((hs) => {
@@ -825,14 +842,14 @@ export function JerusalemSceneViewer({
                   opacity: 0,
                   willChange: 'transform',
                 }}
-                className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap shadow-xl backdrop-blur-md transition-opacity ${
+                className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap shadow-lg backdrop-blur-xl transition-opacity ${
                   selected
-                    ? 'border-amber-300 bg-stone-950/95 text-amber-200 ring-2 ring-amber-400/45'
-                    : 'border-stone-500/60 bg-stone-950/78 text-stone-100 hover:border-amber-300 hover:text-amber-200'
+                    ? 'border-[#e5b869]/80 bg-[#141418]/90 text-[#f5f5f7] ring-1 ring-[#e5b869]/40'
+                    : 'border-white/20 bg-[#121216]/68 text-[#f5f5f7]/95 hover:border-white/40 hover:bg-[#141418]/85'
                 }`}
               >
                 <span
-                  className="h-2 w-2 rounded-full ring-1 ring-white/60"
+                  className="h-1.5 w-1.5 rounded-full"
                   style={{ backgroundColor: hs.accentColor }}
                 />
                 <span>{hs.titleKo}</span>
@@ -844,19 +861,19 @@ export function JerusalemSceneViewer({
 
       {/* Error overlay */}
       {loadError && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-stone-950/92 p-6 backdrop-blur-sm">
-          <div className="max-w-sm rounded-2xl border border-rose-500/40 bg-stone-900/95 p-6 text-center shadow-2xl">
-            <AlertCircle className="mx-auto mb-3 h-8 w-8 text-rose-400" />
-            <h2 className="font-serif text-base font-semibold text-stone-100">
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0c0c0f]/88 p-6 backdrop-blur-md">
+          <div className="glass-panel max-w-sm rounded-3xl p-6 text-center">
+            <AlertCircle className="mx-auto mb-3 h-7 w-7 text-[#de9a70]" />
+            <h2 className="font-serif text-base font-semibold text-[#f5f5f7]">
               3D 현장 초기화 실패
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-stone-400">
+            <p className="mt-2 text-xs leading-relaxed text-[#a1a1a6]">
               {loadError}
             </p>
             <button
               type="button"
               onClick={onExit}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-stone-950 transition hover:bg-amber-300"
+              className="btn-primary-apple mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               3D 지도로 돌아가기
@@ -870,82 +887,87 @@ export function JerusalemSceneViewer({
         <button
           type="button"
           onClick={() => setHudHidden(false)}
-          className="fixed right-4 bottom-4 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-stone-600/70 bg-stone-950/75 px-3.5 py-2 text-xs font-semibold text-stone-200 shadow-2xl backdrop-blur-md transition hover:border-amber-400/60 hover:text-amber-200"
+          className="glass-island fixed right-4 bottom-4 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[#f5f5f7] transition hover:bg-white/[0.14]"
         >
-          <Eye className="h-3.5 w-3.5 text-amber-400" />
+          <Eye className="h-3.5 w-3.5 text-[#e5b869]" />
           <span>UI 복원</span>
-          <kbd className="rounded border border-stone-700 bg-stone-800/80 px-1 py-0.5 text-[10px] text-stone-400">
-            H
-          </kbd>
+          <kbd className="text-[10px] text-[#8e8e93]">H</kbd>
         </button>
       )}
 
-      {/* Top HUD Bar */}
+      {/* Single-row Balanced Top HUD Bar */}
       {!hudHidden && (
-        <div className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex flex-wrap items-start justify-between gap-2 sm:top-4 sm:right-4 sm:left-4">
-          {/* Left: Return to Globe + Title */}
-          <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-stone-700/65 bg-stone-950/84 px-2.5 py-2 shadow-2xl backdrop-blur-md">
+        <div className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex flex-nowrap items-center justify-between gap-2 sm:top-4 sm:right-4 sm:left-4">
+          {/* Left: Return pill + calm title (telemetry hidden unless ?debug=1) */}
+          <div className="glass-island pointer-events-auto flex h-11 min-w-0 shrink items-center gap-2 rounded-full px-2 pr-3.5">
             <button
               type="button"
               onClick={onExit}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-amber-400/45 bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.08] px-3 text-[12px] font-medium whitespace-nowrap text-[#f5f5f7] transition hover:bg-white/[0.16]"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>지도로 돌아가기</span>
+              <ArrowLeft className="h-3.5 w-3.5 text-[#e5b869]" />
+              <span>지도</span>
             </button>
-            <div className="hidden pr-1 sm:block">
-              <div className="flex items-center gap-1.5">
-                <Compass className="h-3.5 w-3.5 text-amber-400" />
-                <span className="font-serif text-sm font-bold text-amber-100">
-                  {sceneConfig.titleKo}
+            <div className="min-w-0 truncate">
+              <span className="truncate font-serif text-[13.5px] font-semibold text-[#f5f5f7]">
+                {sceneConfig.titleKo}
+              </span>
+              {showDebugTelemetry && (
+                <span className="ml-2 hidden text-[10px] text-[#8e8e93] tabular-nums lg:inline">
+                  {renderStats.triangles.toLocaleString()} tris · {renderStats.drawCalls} dc
                 </span>
-              </div>
-              <p className="text-[10.5px] text-stone-400 tabular-nums">
-                GLSL 실시간 셰이더 · {renderStats.triangles.toLocaleString()} tris ·{' '}
-                {renderStats.drawCalls} draw calls
-              </p>
+              )}
             </div>
           </div>
 
-          {/* Right: Atmosphere + Quality + Hotspot + Hide HUD */}
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl border border-stone-700/65 bg-stone-950/84 p-1.5 shadow-2xl backdrop-blur-md">
-            <div className="flex items-center gap-0.5 rounded-xl border border-stone-800 bg-stone-900/80 p-0.5">
-              <Sun className="mx-1 h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+          {/* Right: Compact single-row controls */}
+          <div className="glass-island pointer-events-auto relative flex h-11 shrink-0 flex-nowrap items-center gap-1.5 rounded-full px-2">
+            {/* 5-preset icon atmosphere switcher */}
+            <div
+              className="flex items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5"
+              role="group"
+              aria-label="분위기 전환"
+            >
               {ATMOSPHERE_IDS.map((id) => {
                 const active = atmosphere === id;
+                const Icon = atmosphereIconMap[id];
                 return (
                   <button
                     key={id}
                     type="button"
                     onClick={() => onChangeAtmosphere(id)}
                     aria-pressed={active}
-                    className={`cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                    aria-label={`${ATMOSPHERE_PRESETS[id].labelKo} 분위기`}
+                    title={ATMOSPHERE_PRESETS[id].labelKo}
+                    className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
                       active
-                        ? 'bg-amber-400 text-stone-950'
-                        : 'text-stone-300 hover:bg-stone-800 hover:text-stone-100'
+                        ? 'bg-white/[0.22] text-[#f0d095] shadow-sm'
+                        : 'text-[#a1a1a6] hover:bg-white/[0.08] hover:text-white'
                     }`}
                   >
-                    {ATMOSPHERE_PRESETS[id].shortLabelKo}
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 );
               })}
             </div>
 
+            <span className="hidden h-4 w-px bg-white/[0.12] sm:block" aria-hidden="true" />
+
             {/* Quality toggle */}
             <div
               role="group"
               aria-label="렌더링 화질 선택"
-              className="flex items-center rounded-xl border border-stone-800 bg-stone-900/80 p-0.5"
+              className="hidden items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5 sm:flex"
             >
               <button
                 type="button"
                 onClick={() => setQuality('standard')}
                 aria-pressed={quality === 'standard'}
-                title="Intel UHD 노트북 권장 (60fps 경량)"
-                className={`cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                title="표준 (경량 60fps 권장)"
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition ${
                   quality === 'standard'
-                    ? 'bg-stone-200 text-stone-950'
-                    : 'text-stone-400 hover:text-stone-100'
+                    ? 'bg-white/[0.2] text-white'
+                    : 'text-[#a1a1a6] hover:text-white'
                 }`}
               >
                 표준
@@ -954,14 +976,14 @@ export function JerusalemSceneViewer({
                 type="button"
                 onClick={() => setQuality('cinematic')}
                 aria-pressed={quality === 'cinematic'}
-                title="고해상도 지형·2048px 그림자·고밀도 가옥/숲"
-                className={`cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                title="시네마틱 (고해상도 지형·2048px 그림자)"
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition ${
                   quality === 'cinematic'
-                    ? 'bg-amber-400 text-stone-950'
-                    : 'text-stone-400 hover:text-stone-100'
+                    ? 'bg-white/[0.2] text-[#f0d095]'
+                    : 'text-[#a1a1a6] hover:text-white'
                 }`}
               >
-                시네마틱
+                고화질
               </button>
             </div>
 
@@ -969,14 +991,30 @@ export function JerusalemSceneViewer({
               type="button"
               onClick={() => setShowHotspots((prev) => !prev)}
               aria-pressed={showHotspots}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+              aria-label="핫스팟 핀 표시 전환"
+              title={showHotspots ? '핀 숨기기' : '핀 표시'}
+              className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
                 showHotspots
-                  ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
-                  : 'border-stone-700/80 bg-stone-900/80 text-stone-400 hover:text-stone-200'
+                  ? 'bg-white/[0.14] text-[#e5b869]'
+                  : 'text-[#a1a1a6] hover:bg-white/[0.1] hover:text-white'
               }`}
             >
               <MapPin className="h-3.5 w-3.5" />
-              <span>핀</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowControlsTip((prev) => !prev)}
+              aria-expanded={showControlsTip}
+              aria-label="조작 방법 안내"
+              title="드래그 회전 · 휠 줌 · WASD 이동"
+              className={`hidden h-8 w-8 cursor-pointer items-center justify-center rounded-full transition sm:flex ${
+                showControlsTip
+                  ? 'bg-white/[0.16] text-[#f5f5f7]'
+                  : 'text-[#a1a1a6] hover:bg-white/[0.1] hover:text-white'
+              }`}
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
             </button>
 
             <button
@@ -984,25 +1022,36 @@ export function JerusalemSceneViewer({
               onClick={() => setHudHidden(true)}
               aria-label="모든 UI 숨기기"
               title="순수 3D 뷰 (H)"
-              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-stone-700/80 bg-stone-900/80 px-2 text-[11px] font-semibold text-stone-300 transition hover:border-amber-400/40 hover:text-amber-200"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:bg-white/[0.1] hover:text-white"
             >
               <EyeOff className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">숨기기</span>
             </button>
+
+            {showControlsTip && (
+              <div className="glass-popover apple-enter absolute top-full right-0 mt-2 w-60 rounded-2xl p-3 text-[11.5px] leading-relaxed text-[#d1d1d6]">
+                <p className="font-semibold text-[#f5f5f7]">카메라 조작</p>
+                <ul className="mt-1.5 space-y-1 text-[#a1a1a6]">
+                  <li>• 드래그: 시점 회전</li>
+                  <li>• 휠: 확대/축소 (최소 12m)</li>
+                  <li>• WASD / 화살표: 수평 이동</li>
+                  <li>• 숫자 1–6: 핵심 시점 이동 · H: UI 숨김</li>
+                </ul>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Bottom Viewpoint Switcher + Cinematic Subtitle Bar */}
+      {/* Bottom Viewpoint Switcher + Keynote Scripture Card */}
       {!hudHidden && (
         <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 flex flex-col items-center gap-2 sm:right-4 sm:bottom-4 sm:left-4">
-          {/* 6 Curated Viewpoints */}
+          {/* 6 Curated Viewpoints — serene frosted Apple pill bar */}
           <div
             role="tablist"
             aria-label="1세기 예루살렘 핵심 시점"
-            className="thin-scroll pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border border-stone-700/65 bg-stone-950/84 p-1.5 shadow-2xl backdrop-blur-md"
+            className="glass-island no-scrollbar pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full p-1"
           >
-            {sceneConfig.viewpoints.map((vp, idx) => {
+            {sceneConfig.viewpoints.map((vp) => {
               const active = !activeHotspotId && activeViewpointId === vp.id;
               return (
                 <button
@@ -1011,54 +1060,38 @@ export function JerusalemSceneViewer({
                   role="tab"
                   aria-selected={active}
                   onClick={() => handleSelectViewpoint(vp)}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11.5px] font-semibold whitespace-nowrap transition ${
+                  className={`inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-[11.5px] font-medium whitespace-nowrap transition-all duration-200 ${
                     active
-                      ? 'bg-amber-400 text-stone-950 shadow-sm'
-                      : 'text-stone-300 hover:bg-stone-800 hover:text-amber-100'
+                      ? 'btn-primary-apple'
+                      : 'text-[#d1d1d6] hover:bg-white/[0.08] hover:text-white'
                   }`}
                 >
-                  <span
-                    className={`rounded px-1 text-[10px] font-bold ${
-                      active
-                        ? 'bg-stone-950/20 text-stone-950'
-                        : 'bg-stone-800 text-stone-400'
-                    }`}
-                  >
-                    {idx + 1}
-                  </span>
-                  <span>{vp.labelKo}</span>
+                  {vp.labelKo}
                 </button>
               );
             })}
           </div>
 
-          {/* Cinematic Verse Subtitle Card */}
-          <div className="pointer-events-auto w-full max-w-3xl rounded-2xl border border-amber-400/35 bg-stone-950/88 px-4 py-3 shadow-2xl backdrop-blur-md sm:px-5 sm:py-3.5">
+          {/* Clean Scripture Subtitle Card (zero dev/keyboard clutter) */}
+          <div className="glass-panel apple-enter pointer-events-auto w-full max-w-2xl rounded-3xl px-5 py-4 sm:px-7 sm:py-4.5">
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-serif text-base font-bold text-amber-200 sm:text-lg">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <h3 className="font-serif text-[16.5px] font-semibold text-[#f5f5f7] sm:text-[18px]">
                     {caption.title}
                   </h3>
-                  <span className="text-[11px] font-medium text-stone-400">
+                  <span className="text-[11.5px] text-[#8e8e93]">
                     {caption.subtitle}
                   </span>
                 </div>
-                <blockquote className="mt-1.5 font-serif text-[14.5px] leading-relaxed text-stone-100 sm:text-[16px]">
+                <blockquote className="mt-2 font-serif text-[15px] leading-[1.68] text-[#f5f5f7] sm:text-[16.5px]">
                   “{caption.verseText}”
                 </blockquote>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="font-semibold text-amber-300">
-                    — {caption.verseRef}
+                <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px]">
+                  <span className="font-medium text-[#f0d095]">
+                    {caption.verseRef}
                   </span>
-                  <span
-                    className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${transMeta.badgeClass}`}
-                  >
-                    {transMeta.labelKo}
-                  </span>
-                  <span className="hidden text-stone-500 sm:inline">
-                    · 드래그 회전 / 휠 줌(최소 12m 초근접) / WASD 이동
-                  </span>
+                  <span className="text-[#6e6e73]">· {transMeta.labelKo}</span>
                 </div>
               </div>
 
@@ -1068,7 +1101,7 @@ export function JerusalemSceneViewer({
                     type="button"
                     onClick={() => setActiveHotspotId(null)}
                     aria-label="핫스팟 닫기"
-                    className="cursor-pointer rounded-lg p-1 text-stone-400 transition hover:bg-stone-800 hover:text-stone-100"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-[#a1a1a6] transition hover:bg-white/[0.15] hover:text-white"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1077,20 +1110,20 @@ export function JerusalemSceneViewer({
                   type="button"
                   onClick={() => setShowInsight((prev) => !prev)}
                   aria-expanded={showInsight}
-                  className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                  className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition ${
                     showInsight
-                      ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-                      : 'border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-400/40 hover:text-amber-200'
+                      ? 'bg-white/[0.16] text-[#f0d095]'
+                      : 'bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.12] hover:text-white'
                   }`}
                 >
-                  <Sparkles className="h-3 w-3 text-amber-400" />
+                  <Sparkles className="h-3 w-3 text-[#e5b869]" />
                   <span>왜 이곳?</span>
                 </button>
               </div>
             </div>
 
             {showInsight && (
-              <p className="mt-2.5 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-100">
+              <p className="apple-enter mt-2.5 border-l-2 border-[#e5b869]/55 pl-3 text-[12px] leading-relaxed text-[#d1d1d6]">
                 {caption.youthInsight}
               </p>
             )}

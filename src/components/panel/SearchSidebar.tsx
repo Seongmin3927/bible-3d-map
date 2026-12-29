@@ -1,14 +1,13 @@
-import type { ReactNode, RefObject } from 'react';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import {
-  BookOpen,
   Clock,
-  Compass,
   MapPin,
   Mountain,
   PanelLeftClose,
   Play,
   Route,
   Search,
+  SlidersHorizontal,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -75,10 +74,23 @@ export function SearchSidebar({
   searchInputRef,
   headerSlot,
 }: SearchSidebarProps) {
-  const hasActiveFilter =
-    filter.query.trim().length > 0 ||
-    filter.era !== 'all' ||
-    filter.category !== 'all';
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setFiltersOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [filtersOpen]);
+
+  const hasSubFilter = filter.era !== 'all' || filter.category !== 'all';
+  const hasActiveFilter = filter.query.trim().length > 0 || hasSubFilter;
 
   const handleCategoryClick = (category: 'all' | PlaceCategory) => {
     onChangeFilter({ ...filter, category });
@@ -91,22 +103,17 @@ export function SearchSidebar({
   return (
     <aside
       aria-label="성경 지명 검색 및 필터"
-      className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-stone-700/60 bg-stone-950/82 text-stone-100 shadow-2xl backdrop-blur-md"
+      className="glass-panel apple-enter flex h-full w-full flex-col overflow-hidden rounded-3xl text-[#f5f5f7]"
     >
-      {/* Header */}
-      <div className="border-b border-stone-800/80 px-4 pt-4 pb-3.5">
-        <div className="flex items-start justify-between gap-2">
+      {/* Minimal 3-row Apple Maps header */}
+      <div className="border-b border-white/[0.08] px-4 pt-4 pb-3">
+        <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/30">
-                <Compass className="h-4 w-4" />
-              </span>
-              <h1 className="truncate font-serif text-[17px] font-bold tracking-tight text-amber-200">
-                성경 3D 지형 지도
-              </h1>
-            </div>
-            <p className="mt-1 pl-9 text-[11px] font-medium tracking-wide text-stone-400">
-              이스라엘 · 중동 아틀라스
+            <h1 className="truncate text-[16px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+              성경 3D 아틀라스
+            </h1>
+            <p className="mt-0.5 text-[11px] text-[#8e8e93]">
+              이스라엘 · 중동 지형
             </p>
           </div>
           <button
@@ -114,19 +121,19 @@ export function SearchSidebar({
             onClick={onCollapse}
             aria-label="검색 사이드바 접기"
             title="사이드바 접기"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-800/80 hover:text-stone-100 focus-visible:outline-2 focus-visible:outline-amber-300"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:bg-white/[0.09] hover:text-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-[#e5b869]"
           >
             <PanelLeftClose className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Extension slot for M5 region selector / sermon tools */}
+        {/* Region segmented capsule */}
         {headerSlot && <div className="mt-3">{headerSlot}</div>}
 
-        {/* 3-tab switcher (places / story tours / elevation profile) */}
+        {/* 3-tab Apple segmented control */}
         {showTabSwitcher && (
           <div
-            className="mt-2.5 grid grid-cols-3 gap-1 rounded-xl border border-stone-800/90 bg-stone-900/75 p-0.5"
+            className="seg-track mt-2 grid grid-cols-3 gap-0.5"
             role="tablist"
             aria-label="탐색 모드 선택"
           >
@@ -135,36 +142,42 @@ export function SearchSidebar({
               role="tab"
               aria-selected={effectiveTab === 'places'}
               onClick={() => onChangeTab?.('places')}
-              className={`cursor-pointer rounded-lg px-1.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
+              className={`h-8 cursor-pointer rounded-[9px] px-1.5 text-[11.5px] font-medium whitespace-nowrap transition-all duration-200 ${
                 effectiveTab === 'places'
-                  ? 'bg-amber-400 text-stone-950 shadow-sm'
-                  : 'text-stone-400 hover:text-stone-100'
+                  ? 'seg-active'
+                  : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
               }`}
             >
-              지명 {totalCount}
+              지명{' '}
+              <span className="text-[10px] text-[#8e8e93] tabular-nums">
+                {totalCount}
+              </span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={effectiveTab === 'tours'}
               onClick={() => onChangeTab?.('tours')}
-              className={`cursor-pointer rounded-lg px-1.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
+              className={`h-8 cursor-pointer rounded-[9px] px-1.5 text-[11.5px] font-medium whitespace-nowrap transition-all duration-200 ${
                 effectiveTab === 'tours'
-                  ? 'bg-amber-400 text-stone-950 shadow-sm'
-                  : 'text-stone-400 hover:text-stone-100'
+                  ? 'seg-active'
+                  : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
               }`}
             >
-              스토리 여정 {tours.length}
+              여정{' '}
+              <span className="text-[10px] text-[#8e8e93] tabular-nums">
+                {tours.length}
+              </span>
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={effectiveTab === 'profile'}
               onClick={() => onChangeTab?.('profile')}
-              className={`cursor-pointer rounded-lg px-1.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
+              className={`h-8 cursor-pointer rounded-[9px] px-1.5 text-[11.5px] font-medium whitespace-nowrap transition-all duration-200 ${
                 effectiveTab === 'profile'
-                  ? 'bg-amber-400 text-stone-950 shadow-sm'
-                  : 'text-stone-400 hover:text-stone-100'
+                  ? 'seg-active'
+                  : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
               }`}
             >
               고도·거리
@@ -172,124 +185,154 @@ export function SearchSidebar({
           </div>
         )}
 
-        {/* Search & filter controls (places tab only) */}
+        {/* Search capsule + progressive-disclosure filter button */}
         {effectiveTab === 'places' && (
           <>
-            {/* Search input */}
-            <div className="relative mt-3">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-stone-400"
-                aria-hidden="true"
-              />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={filter.query}
-                onChange={(event) =>
-                  onChangeFilter({ ...filter, query: event.target.value })
-                }
-                placeholder="지명, 별칭, 성경 구절 검색..."
-                aria-label="지명 또는 성경 구절 검색"
-                className="w-full rounded-xl border border-stone-700/70 bg-stone-900/85 py-2 pr-14 pl-9 text-sm text-stone-100 placeholder:text-stone-500 transition focus:border-amber-400/70 focus:bg-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
-              />
-              {filter.query ? (
-                <button
-                  type="button"
-                  onClick={() => onChangeFilter({ ...filter, query: '' })}
-                  aria-label="검색어 지우기"
-                  className="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-stone-400 transition hover:bg-stone-800 hover:text-stone-100"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              ) : (
-                <kbd
-                  className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border border-stone-700/80 bg-stone-800/80 px-1.5 py-0.5 text-[10px] font-medium text-stone-400"
+            <div className="mt-2.5 flex items-center gap-1.5">
+              <div className="relative flex-1">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#8e8e93]"
                   aria-hidden="true"
-                >
-                  /
-                </kbd>
-              )}
-            </div>
-
-            {/* Era segmented control */}
-            <div
-              className="mt-2.5 grid grid-cols-3 rounded-xl border border-stone-800 bg-stone-900/75 p-0.5"
-              role="group"
-              aria-label="성경 시대 필터"
-            >
-              {ERA_OPTIONS.map((option) => {
-                const active = filter.era === option.value;
-                return (
+                />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={filter.query}
+                  onChange={(event) =>
+                    onChangeFilter({ ...filter, query: event.target.value })
+                  }
+                  placeholder="지명, 성경 구절 검색"
+                  aria-label="지명 또는 성경 구절 검색"
+                  className="glass-well h-9 w-full rounded-xl py-1.5 pr-8 pl-8.5 text-[13px] text-[#f5f5f7] placeholder:text-[#6e6e73] transition focus:bg-white/[0.09] focus:outline-none focus:ring-1 focus:ring-[#e5b869]/55"
+                />
+                {filter.query ? (
                   <button
-                    key={option.value}
                     type="button"
-                    onClick={() => onChangeFilter({ ...filter, era: option.value })}
-                    aria-pressed={active}
-                    className={`rounded-lg py-1.5 text-xs font-semibold transition ${
-                      active
-                        ? 'bg-amber-400 text-stone-950 shadow-sm'
-                        : 'text-stone-400 hover:text-stone-100'
-                    }`}
+                    onClick={() => onChangeFilter({ ...filter, query: '' })}
+                    aria-label="검색어 지우기"
+                    className="absolute top-1/2 right-2 flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[#8e8e93] transition hover:bg-white/[0.1] hover:text-[#f5f5f7]"
                   >
-                    {option.label}
+                    <X className="h-3 w-3" />
                   </button>
-                );
-              })}
-            </div>
+                ) : (
+                  <kbd
+                    className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[10px] font-medium text-[#6e6e73]"
+                    aria-hidden="true"
+                  >
+                    /
+                  </kbd>
+                )}
+              </div>
 
-            {/* Category filter chips */}
-            <div
-              className="mt-2.5 flex flex-wrap gap-1.5"
-              role="group"
-              aria-label="지형 유형 필터"
-            >
               <button
                 type="button"
-                onClick={() => handleCategoryClick('all')}
-                aria-pressed={filter.category === 'all'}
-                className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                  filter.category === 'all'
-                    ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                    : 'border-stone-700/70 bg-stone-900/60 text-stone-400 hover:border-stone-600 hover:text-stone-200'
+                onClick={() => setFiltersOpen((prev) => !prev)}
+                aria-expanded={filtersOpen}
+                aria-label="필터 열기 또는 닫기"
+                title="시대 · 지형 필터"
+                className={`relative flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl transition ${
+                  filtersOpen || hasSubFilter
+                    ? 'bg-white/[0.14] text-[#f5f5f7]'
+                    : 'glass-well text-[#a1a1a6] hover:bg-white/[0.1] hover:text-[#f5f5f7]'
                 }`}
               >
-                전체
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                {hasSubFilter && (
+                  <span
+                    className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#e5b869]"
+                    aria-hidden="true"
+                  />
+                )}
               </button>
-              {CATEGORY_ORDER.map((category) => {
-                const meta = CATEGORY_META[category];
-                const active = filter.category === category;
-                return (
+            </div>
+
+            {/* Collapsible Era & Category filters (balanced 3-col chips — no orphan wrap) */}
+            {filtersOpen && (
+              <div className="apple-enter mt-2.5 space-y-2 rounded-2xl bg-white/[0.04] p-2.5">
+                <div
+                  className="seg-track grid grid-cols-3"
+                  role="group"
+                  aria-label="성경 시대 필터"
+                >
+                  {ERA_OPTIONS.map((option) => {
+                    const active = filter.era === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() =>
+                          onChangeFilter({ ...filter, era: option.value })
+                        }
+                        aria-pressed={active}
+                        className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
+                          active
+                            ? 'seg-active'
+                            : 'text-[#a1a1a6] hover:text-[#f5f5f7]'
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  className="grid grid-cols-3 gap-1"
+                  role="group"
+                  aria-label="지형 유형 필터"
+                >
                   <button
-                    key={category}
                     type="button"
-                    onClick={() => handleCategoryClick(category)}
-                    aria-pressed={active}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                      active
-                        ? `${meta.borderClass} ${meta.bgClass} ${meta.textClass}`
-                        : 'border-stone-700/70 bg-stone-900/60 text-stone-400 hover:border-stone-600 hover:text-stone-200'
+                    onClick={() => handleCategoryClick('all')}
+                    aria-pressed={filter.category === 'all'}
+                    className={`h-7 cursor-pointer rounded-full text-[11px] font-medium transition ${
+                      filter.category === 'all'
+                        ? 'bg-[#f5f5f7] text-[#141418]'
+                        : 'bg-white/[0.05] text-[#a1a1a6] hover:bg-white/[0.1] hover:text-[#f5f5f7]'
                     }`}
                   >
-                    <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
-                    {meta.chipLabelKo}
+                    전체
                   </button>
-                );
-              })}
-            </div>
+                  {CATEGORY_ORDER.map((category) => {
+                    const meta = CATEGORY_META[category];
+                    const active = filter.category === category;
+                    return (
+                      <button
+                        key={category}
+                        type="button"
+                        onClick={() => handleCategoryClick(category)}
+                        aria-pressed={active}
+                        className={`inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-full text-[11px] font-medium whitespace-nowrap transition ${
+                          active
+                            ? 'bg-white/[0.18] text-[#f5f5f7]'
+                            : 'bg-white/[0.05] text-[#a1a1a6] hover:bg-white/[0.1] hover:text-[#f5f5f7]'
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${meta.dotClass}`}
+                        />
+                        {meta.chipLabelKo}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>
 
-      {/* Result count bar (places tab only) */}
-      {effectiveTab === 'places' && (
-        <div className="flex items-center justify-between border-b border-stone-800/70 bg-stone-900/40 px-4 py-2 text-[11px]">
-          <span className="text-stone-400">
+      {/* Subtle status row */}
+      {effectiveTab === 'places' && (hasActiveFilter || regionStatus === 'planned') && (
+        <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-1.5 text-[11px]">
+          <span className="text-[#8e8e93] tabular-nums">
             {regionStatus === 'planned' ? (
-              '확장 예정 지역 미리보기'
+              '확장 예정 지역'
             ) : (
               <>
-                총 <strong className="font-semibold text-stone-200">{totalCount}</strong>곳 중{' '}
-                <strong className="font-semibold text-amber-300">{places.length}</strong>곳 표시
+                <span className="font-medium text-[#f5f5f7]">{places.length}</span>
+                {' / '}
+                {totalCount}곳
               </>
             )}
           </span>
@@ -297,7 +340,7 @@ export function SearchSidebar({
             <button
               type="button"
               onClick={onResetFilters}
-              className="font-medium text-amber-300/90 transition hover:text-amber-200"
+              className="cursor-pointer font-medium text-[#e5b869] transition hover:text-[#f0d095]"
             >
               초기화
             </button>
@@ -306,16 +349,16 @@ export function SearchSidebar({
       )}
 
       {/* Body content per active tab */}
-      <div className="thin-scroll flex-1 overflow-y-auto px-3 py-2.5">
+      <div className="thin-scroll flex-1 overflow-y-auto px-2 py-2">
         {regionStatus === 'planned' ? (
-          <div className="rounded-xl border border-amber-400/25 bg-amber-500/8 p-4 text-center">
-            <div className="mx-auto mb-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-amber-500/15 text-amber-300">
+          <div className="glass-well m-2 rounded-2xl p-5 text-center">
+            <div className="mx-auto mb-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-[#e5b869]">
               <Sparkles className="h-4 w-4" />
             </div>
-            <h2 className="font-serif text-sm font-semibold text-amber-200">
-              로마 전역 · 바울 전도여행 확장 슬롯
+            <h2 className="font-serif text-[15px] font-semibold text-[#f5f5f7]">
+              로마 전역 · 확장 예정
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-stone-300">
+            <p className="mt-2 text-xs leading-relaxed text-[#a1a1a6]">
               {regionPreviewNote ??
                 '지중해 전역 데이터 연결을 위한 확장 슬롯이 준비되어 있습니다.'}
             </p>
@@ -323,65 +366,63 @@ export function SearchSidebar({
               <button
                 type="button"
                 onClick={onReturnToActiveRegion}
-                className="mt-3.5 inline-flex items-center justify-center rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-stone-950 transition hover:bg-amber-300"
+                className="btn-primary-apple mt-4 inline-flex cursor-pointer items-center justify-center rounded-full px-4 py-1.5 text-xs"
               >
-                이스라엘 핵심으로 돌아가기
+                이스라엘로 돌아가기
               </button>
             )}
           </div>
         ) : effectiveTab === 'tours' ? (
-          <div className="space-y-2.5" role="list" aria-label="성경 스토리 여정 목록">
+          <div className="space-y-1.5 p-1" role="list" aria-label="성경 스토리 여정 목록">
             {tours.map((tour) => {
               const isActive = activeTourId === tour.id;
               return (
                 <article
                   key={tour.id}
                   role="listitem"
-                  className={`relative overflow-hidden rounded-xl border bg-stone-900/65 p-3 transition ${
+                  className={`relative overflow-hidden rounded-2xl p-3.5 transition ${
                     isActive
-                      ? 'border-amber-400/70 bg-amber-500/12 shadow-[0_0_0_1px_rgba(251,191,36,0.22)]'
-                      : 'border-stone-800/85 hover:border-stone-600/80 hover:bg-stone-800/65'
+                      ? 'bg-white/[0.11]'
+                      : 'bg-white/[0.04] hover:bg-white/[0.08]'
                   }`}
                 >
-                  {/* Color accent bar */}
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 bottom-0 left-0 w-1"
+                    className="absolute top-3 bottom-3 left-0 w-[3px] rounded-r-full"
                     style={{ backgroundColor: tour.accentColor }}
                   />
-
                   <div className="pl-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full border border-stone-700/80 bg-stone-950/75 px-2 py-0.5 text-[10px] font-medium text-stone-300">
-                        {ERA_LABEL[tour.era]}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-stone-400 tabular-nums">
+                    <div className="flex items-center gap-2 text-[10.5px] text-[#8e8e93] tabular-nums">
+                      <span>{ERA_LABEL[tour.era]}</span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-0.5">
                         <MapPin className="h-2.5 w-2.5" aria-hidden="true" />
                         {tour.steps.length}곳
                       </span>
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-stone-400 tabular-nums">
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-0.5">
                         <Clock className="h-2.5 w-2.5" aria-hidden="true" />
                         약 {tour.estimatedMinutes}분
                       </span>
                     </div>
 
-                    <h3 className="mt-1.5 font-serif text-[14.5px] font-bold tracking-tight text-stone-100">
+                    <h3 className="mt-1 font-serif text-[14.5px] font-semibold tracking-tight text-[#f5f5f7]">
                       {tour.titleKo}
                     </h3>
-                    <p className="mt-1 text-[11.5px] leading-relaxed text-stone-400">
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-[#a1a1a6]">
                       {tour.subtitle}
                     </p>
 
                     <button
                       type="button"
                       onClick={() => onStartTour?.(tour)}
-                      className={`mt-2.5 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-[11.5px] font-bold transition ${
+                      className={`mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-[11.5px] font-semibold transition ${
                         isActive
-                          ? 'border-amber-300/70 bg-amber-400 text-stone-950 shadow-sm'
-                          : 'border-amber-400/45 bg-amber-500/15 text-amber-200 hover:bg-amber-400 hover:text-stone-950'
+                          ? 'btn-primary-apple'
+                          : 'bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.16]'
                       }`}
                     >
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Play className="h-3 w-3" aria-hidden="true" />
                       <span>{isActive ? '진행 중 · 처음부터' : '여정 시작'}</span>
                     </button>
                   </div>
@@ -390,14 +431,14 @@ export function SearchSidebar({
             })}
           </div>
         ) : effectiveTab === 'profile' ? (
-          <div className="space-y-3">
-            <div className="rounded-xl border border-sky-400/25 bg-sky-500/10 p-3">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-sky-200">
-                <Route className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <div className="space-y-3 p-1">
+            <div className="glass-well rounded-2xl p-3.5">
+              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#f5f5f7]">
+                <Route className="h-3.5 w-3.5 shrink-0 text-[#74b9e8]" aria-hidden="true" />
                 <span>실제 지형 고도·도보 비교</span>
               </div>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-stone-300">
-                두 성경 지명 사이의 실제 DEM 해발고도 낙차와 고대 산길 도보 시간을 그래프로 비교하고 3D 경로를 한눈에 봅니다.
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#a1a1a6]">
+                두 성경 지명 사이의 실제 DEM 해발고도 낙차와 고대 산길 도보 시간을 그래프로 비교합니다.
               </p>
               <button
                 type="button"
@@ -407,34 +448,38 @@ export function SearchSidebar({
                     POPULAR_COMPARE_PAIRS[0].toId,
                   )
                 }
-                className="mt-2.5 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-amber-400/60 bg-amber-400 px-3 py-2 text-xs font-bold text-stone-950 shadow-sm transition hover:bg-amber-300"
+                className={`mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                  compareOpen
+                    ? 'bg-white/[0.12] text-[#f5f5f7]'
+                    : 'btn-primary-apple'
+                }`}
               >
                 <Mountain className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{compareOpen ? '단면도 보기 (열림)' : '단면도 열기'}</span>
+                <span>{compareOpen ? '단면도 열림' : '단면도 열기'}</span>
               </button>
             </div>
 
             <div>
-              <h3 className="mb-2 px-0.5 text-[11px] font-semibold tracking-wide text-stone-400">
+              <h3 className="mb-1.5 px-2 text-[11px] font-medium text-[#8e8e93]">
                 추천 비교 구간
               </h3>
-              <div className="space-y-1.5">
+              <div className="divide-y divide-white/[0.06]">
                 {POPULAR_COMPARE_PAIRS.map((pair) => (
                   <button
                     key={pair.id}
                     type="button"
                     onClick={() => onOpenComparePair?.(pair.fromId, pair.toId)}
-                    className="group w-full cursor-pointer rounded-xl border border-stone-800/85 bg-stone-900/55 px-3 py-2.5 text-left transition hover:border-amber-400/50 hover:bg-stone-800/70"
+                    className="group w-full cursor-pointer rounded-xl px-2.5 py-2.5 text-left transition hover:bg-white/[0.06]"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-serif text-[13.5px] font-semibold text-stone-100 group-hover:text-amber-200">
+                      <span className="text-[13px] font-medium text-[#f5f5f7] group-hover:text-[#e5b869]">
                         {pair.labelKo}
                       </span>
-                      <span className="shrink-0 rounded-full border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 text-[10px] font-medium text-sky-200">
+                      <span className="shrink-0 text-[10.5px] text-[#74b9e8]">
                         비교
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] leading-snug text-stone-400">
+                    <p className="mt-0.5 text-[11px] leading-snug text-[#8e8e93]">
                       {pair.subtitle}
                     </p>
                   </button>
@@ -443,24 +488,24 @@ export function SearchSidebar({
             </div>
           </div>
         ) : places.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-stone-700/70 bg-stone-900/40 px-4 py-10 text-center">
-            <Search className="mb-2.5 h-6 w-6 text-stone-500" />
-            <p className="font-serif text-sm font-semibold text-stone-200">
-              조건에 맞는 지명이 없습니다
+          <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+            <Search className="mb-2.5 h-5 w-5 text-[#6e6e73]" />
+            <p className="text-[13px] font-medium text-[#f5f5f7]">
+              검색 결과가 없습니다
             </p>
-            <p className="mt-1 text-xs leading-relaxed text-stone-400">
-              검색어나 시대·유형 필터를 조정해 다시 찾아보세요.
+            <p className="mt-1 text-[11.5px] leading-relaxed text-[#8e8e93]">
+              다른 검색어나 필터를 선택해 보세요.
             </p>
             <button
               type="button"
               onClick={onResetFilters}
-              className="mt-4 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/25"
+              className="mt-4 cursor-pointer rounded-full bg-white/[0.1] px-4 py-1.5 text-xs font-medium text-[#f5f5f7] transition hover:bg-white/[0.18]"
             >
               필터 초기화
             </button>
           </div>
         ) : (
-          <ul className="space-y-1.5" role="list">
+          <ul className="divide-y divide-white/[0.06]" role="list">
             {places.map((place) => {
               const meta = CATEGORY_META[place.category];
               const isSelected = place.id === selectedPlaceId;
@@ -470,54 +515,47 @@ export function SearchSidebar({
                     type="button"
                     onClick={() => onSelectPlace(place)}
                     aria-current={isSelected ? 'true' : undefined}
-                    className={`group w-full rounded-xl border px-3 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                    className={`group relative flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-[#e5b869] ${
                       isSelected
-                        ? 'border-amber-400/70 bg-amber-500/12 shadow-[0_0_0_1px_rgba(251,191,36,0.2)]'
-                        : 'border-stone-800/80 bg-stone-900/45 hover:border-stone-600/80 hover:bg-stone-800/60'
+                        ? 'bg-white/[0.1]'
+                        : 'hover:bg-white/[0.055]'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    {isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-2.5 bottom-2.5 left-0 w-[2.5px] rounded-r-full bg-[#e5b869]"
+                      />
+                    )}
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${meta.dotClass} opacity-90`}
+                        aria-hidden="true"
+                      />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-baseline gap-1.5">
                           <span
-                            className={`font-serif text-[15px] font-semibold tracking-tight ${
+                            className={`truncate text-[13.5px] font-medium tracking-[-0.01em] ${
                               isSelected
-                                ? 'text-amber-200'
-                                : 'text-stone-100 group-hover:text-amber-100'
+                                ? 'text-[#f5f5f7]'
+                                : 'text-[#e5e5ea] group-hover:text-white'
                             }`}
                           >
                             {place.nameKo}
                           </span>
-                          <span className="truncate text-[11px] text-stone-400">
+                          <span className="truncate text-[11px] text-[#8e8e93]">
                             {place.nameEn}
                           </span>
                         </div>
+                        <p className="mt-0.5 truncate text-[11px] text-[#a1a1a6] tabular-nums">
+                          {place.elevationNote ?? place.summary}
+                        </p>
                       </div>
-                      <span
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${meta.borderClass} ${meta.bgClass} ${meta.textClass}`}
-                      >
-                        {meta.labelKo}
-                      </span>
                     </div>
 
-                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-stone-400">
-                      <span className="flex min-w-0 items-center gap-1 truncate">
-                        {place.elevationNote ? (
-                          <>
-                            <Mountain className="h-3 w-3 shrink-0 text-stone-500" />
-                            <span className="truncate">{place.elevationNote}</span>
-                          </>
-                        ) : (
-                          <span className="truncate text-stone-500">
-                            {place.summary}
-                          </span>
-                        )}
-                      </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-medium text-stone-400">
-                        <BookOpen className="h-3 w-3 text-amber-400/75" />
-                        {place.verses.length}구절
-                      </span>
-                    </div>
+                    <span className="shrink-0 text-[10.5px] text-[#8e8e93] tabular-nums">
+                      {place.verses.length}구절
+                    </span>
                   </button>
                 </li>
               );

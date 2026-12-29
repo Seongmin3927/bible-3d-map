@@ -1,18 +1,18 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   EyeOff,
   Layers,
   Maximize2,
   Minimize2,
   Moon,
+  MoreHorizontal,
   Pause,
   Play,
-  Presentation,
   ScrollText,
   Subtitles,
   Sun,
   Sunrise,
   Sunset,
-  Type,
   X,
 } from 'lucide-react';
 import type { AtmospherePreset, FontScale } from '../../types/bibleMap';
@@ -42,15 +42,12 @@ const FONT_SCALE_OPTIONS: readonly { value: FontScale; label: string; title: str
   { value: 'xl', label: '특대', title: '글씨 크기 아주 크게 (xl)' },
 ];
 
-const ATMOSPHERE_BUTTON_META: Record<
-  AtmospherePreset,
-  { label: string; Icon: typeof Sun }
-> = {
-  day: { label: '한낮', Icon: Sun },
-  dawn: { label: '새벽', Icon: Sunrise },
-  sunset: { label: '노을', Icon: Sunset },
-  night: { label: '밤', Icon: Moon },
-  sepia: { label: '세피아', Icon: ScrollText },
+const ATMOSPHERE_ICON_MAP: Record<AtmospherePreset, typeof Sun> = {
+  day: Sun,
+  dawn: Sunrise,
+  sunset: Sunset,
+  night: Moon,
+  sepia: ScrollText,
 };
 
 export function SermonToolbar({
@@ -70,29 +67,53 @@ export function SermonToolbar({
   onHideHud,
   onExit,
 }: SermonToolbarProps) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(event.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setMoreOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey, true);
+    return () => {
+      window.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey, true);
+    };
+  }, [moreOpen]);
+
   return (
     <div
       role="toolbar"
       aria-label="설교 프레젠테이션 도구"
-      className="thin-scroll pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-amber-400/45 bg-stone-950/90 px-2 py-1.5 text-stone-100 shadow-2xl backdrop-blur-md sm:gap-1.5 sm:px-2.5"
+      className="glass-island apple-enter pointer-events-auto relative flex h-11 max-w-full flex-nowrap items-center gap-1.5 rounded-full px-2 text-[#f5f5f7] sm:gap-2 sm:px-2.5"
     >
-      {/* Active badge */}
-      <div className="hidden shrink-0 items-center gap-1.5 border-r border-stone-800 pr-2 sm:flex">
-        <Presentation className="h-3.5 w-3.5 text-amber-400" />
-        <span className="text-[11px] font-bold whitespace-nowrap text-amber-200">
-          설교 모드
+      {/* Active dot + label */}
+      <div className="hidden shrink-0 items-center gap-1.5 pl-1 pr-0.5 sm:flex">
+        <span className="h-2 w-2 rounded-full bg-[#e5b869]" aria-hidden="true" />
+        <span className="text-[11.5px] font-semibold whitespace-nowrap text-[#f5f5f7]">
+          설교
         </span>
       </div>
 
-      {/* Font scale controls (md / lg / xl) */}
+      <span className="hidden h-4 w-px shrink-0 bg-white/[0.12] sm:block" aria-hidden="true" />
+
+      {/* Font scale segmented control */}
       <div
-        className="flex shrink-0 items-center gap-0.5 rounded-xl border border-stone-800 bg-stone-900/85 p-0.5"
+        className="flex shrink-0 items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5"
         role="group"
         aria-label="성경구절 및 라벨 글자 크기"
       >
-        <span className="px-1 text-stone-400" aria-hidden="true">
-          <Type className="h-3.5 w-3.5" />
-        </span>
         {FONT_SCALE_OPTIONS.map((option) => {
           const active = fontScale === option.value;
           return (
@@ -102,10 +123,10 @@ export function SermonToolbar({
               onClick={() => onChangeFontScale(option.value)}
               aria-pressed={active}
               title={option.title}
-              className={`cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+              className={`h-7 cursor-pointer rounded-full px-2 text-[11px] font-medium whitespace-nowrap transition ${
                 active
-                  ? 'bg-amber-400 text-stone-950 shadow-sm'
-                  : 'text-stone-300 hover:bg-stone-800 hover:text-stone-100'
+                  ? 'bg-white/[0.2] text-white shadow-sm'
+                  : 'text-[#a1a1a6] hover:text-white'
               }`}
             >
               {option.label}
@@ -114,16 +135,17 @@ export function SermonToolbar({
         })}
       </div>
 
-      {/* 5-preset Atmosphere switcher */}
+      <span className="h-4 w-px shrink-0 bg-white/[0.12]" aria-hidden="true" />
+
+      {/* Compact icon-only 5-preset Atmosphere switcher */}
       <div
-        className="flex shrink-0 items-center gap-0.5 rounded-xl border border-stone-800 bg-stone-900/85 p-0.5"
+        className="flex shrink-0 items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5"
         role="group"
         aria-label="3D 분위기 프리셋 전환"
       >
         {ATMOSPHERE_IDS.map((id) => {
           const preset = ATMOSPHERE_PRESETS[id];
-          const meta = ATMOSPHERE_BUTTON_META[id];
-          const Icon = meta.Icon;
+          const Icon = ATMOSPHERE_ICON_MAP[id];
           const active = atmosphere === id;
           return (
             <button
@@ -131,23 +153,15 @@ export function SermonToolbar({
               type="button"
               onClick={() => onChangeAtmosphere(id)}
               aria-pressed={active}
+              aria-label={`${preset.labelKo} 분위기`}
               title={`${preset.labelKo} — ${preset.description}`}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+              className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
                 active
-                  ? id === 'sepia'
-                    ? 'bg-amber-500/90 text-stone-950 shadow-sm'
-                    : id === 'night'
-                      ? 'bg-indigo-300 text-stone-950 shadow-sm'
-                      : id === 'sunset'
-                        ? 'bg-orange-400 text-stone-950 shadow-sm'
-                        : id === 'dawn'
-                          ? 'bg-rose-200 text-stone-950 shadow-sm'
-                          : 'bg-stone-100 text-stone-950 shadow-sm'
-                  : 'text-stone-300 hover:bg-stone-800 hover:text-stone-100'
+                  ? 'bg-white/[0.22] text-[#f0d095] shadow-sm'
+                  : 'text-[#a1a1a6] hover:bg-white/[0.08] hover:text-white'
               }`}
             >
-              <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>{meta.label}</span>
+              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </button>
           );
         })}
@@ -160,98 +174,126 @@ export function SermonToolbar({
         aria-pressed={subtitleMode}
         title={
           subtitleMode
-            ? '시네마틱 자막 모드 끄기 (우측 상세 카드 보기)'
+            ? '시네마틱 자막 모드 끄기 (상세 패널 보기)'
             : '시네마틱 자막 모드 켜기 (3D 지형 최대화)'
         }
-        className={`flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
+        className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition ${
           subtitleMode
-            ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-            : 'border-stone-700/80 bg-stone-900/85 text-stone-300 hover:border-amber-400/40 hover:text-amber-200'
+            ? 'bg-white/[0.2] text-[#f5f5f7]'
+            : 'text-[#a1a1a6] hover:bg-white/[0.1] hover:text-white'
         }`}
       >
         <Subtitles className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>자막 모드</span>
+        <span className="hidden md:inline">자막</span>
       </button>
 
-      {/* Hillshade toggle */}
-      <button
-        type="button"
-        onClick={onToggleHillshade}
-        aria-pressed={hillshadeEnabled}
-        title={hillshadeEnabled ? '지형 음영기복 끄기' : '지형 음영기복 켜기'}
-        className={`flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
-          hillshadeEnabled
-            ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200'
-            : 'border-stone-700/80 bg-stone-900/85 text-stone-300 hover:border-emerald-400/40 hover:text-emerald-200'
-        }`}
-      >
-        <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>음영기복</span>
-      </button>
+      {/* Overflow menu for secondary presentation options */}
+      <div ref={moreRef} className="relative shrink-0">
+        <button
+          type="button"
+          onClick={() => setMoreOpen((prev) => !prev)}
+          aria-expanded={moreOpen}
+          aria-label="추가 설교 옵션"
+          title="음영기복 · 자동 회전 · 전체화면"
+          className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
+            moreOpen || autoRotate
+              ? 'bg-white/[0.18] text-[#e5b869]'
+              : 'text-[#a1a1a6] hover:bg-white/[0.1] hover:text-white'
+          }`}
+        >
+          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+        </button>
 
-      {/* Auto-rotate toggle */}
-      <button
-        type="button"
-        onClick={onToggleAutoRotate}
-        aria-pressed={autoRotate}
-        title={autoRotate ? '3D 자동 회전 정지' : '3D 천천히 자동 회전 시작'}
-        className={`flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
-          autoRotate
-            ? 'border-amber-400/60 bg-amber-500/20 text-amber-200'
-            : 'border-stone-700/80 bg-stone-900/85 text-stone-300 hover:border-amber-400/40 hover:text-amber-200'
-        }`}
-      >
-        {autoRotate ? (
-          <Pause className="h-3.5 w-3.5 text-amber-300" />
-        ) : (
-          <Play className="h-3.5 w-3.5" />
+        {moreOpen && (
+          <div className="glass-popover apple-enter absolute top-full right-0 mt-2 w-48 space-y-1 rounded-2xl p-1.5 text-[12px]">
+            <button
+              type="button"
+              onClick={() => {
+                onToggleAutoRotate();
+                setMoreOpen(false);
+              }}
+              aria-pressed={autoRotate}
+              className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-[#e5e5ea] transition hover:bg-white/[0.08]"
+            >
+              <span className="inline-flex items-center gap-2">
+                {autoRotate ? (
+                  <Pause className="h-3.5 w-3.5 text-[#e5b869]" />
+                ) : (
+                  <Play className="h-3.5 w-3.5 text-[#a1a1a6]" />
+                )}
+                자동 회전
+              </span>
+              <span className="text-[10.5px] text-[#8e8e93]">
+                {autoRotate ? '켜짐' : '꺼짐'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onToggleHillshade();
+                setMoreOpen(false);
+              }}
+              aria-pressed={hillshadeEnabled}
+              className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-[#e5e5ea] transition hover:bg-white/[0.08]"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Layers
+                  className={`h-3.5 w-3.5 ${
+                    hillshadeEnabled ? 'text-[#7cc4a6]' : 'text-[#a1a1a6]'
+                  }`}
+                />
+                음영기복
+              </span>
+              <span className="text-[10.5px] text-[#8e8e93]">
+                {hillshadeEnabled ? '켜짐' : '꺼짐'}
+              </span>
+            </button>
+
+            {fullscreenSupported && (
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleFullscreen();
+                  setMoreOpen(false);
+                }}
+                aria-pressed={isFullscreen}
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-[#e5e5ea] transition hover:bg-white/[0.08]"
+              >
+                <span className="inline-flex items-center gap-2">
+                  {isFullscreen ? (
+                    <Minimize2 className="h-3.5 w-3.5 text-[#a1a1a6]" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5 text-[#a1a1a6]" />
+                  )}
+                  {isFullscreen ? '전체화면 종료' : '전체화면'}
+                </span>
+              </button>
+            )}
+          </div>
         )}
-        <span>자동 회전</span>
-      </button>
+      </div>
 
-      {/* Hide HUD toggle */}
+      {/* Hide HUD */}
       <button
         type="button"
         onClick={onHideHud}
         aria-label="UI 숨기기"
         title="모든 UI 숨기기 (단축키 H)"
-        className="flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-stone-700/80 bg-stone-900/85 px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap text-stone-200 transition hover:border-amber-400/40 hover:text-amber-200"
+        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:bg-white/[0.1] hover:text-white"
       >
         <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>UI 숨기기</span>
-        <kbd className="hidden rounded bg-stone-800 px-1 py-0.5 text-[9.5px] text-stone-400 md:inline">
-          H
-        </kbd>
       </button>
 
-      {/* Fullscreen toggle */}
-      {fullscreenSupported && (
-        <button
-          type="button"
-          onClick={onToggleFullscreen}
-          aria-pressed={isFullscreen}
-          aria-label={isFullscreen ? '전체화면 종료' : '전체화면 전환'}
-          title={isFullscreen ? '전체화면 종료' : '전체화면으로 보기'}
-          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-stone-700/80 bg-stone-900/85 text-stone-200 transition hover:border-amber-400/40 hover:text-amber-200"
-        >
-          {isFullscreen ? (
-            <Minimize2 className="h-3.5 w-3.5" />
-          ) : (
-            <Maximize2 className="h-3.5 w-3.5" />
-          )}
-        </button>
-      )}
-
-      {/* Exit button */}
+      {/* Exit Sermon Mode */}
       <button
         type="button"
         onClick={onExit}
         aria-label="설교 모드 종료"
         title="설교 모드 종료 (Esc)"
-        className="flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-stone-700/80 bg-stone-800/80 px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap text-stone-200 transition hover:border-rose-400/50 hover:bg-rose-500/15 hover:text-rose-200"
+        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/[0.08] text-[#e5e5ea] transition hover:bg-white/[0.18] hover:text-white"
       >
-        <X className="h-3.5 w-3.5" />
-        <span>종료</span>
+        <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </div>
   );

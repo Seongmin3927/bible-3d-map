@@ -421,7 +421,7 @@ function BibleMapApp() {
       setActiveTour(tour);
       setTourStepIndex(index);
       setCompareOpen(false);
-      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      if (typeof window !== 'undefined' && window.innerWidth < 1440) {
         setSidebarOpen(false);
       }
 
@@ -475,7 +475,7 @@ function BibleMapApp() {
       setCompareOpen(true);
       setTerrainRevision((prev) => prev + 1);
 
-      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      if (typeof window !== 'undefined' && window.innerWidth < 1440) {
         setSidebarOpen(false);
       }
 
@@ -528,7 +528,7 @@ function BibleMapApp() {
       setDetailOpen(true);
       setViewPerspective('aerial');
       syncPlaceParamInUrl(place.id);
-      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      if (typeof window !== 'undefined' && window.innerWidth < 1440) {
         setSidebarOpen(false);
       }
       flyToCamera(getAerialCamera(place));
@@ -941,7 +941,7 @@ function BibleMapApp() {
 
   if (activeSceneConfig) {
     return (
-      <main className="relative h-full w-full overflow-hidden bg-stone-950 font-sans text-stone-100">
+      <main className="relative h-full w-full overflow-hidden bg-[#0c0c0f] font-sans text-[#f5f5f7]">
         <ErrorBoundary
           key={activeSceneConfig.glbUrl}
           title="3D 현장 뷰어를 불러오지 못했습니다"
@@ -951,7 +951,7 @@ function BibleMapApp() {
         >
           <Suspense
             fallback={
-              <div className="flex h-full w-full items-center justify-center bg-stone-950 text-sm text-amber-200">
+              <div className="flex h-full w-full items-center justify-center bg-[#0c0c0f] text-sm text-[#e5b869]">
                 3D 현장 뷰어 준비 중...
               </div>
             }
@@ -969,7 +969,7 @@ function BibleMapApp() {
   }
 
   return (
-    <main className="relative h-full w-full overflow-hidden bg-stone-950 font-sans text-stone-100">
+    <main className="relative h-full w-full overflow-hidden bg-[#0c0c0f] font-sans text-[#f5f5f7]">
       <Map3DView
         initialCamera={lastMapCameraRef.current}
         targetCamera={targetCamera}
@@ -1006,13 +1006,11 @@ function BibleMapApp() {
               type="button"
               onClick={() => setHudHidden(false)}
               aria-label="UI 복원"
-              className="flex cursor-pointer items-center gap-2 rounded-full border border-stone-600/60 bg-stone-950/72 px-3.5 py-2 text-xs font-semibold text-stone-200 shadow-xl backdrop-blur-md transition hover:border-amber-400/60 hover:bg-stone-950/90 hover:text-amber-200"
+              className="glass-island flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-[#f5f5f7] transition hover:bg-white/[0.14]"
             >
-              <Eye className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+              <Eye className="h-3.5 w-3.5 text-[#e5b869]" aria-hidden="true" />
               <span>UI 복원</span>
-              <kbd className="rounded bg-stone-800/90 px-1.5 py-0.5 text-[10px] text-stone-300">
-                H
-              </kbd>
+              <kbd className="text-[10px] text-[#8e8e93]">H</kbd>
             </button>
           </div>
         ) : (
@@ -1023,12 +1021,12 @@ function BibleMapApp() {
                 className={`pointer-events-none absolute top-3 right-3 left-3 z-30 flex flex-col items-center gap-2 sm:top-4 ${
                   sidebarOpen
                     ? showDetailPanel
-                      ? 'md:right-[388px] md:left-[352px] lg:right-[416px]'
+                      ? 'md:right-[388px] md:left-[332px] lg:right-[412px]'
                       : !sermonMode
-                        ? 'md:right-[132px] md:left-[352px]'
-                        : 'md:right-4 md:left-[352px]'
+                        ? 'md:right-[132px] md:left-[332px]'
+                        : 'md:right-4 md:left-[332px]'
                     : showDetailPanel
-                      ? 'md:right-[388px] md:left-[152px] lg:right-[416px]'
+                      ? 'md:right-[388px] md:left-[152px] lg:right-[412px]'
                       : !sermonMode
                         ? 'md:right-[132px] md:left-[152px]'
                         : 'md:right-4 md:left-[152px]'
@@ -1060,13 +1058,13 @@ function BibleMapApp() {
                   <div
                     role="status"
                     aria-live="polite"
-                    className="pointer-events-auto flex max-w-[min(640px,92vw)] flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 rounded-2xl border border-amber-400/45 bg-stone-950/90 px-3.5 py-2 text-center text-xs text-amber-100 shadow-2xl backdrop-blur-md"
+                    className="glass-island pointer-events-auto flex max-w-[min(620px,92vw)] flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 rounded-full px-4 py-2 text-center text-xs text-[#e5e5ea]"
                   >
                     <span className="inline-flex items-center gap-1.5 leading-snug">
-                      <Globe2 className="h-4 w-4 shrink-0 text-amber-400" />
+                      <Globe2 className="h-4 w-4 shrink-0 text-[#e5b869]" />
                       <span>
                         신약 로마 전역 및 바울 전도여행 경로는 추후{' '}
-                        <code className="rounded bg-stone-800/90 px-1 py-0.5 font-mono text-[11px] text-amber-200">
+                        <code className="rounded bg-white/[0.08] px-1 py-0.5 font-mono text-[11px] text-[#f0d095]">
                           roman-empire.ts
                         </code>{' '}
                         데이터 추가로 확장됩니다.
@@ -1075,10 +1073,10 @@ function BibleMapApp() {
                     <button
                       type="button"
                       onClick={handleReturnToActiveRegion}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-stone-950 transition hover:bg-amber-300"
+                      className="btn-primary-apple inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[11px]"
                     >
                       <ArrowLeft className="h-3 w-3" />
-                      이스라엘로 돌아가기
+                      이스라엘로 복귀
                     </button>
                   </div>
                 )}
@@ -1087,15 +1085,15 @@ function BibleMapApp() {
                   <div
                     role="status"
                     aria-live="polite"
-                    className="pointer-events-auto flex max-w-[92vw] items-center gap-2 rounded-xl border border-amber-400/45 bg-stone-950/90 px-3.5 py-2 text-xs text-amber-100 shadow-2xl backdrop-blur-md"
+                    className="glass-island pointer-events-auto flex max-w-[92vw] items-center gap-2 rounded-full px-4 py-2 text-xs text-[#f5f5f7]"
                   >
-                    <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" />
+                    <AlertCircle className="h-4 w-4 shrink-0 text-[#e5b869]" />
                     <span className="leading-snug">{visibleTileError}</span>
                     <button
                       type="button"
                       onClick={() => setDismissedTileError(visibleTileError)}
                       aria-label="알림 닫기"
-                      className="ml-1 rounded-md p-1 text-stone-400 transition hover:bg-stone-800 hover:text-stone-100"
+                      className="ml-1 cursor-pointer rounded-full p-1 text-[#a1a1a6] transition hover:bg-white/[0.1] hover:text-white"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -1106,7 +1104,7 @@ function BibleMapApp() {
 
             {/* Left search sidebar / collapsed toggle pill (+ mobile sermon mode button) */}
             {sidebarOpen ? (
-              <div className="pointer-events-auto absolute top-3 bottom-3 left-3 z-20 w-[min(324px,calc(100vw-1.5rem))] sm:top-4 sm:bottom-4 sm:left-4">
+              <div className="pointer-events-auto absolute top-3 bottom-3 left-3 z-20 w-[min(300px,calc(100vw-1.5rem))] sm:top-4 sm:bottom-4 sm:left-4">
                 <SearchSidebar
                   places={filteredPlaces}
                   totalCount={regionPlaces.length}
@@ -1149,11 +1147,11 @@ function BibleMapApp() {
                   type="button"
                   onClick={() => setSidebarOpen(true)}
                   aria-label="지명 검색 사이드바 열기"
-                  className="flex cursor-pointer items-center gap-2 rounded-xl border border-stone-700/60 bg-stone-950/82 px-3 py-2 text-xs font-semibold text-stone-100 shadow-xl backdrop-blur-md transition hover:border-amber-400/50 hover:text-amber-200 sm:px-3.5"
+                  className="glass-island flex h-10 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[12.5px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.12]"
                 >
-                  <PanelLeftOpen className="h-4 w-4 text-amber-400" />
-                  <span className="font-serif text-[13px]">성경 지명</span>
-                  <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 tabular-nums">
+                  <PanelLeftOpen className="h-4 w-4 text-[#e5b869]" />
+                  <span>성경 지명</span>
+                  <span className="text-[11px] text-[#8e8e93] tabular-nums">
                     {filteredPlaces.length}
                   </span>
                 </button>
@@ -1164,10 +1162,10 @@ function BibleMapApp() {
                     onClick={handleToggleSermonMode}
                     aria-label="설교 프레젠테이션 모드 켜기"
                     title="강대상 프로젝터용 설교 모드"
-                    className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-amber-400/40 bg-stone-950/82 px-2.5 py-2 text-xs font-semibold text-amber-200 shadow-xl backdrop-blur-md transition hover:border-amber-300 hover:bg-amber-500/15 md:hidden"
+                    className="glass-island flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.12] md:hidden"
                   >
-                    <Presentation className="h-4 w-4 text-amber-400" />
-                    <span className="hidden sm:inline">설교 모드</span>
+                    <Presentation className="h-4 w-4 text-[#e5b869]" />
+                    <span className="hidden sm:inline">설교</span>
                   </button>
                 )}
               </div>
@@ -1181,9 +1179,9 @@ function BibleMapApp() {
                   onClick={handleToggleSermonMode}
                   aria-label="설교 프레젠테이션 모드 켜기"
                   title="강대상 프로젝터용 설교 모드 (큰 글씨 · 5종 분위기 · 자막 모드 · 전체화면)"
-                  className="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-400/45 bg-stone-950/84 px-3.5 py-2 text-xs font-semibold text-amber-200 shadow-xl backdrop-blur-md transition hover:border-amber-300 hover:bg-stone-900"
+                  className="glass-island flex h-10 cursor-pointer items-center gap-2 rounded-full px-4 text-[12.5px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.12]"
                 >
-                  <Presentation className="h-4 w-4 text-amber-400" />
+                  <Presentation className="h-4 w-4 text-[#e5b869]" />
                   <span>설교 모드</span>
                 </button>
               </div>
@@ -1192,11 +1190,11 @@ function BibleMapApp() {
             {/* Priority 2: Active Story Tour Player */}
             {showTourPlayer && activeTour && (
               <div
-                className={`pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 z-25 flex justify-center sm:right-4 sm:bottom-4 sm:left-4 md:right-[116px] ${
-                  sidebarOpen ? 'md:left-[352px]' : 'md:left-4'
+                className={`pointer-events-none absolute right-3 bottom-3 left-3 z-25 flex justify-center sm:right-4 sm:bottom-4 sm:left-4 md:right-[84px] ${
+                  sidebarOpen ? 'md:left-[332px]' : 'md:left-4'
                 }`}
               >
-                <div className="w-full max-w-[820px]">
+                <div className="w-full max-w-[760px]">
                   <TourPlayerBar
                     tour={activeTour}
                     stepIndex={tourStepIndex}
@@ -1215,11 +1213,11 @@ function BibleMapApp() {
             {/* Priority 3: Elevation Profile & Walking Distance Drawer */}
             {showCompareDrawer && (
               <div
-                className={`pointer-events-none absolute right-0 bottom-0 left-0 z-25 flex justify-center md:right-[116px] md:bottom-4 ${
-                  sidebarOpen ? 'md:left-[352px]' : 'md:left-4'
+                className={`pointer-events-none absolute right-0 bottom-0 left-0 z-25 flex justify-center md:right-[84px] md:bottom-4 ${
+                  sidebarOpen ? 'md:left-[332px]' : 'md:left-4'
                 }`}
               >
-                <div className="pointer-events-auto w-full max-w-[780px]">
+                <div className="pointer-events-auto w-full max-w-[760px]">
                   <ElevationProfileDrawer
                     places={israelPlaces}
                     fromId={compareFromId}
@@ -1237,11 +1235,11 @@ function BibleMapApp() {
             {/* Priority 4: Cinematic Subtitle Bar (Sermon + Subtitle mode) */}
             {showSubtitleBar && selectedPlace && (
               <div
-                className={`pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 z-25 flex justify-center sm:right-4 sm:bottom-4 sm:left-4 md:right-[116px] ${
-                  sidebarOpen ? 'md:left-[352px]' : 'md:left-4'
+                className={`pointer-events-none absolute right-3 bottom-3 left-3 z-25 flex justify-center sm:right-4 sm:bottom-4 sm:left-4 md:right-[84px] ${
+                  sidebarOpen ? 'md:left-[332px]' : 'md:left-4'
                 }`}
               >
-                <div className="w-full max-w-[840px]">
+                <div className="w-full max-w-[820px]">
                   <CinematicSubtitleBar
                     place={selectedPlace}
                     fontScale={effectiveFontScale}
@@ -1259,23 +1257,23 @@ function BibleMapApp() {
               </div>
             )}
 
-            {/* Priority 5a: Highlighted quick-start button on unobstructed view */}
+            {/* Priority 5a: Subtle quick-start pill on unobstructed view */}
             {showJerusalemCta && jerusalemPlace && (
               <div className="pointer-events-auto absolute bottom-10 left-1/2 z-10 -translate-x-1/2 md:bottom-11">
                 <button
                   type="button"
                   onClick={() => handleSelectPlace(jerusalemPlace)}
-                  className="flex cursor-pointer items-center gap-2 rounded-full border border-amber-400/55 bg-stone-950/85 px-4 py-2 text-xs font-semibold text-amber-200 shadow-2xl backdrop-blur-md transition hover:scale-[1.03] hover:border-amber-300 hover:bg-stone-900"
+                  className="glass-island flex h-9 cursor-pointer items-center gap-2 rounded-full px-4 text-[12px] font-medium text-[#f5f5f7] transition hover:scale-[1.02] hover:bg-white/[0.14]"
                 >
-                  <MapPin className="h-3.5 w-3.5 text-amber-400" />
-                  <span>예루살렘 3D로 보기</span>
+                  <MapPin className="h-3.5 w-3.5 text-[#e5b869]" />
+                  <span>예루살렘 살펴보기</span>
                 </button>
               </div>
             )}
 
             {/* Priority 5b: Right place detail panel (bottom sheet on mobile) */}
             {showDetailPanel && selectedPlace && (
-              <div className="pointer-events-auto absolute right-0 bottom-0 left-0 z-20 h-[54vh] max-h-[500px] sm:right-3 sm:bottom-3 sm:left-3 md:top-4 md:right-4 md:bottom-4 md:left-auto md:h-auto md:max-h-none md:w-[356px] lg:w-[384px]">
+              <div className="pointer-events-auto absolute right-0 bottom-0 left-0 z-20 h-[56vh] max-h-[520px] sm:right-3 sm:bottom-3 sm:left-3 md:top-4 md:right-4 md:bottom-4 md:left-auto md:h-auto md:max-h-none md:w-[356px] lg:w-[380px]">
                 <PlaceDetailPanel
                   place={selectedPlace}
                   fontScale={effectiveFontScale}
@@ -1293,24 +1291,18 @@ function BibleMapApp() {
                     <button
                       type="button"
                       onClick={() => void handleCopyPlaceLink()}
-                      aria-label="장소 공유 링크 복사"
-                      title="장소 링크 복사 (?place=...)"
-                      className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border px-2 text-[11px] font-medium whitespace-nowrap transition focus-visible:outline-2 focus-visible:outline-amber-300 ${
+                      aria-label={linkCopied ? '링크 복사됨' : '장소 공유 링크 복사'}
+                      title={linkCopied ? '링크가 복사되었습니다' : '장소 링크 복사 (?place=...)'}
+                      className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-[#e5b869] ${
                         linkCopied
-                          ? 'border-emerald-400/55 bg-emerald-500/18 text-emerald-300'
-                          : 'border-stone-700/80 bg-stone-900/80 text-stone-300 hover:border-amber-400/45 hover:text-amber-200'
+                          ? 'bg-white/[0.16] text-[#bfe4d4]'
+                          : 'bg-white/[0.06] text-[#a1a1a6] hover:bg-white/[0.14] hover:text-[#f5f5f7]'
                       }`}
                     >
                       {linkCopied ? (
-                        <>
-                          <Check className="h-3.5 w-3.5" />
-                          <span>링크 복사됨</span>
-                        </>
+                        <Check className="h-3.5 w-3.5" />
                       ) : (
-                        <>
-                          <Link2 className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">링크 복사</span>
-                        </>
+                        <Link2 className="h-3.5 w-3.5" />
                       )}
                     </button>
                   }
@@ -1318,15 +1310,22 @@ function BibleMapApp() {
               </div>
             )}
 
-            {/* Floating map controls (auto-shifts left when desktop detail panel is open, moves top on mobile when bottom sheet active) */}
+            {/* Floating map controls (pinned to right edge normally; shifted left only when desktop detail panel is open; dimmed during sermon mode) */}
             <div
-              className={`pointer-events-auto absolute z-20 transition-all duration-200 ${
+              key={
+                showDetailPanel
+                  ? 'controls-detail'
+                  : hasBottomOverlay
+                    ? 'controls-overlay'
+                    : 'controls-edge'
+              }
+              className={`pointer-events-auto absolute z-20 transition-opacity duration-200 ${
                 showDetailPanel
                   ? `${
                       sermonMode || isPlannedRegion || visibleTileError
                         ? 'top-[62px] right-3 md:top-auto'
                         : 'top-3 right-3 md:top-auto'
-                    } md:right-[384px] md:bottom-4 lg:right-[412px]`
+                    } md:right-[384px] md:bottom-4 lg:right-[408px]`
                   : hasBottomOverlay
                     ? `${
                         sermonMode || isPlannedRegion || visibleTileError
@@ -1342,6 +1341,7 @@ function BibleMapApp() {
                 exaggeration={exaggeration}
                 liveElevation={liveElevation}
                 hillshadeEnabled={hillshadeEnabled}
+                dimmed={sermonMode}
                 onToggleHillshade={() => setHillshadeEnabled((prev) => !prev)}
                 onZoomIn={handleZoomIn}
                 onZoomOut={handleZoomOut}
@@ -1361,10 +1361,10 @@ function BibleMapApp() {
                         ? '설교 모드 종료 (Esc)'
                         : '설교 프레젠테이션 모드'
                     }
-                    className={`flex h-8 w-8 cursor-pointer items-center justify-center transition focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-300 md:h-9 md:w-9 ${
+                    className={`flex h-8 w-8 cursor-pointer items-center justify-center transition focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#e5b869] md:h-9 md:w-9 ${
                       sermonMode
-                        ? 'bg-amber-400/20 text-amber-300 hover:bg-amber-400/30'
-                        : 'text-stone-200 hover:bg-stone-800/80 hover:text-amber-300'
+                        ? 'bg-white/[0.16] text-[#e5b869] hover:bg-white/[0.22]'
+                        : 'text-[#d1d1d6] hover:bg-white/[0.1] hover:text-white'
                     }`}
                   >
                     <Presentation className="h-4 w-4" />
@@ -1373,16 +1373,16 @@ function BibleMapApp() {
               />
             </div>
 
-            {/* Compact bottom attribution pill (hidden when bottom-center overlay occupies space on smaller widths) */}
+            {/* Compact bottom attribution pill */}
             {!hasBottomOverlay && (
               <button
                 type="button"
                 onClick={() => setAttributionOpen(true)}
-                className={`pointer-events-auto absolute bottom-2.5 z-10 hidden cursor-pointer items-center gap-1.5 rounded-full border border-stone-700/50 bg-stone-950/65 px-2.5 py-1 text-[10px] whitespace-nowrap text-stone-300/85 backdrop-blur-md transition hover:border-amber-400/40 hover:text-amber-200 ${
-                  sidebarOpen ? 'left-[352px] lg:inline-flex' : 'left-4 sm:inline-flex'
+                className={`glass-island pointer-events-auto absolute bottom-3 z-10 hidden cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[10px] whitespace-nowrap text-[#a1a1a6] transition hover:text-[#f5f5f7] ${
+                  sidebarOpen ? 'left-[332px] lg:inline-flex' : 'left-4 sm:inline-flex'
                 }`}
               >
-                <Compass className="h-3 w-3 text-amber-400/80" />
+                <Compass className="h-3 w-3 text-[#e5b869]/80" />
                 <span>Esri · EOX · AWS Terrarium · OpenBible.info</span>
               </button>
             )}

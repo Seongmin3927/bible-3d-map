@@ -4,7 +4,6 @@ import {
   Info,
   Layers,
   Minus,
-  Mountain,
   Plus,
   RotateCcw,
 } from 'lucide-react';
@@ -22,6 +21,7 @@ export interface MapControlsProps {
   exaggeration: number;
   liveElevation?: ElevationSample | null;
   hillshadeEnabled?: boolean;
+  dimmed?: boolean;
   onToggleHillshade?: () => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -39,6 +39,7 @@ export function MapControls({
   exaggeration,
   liveElevation = null,
   hillshadeEnabled = true,
+  dimmed = false,
   onToggleHillshade,
   onZoomIn,
   onZoomOut,
@@ -49,24 +50,24 @@ export function MapControls({
   onOpenAttribution,
   extraControls,
 }: MapControlsProps) {
-  const [sliderOpen, setSliderOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!sliderOpen) return;
+    if (!layersOpen) return;
     const handleOutsideClick = (event: MouseEvent) => {
       if (
         popoverRef.current &&
         !popoverRef.current.contains(event.target as Node)
       ) {
-        setSliderOpen(false);
+        setLayersOpen(false);
       }
     };
     const handleKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        setSliderOpen(false);
+        setLayersOpen(false);
       }
     };
     window.addEventListener('mousedown', handleOutsideClick);
@@ -75,173 +76,190 @@ export function MapControls({
       window.removeEventListener('mousedown', handleOutsideClick);
       window.removeEventListener('keydown', handleKey, true);
     };
-  }, [sliderOpen]);
+  }, [layersOpen]);
 
   const iconBtnClass =
-    'flex h-8 w-8 items-center justify-center text-stone-200 transition hover:bg-stone-800/80 hover:text-amber-300 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-300 md:h-9 md:w-9';
+    'flex h-8 w-8 cursor-pointer items-center justify-center text-[#d1d1d6] transition hover:bg-white/[0.1] hover:text-white focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#e5b869] md:h-9 md:w-9';
 
   const isBelowSea = liveElevation ? liveElevation.elevationMeters < 0 : false;
 
   return (
-    <div className="flex flex-col items-end gap-1.5 md:gap-2">
-      {/* Live terrain elevation HUD chip */}
+    <div
+      className={`flex flex-col items-end gap-2 transition-opacity duration-300 ${
+        dimmed ? 'opacity-50 hover:opacity-100 focus-within:opacity-100' : ''
+      }`}
+    >
+      {/* Quiet monochrome elevation readout */}
       {liveElevation && (
         <div
           aria-live="polite"
           title="마우스 커서 또는 화면 중심의 실시간 해발고도"
-          className={`flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[10.5px] font-semibold shadow-xl backdrop-blur-md tabular-nums sm:text-[11px] ${
-            isBelowSea
-              ? 'border-sky-400/45 bg-stone-950/84 text-sky-200'
-              : 'border-emerald-400/40 bg-stone-950/84 text-emerald-200'
+          className={`glass-island rounded-full px-2.5 py-1 text-[10.5px] font-medium tabular-nums ${
+            isBelowSea ? 'text-[#b7dbf4]' : 'text-[#d1d1d6]'
           }`}
         >
-          <Mountain className="h-3 w-3 shrink-0" aria-hidden="true" />
-          <span>{formatElevationLabel(liveElevation.elevationMeters)}</span>
+          {formatElevationLabel(liveElevation.elevationMeters)}
         </div>
       )}
 
-      {/* Basemap segmented pill */}
+      {/* Unified vertical Apple Maps control capsule */}
       <div
-        className="flex overflow-hidden rounded-xl border border-stone-700/60 bg-stone-950/80 p-0.5 shadow-xl backdrop-blur-md"
-        role="group"
-        aria-label="위성 베이스맵 선택"
+        ref={popoverRef}
+        className="relative flex flex-col items-end"
       >
-        <button
-          type="button"
-          onClick={() => onChangeBasemap('esri-satellite')}
-          aria-pressed={basemap === 'esri-satellite'}
-          className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
-            basemap === 'esri-satellite'
-              ? 'bg-amber-400 text-stone-950 shadow-sm'
-              : 'text-stone-300 hover:bg-stone-800/70 hover:text-stone-100'
-          }`}
-        >
-          위성
-        </button>
-        <button
-          type="button"
-          onClick={() => onChangeBasemap('eox-sentinel2')}
-          aria-pressed={basemap === 'eox-sentinel2'}
-          className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition ${
-            basemap === 'eox-sentinel2'
-              ? 'bg-amber-400 text-stone-950 shadow-sm'
-              : 'text-stone-300 hover:bg-stone-800/70 hover:text-stone-100'
-          }`}
-        >
-          구름없음
-        </button>
-      </div>
-
-      {/* Terrain exaggeration popover trigger */}
-      <div ref={popoverRef} className="relative">
-        <button
-          type="button"
-          onClick={() => setSliderOpen((prev) => !prev)}
-          aria-expanded={sliderOpen}
-          title="3D 지형 과장 배율 조절"
-          className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold shadow-xl backdrop-blur-md transition ${
-            sliderOpen
-              ? 'border-amber-400/70 bg-stone-900/95 text-amber-300'
-              : 'border-stone-700/60 bg-stone-950/80 text-stone-200 hover:border-amber-400/40 hover:text-amber-300'
-          }`}
-        >
-          <Mountain className="h-3.5 w-3.5 text-amber-400" />
-          <span className="tabular-nums">{exaggeration.toFixed(1)}x</span>
-        </button>
-
-        {sliderOpen && (
-          <div className="absolute right-0 bottom-full mb-2 w-52 rounded-xl border border-stone-700/70 bg-stone-950/92 p-3 shadow-2xl backdrop-blur-md">
-            <div className="mb-2 flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-stone-200">지형 입체 과장</span>
-              <span className="font-semibold text-amber-300 tabular-nums">
-                {exaggeration.toFixed(1)}x
-              </span>
-            </div>
-            <input
-              type="range"
-              min={MIN_TERRAIN_EXAGGERATION}
-              max={MAX_TERRAIN_EXAGGERATION}
-              step={0.1}
-              value={exaggeration}
-              onChange={(event) => onChangeExaggeration(Number(event.target.value))}
-              aria-label="지형 과장 배율"
-              className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-stone-700 accent-amber-400"
-            />
-            <div className="mt-1.5 flex justify-between text-[10px] text-stone-400 tabular-nums">
-              <span>{MIN_TERRAIN_EXAGGERATION.toFixed(1)}x 실제</span>
-              <span>{MAX_TERRAIN_EXAGGERATION.toFixed(1)}x 강조</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Main vertical control stack */}
-      <div className="flex flex-col overflow-hidden rounded-xl border border-stone-700/60 bg-stone-950/80 shadow-xl backdrop-blur-md divide-y divide-stone-800/80">
-        <button
-          type="button"
-          onClick={onZoomIn}
-          aria-label="지도 확대"
-          title="확대 (+)"
-          className={iconBtnClass}
-        >
-          <Plus className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onZoomOut}
-          aria-label="지도 축소"
-          title="축소 (-)"
-          className={iconBtnClass}
-        >
-          <Minus className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onResetNorth}
-          aria-label="정북 방향으로 정렬"
-          title={`나침반 (정북 리셋 · 현재 ${Math.round(bearing)}°)`}
-          className={iconBtnClass}
-        >
-          <Compass
-            className="h-4 w-4 transition-transform duration-150"
-            style={{ transform: `rotate(${-bearing}deg)` }}
-          />
-        </button>
-        <button
-          type="button"
-          onClick={onResetOverview}
-          aria-label="3D 전경으로 리셋"
-          title="3D 전경 리셋 (R)"
-          className={iconBtnClass}
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </button>
-        {onToggleHillshade && (
+        <div className="glass-island flex flex-col divide-y divide-white/[0.08] overflow-hidden rounded-2xl">
           <button
             type="button"
-            onClick={onToggleHillshade}
-            aria-pressed={hillshadeEnabled}
-            aria-label={hillshadeEnabled ? '음영기복 끄기' : '음영기복 켜기'}
-            title={hillshadeEnabled ? '지형 음영기복 켜짐 (클릭하여 끄기)' : '지형 음영기복 꺼짐 (클릭하여 켜기)'}
-            className={`flex h-8 w-8 cursor-pointer items-center justify-center transition focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-amber-300 md:h-9 md:w-9 ${
-              hillshadeEnabled
-                ? 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                : 'text-stone-400 hover:bg-stone-800/80 hover:text-stone-100'
+            onClick={onZoomIn}
+            aria-label="지도 확대"
+            title="확대 (+)"
+            className={iconBtnClass}
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onZoomOut}
+            aria-label="지도 축소"
+            title="축소 (-)"
+            className={iconBtnClass}
+          >
+            <Minus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={onResetNorth}
+            aria-label="정북 방향으로 정렬"
+            title={`나침반 (정북 리셋 · 현재 ${Math.round(bearing)}°)`}
+            className={iconBtnClass}
+          >
+            <Compass
+              className="h-4 w-4 transition-transform duration-150"
+              style={{ transform: `rotate(${-bearing}deg)` }}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={onResetOverview}
+            aria-label="3D 전경으로 리셋"
+            title="3D 전경 리셋 (R)"
+            className={iconBtnClass}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setLayersOpen((prev) => !prev)}
+            aria-expanded={layersOpen}
+            aria-label="지도 레이어 및 지형 설정"
+            title={`지도 레이어 · 과장 ${exaggeration.toFixed(1)}x`}
+            className={`flex h-8 w-8 cursor-pointer items-center justify-center transition focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#e5b869] md:h-9 md:w-9 ${
+              layersOpen
+                ? 'bg-white/[0.16] text-[#e5b869]'
+                : 'text-[#d1d1d6] hover:bg-white/[0.1] hover:text-white'
             }`}
           >
             <Layers className="h-4 w-4" aria-hidden="true" />
           </button>
+          {extraControls}
+          <button
+            type="button"
+            onClick={onOpenAttribution}
+            aria-label="데이터 출처 및 저작권 안내"
+            title="출처 및 저작권 안내"
+            className={iconBtnClass}
+          >
+            <Info className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Consolidated Layers & Terrain popover */}
+        {layersOpen && (
+          <div className="glass-popover apple-enter absolute right-full bottom-0 mr-2.5 w-56 space-y-3 rounded-2xl p-3.5 text-[#f5f5f7]">
+            <div>
+              <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">
+                위성 베이스맵
+              </p>
+              <div
+                className="seg-track grid grid-cols-2 gap-0.5"
+                role="group"
+                aria-label="위성 베이스맵 선택"
+              >
+                <button
+                  type="button"
+                  onClick={() => onChangeBasemap('esri-satellite')}
+                  aria-pressed={basemap === 'esri-satellite'}
+                  className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
+                    basemap === 'esri-satellite'
+                      ? 'seg-active'
+                      : 'text-[#a1a1a6] hover:text-white'
+                  }`}
+                >
+                  위성
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeBasemap('eox-sentinel2')}
+                  aria-pressed={basemap === 'eox-sentinel2'}
+                  className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
+                    basemap === 'eox-sentinel2'
+                      ? 'seg-active'
+                      : 'text-[#a1a1a6] hover:text-white'
+                  }`}
+                >
+                  구름없음
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
+                <span className="font-medium text-[#8e8e93]">지형 입체 과장</span>
+                <span className="font-semibold text-[#e5b869] tabular-nums">
+                  {exaggeration.toFixed(1)}x
+                </span>
+              </div>
+              <input
+                type="range"
+                min={MIN_TERRAIN_EXAGGERATION}
+                max={MAX_TERRAIN_EXAGGERATION}
+                step={0.1}
+                value={exaggeration}
+                onChange={(event) => onChangeExaggeration(Number(event.target.value))}
+                aria-label="지형 과장 배율"
+                className="h-1 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-[#e5b869]"
+              />
+              <div className="mt-1 flex justify-between text-[10px] text-[#6e6e73] tabular-nums">
+                <span>{MIN_TERRAIN_EXAGGERATION.toFixed(1)}x 실제</span>
+                <span>{MAX_TERRAIN_EXAGGERATION.toFixed(1)}x 강조</span>
+              </div>
+            </div>
+
+            {onToggleHillshade && (
+              <div className="flex items-center justify-between border-t border-white/[0.08] pt-2.5">
+                <span className="text-[11.5px] font-medium text-[#d1d1d6]">
+                  지형 음영기복
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hillshadeEnabled}
+                  aria-label={hillshadeEnabled ? '음영기복 끄기' : '음영기복 켜기'}
+                  onClick={onToggleHillshade}
+                  className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
+                    hillshadeEnabled ? 'bg-[#e5b869]' : 'bg-white/15'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                      hillshadeEnabled ? 'translate-x-4' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
+          </div>
         )}
-        {extraControls}
-        <button
-          type="button"
-          onClick={onOpenAttribution}
-          aria-label="데이터 출처 및 저작권 안내"
-          title="출처 및 저작권 안내"
-          className={iconBtnClass}
-        >
-          <Info className="h-3.5 w-3.5" />
-        </button>
       </div>
     </div>
   );

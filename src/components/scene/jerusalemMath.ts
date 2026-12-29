@@ -8,6 +8,8 @@
  * - Extent: 2,600 m × 2,600 m (halfExtent = 1,300 m)
  */
 
+export type JerusalemEraId = 'david' | 'solomon' | 'hezekiah' | 'nehemiah' | 'herod';
+
 export const TERRAIN_EXTENT_M = 2600;
 export const TERRAIN_HALF_EXTENT_M = TERRAIN_EXTENT_M / 2;
 export const BASE_ELEVATION_M = 600;
@@ -124,10 +126,11 @@ export function fbm2D(x: number, z: number, octaves = 5): number {
 }
 
 /**
- * Returns terrain Y height in scene meters (elevationMeters - 600).
- * Deterministic and continuous everywhere so architecture never floats or sinks.
+ * Shared natural Jerusalem topography (base plateau, Kidron Valley, Mt. of Olives,
+ * Tyropoeon Valley, Upper City/Zion, southern slope, Hinnom Valley, north ridge, fBM).
+ * Zero artificial era-specific terraces/quarries.
  */
-export function getTerrainHeight(x: number, z: number): number {
+export function getNaturalJerusalemHeight(x: number, z: number): number {
   // Base Judean plateau around 738 m ASL (Y = 138)
   let h = 138;
 
@@ -174,56 +177,106 @@ export function getTerrainHeight(x: number, z: number): number {
   const detailNoise = fbm2D(x * 0.0085 - 5.2, z * 0.0085 + 2.4, 3);
   h += ridgeNoise * 24 + detailNoise * 5.2;
 
-  // Temple Mount esplanade flattening (exact inverse of templeMountToWorld, rotated +8 deg)
-  const [rx, rz] = worldToTempleMount(x, z);
-  const tmBox = Math.max(Math.abs(rx) - 135, Math.abs(rz) - 220);
-  const tmBlend = 1 - smoothstep(0, 75, tmBox);
-  h = h * (1 - tmBlend * 0.72) + 144 * (tmBlend * 0.72);
+  return h;
+}
 
-  // Golgotha / Calvary sculpted stepped limestone quarry hill (OUTSIDE west wall!)
-  const gx = x - -545;
-  const gz = z - -55;
-  const gDist = Math.sqrt(gx * gx + gz * gz);
-  const gCore = Math.exp(-(gDist / 92) * (gDist / 92));
-  const gRockStep =
-    Math.tanh((gDist - 36) * -0.14) * 5.5 + fbm2D(x * 0.025, z * 0.025, 3) * 7.5;
-  h += gCore * 42 + Math.exp(-(gDist / 72) * (gDist / 72)) * Math.max(-2, gRockStep);
+/**
+ * Era-parameterized heightfield factory (Wave 1a-1).
+ * Modifiers are applied strictly in the legacy AD 30 sequence so `'herod'`
+ * matches the pre-refactor golden snapshot within 1e-9 m.
+ */
+export function createJerusalemHeightfield(era: JerusalemEraId) {
+  const getHeight = (x: number, z: number): number => {
+    let h = getNaturalJerusalemHeight(x, z);
 
-  // Pool of Siloam gentle terraced basin at southern tip of City of David
-  const sx = x - SILOAM_CENTER_X;
-  const sz = z - SILOAM_CENTER_Z;
-  const sDist = Math.sqrt(sx * sx + sz * sz);
-  const sBlend = 1 - smoothstep(64, 136, sDist);
-  h = h * (1 - sBlend * 0.98) + SILOAM_TERRACE_Y * (sBlend * 0.98);
+    if (era === 'herod') {
+      // Temple Mount esplanade flattening (exact inverse of templeMountToWorld, rotated +8 deg)
+      const [rx, rz] = worldToTempleMount(x, z);
+      const tmBox = Math.max(Math.abs(rx) - 135, Math.abs(rz) - 220);
+      const tmBlend = 1 - smoothstep(0, 75, tmBox);
+      h = h * (1 - tmBlend * 0.72) + 144 * (tmBlend * 0.72);
 
-  // Carve inner Pool of Siloam basin cavity (-2.6 m) so wet floor & lower steps never clip terrain
-  if (sDist < 90) {
-    const cosS = Math.cos(SILOAM_ROT_Y);
-    const sinS = Math.sin(SILOAM_ROT_Y);
-    const slx = sx * cosS - sz * sinS;
-    const slz = sx * sinS + sz * cosS;
-    const vt = Math.max(0, Math.min(1, (slz + 28) / 56));
-    const halfPoolW = 37 + vt * 6;
-    const poolBox = Math.max(Math.abs(slx) - (halfPoolW + 2), Math.abs(slz) - 29);
-    const cavity = 1 - smoothstep(0, 7, poolBox);
-    h -= cavity * 2.6;
-  }
+      // Golgotha / Calvary sculpted stepped limestone quarry hill (OUTSIDE west wall!)
+      const gx = x - -545;
+      const gz = z - -55;
+      const gDist = Math.sqrt(gx * gx + gz * gz);
+      const gCore = Math.exp(-(gDist / 92) * (gDist / 92));
+      const gRockStep =
+        Math.tanh((gDist - 36) * -0.14) * 5.5 + fbm2D(x * 0.025, z * 0.025, 3) * 7.5;
+      h += gCore * 42 + Math.exp(-(gDist / 72) * (gDist / 72)) * Math.max(-2, gRockStep);
 
-  // Gethsemane natural olive-grove terrace shoulder on lower Mount of Olives flank
-  const gethDx = x - 395;
-  const gethDz = z - -145;
-  const gethDist = Math.sqrt(gethDx * gethDx + gethDz * gethDz);
-  const gethBlend = 1 - smoothstep(54, 130, gethDist);
-  h = h * (1 - gethBlend * 0.62) + 134 * (gethBlend * 0.62);
+      // Pool of Siloam gentle terraced basin at southern tip of City of David
+      const sx = x - SILOAM_CENTER_X;
+      const sz = z - SILOAM_CENTER_Z;
+      const sDist = Math.sqrt(sx * sx + sz * sz);
+      const sBlend = 1 - smoothstep(64, 136, sDist);
+      h = h * (1 - sBlend * 0.98) + SILOAM_TERRACE_Y * (sBlend * 0.98);
 
-  // Pool of Bethesda gentle northern terrace (compact radius <= 92 m so Temple Mount is untouched)
-  const bDx = x - BETHESDA_CENTER_X;
-  const bDz = z - BETHESDA_CENTER_Z;
-  const bDist = Math.sqrt(bDx * bDx + bDz * bDz);
-  const bBlend = 1 - smoothstep(50, 92, bDist);
-  h = h * (1 - bBlend * 0.88) + BETHESDA_TERRACE_Y * (bBlend * 0.88);
+      // Carve inner Pool of Siloam basin cavity (-2.6 m) so wet floor & lower steps never clip terrain
+      if (sDist < 90) {
+        const cosS = Math.cos(SILOAM_ROT_Y);
+        const sinS = Math.sin(SILOAM_ROT_Y);
+        const slx = sx * cosS - sz * sinS;
+        const slz = sx * sinS + sz * cosS;
+        const vt = Math.max(0, Math.min(1, (slz + 28) / 56));
+        const halfPoolW = 37 + vt * 6;
+        const poolBox = Math.max(Math.abs(slx) - (halfPoolW + 2), Math.abs(slz) - 29);
+        const cavity = 1 - smoothstep(0, 7, poolBox);
+        h -= cavity * 2.6;
+      }
 
-  return Math.max(6, Math.min(310, h));
+      // Gethsemane natural olive-grove terrace shoulder on lower Mount of Olives flank
+      const gethDx = x - 395;
+      const gethDz = z - -145;
+      const gethDist = Math.sqrt(gethDx * gethDx + gethDz * gethDz);
+      const gethBlend = 1 - smoothstep(54, 130, gethDist);
+      h = h * (1 - gethBlend * 0.62) + 134 * (gethBlend * 0.62);
+
+      // Pool of Bethesda gentle northern terrace (compact radius <= 92 m so Temple Mount is untouched)
+      const bDx = x - BETHESDA_CENTER_X;
+      const bDz = z - BETHESDA_CENTER_Z;
+      const bDist = Math.sqrt(bDx * bDx + bDz * bDz);
+      const bBlend = 1 - smoothstep(50, 92, bDist);
+      h = h * (1 - bBlend * 0.88) + BETHESDA_TERRACE_Y * (bBlend * 0.88);
+    } else if (era === 'solomon' || era === 'hezekiah' || era === 'nehemiah') {
+      // Smaller pre-Herodian Temple Mount platform (no +8 deg Herod southern/western extension)
+      const halfW = era === 'solomon' ? 90 : 95;
+      const halfL = era === 'solomon' ? 100 : 105;
+      const tmBox = Math.max(Math.abs(x) - halfW, Math.abs(z + 25) - halfL);
+      const tmBlend = 1 - smoothstep(0, 58, tmBox);
+      h = h * (1 - tmBlend * 0.72) + 144 * (tmBlend * 0.72);
+
+      if (era === 'hezekiah' || era === 'nehemiah') {
+        // Early quarry scar (reduced height relative to AD 30)
+        const gx = x - -545;
+        const gz = z - -55;
+        const gDist = Math.sqrt(gx * gx + gz * gz);
+        h += Math.exp(-(gDist / 92) * (gDist / 92)) * (era === 'hezekiah' ? 24 : 32);
+
+        // Early Siloam / Shelah reservoir basin
+        const sx = x - SILOAM_CENTER_X;
+        const sz = z - SILOAM_CENTER_Z;
+        const sDist = Math.sqrt(sx * sx + sz * sz);
+        const sBlend = 1 - smoothstep(38, 86, sDist);
+        h = h * (1 - sBlend * 0.92) + SILOAM_TERRACE_Y * (sBlend * 0.92);
+      }
+    }
+    // 'david': pure natural Mt. Moriah hilltop (no artificial Temple Mount, Golgotha, Siloam, or Bethesda)
+
+    return Math.max(6, Math.min(310, h));
+  };
+
+  return { era, getHeight };
+}
+
+const HEROD_HEIGHTFIELD = createJerusalemHeightfield('herod');
+
+/**
+ * Returns terrain Y height in scene meters (elevationMeters - 600).
+ * Deterministic and continuous everywhere so architecture never floats or sinks.
+ */
+export function getTerrainHeight(x: number, z: number): number {
+  return HEROD_HEIGHTFIELD.getHeight(x, z);
 }
 
 export interface RoadPoint {

@@ -11,7 +11,10 @@ export * from './jerusalemMath';
  * Builds the terrain mesh geometry with smooth analytical normals and a deep
  * geological skirt around all 4 diorama edges.
  */
-export function buildTerrainGeometry(segments: number): THREE.BufferGeometry {
+export function buildTerrainGeometry(
+  segments = 192,
+  heightFn: (x: number, z: number) => number = getTerrainHeight,
+): THREE.BufferGeometry {
   const n = segments + 1;
   const vertCount = n * n;
   const positions = new Float32Array(vertCount * 3);
@@ -25,7 +28,7 @@ export function buildTerrainGeometry(segments: number): THREE.BufferGeometry {
       const x = -TERRAIN_HALF_EXTENT_M + u * TERRAIN_EXTENT_M;
       const idx = iz * n + ix;
       positions[idx * 3] = x;
-      positions[idx * 3 + 1] = getTerrainHeight(x, z);
+      positions[idx * 3 + 1] = heightFn(x, z);
       positions[idx * 3 + 2] = z;
       uvs[idx * 2] = u;
       uvs[idx * 2 + 1] = v;

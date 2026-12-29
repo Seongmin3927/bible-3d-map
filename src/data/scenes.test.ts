@@ -260,9 +260,19 @@ describe('M23 shaders, shadows, and static box batching', () => {
       expect(mat.lights).toBe(true);
       expect(mat.fragmentShader).toContain('#include <shadowmap_pars_fragment>');
       expect(mat.vertexShader).toContain('#include <shadowmap_vertex>');
-      // Verify live shared uniform reference is preserved (not cloned by UniformsUtils.merge)
+      // Verify live shared uniform references are preserved (not cloned by UniformsUtils.merge)
       expect(mat.uniforms.uSunDir).toBe(shared.uSunDir);
       expect(mat.uniforms.uSunColor).toBe(shared.uSunColor);
+      expect(mat.uniforms.uSunIntensity).toBe(shared.uSunIntensity);
+      expect(mat.uniforms.uAmbientColor).toBe(shared.uAmbientColor);
+      expect(mat.uniforms.uAmbientIntensity).toBe(shared.uAmbientIntensity);
+      expect(mat.uniforms.uFogColor).toBe(shared.uFogColor);
+      expect(mat.uniforms.uFogDensity).toBe(shared.uFogDensity);
+      expect(mat.uniforms.uSepiaFactor).toBe(shared.uSepiaFactor);
+      expect(mat.uniforms.uEventLightPos).toBe(shared.uEventLightPos);
+      expect(mat.uniforms.uEventLightColor).toBe(shared.uEventLightColor);
+      expect(mat.uniforms.uEventLightRadius).toBe(shared.uEventLightRadius);
+      expect(mat.uniforms.uEventLightIntensity).toBe(shared.uEventLightIntensity);
     }
   });
 

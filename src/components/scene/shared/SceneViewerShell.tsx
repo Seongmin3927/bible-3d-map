@@ -1,0 +1,1314 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Camera,
+  Eye,
+  EyeOff,
+  HelpCircle,
+  MapPin,
+  Moon,
+  Mountain,
+  ScrollText,
+  Sparkles,
+  Sun,
+  Sunrise,
+  Sunset,
+  X,
+} from 'lucide-react';
+import type {
+  AtmospherePreset,
+  SceneHotspot,
+  SceneViewpoint,
+} from '../../../types/bibleMap';
+import { captureThreeSlidePng } from '../../../utils/slideCapture';
+import { ATMOSPHERE_IDS, ATMOSPHERE_PRESETS } from '../../map/mapStyle';
+import { TRANSLATION_META } from '../../common/placeMeta';
+import {
+  createAtmosphericSkyMaterial,
+  createSharedUniforms,
+  type SceneAtmosphereParams,
+  type ShaderLightingUniforms,
+} from './sharedShaders';
+import { disposeObject3D } from './sharedGeometry';
+
+export type ShellQuality = 'standard' | 'cinematic';
+
+export interface SceneTerrainLabel {
+  id: string;
+  labelKo: string;
+  position: [number, number, number];
+}
+
+export interface SceneEventToggle {
+  id: string;
+  labelKo: string;
+  active: boolean;
+  onToggle: () => void;
+}
+
+export interface SceneTimelineOption {
+  id: string;
+  labelKo: string;
+  yearLabel: string;
+}
+
+export interface SceneEventLightState {
+  position: [number, number, number];
+  color: string;
+  radius: number;
+  intensity: number;
+}
+
+export interface BuiltSceneWorld {
+  group: THREE.Group;
+  stats: { triangles: number; drawCalls: number };
+  getTerrainHeight: (x: number, z: number) => number;
+  onFrame?: (elapsedSec: number, dt: number) => void;
+  eventLight?: SceneEventLightState | null;
+  altarLightPos?: [number, number, number] | null;
+  altarParticleMat?: THREE.ShaderMaterial | null;
+  skipDisposeMaterials?: ReadonlySet<THREE.Material>;
+}
+
+export interface SceneViewerShellProps {
+  titleKo: string;
+  eraLabel: string;
+  disclaimerNote: string;
+  defaultViewpointId: string;
+  viewpoints: readonly SceneViewpoint[];
+  hotspots: readonly SceneHotspot[];
+  terrainLabels?: readonly SceneTerrainLabel[];
+  atmosphere: AtmospherePreset;
+  onChangeAtmosphere: (preset: AtmospherePreset) => void;
+  onExit: () => void;
+  buildWorld: (
+    quality: ShellQuality,
+    sharedUniforms: ShaderLightingUniforms,
+    atmo: SceneAtmosphereParams,
+    eraKey: string,
+  ) => BuiltSceneWorld;
+  worldKey?: string;
+  eraTimeline?: {
+    options: readonly SceneTimelineOption[];
+    activeId: string;
+    onSelect: (id: string) => void;
+    onJumpToRepView?: () => void;
+  };
+  eventToggles?: readonly SceneEventToggle[];
+  cameraBoundsHalf?: number;
+  shadowConfig?: {
+    sunDistance?: number;
+    near?: number;
+    far?: number;
+    extents?: [number, number, number];
+  };
+  minDistance?: number;
+  maxDistance?: number;
+}
+
+export const SHELL_ATMOSPHERE_PARAMS: Record<AtmospherePreset, SceneAtmosphereParams> = {
+  day: {
+    sunDir: [0.58, 0.72, 0.38],
+    sunColor: '#fff5e0',
+    sunIntensity: 2.35,
+    ambientColor: '#bed7f2',
+    ambientIntensity: 0.92,
+    skyTop: '#23599c',
+    skyHorizon: '#d8e6f2',
+    fogColor: '#d9ccb6',
+    fogDensity: 0.00033,
+    nightFactor: 0,
+    sepiaFactor: 0,
+    exposure: 1.0,
+    envIntensity: 0.75,
+    altarLightIntensity: 650,
+  },
+  dawn: {
+    sunDir: [0.88, 0.27, -0.35],
+    sunColor: '#ffd7ad',
+    sunIntensity: 2.0,
+    ambientColor: '#9eb8dd',
+    ambientIntensity: 0.84,
+    skyTop: '#2b4775',
+    skyHorizon: '#f0c7a8',
+    fogColor: '#c9ada0',
+    fogDensity: 0.00044,
+    nightFactor: 0.12,
+    sepiaFactor: 0,
+    exposure: 1.0,
+    envIntensity: 0.58,
+    altarLightIntensity: 2400,
+  },
+  sunset: {
+    sunDir: [-0.91, 0.26, 0.22],
+    sunColor: '#ffc27a',
+    sunIntensity: 2.2,
+    ambientColor: '#8d92b5',
+    ambientIntensity: 0.78,
+    skyTop: '#232e54',
+    skyHorizon: '#e89558',
+    fogColor: '#b38162',
+    fogDensity: 0.00038,
+    nightFactor: 0.18,
+    sepiaFactor: 0,
+    exposure: 1.04,
+    envIntensity: 0.65,
+    altarLightIntensity: 4800,
+  },
+  night: {
+    sunDir: [0.45, 0.78, -0.42],
+    sunColor: '#9ab9ff',
+    sunIntensity: 0.62,
+    ambientColor: '#3f5f8f',
+    ambientIntensity: 0.52,
+    skyTop: '#050d1a',
+    skyHorizon: '#162844',
+    fogColor: '#0e1a2e',
+    fogDensity: 0.00046,
+    nightFactor: 1.0,
+    sepiaFactor: 0,
+    exposure: 0.96,
+    envIntensity: 0.2,
+    altarLightIntensity: 11500,
+  },
+  sepia: {
+    sunDir: [0.68, 0.56, 0.44],
+    sunColor: '#f5d7a3',
+    sunIntensity: 2.0,
+    ambientColor: '#d9c29c',
+    ambientIntensity: 0.88,
+    skyTop: '#574630',
+    skyHorizon: '#d8be90',
+    fogColor: '#c4a97d',
+    fogDensity: 0.00042,
+    nightFactor: 0,
+    sepiaFactor: 0.82,
+    exposure: 0.98,
+    envIntensity: 0.62,
+    altarLightIntensity: 1800,
+  },
+};
+
+const ATMO_ICON: Record<AtmospherePreset, typeof Sun> = {
+  day: Sun,
+  dawn: Sunrise,
+  sunset: Sunset,
+  night: Moon,
+  sepia: ScrollText,
+};
+
+/**
+ * Reusable pure-code 3D viewer shell (Wave 0B):
+ * - Owns renderer, PMREM, sky dome, shared GLSL uniforms (incl. uEventLight*),
+ *   sun + single persistent altarLight, shadow map, OrbitControls, PNG capture.
+ * - Swaps BuiltSceneWorld atomically: build new -> attach -> dispose old (zero shader recompile!).
+ * - Includes built-in optional Era Timeline Bar, Sermon Event Toggles, and
+ *   5Hz ray-occluded 3D internal terrain labels (`지형명`, default OFF, max 8).
+ */
+export function SceneViewerShell({
+  titleKo,
+  eraLabel,
+  disclaimerNote,
+  defaultViewpointId,
+  viewpoints,
+  hotspots,
+  terrainLabels = [],
+  atmosphere,
+  onChangeAtmosphere,
+  onExit,
+  buildWorld,
+  worldKey = 'default',
+  eraTimeline,
+  eventToggles = [],
+  cameraBoundsHalf = 1240,
+  shadowConfig,
+  minDistance = 12,
+  maxDistance = 2600,
+}: SceneViewerShellProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const hotspotRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const terrainLabelRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
+  const keysPressedRef = useRef<Set<string>>(new Set());
+  const activeHotspotIdRef = useRef<string | null>(null);
+  const showHotspotsRef = useRef(true);
+  const showTerrainLabelsRef = useRef(false);
+  const hudHiddenRef = useRef(false);
+  const terrainLabelsDataRef = useRef(terrainLabels);
+  terrainLabelsDataRef.current = terrainLabels;
+  const hotspotsDataRef = useRef(hotspots);
+  hotspotsDataRef.current = hotspots;
+  const buildWorldRef = useRef(buildWorld);
+  buildWorldRef.current = buildWorld;
+  const atmoRef = useRef(atmosphere);
+  atmoRef.current = atmosphere;
+
+  const flyAnimRef = useRef<{
+    startTime: number;
+    duration: number;
+    fromPos: THREE.Vector3;
+    toPos: THREE.Vector3;
+    fromTarget: THREE.Vector3;
+    toTarget: THREE.Vector3;
+  } | null>(null);
+
+  const savedCameraRef = useRef<{
+    pos: [number, number, number];
+    target: [number, number, number];
+  } | null>(null);
+
+  const engineRef = useRef<{
+    scene: THREE.Scene;
+    camera: THREE.PerspectiveCamera;
+    controls: OrbitControls;
+    sun: THREE.DirectionalLight;
+    hemi: THREE.HemisphereLight;
+    fog: THREE.FogExp2;
+    skyMat: THREE.ShaderMaterial;
+    sharedUniforms: ShaderLightingUniforms;
+    altarLight: THREE.PointLight;
+    renderer: THREE.WebGLRenderer;
+    world: BuiltSceneWorld | null;
+    updateShadowCamera: (force?: boolean) => void;
+    applyAtmo: (key: AtmospherePreset) => void;
+  } | null>(null);
+
+  const [quality, setQuality] = useState<ShellQuality>('standard');
+  const [contextRestoreKey, setContextRestoreKey] = useState(0);
+  const [renderStats, setRenderStats] = useState({ triangles: 0, drawCalls: 0 });
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [activeViewpointId, setActiveViewpointId] = useState(defaultViewpointId);
+  const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
+  const [showHotspots, setShowHotspots] = useState(true);
+  const [showTerrainLabels, setShowTerrainLabels] = useState(false);
+  const [hudHidden, setHudHidden] = useState(false);
+  const [showInsight, setShowInsight] = useState(false);
+  const [showControlsTip, setShowControlsTip] = useState(false);
+
+  activeHotspotIdRef.current = activeHotspotId;
+  showHotspotsRef.current = showHotspots;
+  showTerrainLabelsRef.current = showTerrainLabels;
+  hudHiddenRef.current = hudHidden;
+
+  const activeHotspot = activeHotspotId
+    ? hotspots.find((h) => h.id === activeHotspotId) ?? null
+    : null;
+  const activeViewpoint =
+    viewpoints.find((v) => v.id === activeViewpointId) ?? viewpoints[0];
+
+  const caption = activeHotspot
+    ? {
+        title: activeHotspot.titleKo,
+        subtitle: activeHotspot.subtitleKo,
+        verseRef: activeHotspot.verseRef,
+        verseText: activeHotspot.verseText,
+        translation: activeHotspot.translation,
+        youthInsight: activeHotspot.youthInsight,
+      }
+    : {
+        title: activeViewpoint?.labelKo ?? titleKo,
+        subtitle: activeViewpoint?.subtitle ?? eraLabel,
+        verseRef: activeViewpoint?.verseRef ?? '',
+        verseText: activeViewpoint?.verseText ?? '',
+        translation: activeViewpoint?.translation ?? 'SUMMARY',
+        youthInsight: activeViewpoint?.youthInsight ?? '',
+      };
+
+  const flyTo = (
+    camPos: [number, number, number],
+    camTarget: [number, number, number],
+    duration = 1050,
+  ) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      eng.camera.position.set(...camPos);
+      eng.controls.target.set(...camTarget);
+      eng.controls.update();
+      eng.updateShadowCamera(true);
+      return;
+    }
+    flyAnimRef.current = {
+      startTime: performance.now(),
+      duration,
+      fromPos: eng.camera.position.clone(),
+      toPos: new THREE.Vector3(...camPos),
+      fromTarget: eng.controls.target.clone(),
+      toTarget: new THREE.Vector3(...camTarget),
+    };
+  };
+
+  // Mount persistent WebGL shell ONCE per quality / context restore
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    let disposed = false;
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    const initialAtmo = SHELL_ATMOSPHERE_PARAMS[atmoRef.current];
+
+    const scene = new THREE.Scene();
+    const fog = new THREE.FogExp2(initialAtmo.fogColor, initialAtmo.fogDensity);
+    scene.fog = fog;
+
+    const startVp =
+      viewpoints.find((v) => v.id === defaultViewpointId) ?? viewpoints[0];
+    const startPos = savedCameraRef.current?.pos ?? startVp?.cameraPosition ?? [0, 220, 420];
+    const startTarget = savedCameraRef.current?.target ?? startVp?.cameraTarget ?? [0, 20, 0];
+
+    const camera = new THREE.PerspectiveCamera(46, width / height, 2.0, 9500);
+    camera.position.set(...startPos);
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setLoadError('WebGL을 초기화할 수 없습니다.');
+      return;
+    }
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, quality === 'cinematic' ? 2.0 : 1.5),
+    );
+    renderer.setSize(width, height);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = initialAtmo.exposure;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+    };
+    const handleContextRestored = () => {
+      setContextRestoreKey((k) => k + 1);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', handleContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored, false);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(...startTarget);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.068;
+    controls.maxPolarAngle = Math.PI * 0.492;
+    controls.minDistance = minDistance;
+    controls.maxDistance = maxDistance;
+    controls.update();
+
+    const cancelFlight = () => {
+      flyAnimRef.current = null;
+    };
+    controls.addEventListener('start', cancelFlight);
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
+    roomEnv.dispose();
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = initialAtmo.envIntensity;
+
+    const sharedUniforms = createSharedUniforms(initialAtmo);
+    const skyMat = createAtmosphericSkyMaterial(initialAtmo, sharedUniforms);
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(5200, 32, 20), skyMat);
+    scene.add(skyDome);
+
+    const hemi = new THREE.HemisphereLight(
+      initialAtmo.ambientColor,
+      '#6b533b',
+      initialAtmo.ambientIntensity,
+    );
+    scene.add(hemi);
+
+    const sunDist = shadowConfig?.sunDistance ?? 1550;
+    const sunNear = shadowConfig?.near ?? 600;
+    const sunFar = shadowConfig?.far ?? 2500;
+    const extents = shadowConfig?.extents ?? [280, 540, 1120];
+    let currentSc = extents[2];
+
+    const sun = new THREE.DirectionalLight(initialAtmo.sunColor, initialAtmo.sunIntensity);
+    sun.position.set(...initialAtmo.sunDir).normalize().multiplyScalar(sunDist);
+    sun.castShadow = true;
+    const shadowSize = quality === 'cinematic' ? 2048 : 1024;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
+    sun.shadow.camera.near = sunNear;
+    sun.shadow.camera.far = sunFar;
+    sun.shadow.camera.left = -currentSc;
+    sun.shadow.camera.right = currentSc;
+    sun.shadow.camera.top = currentSc;
+    sun.shadow.camera.bottom = -currentSc;
+    sun.shadow.bias = -0.00012;
+    sun.shadow.normalBias = 0.25;
+    scene.add(sun);
+    scene.add(sun.target);
+
+    // Single persistent PointLight (program key stability: keep intensity 0 when unused!)
+    const altarLight = new THREE.PointLight('#ff8f2e', 0, 260, 1.55);
+    scene.add(altarLight);
+
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const lightDir = new THREE.Vector3();
+    const lightRight = new THREE.Vector3();
+    const lightUp = new THREE.Vector3();
+    const snappedCenter = new THREE.Vector3();
+    const lastCenter = new THREE.Vector3(Infinity, Infinity, Infinity);
+
+    const updateShadowCamera = (force = false) => {
+      const dist = camera.position.distanceTo(controls.target);
+      const nextSc = dist <= 310 ? extents[0] : dist <= 650 ? extents[1] : extents[2];
+      const moveThresh = Math.max(24, nextSc * 0.12);
+      if (
+        !force &&
+        nextSc === currentSc &&
+        controls.target.distanceTo(lastCenter) < moveThresh
+      ) {
+        return;
+      }
+      lightDir.copy(sharedUniforms.uSunDir.value).normalize();
+      if (Math.abs(lightDir.y) > 0.99) lightRight.set(1, 0, 0);
+      else lightRight.crossVectors(worldUp, lightDir).normalize();
+      lightUp.crossVectors(lightDir, lightRight).normalize();
+      const texel = (nextSc * 2) / shadowSize;
+      const u = Math.round(controls.target.dot(lightRight) / texel) * texel;
+      const v = Math.round(controls.target.dot(lightUp) / texel) * texel;
+      const w = controls.target.dot(lightDir);
+      snappedCenter
+        .set(0, 0, 0)
+        .addScaledVector(lightRight, u)
+        .addScaledVector(lightUp, v)
+        .addScaledVector(lightDir, w);
+      sun.target.position.copy(snappedCenter);
+      sun.target.updateMatrixWorld();
+      sun.position.copy(snappedCenter).addScaledVector(lightDir, sunDist);
+      if (nextSc !== currentSc || force) {
+        sun.shadow.camera.left = -nextSc;
+        sun.shadow.camera.right = nextSc;
+        sun.shadow.camera.top = nextSc;
+        sun.shadow.camera.bottom = -nextSc;
+        sun.shadow.camera.updateProjectionMatrix();
+        currentSc = nextSc;
+      }
+      lastCenter.copy(controls.target);
+      renderer.shadowMap.needsUpdate = true;
+    };
+
+    const applyAtmo = (key: AtmospherePreset) => {
+      const p = SHELL_ATMOSPHERE_PARAMS[key];
+      const dir = new THREE.Vector3(...p.sunDir).normalize();
+      sharedUniforms.uSunDir.value.copy(dir);
+      sharedUniforms.uSunColor.value.set(p.sunColor);
+      sharedUniforms.uSunIntensity.value = p.sunIntensity;
+      sharedUniforms.uAmbientColor.value.set(p.ambientColor);
+      sharedUniforms.uAmbientIntensity.value = p.ambientIntensity;
+      sharedUniforms.uFogColor.value.set(p.fogColor);
+      sharedUniforms.uFogDensity.value = p.fogDensity;
+      sharedUniforms.uNightFactor.value = p.nightFactor;
+      sharedUniforms.uSepiaFactor.value = p.sepiaFactor;
+      skyMat.uniforms.uTopColor.value.set(p.skyTop);
+      skyMat.uniforms.uHorizonColor.value.set(p.skyHorizon);
+      fog.color.set(p.fogColor);
+      fog.density = p.fogDensity;
+      sun.color.set(p.sunColor);
+      sun.intensity = p.sunIntensity;
+      hemi.color.set(p.ambientColor);
+      hemi.intensity = p.ambientIntensity;
+      scene.environmentIntensity = p.envIntensity;
+      renderer.toneMappingExposure = p.exposure;
+      const eng = engineRef.current;
+      if (eng?.world?.altarParticleMat) {
+        eng.world.altarParticleMat.uniforms.uNightFactor.value = p.nightFactor;
+      }
+      if (eng?.world?.altarLightPos) {
+        altarLight.position.set(...eng.world.altarLightPos);
+        altarLight.intensity = p.altarLightIntensity;
+      } else {
+        altarLight.intensity = 0;
+      }
+      updateShadowCamera(true);
+    };
+
+    engineRef.current = {
+      scene,
+      camera,
+      controls,
+      sun,
+      hemi,
+      fog,
+      skyMat,
+      sharedUniforms,
+      altarLight,
+      renderer,
+      world: null,
+      updateShadowCamera,
+      applyAtmo,
+    };
+
+    const handleResize = () => {
+      if (disposed || !container) return;
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', handleResize);
+
+    const tempVec = new THREE.Vector3();
+    const forwardVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
+    const startMs = performance.now();
+    let lastTs = startMs;
+    let lastOcclusionCheckMs = 0;
+    const occlusionMap = new Map<string, boolean>();
+    let rafId: number | null = null;
+
+    const isLineOccluded = (
+      from: THREE.Vector3,
+      to: [number, number, number],
+      getH: (x: number, z: number) => number,
+    ): boolean => {
+      const steps = 24;
+      for (let i = 1; i < steps - 1; i += 1) {
+        const t = i / steps;
+        const sx = from.x + (to[0] - from.x) * t;
+        const sy = from.y + (to[1] - from.y) * t;
+        const sz = from.z + (to[2] - from.z) * t;
+        if (getH(sx, sz) > sy + 6) return true;
+      }
+      return false;
+    };
+
+    const animate = (ts: number) => {
+      if (disposed) return;
+      rafId = window.requestAnimationFrame(animate);
+      const dt = Math.min(0.06, (ts - lastTs) / 1000);
+      const elapsedSec = (ts - startMs) / 1000;
+      lastTs = ts;
+
+      sharedUniforms.uTime.value = elapsedSec;
+      const activeWorld = engineRef.current?.world;
+      if (activeWorld) {
+        activeWorld.onFrame?.(elapsedSec, dt);
+        if (activeWorld.eventLight && activeWorld.eventLight.intensity > 0) {
+          sharedUniforms.uEventLightPos.value.set(...activeWorld.eventLight.position);
+          sharedUniforms.uEventLightColor.value.set(activeWorld.eventLight.color);
+          sharedUniforms.uEventLightRadius.value = activeWorld.eventLight.radius;
+          sharedUniforms.uEventLightIntensity.value = activeWorld.eventLight.intensity;
+        } else {
+          sharedUniforms.uEventLightIntensity.value = 0;
+        }
+        if (activeWorld.altarParticleMat) {
+          activeWorld.altarParticleMat.uniforms.uTime.value = elapsedSec;
+        }
+        if (activeWorld.altarLightPos) {
+          const base = SHELL_ATMOSPHERE_PARAMS[atmoRef.current].altarLightIntensity;
+          altarLight.intensity =
+            base * (0.9 + 0.1 * Math.sin(elapsedSec * 7.2) + 0.06 * Math.sin(elapsedSec * 13.7));
+        }
+      }
+
+      const fly = flyAnimRef.current;
+      if (fly) {
+        const rawT = Math.min(1, (ts - fly.startTime) / fly.duration);
+        const eased = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+        camera.position.lerpVectors(fly.fromPos, fly.toPos, eased);
+        controls.target.lerpVectors(fly.fromTarget, fly.toTarget, eased);
+        if (rawT >= 1) {
+          flyAnimRef.current = null;
+          updateShadowCamera(true);
+        }
+      }
+      updateShadowCamera(false);
+
+      // Distance-adaptive WASD / arrow movement
+      const keys = keysPressedRef.current;
+      if (keys.size > 0 && !flyAnimRef.current) {
+        const distToTarget = camera.position.distanceTo(controls.target);
+        const speed = Math.max(40, Math.min(340, distToTarget * 0.85)) * dt;
+        camera.getWorldDirection(forwardVec);
+        forwardVec.y = 0;
+        if (forwardVec.lengthSq() > 0.0001) forwardVec.normalize();
+        rightVec.crossVectors(forwardVec, worldUp).normalize();
+        let moved = false;
+        if (keys.has('w') || keys.has('arrowup')) {
+          camera.position.addScaledVector(forwardVec, speed);
+          controls.target.addScaledVector(forwardVec, speed);
+          moved = true;
+        }
+        if (keys.has('s') || keys.has('arrowdown')) {
+          camera.position.addScaledVector(forwardVec, -speed);
+          controls.target.addScaledVector(forwardVec, -speed);
+          moved = true;
+        }
+        if (keys.has('a') || keys.has('arrowleft')) {
+          camera.position.addScaledVector(rightVec, -speed);
+          controls.target.addScaledVector(rightVec, -speed);
+          moved = true;
+        }
+        if (keys.has('d') || keys.has('arrowright')) {
+          camera.position.addScaledVector(rightVec, speed);
+          controls.target.addScaledVector(rightVec, speed);
+          moved = true;
+        }
+        if (moved) {
+          controls.target.x = Math.max(-cameraBoundsHalf, Math.min(cameraBoundsHalf, controls.target.x));
+          controls.target.z = Math.max(-cameraBoundsHalf, Math.min(cameraBoundsHalf, controls.target.z));
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+
+      const viewW = container.clientWidth || window.innerWidth;
+      const viewH = container.clientHeight || window.innerHeight;
+      const placedBoxes: Array<{ l: number; r: number; t: number; b: number }> = [];
+
+      // Project hotspots first (higher priority)
+      if (!hudHiddenRef.current && showHotspotsRef.current) {
+        const currentHs = hotspotsDataRef.current;
+        for (const hs of currentHs) {
+          const el = hotspotRefs.current.get(hs.id);
+          if (!el) continue;
+          tempVec.set(...hs.position).project(camera);
+          const inFront = tempVec.z >= -1 && tempVec.z <= 1;
+          const x = (tempVec.x * 0.5 + 0.5) * viewW;
+          const y = (-tempVec.y * 0.5 + 0.5) * viewH;
+          const isSelected = hs.id === activeHotspotIdRef.current;
+          const off = !inFront || x < 40 || x > viewW - 40 || y < 64 || y > viewH - 135;
+          const box = { l: x - 64, r: x + 64, t: y - 28, b: y + 4 };
+          const overlaps =
+            !isSelected &&
+            placedBoxes.some(
+              (b) => !(box.r < b.l || box.l > b.r || box.b < b.t || box.t > b.b),
+            );
+          if (off || overlaps) {
+            el.style.opacity = '0';
+            el.style.visibility = 'hidden';
+            el.style.pointerEvents = 'none';
+            el.tabIndex = -1;
+            el.setAttribute('aria-hidden', 'true');
+          } else {
+            el.style.opacity = '1';
+            el.style.visibility = 'visible';
+            el.style.pointerEvents = 'auto';
+            el.tabIndex = 0;
+            el.setAttribute('aria-hidden', 'false');
+            el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+            placedBoxes.push(box);
+          }
+        }
+      }
+
+      // Project 3D terrain labels (max 8, 5Hz ray-occlusion check, yields to hotspots!)
+      if (!hudHiddenRef.current && showTerrainLabelsRef.current && activeWorld) {
+        const labels = terrainLabelsDataRef.current.slice(0, 8);
+        const runOcclusion = ts - lastOcclusionCheckMs >= 200;
+        if (runOcclusion) lastOcclusionCheckMs = ts;
+
+        for (const lbl of labels) {
+          const el = terrainLabelRefs.current.get(lbl.id);
+          if (!el) continue;
+          if (runOcclusion) {
+            occlusionMap.set(
+              lbl.id,
+              isLineOccluded(camera.position, lbl.position, activeWorld.getTerrainHeight),
+            );
+          }
+          tempVec.set(...lbl.position).project(camera);
+          const inFront = tempVec.z >= -1 && tempVec.z <= 1;
+          const x = (tempVec.x * 0.5 + 0.5) * viewW;
+          const y = (-tempVec.y * 0.5 + 0.5) * viewH;
+          const occluded = occlusionMap.get(lbl.id) ?? false;
+          const box = { l: x - 48, r: x + 48, t: y - 16, b: y + 6 };
+          const overlaps = placedBoxes.some(
+            (b) => !(box.r < b.l || box.l > b.r || box.b < b.t || box.t > b.b),
+          );
+          if (!inFront || occluded || overlaps || x < 40 || x > viewW - 40 || y < 64 || y > viewH - 125) {
+            el.style.opacity = '0';
+            el.style.visibility = 'hidden';
+          } else {
+            el.style.opacity = '0.86';
+            el.style.visibility = 'visible';
+            el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+            placedBoxes.push(box);
+          }
+        }
+      }
+    };
+
+    rafId = window.requestAnimationFrame(animate);
+
+    return () => {
+      disposed = true;
+      savedCameraRef.current = {
+        pos: [camera.position.x, camera.position.y, camera.position.z],
+        target: [controls.target.x, controls.target.y, controls.target.z],
+      };
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', handleResize);
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost, false);
+      renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored, false);
+      controls.removeEventListener('start', cancelFlight);
+      controls.dispose();
+      const prevWorld = engineRef.current?.world;
+      if (prevWorld) {
+        scene.remove(prevWorld.group);
+        disposeObject3D(prevWorld.group, prevWorld.skipDisposeMaterials);
+      }
+      skyDome.geometry.dispose();
+      skyMat.dispose();
+      scene.environment = null;
+      envRT.dispose();
+      pmremGenerator.dispose();
+      renderer.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Ignore already lost
+      }
+      engineRef.current = null;
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quality, contextRestoreKey]);
+
+  // Atomic world swap on `worldKey` / `quality` / `contextRestoreKey`:
+  // Build NEW -> attach -> adjust camera Y delta -> applyAtmo -> shadow update -> dispose OLD!
+  useEffect(() => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    try {
+      const prevWorld = eng.world;
+      const nextWorld = buildWorldRef.current(
+        quality,
+        eng.sharedUniforms,
+        SHELL_ATMOSPHERE_PARAMS[atmoRef.current],
+        worldKey,
+      );
+      eng.scene.add(nextWorld.group);
+      eng.world = nextWorld;
+
+      if (prevWorld) {
+        const oldGround = prevWorld.getTerrainHeight(eng.controls.target.x, eng.controls.target.z);
+        const newGround = nextWorld.getTerrainHeight(eng.controls.target.x, eng.controls.target.z);
+        const dy = newGround - oldGround;
+        if (Number.isFinite(dy) && Math.abs(dy) > 0.25 && Math.abs(dy) < 120) {
+          eng.controls.target.y += dy;
+          eng.camera.position.y += dy;
+          eng.controls.update();
+        }
+        eng.scene.remove(prevWorld.group);
+        disposeObject3D(prevWorld.group, prevWorld.skipDisposeMaterials);
+      }
+
+      setRenderStats(nextWorld.stats);
+      setLoadError(null);
+      setActiveHotspotId(null);
+      eng.applyAtmo(atmoRef.current);
+    } catch (err) {
+      console.error('SceneViewerShell world build failed:', err);
+      setLoadError('3D 장면 생성 중 오류가 발생했습니다.');
+    }
+  }, [worldKey, quality, contextRestoreKey]);
+
+  // Live atmosphere switch
+  useEffect(() => {
+    engineRef.current?.applyAtmo(atmosphere);
+  }, [atmosphere]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (hudHidden) setHudHidden(false);
+        else if (activeHotspotId) setActiveHotspotId(null);
+        else onExit();
+        return;
+      }
+      if (e.code === 'KeyH') {
+        e.preventDefault();
+        setHudHidden((v) => !v);
+        return;
+      }
+      if (/^Digit[1-9]$/.test(e.code)) {
+        const idx = Number(e.code.slice(5)) - 1;
+        const vp = viewpoints[idx];
+        if (vp) {
+          e.preventDefault();
+          setActiveHotspotId(null);
+          setActiveViewpointId(vp.id);
+          flyTo(vp.cameraPosition, vp.cameraTarget);
+          if (vp.recommendedAtmosphere) onChangeAtmosphere(vp.recommendedAtmosphere);
+        }
+        return;
+      }
+      keysPressedRef.current.add(e.key.toLowerCase());
+    };
+    const onUp = (e: KeyboardEvent) => keysPressedRef.current.delete(e.key.toLowerCase());
+    const onBlur = () => keysPressedRef.current.clear();
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onDown);
+      window.removeEventListener('keyup', onUp);
+      window.removeEventListener('blur', onBlur);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hudHidden, activeHotspotId, viewpoints, onExit]);
+
+  const transMeta = TRANSLATION_META[caption.translation];
+
+  return (
+    <section
+      aria-label={`${titleKo} 3D 현장 뷰어`}
+      className="relative h-full w-full overflow-hidden bg-[#0c0c0f] text-[#f5f5f7]"
+    >
+      <div ref={containerRef} className="relative z-0 isolate h-full w-full" />
+
+      {/* 3D Hotspots */}
+      {!loadError && showHotspots && !hudHidden && (
+        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          {hotspots.map((hs) => {
+            const selected = hs.id === activeHotspotId;
+            return (
+              <button
+                key={hs.id}
+                ref={(node) => {
+                  if (node) hotspotRefs.current.set(hs.id, node);
+                  else hotspotRefs.current.delete(hs.id);
+                }}
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                onClick={() => {
+                  setActiveHotspotId(hs.id);
+                  flyTo(hs.cameraPosition, hs.cameraTarget);
+                }}
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  opacity: 0,
+                  visibility: 'hidden',
+                  willChange: 'transform',
+                }}
+                className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap shadow-lg backdrop-blur-xl transition-opacity [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-3.5 ${
+                  selected
+                    ? 'border-[#e5b869]/80 bg-[#141418]/90 text-[#f5f5f7] ring-1 ring-[#e5b869]/40'
+                    : 'border-white/20 bg-[#121216]/68 text-[#f5f5f7]/95 hover:border-white/40 hover:bg-[#141418]/85'
+                }`}
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: hs.accentColor }}
+                />
+                <span>{hs.titleKo}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 3D Internal Terrain Labels (default OFF, zero backdrop-blur, max 8) */}
+      {!loadError && showTerrainLabels && !hudHidden && terrainLabels.length > 0 && (
+        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          {terrainLabels.slice(0, 8).map((lbl) => (
+            <span
+              key={lbl.id}
+              ref={(node) => {
+                if (node) terrainLabelRefs.current.set(lbl.id, node);
+                else terrainLabelRefs.current.delete(lbl.id);
+              }}
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                opacity: 0,
+                visibility: 'hidden',
+                pointerEvents: 'none',
+                textShadow: '0 1px 4px rgba(0,0,0,0.95), 0 0 10px rgba(0,0,0,0.75)',
+              }}
+              className="text-[11px] font-medium italic tracking-wider whitespace-nowrap text-[#e5d4b3]"
+            >
+              {lbl.labelKo}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {loadError && (
+        <div
+          role="alert"
+          className="absolute inset-0 z-40 flex items-center justify-center bg-[#0c0c0f]/88 p-6 backdrop-blur-md"
+        >
+          <div className="glass-panel max-w-sm rounded-3xl p-6 text-center">
+            <AlertCircle className="mx-auto mb-3 h-7 w-7 text-[#de9a70]" />
+            <h2 className="font-serif text-base font-semibold text-[#f5f5f7]">
+              3D 현장 초기화 실패
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-[#a1a1a6]">{loadError}</p>
+            <button
+              type="button"
+              onClick={onExit}
+              className="btn-primary-apple mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              3D 지도로 돌아가기
+            </button>
+          </div>
+        </div>
+      )}
+
+      {hudHidden && !loadError && (
+        <button
+          type="button"
+          onClick={() => setHudHidden(false)}
+          className="glass-island fixed right-4 bottom-4 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[#f5f5f7]"
+        >
+          <Eye className="h-3.5 w-3.5 text-[#e5b869]" />
+          <span>UI 복원</span>
+          <kbd className="text-[10px] text-[#8e8e93]">H</kbd>
+        </button>
+      )}
+
+      {/* Top HUD */}
+      {!hudHidden && !loadError && (
+        <div className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex flex-nowrap items-center justify-between gap-2 sm:top-4 sm:right-4 sm:left-4">
+          <div className="glass-island pointer-events-auto flex h-11 min-w-0 shrink items-center gap-2 rounded-full px-2 pr-3.5">
+            <button
+              type="button"
+              onClick={onExit}
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.08] px-3 text-[12px] font-medium whitespace-nowrap text-[#f5f5f7] transition hover:bg-white/[0.16]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[#e5b869]" />
+              <span>지도</span>
+            </button>
+            <div className="flex min-w-0 items-baseline gap-2 truncate">
+              <span className="truncate font-serif text-[13.5px] font-semibold text-[#f5f5f7]">
+                {titleKo}
+              </span>
+              <span className="hidden rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-[#f0d095] md:inline">
+                {eraLabel}
+              </span>
+              <span className="hidden text-[10px] text-[#8e8e93] tabular-nums xl:inline">
+                {renderStats.triangles.toLocaleString()} tris · {renderStats.drawCalls} dc
+              </span>
+            </div>
+          </div>
+
+          <div className="glass-island pointer-events-auto relative flex h-11 shrink-0 flex-nowrap items-center gap-1 rounded-full px-2">
+            <div
+              className="flex items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5"
+              role="group"
+              aria-label="분위기 전환"
+            >
+              {ATMOSPHERE_IDS.map((id) => {
+                const active = atmosphere === id;
+                const Icon = ATMO_ICON[id];
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => onChangeAtmosphere(id)}
+                    aria-pressed={active}
+                    aria-label={`${ATMOSPHERE_PRESETS[id].labelKo} 분위기`}
+                    title={ATMOSPHERE_PRESETS[id].labelKo}
+                    className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
+                      active
+                        ? 'bg-white/[0.22] text-[#f0d095]'
+                        : 'text-[#a1a1a6] hover:text-white'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              role="group"
+              aria-label="렌더링 화질 선택"
+              className="hidden items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5 sm:flex"
+            >
+              <button
+                type="button"
+                onClick={() => setQuality('standard')}
+                aria-pressed={quality === 'standard'}
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition ${
+                  quality === 'standard' ? 'bg-white/[0.2] text-white' : 'text-[#a1a1a6]'
+                }`}
+              >
+                표준
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuality('cinematic')}
+                aria-pressed={quality === 'cinematic'}
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition ${
+                  quality === 'cinematic' ? 'bg-white/[0.2] text-[#f0d095]' : 'text-[#a1a1a6]'
+                }`}
+              >
+                고화질
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowHotspots((v) => !v)}
+              aria-pressed={showHotspots}
+              aria-label="핫스팟 핀 표시 전환"
+              title="핫스팟 핀"
+              className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
+                showHotspots ? 'bg-white/[0.14] text-[#e5b869]' : 'text-[#a1a1a6]'
+              }`}
+            >
+              <MapPin className="h-3.5 w-3.5" />
+            </button>
+
+            {terrainLabels.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowTerrainLabels((v) => !v)}
+                aria-pressed={showTerrainLabels}
+                aria-label="지형명 라벨 표시 전환"
+                title="3D 지형명 표시 (기본 꺼짐)"
+                className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
+                  showTerrainLabels ? 'bg-white/[0.16] text-[#f0d095]' : 'text-[#a1a1a6]'
+                }`}
+              >
+                <Mountain className="h-3.5 w-3.5" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowControlsTip((v) => !v)}
+              aria-expanded={showControlsTip}
+              aria-label="고증 및 조작 안내"
+              className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:text-white sm:flex"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const eng = engineRef.current;
+                if (!eng) return;
+                void captureThreeSlidePng({
+                  renderAndGetCanvas: () => {
+                    eng.renderer.render(eng.scene, eng.camera);
+                    return eng.renderer.domElement;
+                  },
+                  title: caption.title,
+                  subtitle: `${eraLabel} · ${caption.subtitle}`,
+                  verseRef: caption.verseRef,
+                  verseText: caption.verseText,
+                });
+              }}
+              aria-label="슬라이드 저장 (16:9 PNG)"
+              title="16:9 슬라이드 PNG 저장"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#e5e5ea] transition hover:bg-white/[0.12]"
+            >
+              <Camera className="h-3.5 w-3.5 text-[#e5b869]" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHudHidden(true)}
+              aria-label="모든 UI 숨기기"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:text-white"
+            >
+              <EyeOff className="h-3.5 w-3.5" />
+            </button>
+
+            {showControlsTip && (
+              <div className="glass-popover apple-enter absolute top-full right-0 mt-2 w-64 rounded-2xl p-3 text-[11.5px] leading-relaxed text-[#d1d1d6]">
+                <p className="font-semibold text-[#f5f5f7]">카메라 조작</p>
+                <ul className="mt-1 space-y-0.5 text-[#a1a1a6]">
+                  <li>• 드래그: 회전 · 휠: 줌</li>
+                  <li>• WASD/화살표: 수평 이동</li>
+                  <li>• 숫자 1–{viewpoints.length}: 시점 · H: UI 숨김</li>
+                </ul>
+                <p className="mt-2 border-t border-white/[0.08] pt-1.5 text-[10.5px] leading-snug text-[#8e8e93]">
+                  {disclaimerNote}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Optional Era Timeline Bar & Sermon Event Toggles */}
+      {!hudHidden && !loadError && (eraTimeline || eventToggles.length > 0) && (
+        <div className="pointer-events-none absolute top-[62px] right-3 left-3 z-25 flex flex-wrap items-center justify-center gap-2 sm:top-[68px]">
+          {eraTimeline && (
+            <div
+              role="group"
+              aria-label="시대 타임라인 전환"
+              className="glass-island pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full p-1"
+            >
+              {eraTimeline.options.map((opt) => {
+                const active = opt.id === eraTimeline.activeId;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => eraTimeline.onSelect(opt.id)}
+                    className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-medium whitespace-nowrap transition ${
+                      active
+                        ? 'btn-primary-apple'
+                        : 'text-[#d1d1d6] hover:bg-white/[0.08] hover:text-white'
+                    }`}
+                  >
+                    <span>{opt.labelKo}</span>
+                    <span className="text-[9.5px] opacity-75">{opt.yearLabel}</span>
+                  </button>
+                );
+              })}
+              {eraTimeline.onJumpToRepView && (
+                <button
+                  type="button"
+                  onClick={eraTimeline.onJumpToRepView}
+                  className="ml-1 inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full bg-white/[0.08] px-2.5 text-[10.5px] font-medium text-[#f0d095] hover:bg-white/[0.16]"
+                >
+                  대표 시점
+                </button>
+              )}
+            </div>
+          )}
+
+          {eventToggles.length > 0 && (
+            <div
+              role="group"
+              aria-label="설교 이벤트 토글"
+              className="glass-island pointer-events-auto flex items-center gap-1 rounded-full p-1"
+            >
+              {eventToggles.map((tg) => (
+                <button
+                  key={tg.id}
+                  type="button"
+                  aria-pressed={tg.active}
+                  onClick={tg.onToggle}
+                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-medium whitespace-nowrap transition ${
+                    tg.active
+                      ? 'bg-[#e5b869]/28 text-[#f0d095] ring-1 ring-[#e5b869]/55'
+                      : 'text-[#d1d1d6] hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                >
+                  <Sparkles className="h-3 w-3 text-[#e5b869]" aria-hidden="true" />
+                  <span>{tg.labelKo}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bottom Viewpoints + Scripture Card */}
+      {!hudHidden && !loadError && (
+        <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 flex flex-col items-center gap-2 sm:right-4 sm:bottom-4 sm:left-4">
+          <div
+            role="group"
+            aria-label="핵심 시점"
+            className="glass-island no-scrollbar pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full p-1"
+          >
+            {viewpoints.map((vp) => {
+              const active = !activeHotspotId && activeViewpointId === vp.id;
+              return (
+                <button
+                  key={vp.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setActiveHotspotId(null);
+                    setActiveViewpointId(vp.id);
+                    flyTo(vp.cameraPosition, vp.cameraTarget);
+                    if (vp.recommendedAtmosphere) onChangeAtmosphere(vp.recommendedAtmosphere);
+                  }}
+                  className={`inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-[11.5px] font-medium whitespace-nowrap transition ${
+                    active ? 'btn-primary-apple' : 'text-[#d1d1d6] hover:bg-white/[0.08]'
+                  }`}
+                >
+                  {vp.labelKo}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="glass-panel apple-enter pointer-events-auto w-full max-w-2xl rounded-3xl px-5 py-4 sm:px-7">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <h3 className="font-serif text-[16.5px] font-semibold text-[#f5f5f7] sm:text-[18px]">
+                    {caption.title}
+                  </h3>
+                  <span className="text-[11.5px] text-[#8e8e93]">{caption.subtitle}</span>
+                </div>
+                {caption.verseText && (
+                  <blockquote className="mt-2 font-serif text-[15px] leading-[1.68] text-[#f5f5f7] sm:text-[16px]">
+                    “{caption.verseText}”
+                  </blockquote>
+                )}
+                {caption.verseRef && (
+                  <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px]">
+                    <span className="font-medium text-[#f0d095]">{caption.verseRef}</span>
+                    <span className="text-[#6e6e73]">· {transMeta.labelKo}</span>
+                  </div>
+                )}
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-1.5">
+                {activeHotspot && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveHotspotId(null)}
+                    aria-label="핫스팟 닫기"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-[#a1a1a6] hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                {caption.youthInsight && (
+                  <button
+                    type="button"
+                    onClick={() => setShowInsight((v) => !v)}
+                    aria-expanded={showInsight}
+                    className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition ${
+                      showInsight ? 'bg-white/[0.16] text-[#f0d095]' : 'bg-white/[0.06] text-[#d1d1d6]'
+                    }`}
+                  >
+                    <Sparkles className="h-3 w-3 text-[#e5b869]" />
+                    <span>왜 이곳?</span>
+                  </button>
+                )}
+              </div>
+            </div>
+            {showInsight && caption.youthInsight && (
+              <p className="apple-enter mt-2.5 border-l-2 border-[#e5b869]/55 pl-3 text-[12px] leading-relaxed text-[#d1d1d6]">
+                {caption.youthInsight}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -21,6 +21,11 @@ export interface ShaderLightingUniforms {
   uTime: { value: number };
   uNightFactor: { value: number };
   uSepiaFactor: { value: number };
+  // Shared dynamic sermon event light (fire pillar, glory light, fire from heaven, spotlight)
+  uEventLightPos: { value: THREE.Vector3 };
+  uEventLightColor: { value: THREE.Color };
+  uEventLightRadius: { value: number };
+  uEventLightIntensity: { value: number };
 }
 
 export interface SceneAtmosphereParams {
@@ -114,6 +119,21 @@ float getDirShadow() {
   #endif
   return shadow;
 }
+
+uniform vec3 uEventLightPos;
+uniform vec3 uEventLightColor;
+uniform float uEventLightRadius;
+uniform float uEventLightIntensity;
+
+vec3 getEventLight(vec3 worldPos, vec3 normal) {
+  if (uEventLightIntensity <= 0.001) return vec3(0.0);
+  vec3 toLight = uEventLightPos - worldPos;
+  float dist = length(toLight);
+  float att = clamp(1.0 - dist / max(uEventLightRadius, 1.0), 0.0, 1.0);
+  att = att * att;
+  float ndl = max(dot(normalize(normal), toLight / max(dist, 0.001)), 0.15);
+  return uEventLightColor * uEventLightIntensity * att * ndl;
+}
 `;
 
 export function createSharedUniforms(p: SceneAtmosphereParams): ShaderLightingUniforms {
@@ -129,6 +149,10 @@ export function createSharedUniforms(p: SceneAtmosphereParams): ShaderLightingUn
     uTime: { value: 0 },
     uNightFactor: { value: p.nightFactor },
     uSepiaFactor: { value: p.sepiaFactor },
+    uEventLightPos: { value: new THREE.Vector3(0, 0, 0) },
+    uEventLightColor: { value: new THREE.Color('#ffaa44') },
+    uEventLightRadius: { value: 180 },
+    uEventLightIntensity: { value: 0 },
   };
 }
 
@@ -147,6 +171,10 @@ export function createLimestoneTerrainMaterial(
       uFogColor: shared.uFogColor,
       uFogDensity: shared.uFogDensity,
       uSepiaFactor: shared.uSepiaFactor,
+      uEventLightPos: shared.uEventLightPos,
+      uEventLightColor: shared.uEventLightColor,
+      uEventLightRadius: shared.uEventLightRadius,
+      uEventLightIntensity: shared.uEventLightIntensity,
     },
     vertexShader: /* glsl */ `
       #include <common>
@@ -259,7 +287,7 @@ export function createLimestoneTerrainMaterial(
         vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.52 + 0.48 * max(Np.y, 0.0)) * 0.72;
         vec3 bounceTerm = srgbToLin(vec3(0.28, 0.20, 0.14)) * max(-Np.y, 0.0) * 0.35;
 
-        vec3 color = albedo * (sunTerm + skyTerm + bounceTerm);
+        vec3 color = albedo * (sunTerm + skyTerm + bounceTerm + getEventLight(vWorldPos, Np));
 
         // Exponential distance haze synced with atmospheric sky
         float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
@@ -300,6 +328,10 @@ export function createHerodianAshlarMaterial(
       uFogColor: shared.uFogColor,
       uFogDensity: shared.uFogDensity,
       uSepiaFactor: shared.uSepiaFactor,
+      uEventLightPos: shared.uEventLightPos,
+      uEventLightColor: shared.uEventLightColor,
+      uEventLightRadius: shared.uEventLightRadius,
+      uEventLightIntensity: shared.uEventLightIntensity,
     },
     vertexShader: /* glsl */ `
       #include <common>
@@ -393,7 +425,7 @@ export function createHerodianAshlarMaterial(
         vec3 sunTerm = uSunColor * uSunIntensity * (0.10 + 0.90 * ndl) * 0.58 * shadow;
         vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.58 + 0.42 * max(N.y, 0.0)) * 0.72;
 
-        vec3 color = stoneCol * (sunTerm + skyTerm);
+        vec3 color = stoneCol * (sunTerm + skyTerm + getEventLight(vWorldPos, Np));
         float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
         color = mix(color, uFogColor, clamp(fogAmt, 0.0, 0.90));
         color = applySepia(color, uSepiaFactor);
@@ -421,6 +453,10 @@ export function createNaturalQuarryRockMaterial(
       uFogColor: shared.uFogColor,
       uFogDensity: shared.uFogDensity,
       uSepiaFactor: shared.uSepiaFactor,
+      uEventLightPos: shared.uEventLightPos,
+      uEventLightColor: shared.uEventLightColor,
+      uEventLightRadius: shared.uEventLightRadius,
+      uEventLightIntensity: shared.uEventLightIntensity,
     },
     vertexShader: /* glsl */ `
       #include <common>
@@ -494,7 +530,7 @@ export function createNaturalQuarryRockMaterial(
         vec3 sunTerm = uSunColor * uSunIntensity * (0.10 + 0.90 * ndl) * 0.62 * shadow;
         vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.54 + 0.46 * max(Np.y, 0.0)) * 0.72;
 
-        vec3 color = col * (sunTerm + skyTerm);
+        vec3 color = col * (sunTerm + skyTerm + getEventLight(vWorldPos, Np));
         float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
         color = mix(color, uFogColor, clamp(fogAmt, 0.0, 0.90));
         color = applySepia(color, uSepiaFactor);
@@ -692,6 +728,10 @@ export function createWindOliveFoliageMaterial(
       uFogColor: shared.uFogColor,
       uFogDensity: shared.uFogDensity,
       uSepiaFactor: shared.uSepiaFactor,
+      uEventLightPos: shared.uEventLightPos,
+      uEventLightColor: shared.uEventLightColor,
+      uEventLightRadius: shared.uEventLightRadius,
+      uEventLightIntensity: shared.uEventLightIntensity,
     },
     vertexShader: /* glsl */ `
       #include <common>
@@ -764,7 +804,7 @@ export function createWindOliveFoliageMaterial(
         float sss = pow(max(dot(-N, uSunDir), 0.0), 2.0) * 0.22; // sunlit canopy translucency
         vec3 sunTerm = uSunColor * uSunIntensity * (ndl * 0.62 + sss) * shadow;
         vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.58 + 0.42 * max(N.y, 0.0)) * 0.72;
-        vec3 color = baseCol * (sunTerm + skyTerm);
+        vec3 color = baseCol * (sunTerm + skyTerm + getEventLight(vWorldPos, N));
 
         float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
         color = mix(color, uFogColor, clamp(fogAmt, 0.0, 0.90));

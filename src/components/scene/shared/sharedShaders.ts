@@ -1,0 +1,319 @@
+/**
+ * Shared custom GLSL shader re-exports and generic biome terrain/water helpers
+ * for all Wave 1–3 biblical 3D scenes. Preserves M23 shadow chunks, ACES/sRGB
+ * output, live shared uniform references, and `uEventLight*` sermon lighting.
+ */
+export {
+  createSharedUniforms,
+  createLimestoneTerrainMaterial,
+  createHerodianAshlarMaterial,
+  createNaturalQuarryRockMaterial,
+  createAtmosphericSkyMaterial,
+  createSiloamWaterMaterial,
+  createWindOliveFoliageMaterial,
+  createAltarSmokeAndEmbers,
+  type ShaderLightingUniforms,
+  type SceneAtmosphereParams,
+} from '../jerusalemShaders';
+import * as THREE from 'three';
+import type { ShaderLightingUniforms } from '../jerusalemShaders';
+
+export interface BiomeTerrainOptions {
+  soilWarm: string;
+  soilCool: string;
+  cliffDark: string;
+  cliffLight: string;
+  vegColor: string;
+  vegMinY?: number;
+  vegStrength?: number;
+  noiseScale?: number;
+}
+
+/**
+ * Parameterized triplanar/stratified terrain ShaderMaterial receiving real
+ * directional shadows AND shared `uEventLight*` sermon event illumination.
+ */
+export function createBiomeTerrainMaterial(
+  shared: ShaderLightingUniforms,
+  opts: BiomeTerrainOptions,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    lights: true,
+    uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+      uSunDir: shared.uSunDir,
+      uSunColor: shared.uSunColor,
+      uSunIntensity: shared.uSunIntensity,
+      uAmbientColor: shared.uAmbientColor,
+      uAmbientIntensity: shared.uAmbientIntensity,
+      uFogColor: shared.uFogColor,
+      uFogDensity: shared.uFogDensity,
+      uSepiaFactor: shared.uSepiaFactor,
+      uEventLightPos: shared.uEventLightPos,
+      uEventLightColor: shared.uEventLightColor,
+      uEventLightRadius: shared.uEventLightRadius,
+      uEventLightIntensity: shared.uEventLightIntensity,
+      uSoilWarm: { value: new THREE.Color(opts.soilWarm) },
+      uSoilCool: { value: new THREE.Color(opts.soilCool) },
+      uCliffDark: { value: new THREE.Color(opts.cliffDark) },
+      uCliffLight: { value: new THREE.Color(opts.cliffLight) },
+      uVegColor: { value: new THREE.Color(opts.vegColor) },
+      uVegMinY: { value: opts.vegMinY ?? -1000 },
+      uVegStrength: { value: opts.vegStrength ?? 0.35 },
+      uNoiseScale: { value: opts.noiseScale ?? 0.008 },
+    },
+    vertexShader: /* glsl */ `
+      #include <common>
+      #include <shadowmap_pars_vertex>
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vViewDist;
+      void main() {
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPosition.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vec3 transformedNormal = normalize(mat3(viewMatrix) * vWorldNormal);
+        #ifndef HAS_NORMAL
+          #define HAS_NORMAL
+        #endif
+        vec4 mvPosition = viewMatrix * worldPosition;
+        vViewDist = -mvPosition.z;
+        #include <shadowmap_vertex>
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      #include <common>
+      #include <packing>
+      #include <shadowmap_pars_fragment>
+
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform float uSunIntensity;
+      uniform vec3 uAmbientColor;
+      uniform float uAmbientIntensity;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform float uSepiaFactor;
+      uniform vec3 uEventLightPos;
+      uniform vec3 uEventLightColor;
+      uniform float uEventLightRadius;
+      uniform float uEventLightIntensity;
+      uniform vec3 uSoilWarm;
+      uniform vec3 uSoilCool;
+      uniform vec3 uCliffDark;
+      uniform vec3 uCliffLight;
+      uniform vec3 uVegColor;
+      uniform float uVegMinY;
+      uniform float uVegStrength;
+      uniform float uNoiseScale;
+
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying float vViewDist;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float fbm3(vec2 p) {
+        float v = 0.0; float a = 0.5;
+        mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+        for (int i = 0; i < 3; i++) {
+          v += a * vnoise(p);
+          p = rot * p * 2.05 + vec2(2.3, 5.1);
+          a *= 0.5;
+        }
+        return v;
+      }
+      float getDirShadow() {
+        float shadow = 1.0;
+        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+          DirectionalLightShadow dirShadow;
+          #pragma unroll_loop_start
+          for ( int i = 0; i < NUM_DIR_LIGHT_SHADOWS; i ++ ) {
+            dirShadow = directionalLightShadows[ i ];
+            shadow *= getShadow(
+              directionalShadowMap[ i ],
+              dirShadow.shadowMapSize,
+              dirShadow.shadowIntensity,
+              dirShadow.shadowBias,
+              dirShadow.shadowRadius,
+              vDirectionalShadowCoord[ i ]
+            );
+          }
+          #pragma unroll_loop_end
+        #endif
+        return shadow;
+      }
+      vec3 getEventLight(vec3 worldPos, vec3 normal) {
+        if (uEventLightIntensity <= 0.001) return vec3(0.0);
+        vec3 toLight = uEventLightPos - worldPos;
+        float dist = length(toLight);
+        float att = clamp(1.0 - dist / max(uEventLightRadius, 1.0), 0.0, 1.0);
+        att = att * att;
+        float ndl = max(dot(normalize(normal), toLight / max(dist, 0.001)), 0.15);
+        return uEventLightColor * uEventLightIntensity * att * ndl;
+      }
+      vec3 applySepia(vec3 col, float amt) {
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        return mix(col, vec3(lum * 1.10, lum * 0.96, lum * 0.72), amt);
+      }
+
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        float slope = clamp(1.0 - max(N.y, 0.0), 0.0, 1.0);
+        float macro = fbm3(vWorldPos.xz * uNoiseScale);
+        float med = fbm3(vWorldPos.xz * uNoiseScale * 6.0);
+        float micro = vnoise(vWorldPos.xz * 0.24);
+        float strata = smoothstep(-0.4, 0.6, sin(vWorldPos.y * 0.45 + macro * 6.5));
+
+        vec3 albedo = mix(uSoilWarm, uSoilCool, macro * 0.55 + med * 0.45);
+        float rockMask = smoothstep(0.10, 0.36, slope);
+        albedo = mix(albedo, mix(uCliffDark, uCliffLight, strata * 0.7 + med * 0.3), rockMask);
+
+        float vegNoise = smoothstep(0.35, 0.78, macro * 0.7 + med * 0.3);
+        float vegAlt = smoothstep(uVegMinY, uVegMinY + 6.0, vWorldPos.y);
+        albedo = mix(albedo, uVegColor, vegNoise * vegAlt * (1.0 - rockMask) * uVegStrength);
+
+        float nearFade = 1.0 - smoothstep(140.0, 750.0, vViewDist);
+        albedo *= mix(0.94 + 0.12 * med, 0.82 + 0.30 * micro, nearFade * 0.8);
+
+        float shadow = getDirShadow();
+        float ndl = max(dot(N, uSunDir), 0.0);
+        vec3 sunTerm = uSunColor * uSunIntensity * (0.14 + 0.86 * ndl) * 0.62 * shadow;
+        vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.55 + 0.45 * max(N.y, 0.0)) * 0.72;
+        vec3 color = albedo * (sunTerm + skyTerm + getEventLight(vWorldPos, N));
+
+        float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
+        color = mix(color, uFogColor, clamp(fogAmt, 0.0, 0.92));
+        color = applySepia(color, uSepiaFactor);
+        gl_FragColor = vec4(color, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+/**
+ * Animated wave water surface shader for Sea of Galilee / Mediterranean scenes.
+ * CPU uses matching `sampleWaveHeight(x, z, time, storm)` so boats bob cleanly!
+ */
+export function sampleGalileeWaveHeight(
+  x: number,
+  z: number,
+  time: number,
+  stormFactor: number,
+): number {
+  const amp = 0.25 + stormFactor * 1.95;
+  const speed = 1.1 + stormFactor * 1.4;
+  return (
+    Math.sin(x * 0.045 + time * speed) * 0.45 * amp +
+    Math.sin(z * 0.06 - time * speed * 1.2) * 0.35 * amp +
+    Math.sin((x + z) * 0.08 + time * speed * 0.85) * 0.2 * amp
+  );
+}
+
+export function createWaveWaterMaterial(
+  shared: ShaderLightingUniforms,
+  stormUniform: { value: number },
+  shallowColor = '#2d7d8a',
+  deepColor = '#0c3554',
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      uSunDir: shared.uSunDir,
+      uSunColor: shared.uSunColor,
+      uSunIntensity: shared.uSunIntensity,
+      uAmbientColor: shared.uAmbientColor,
+      uFogColor: shared.uFogColor,
+      uFogDensity: shared.uFogDensity,
+      uTime: shared.uTime,
+      uNightFactor: shared.uNightFactor,
+      uSepiaFactor: shared.uSepiaFactor,
+      uStorm: stormUniform,
+      uShallow: { value: new THREE.Color(shallowColor) },
+      uDeep: { value: new THREE.Color(deepColor) },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uStorm;
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      varying float vViewDist;
+      varying float vCrest;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        float amp = 0.25 + uStorm * 1.95;
+        float speed = 1.1 + uStorm * 1.4;
+        float w1 = sin(wp.x * 0.045 + uTime * speed) * 0.45;
+        float w2 = sin(wp.z * 0.06 - uTime * speed * 1.2) * 0.35;
+        float w3 = sin((wp.x + wp.z) * 0.08 + uTime * speed * 0.85) * 0.20;
+        float h = (w1 + w2 + w3) * amp;
+        wp.y += h;
+        float dx = (cos(wp.x * 0.045 + uTime * speed) * 0.045 * 0.45 + cos((wp.x + wp.z) * 0.08 + uTime * speed * 0.85) * 0.08 * 0.20) * amp;
+        float dz = (cos(wp.z * 0.06 - uTime * speed * 1.2) * 0.06 * 0.35 + cos((wp.x + wp.z) * 0.08 + uTime * speed * 0.85) * 0.08 * 0.20) * amp;
+        vNormal = normalize(vec3(-dx, 1.0, -dz));
+        vWorldPos = wp.xyz;
+        vCrest = clamp((h / max(amp, 0.1)) * 0.5 + 0.5, 0.0, 1.0);
+        vec4 mv = viewMatrix * wp;
+        vViewDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform float uSunIntensity;
+      uniform vec3 uAmbientColor;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      uniform float uNightFactor;
+      uniform float uSepiaFactor;
+      uniform float uStorm;
+      uniform vec3 uShallow;
+      uniform vec3 uDeep;
+      varying vec3 vWorldPos;
+      varying vec3 vNormal;
+      varying float vViewDist;
+      varying float vCrest;
+      void main() {
+        vec3 N = normalize(vNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+        vec3 col = mix(uDeep, uShallow, 0.28 + 0.42 * vCrest * (1.0 - uStorm * 0.4));
+        vec3 skyRef = mix(vec3(0.18, 0.34, 0.54), vec3(0.05, 0.08, 0.14), max(uNightFactor, uStorm * 0.55));
+        col = mix(col, skyRef, fresnel * 0.65);
+        vec3 H = normalize(uSunDir + V);
+        float spec = pow(max(dot(N, H), 0.0), 96.0) * uSunIntensity * (1.0 - uStorm * 0.65);
+        col += uSunColor * spec * 0.85;
+        // Whitecaps during storm
+        float foam = smoothstep(0.76, 0.94, vCrest) * uStorm;
+        col = mix(col, vec3(0.84, 0.90, 0.94), foam * 0.72);
+        col *= mix(1.0, 0.48, uStorm * 0.45);
+        float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
+        col = mix(col, uFogColor, clamp(fogAmt, 0.0, 0.92));
+        float lum = dot(col, vec3(0.299, 0.587, 0.114));
+        col = mix(col, vec3(lum * 1.10, lum * 0.96, lum * 0.72), uSepiaFactor);
+        gl_FragColor = vec4(col, 0.92);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}

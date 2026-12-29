@@ -18,6 +18,10 @@ export const SCENE_LOADERS: Record<string, SceneLoader> = {
   capernaum: () => import('./capernaum/CapernaumSceneViewer'),
   'mount-sinai': () => import('./sinai/SinaiSceneViewer'),
   ephesus: () => import('./ephesus/EphesusSceneViewer'),
+  'mount-carmel': () => import('./carmel/CarmelSceneViewer'),
+  bethlehem: () => import('./bethlehem/BethlehemSceneViewer'),
+  jericho: () => import('./jericho/JerichoSceneViewer'),
+  athens: () => import('./athens/AthensSceneViewer'),
 };
 
 export function getSceneLoader(placeId: string | null | undefined): SceneLoader | undefined {

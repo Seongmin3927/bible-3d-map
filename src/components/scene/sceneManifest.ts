@@ -29,6 +29,26 @@ export const SCENE_MANIFEST: readonly SceneManifestEntry[] = [
     titleKo: '에베소 · 사도 바울',
     eraLabel: 'AD 55년경 · 3차 전도여행',
   },
+  {
+    placeId: 'mount-carmel',
+    titleKo: '갈멜산 · 무흐라카',
+    eraLabel: '왕상 18장 · 엘리야',
+  },
+  {
+    placeId: 'bethlehem',
+    titleKo: '베들레헴 · 성탄의 언덕',
+    eraLabel: 'BC 6~4년경 · 예수 탄생',
+  },
+  {
+    placeId: 'jericho',
+    titleKo: '여리고 성 · 텔 에스술탄',
+    eraLabel: '여호수아 6장 · 연대 논쟁(disputed)',
+  },
+  {
+    placeId: 'athens',
+    titleKo: '아덴 · 아레오바고',
+    eraLabel: 'AD 50년경 · 2차 전도여행',
+  },
 ];
 
 const MANIFEST_SET = new Set(SCENE_MANIFEST.map((e) => e.placeId));

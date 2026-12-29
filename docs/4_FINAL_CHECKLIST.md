@@ -121,3 +121,17 @@
 - [x] `Phase 4` (`59adbee`): 강단 16:9 PNG 캡처(`slideCapture.ts`, MapLibre/Three.js, 출처 필수 표기), No-DB 나만의 설교 동선 빌더 & 경량 QR(**145자 / 300자 이하**), 클린 URL(`/place/:id`, `/journey/:id`, `?custom=`), 빌드 타임 정적 SEO(`60 place pages, 8 journey pages, sitemap.xml, robots.txt`)
 - [x] 전체 자동 검증 통과: `validate:content`(**60/60 verified · 8 tours · 0 warnings**), `vitest`(**7개 파일 / 52개 통과**), `tsc` **0 errors**, `vite build && generate-seo.mjs` 성공, 정적 보안/저작권 스캔 클린
 - [x] 최종 브라우저 시각 검증 9장(`final_*.png`, `1280×800`): 콘솔/페이지/WebGL/GLSL/404 오류 **0건**, `read_file` 직접 검수 완료 *(모든 커밋은 로컬 `main`에만 존재 — 원격 GitHub 푸시/Cloudflare 재배포는 사용자 승인 후 진행)*
+
+---
+
+## 4.13 M25+ 성경 지형 오버레이 · 예루살렘 5대 타임라인 · 7곳 3D 확장 완료 검증
+- [x] `Wave 0-0` (`e5aa5a3`): `builderOpen` Esc 우선순위, 밤 시간대 화질 전환 `uNightFactor`, `StaticBoxBatcher.flush()` 예외 throw, `geoJsonLoader`, `scenes.test.ts` 분리, `jerusalemGolden.test.ts`
+- [x] `Wave 0A` (`231598d`): 5개 GeoJSON(총 **55개 지형/수계/도로/지파/분열왕국 피처**), MapLibre 5.24.2 로컬 TinySDF 한글 `symbol` 라벨, 4종 설교 프리셋, `FeatureInfoCard` (`w2a_tribes_labels.png` 검증 완료)
+- [x] `Wave 0B` (`13e348b`): `SceneViewerShell` 공유 셸, `sharedShaders` (`uEventLight*`, `createBiomeTerrainMaterial`, `createWaveWaterMaterial`), `sharedTextures`, `sharedGeometry`, 경량 `sceneManifest.ts` & lazy `registry.ts`
+- [x] `Wave 1a-1/2` (`73d5e66`, `8b3d055`): `createJerusalemHeightfield(era)` + 공유 기드론 골짜기 서측 교정(기혼 샘 `80, 555`, `Y=24.30m` 정합)
+- [x] `Wave 2a` (`3588203`): **가버나움 · 갈릴리 호수** (1세기 검은 현무암 회당, 중풍병자의 집 지붕 절개, 선착장, 목선, 광풍 파도 다중 옥타브 포말 — **`50,048 tris · 25 dc`**) + AD 30 `지형명` 7개 토글
+- [x] `Wave 1b` (`859440b`): **솔로몬(BC 950)** 제1성전(`60×20×30규빗`, 야긴·보아스, 놋바다, 10 물두멍) + **히스기야(BC 701)**(제1성전 재사용, 넓은 성벽 `7m`, 히스기야 터널 지표 경로)
+- [x] `Wave 1c` (`7726a51`): **다윗(BC 1000)**(4~5ha 다윗성, 계단식 석조/기혼 망대 `disputed`, 아라우나 타작마당) + **느헤미야(BC 445)**(스룹바벨 성전, 마문·동문·함밉갓 문 포함 52일 성벽) + 단일 WebGL 5대 시대 타임라인 바 + 10회 순환 해제 게이트
+- [x] `Wave 2b` (`e533233`): **시내산 · 광야 성막** (`26,920 tris · 14 dc`, 붉은 화강암, 성막 덮개 투시, 구름/불기둥) + **에베소 AD 55** (대극장, 항구로 향하는 대로, 아고라, 두란노 `disputed`, 아데미 신전 — 후대 켈수스 도서관 제외)
+- [x] `Wave 3` (`f4fdffd` + 시각 교정): **갈멜산** (`43,956 tris · 11 dc`, 하늘의 불·바다 구름), **베들레헴** (BC 6~4년경 동굴 구유·성탄의 밤 별빛), **여리고 성** (`disputed`, 온전↔함락·라합의 붉은 줄), **아덴 AD 50** (`26,428 tris · 7 dc`, 아크로폴리스·아레오바고·아고라 — 후대 로마 유적 제외)
+- [x] 전체 검증: `validate:content` (**60 places (60 verified), 8 tours, 55 geo features, 0 warnings**), `vitest` (**16/16 파일, 68/68 테스트 통과**), `tsc --noEmit` 0 errors, `vite build` (8개 독립 lazy 청크 `7.05~70.37 kB` + SEO 68페이지) 통과, 모든 씬 콘솔/WebGL/GLSL 오류 **0건** *(로컬 커밋만 완료 — `git push` 및 Cloudflare 재배포는 사용자 승인 후 진행)*

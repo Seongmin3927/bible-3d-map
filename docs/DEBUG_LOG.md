@@ -201,6 +201,36 @@
   - 검증: `npm run check` 통과(`validate:content` 60/60 verified · 8 tours · 0 warnings, vitest **52/52 passed**, `tsc` 0 errors, `vite build` + SEO 68페이지 생성), 보안/저작권 정적 스캔 클린, 최종 브라우저 시각 검증 9장(`final_*.png`) 콘솔/WebGL/GLSL/404 오류 **0건**(`read_file` 직접 검수 완료).
   - 메모: 로컬 `vite preview`는 확장자 없는 `/place/capernaum` 요청에 루트 `dist/index.html`을 폴백으로 서빙하므로 화면상 `가버나움` 패널은 정상 오픈되나 `document.title`은 기본 타이틀로 표시됨(정적 파일 `dist/place/capernaum/index.html`은 크롤러/Cloudflare 정적 자산 경로에서 전용 `<title>`/`og:*`/`canonical` 정상 제공).
 
+## [DBG-015] 2026-12-29 | M25 Wave 0A | 12지파 경계선 한글 라벨 누락(`name` vs `nameKo`) 교정
+- **발견 (Symptom & Context)**: `w0a_tribes.png` 브라우저 시각 검증에서 12지파 폴리곤은 표시되었으나 텍스트 라벨이 보이지 않음.
+- **원인 진단 (Root Cause)**: `BordersOverlayLayer.tsx`가 `props.name`을 읽었으나 신규 GeoJSON 파일(`twelve-tribes.geojson`, `divided-kingdom.geojson`)은 `props.nameKo` 스키마를 사용함.
+- **해결 (Resolution & Verification)**: `props.nameKo ?? props.name ?? ''`로 통일. `w2a_tribes_labels.png`에서 13개 지파·수계 한글 라벨이 TinySDF로 선명히 렌더링됨을 직접 확인(`read_file`).
+
+## [DBG-016] 2026-12-29 | M25 Wave 2a | 가버나움 가옥-나무 관통, 광풍 포말 타원 아티팩트, 목선 프레이밍 교정
+- **발견 (Symptom & Context)**: `w2a_capernaum_calm.png`·`w2a_capernaum_storm.png`에서 (1) 현무암 가옥 지붕 위로 올리브 나무 수관이 뚫고 나옴, (2) 폭풍 흰 파도(`vCrest`)가 거대한 부드러운 흰 타원 2개로 보임, (3) 기본 시점에서 갈릴리 목선이 하단 카드 가장자리에 걸림.
+- **원인 진단 (Root Cause)**: 나무 배치 루프가 `synagogue`·`paralyticHouse`만 회피하고 `houseSpots` 22채 및 선착장 좌표를 검사하지 않음; 물 셰이더 포말이 노이즈 없이 사인파 마루만 `smoothstep`함.
+- **해결 (Resolution & Verification)**: `capernaumWorld.ts`에서 `houseSpots` 반경 `13m` 및 선착장 `10m` 회피 추가 + 회귀 테스트(`capernaum.test.ts`), 출입문·담장·지붕 파고라·목선 횡목/노/선미 기둥 추가; `sharedShaders.ts`에 다중 옥타브 fBM 포말·물결 노멀·해안 파도 거품 적용; 기본 카메라 `[148, 92, 268] → [0, 6, 48]`. 재검증(`w2a_capernaum_calm_v2.png`, `w2a_capernaum_storm_v2.png`, `50,048 tris · 25 dc`) 통과.
+
+## [DBG-017] 2026-12-29 | M25 Wave 2b | `createBiomeTerrainMaterial` 수평 지층 줄무늬(얼룩말 패턴) 제거
+- **발견 (Symptom & Context)**: `w2b_sinai_overview.png`·`w2b_ephesus_overview.png`·예루살렘 기드론 급경사에서 규칙적인 수평 줄무늬 발생.
+- **원인 진단 (Root Cause)**: `sharedShaders.ts`의 `strata = smoothstep(-0.4, 0.6, sin(vWorldPos.y * 0.45 + macro * 6.5))`가 고도 기반 고주파 사인파를 강하게 합성함.
+- **해결 (Resolution & Verification)**: `strataWave` 주파수를 낮추고 fBM(`med`, `macro`) 위주로 혼합(`mix(med, strataWave, 0.28)`). `w2b_sinai_peak_check.png`·`w2b_ephesus_overview_v2.png`에서 자연스러운 화강암·석회암 능선 확인.
+
+## [DBG-018] 2026-12-29 | M25 Wave 2b | 에베소 대극장 피온산 매몰 교정 및 시내산 불기둥 투시 가독성 개선
+- **발견 (Symptom & Context)**: `w2b_ephesus_overview.png`·`w2b_ephesus_riot.png`에서 에베소 대극장 좌석이 피온산 지형 안에 파묻힘; 시내산 `불기둥`이 지나치게 불투명해 투시된 성소 기구를 가림.
+- **원인 진단 (Root Cause)**: 피온산 중심(`x=185`)이 대극장(`x=95`)과 너무 가까웠고 객석 높이가 고정(`baseY=6.5`)되어 지형 아래에 위치함.
+- **해결 (Resolution & Verification)**: `ephesusMath.ts` 피온산 정점을 `x=275`로 후퇴·오케스트라/아고라 평탄화 확대, `ephesusWorld.ts` 모든 객석 단 상단을 `Math.max(seatH, getEphesusHeight(sx, sz) + 3.2)`로 지형 위에 배치. 시내산 불기둥 `opacity: 0.34`, `depthWrite: false` + 안뜰 모래 바닥(`mCourtyardSand`) 적용. 재검증(`w2b_sinai_v2.png` `12 dc`, `w2b_ephesus_overview_v2.png`, `w2b_ephesus_riot_v2.png`) 통과.
+
+## [DBG-019] 2026-12-29 | M25 Wave 3 | 아덴 아크로폴리스 옹벽 돌출·베들레헴 계단식 담장 부유·여리고 붉은 줄 시인성 교정
+- **발견 (Symptom & Context)**: `w3_athens_areopagus.png`에서 아크로폴리스 기단이 둥근 언덕 밖으로 돌출됨; `w3_bethlehem_star.png`에서 190m 직선 담장 양끝이 허공에 뜸; `w3_jericho_collapsed.png` 원경에서 붉은 줄이 가늘어 안 보임.
+- **원인 진단 (Root Cause)**: 아크로폴리스 메사 반경(`108×64`)이 기단(`156×86`)보다 좁았고, 베들레헴 담장이 단일 박스 중심 높이에 고정됨.
+- **해결 (Resolution & Verification)**: 아크로폴리스 메사 확장(`118×76`, flat `0.72~1.18`)·옹벽 축소(`148×46×74`)·프로필라이아(`acx - 58`), 베들레헴 담장을 `19m` 단위 지형 추종 세그먼트로 분할(`h=9.5m`), 여리고 라합의 집 붉은 줄 두께 확대(`1.7m` 외벽 + `1.5m` 내벽). 재검증(`w3_athens_v2.png` `26,428 tris · 7 dc`, `w3_bethlehem_v2.png`, `w3_jericho_v2.png`) 모두 통과.
+
+## [DBG-020] 2026-12-29 | M25 Wave 1a~1c | 예루살렘 기드론 계곡 서측 정렬 및 `SceneViewerShell` 5대 시대 전환 통합
+- **발견 (Symptom & Context)**: `M25_opus_plan_review.md` 지적에 따라 기존 기드론 골짜기 축이 실제 기혼 샘(`80, 555`, `Y=24.3m`)에서 동쪽으로 치우쳐 있었고, `JerusalemSceneViewer.tsx`가 5개 시대 전환 시 중복 `applyAtmosphereNow`를 포함하고 있었음.
+- **원인 진단 (Root Cause)**: 초기 헤롯 중심 높이장 설계 시 기혼 샘 좌표를 별도 구속 조건으로 넣지 않음.
+- **해결 (Resolution & Verification)**: 사용자 승인(옵션 1)에 따라 `getKidronCenterX(z)`로 공유 자연 지형을 서측 이동해 기혼 샘 바닥 `Y=24.30m`(실로암 수면 `23.96m` 대비 `+0.34m`) 정합, `JerusalemSceneEntry.tsx`가 `SceneViewerShell`의 원자적 월드 교체(`build-new → attach → Y-delta → dispose-old`)로 5대 시대(`다윗`·`솔로몬`·`히스기야`·`느헤미야`·`헤롯`)를 단일 WebGL 컨텍스트에서 전환. 10회 연속 순환 해제 테스트 포함 **68/68** 테스트 통과 및 브라우저 검증(`w1c_*.png`) 완료.
+
 <!-- 템플릿:
 ## [DBG-001] YYYY-MM-DD | M{n} | 한 줄 요약
 - **발견 (Symptom & Context)**:

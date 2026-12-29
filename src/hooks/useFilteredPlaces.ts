@@ -41,7 +41,7 @@ export function filterPlaces(
   const normalizedQuery = filter.query.trim().toLowerCase();
 
   return places.filter((place) => {
-    if (place.region !== filter.region) return false;
+    if (filter.region !== 'all' && place.region !== filter.region) return false;
     if (!matchesEra(place, filter.era)) return false;
     if (filter.category !== 'all' && place.category !== filter.category) return false;
     return matchesQuery(place, normalizedQuery);

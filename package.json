@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "check": "npm run test && npm run typecheck && npm run build",
+    "validate:content": "node scripts/validate-content.mjs",
+    "check": "npm run validate:content && npm run test && npm run typecheck && npm run build",
     "deploy": "cf deploy ./dist",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

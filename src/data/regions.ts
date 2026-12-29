@@ -33,6 +33,7 @@ export const REGIONS: RegionConfig[] = [
   },
 ];
 
-export function getRegionById(id: RegionId): RegionConfig | undefined {
+export function getRegionById(id: 'all' | RegionId): RegionConfig | undefined {
+  if (id === 'all') return undefined;
   return REGIONS.find((region) => region.id === id);
 }

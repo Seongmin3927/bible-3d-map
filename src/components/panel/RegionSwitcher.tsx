@@ -3,7 +3,7 @@ import type { RegionConfig, RegionId } from '../../types/bibleMap';
 
 export interface RegionSwitcherProps {
   regions: readonly RegionConfig[];
-  activeRegionId: RegionId;
+  activeRegionId: 'all' | RegionId;
   activeRegionCount: number;
   onSelectRegion: (regionId: RegionId) => void;
 }

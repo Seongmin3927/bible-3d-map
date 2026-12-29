@@ -1,14 +1,33 @@
 import type { BiblePlace, RegionId } from '../../types/bibleMap';
-import { ISRAEL_PLACES } from './israel';
+import exodusMesopotamiaData from './exodus-mesopotamia.json';
+import israelCoreData from './israel-core.json';
+import romanEmpireData from './roman-empire.json';
+
+export const ISRAEL_PLACES: BiblePlace[] = israelCoreData as BiblePlace[];
+export const ROMAN_EMPIRE_PLACES: BiblePlace[] = romanEmpireData as BiblePlace[];
+export const EXODUS_MESOPOTAMIA_PLACES: BiblePlace[] =
+  exodusMesopotamiaData as BiblePlace[];
 
 /**
- * 전체 성경 지명 컬렉션.
- * 추후 `roman-empire.ts`를 추가할 때 이 배열에 스프레드 병합하면
- * 검색·지도·패널이 수정 없이 로마 전역으로 확장된다.
+ * 전체 성경 지명 컬렉션 (권역별 JSON 동기 병합).
  */
-export const ALL_PLACES: BiblePlace[] = [...ISRAEL_PLACES];
+export const ALL_PLACES: BiblePlace[] = [
+  ...ISRAEL_PLACES,
+  ...ROMAN_EMPIRE_PLACES,
+  ...EXODUS_MESOPOTAMIA_PLACES,
+];
 
-export function getPlacesByRegion(region: RegionId): BiblePlace[] {
+/**
+ * 검수 완료(`reviewStatus !== 'draft'`)된 기본 노출 지명.
+ */
+export const VERIFIED_PLACES: BiblePlace[] = ALL_PLACES.filter(
+  (place) => place.reviewStatus !== 'draft',
+);
+
+export function getPlacesByRegion(region: 'all' | RegionId): BiblePlace[] {
+  if (region === 'all') {
+    return ALL_PLACES;
+  }
   return ALL_PLACES.filter((place) => place.region === region);
 }
 

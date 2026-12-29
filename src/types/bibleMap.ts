@@ -1,4 +1,4 @@
-export type RegionId = 'israel-core' | 'roman-empire';
+export type RegionId = 'israel-core' | 'roman-empire' | 'exodus-mesopotamia';
 
 export type TestamentEra = 'old-testament' | 'new-testament' | 'both';
 
@@ -74,6 +74,8 @@ export interface BiblePlace {
   eyeLevelView?: EyeLevelView;
   camera: PlaceCamera;
   summary: string;
+  modernInfo?: string;
+  reviewStatus?: 'draft' | 'verified';
   verses: BibleVerseRef[];
   certainty: PlaceCertainty;
 }
@@ -85,8 +87,12 @@ export interface TourStep {
   narration: string;
   verseRef?: string;
   verseSnippet?: string;
+  verseTranslation?: VerseTranslation;
+  travelMode?: 'walk' | 'sea';
   useEyeLevel?: boolean;
   atmosphere?: AtmospherePreset;
+  camera?: CameraView;
+  exaggeration?: number;
 }
 
 export interface StoryTour {
@@ -144,7 +150,7 @@ export interface ComparePairPreset {
 
 export interface FilterState {
   query: string;
-  region: RegionId;
+  region: 'all' | RegionId;
   era: 'all' | TestamentEra;
   category: 'all' | PlaceCategory;
 }

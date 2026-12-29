@@ -2,12 +2,18 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   JERUSALEM_LANDMARKS,
+  SILOAM_CENTER_X,
+  SILOAM_CENTER_Z,
+  SILOAM_TERRACE_Y,
   TEMPLE_ALTAR_X,
   TEMPLE_COURT_Z,
   TEMPLE_MOUNT_SKEW_RAD,
   getPilgrimageRoadX,
   getTerrainHeight,
+  sampleKidronPathPoints,
+  samplePilgrimageRoadPoints,
   templeMountToWorld,
+  worldToTempleMount,
 } from '../components/scene/jerusalemHeightfield';
 import { getPlaceById } from './places';
 import { BIBLICAL_SCENES, getSceneByPlaceId, has3DScene } from './scenes';
@@ -81,6 +87,55 @@ describe('jerusalem procedural heightfield', () => {
     expect(getPilgrimageRoadX(770)).toBeCloseTo(-40, 1);
     expect(getPilgrimageRoadX(250)).toBeCloseTo(18, 1);
     expect(Number.isFinite(getPilgrimageRoadX(510))).toBe(true);
+  });
+
+  it('round-trips worldToTempleMount, flattens NE corner, carves Siloam basin, and syncs tomb', () => {
+    const locals: Array<[number, number]> = [
+      [0, 0],
+      [140, -224],
+      [-140, 224],
+      [140, 224],
+      [-140, -224],
+    ];
+    for (const [lx, lz] of locals) {
+      const [wx, , wz] = templeMountToWorld(lx, 0, lz);
+      const [rx, rz] = worldToTempleMount(wx, wz);
+      expect(Math.abs(rx - lx)).toBeLessThan(1e-6);
+      expect(Math.abs(rz - lz)).toBeLessThan(1e-6);
+    }
+
+    // NE corner (140, -224) is properly flattened instead of dropping ~35 m
+    const tmGround = getTerrainHeight(0, 0);
+    const [neX, , neZ] = templeMountToWorld(140, 0, -224);
+    expect(Math.abs(getTerrainHeight(neX, neZ) - tmGround)).toBeLessThan(20);
+
+    // Siloam cavity sits > 2 m below SILOAM_TERRACE_Y while waterline references terrace
+    expect(getTerrainHeight(SILOAM_CENTER_X, SILOAM_CENTER_Z)).toBeLessThan(SILOAM_TERRACE_Y - 2.0);
+    expect(JERUSALEM_LANDMARKS.siloamWaterY).toBeCloseTo(SILOAM_TERRACE_Y + 1.96, 4);
+
+    // Garden Tomb landmark matches actual geometry center (-587, -17)
+    expect(JERUSALEM_LANDMARKS.tomb[0]).toBe(-587);
+    expect(JERUSALEM_LANDMARKS.tomb[2]).toBe(-17);
+    expect(JERUSALEM_LANDMARKS.tomb[1]).toBeCloseTo(getTerrainHeight(-587, -17) + 8, 4);
+  });
+
+  it('keeps Pilgrimage Road and Kidron switchback step rises <= 0.55 m between consecutive points', () => {
+    const pilgrim = samplePilgrimageRoadPoints();
+    expect(pilgrim.length).toBeGreaterThan(100);
+    expect(pilgrim[0].z).toBeCloseTo(768, 1);
+    expect(pilgrim[pilgrim.length - 1].z).toBeCloseTo(256, 1);
+    for (let i = 0; i < pilgrim.length - 1; i += 1) {
+      expect(Math.abs(pilgrim[i + 1].y - pilgrim[i].y)).toBeLessThanOrEqual(0.55);
+    }
+
+    const kidron = sampleKidronPathPoints();
+    expect(kidron.length).toBeGreaterThan(150);
+    const [egX, , egZ] = templeMountToWorld(163, 0, -6);
+    expect(Math.hypot(kidron[0].x - egX, kidron[0].z - egZ)).toBeLessThan(0.1);
+    expect(Math.hypot(kidron[kidron.length - 1].x - 347, kidron[kidron.length - 1].z - -145)).toBeLessThan(0.1);
+    for (let i = 0; i < kidron.length - 1; i += 1) {
+      expect(Math.abs(kidron[i + 1].y - kidron[i].y)).toBeLessThanOrEqual(0.55);
+    }
   });
 });
 

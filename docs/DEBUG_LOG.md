@@ -160,6 +160,17 @@
   - `jerusalemHeightfield.ts`의 실로암 상대 좌표(`sx = x - -40`, `sz = z - 815`)를 복원하고 `siloamWaterY = siloamBaseY + 1.96`으로 동기화.
   - `jerusalemArchitecture.ts`의 사다리꼴 계단 회전을 `side * slopeAngle`로 교정, 북쪽 열주 위치를 `porticoZ = -halfL - 11.5`로 분리, 수면 높이(`1.96 ± 0.16m`)와 계단 상단(`st=4: 2.24m`, `st=5: 1.72m`) 간 여유를 확보해 파동 클리핑을 제거.
 
+## [DBG-012] 2026-12-29 | M22 | Opus 5.6 독립 감사 `[P0]` 기하·접지·동선 결함 12건 전면 수정
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: 사용자 제보(동문 부유) → `claude-opus-5-6` 독립 읽기 전용 정밀 감사 (`docs/handoffs/M22_opus_audit_report.md`, `SESSION_ID: 3af6ef86-be17-4df6-a040-c73de9588e55`)
+  - 증상: (01) 성전산 지형 평탄화 회전 부호 반대로 16° 어긋남·북동 모서리 ~35m 하강, (02) 동문 탑 +27.4m 부유·문턱–돌길 ~36m 단절, (03) 기드론 돌길 ~10m 수직 단차, (04) 훌다 계단이 문 5개 완전 매몰·하단 ~14m 절벽, (05) 안토니아 요새 ~15~34m 부유·탑 8.9m 돌출, (06) 순례의 길 급경사 단차 8~11m, (07) 실로암 광장 지형 관통·샘 물결 매몰, (08) 남동 외성벽 끝 32.6m 단절, (09) 미문 옆 3m 틈·기둥 계단 관통·문짝 부유, (10) 로빈슨 아치 1m 틈·로열 스토아 기둥 19개 고립·서북 행각 지지 부족·소레그 동서면 누락·성소 안쪽 기둥 상인방 관통·휘장 0.95m 부유·제단 경사로 빈 하부, (11) 가옥 ~320쌍 중복·차양 ~150개 부유·올리브나무 14그루 담장 이탈, (12) 동산 무덤 굴림돌 51.6° 회전 오류 및 `tomb` 좌표 75m 불일치.
+- **원인 진단 (Root Cause)**:
+  - `worldToTempleMount` 역회전 부호 오타가 모든 기준 고도(`getTerrainHeight`)를 왜곡시켰고, 개별 건축물 상하단 높이가 지형 샘플이 아닌 고정 오프셋(`tmTop` 또는 중심점 Y)에 묶여 있었음.
+- **해결 (Resolution & Verification)**:
+  - `jerusalemHeightfield.ts`: `worldToTempleMount()` 역변환 단일화, `SILOAM_TERRACE_Y = 22.0` / `SILOAM_ROT_Y = -0.21` / 내측 `-2.6m` 수조 굴착, `tomb` 좌표 `[-587, y+8, -17]` 동기화, `samplePilgrimageRoadPoints()` 및 모서리 라운딩 `sampleKidronPathPoints()`(단차 `<= 0.45m`) 공유 생성기 추가.
+  - `jerusalemArchitecture.ts`: 12개 `[P0]` 항목 전량 수정(외부 훌다·동문 계단은 `mAshlar` `extStepMatrices`로 통일해 성벽과 석축 조화 확보, 드로우콜은 `231 → 222`로 감소).
+  - 검증: `npm run test` **45/45 통과**(역변환 왕복·북동 모서리 평탄화·실로암 굴착·무덤 동기화·도로 단차 `<= 0.55m` 회귀 테스트 추가), `typecheck`·`build` 통과, 브라우저 시각 검증 8개 시점(콘솔/WebGL/GLSL 오류 **0건**).
+
 <!-- 템플릿:
 ## [DBG-001] YYYY-MM-DD | M{n} | 한 줄 요약
 - **발견 (Symptom & Context)**:

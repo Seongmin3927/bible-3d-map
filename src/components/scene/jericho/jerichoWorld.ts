@@ -137,8 +137,9 @@ export function buildJerichoWorld(
   // Rahab's house built into the northern wall + hanging scarlet cord! (Josh 2:15-18)
   const [rhx, rhy, rhz] = JERICHO_LANDMARKS.rahabHouse;
   batcher.add(group, createWorldScaledBoxGeometry(13, 10.5, 11, 4), rhx, rhy + 7.2, rhz, mBrick, -0.6);
-  // Scarlet cord hanging visibly down the outer retaining wall
-  batcher.add(group, createWorldScaledBoxGeometry(0.95, 16, 0.95, 1), rhx - 6.2, rhy + 2.5, rhz - 5.2, mScarlet);
+  // Scarlet cord hanging visibly down the outer retaining wall (visible from overview & close-up!)
+  batcher.add(group, createWorldScaledBoxGeometry(1.7, 17, 1.7, 1), rhx - 6.6, rhy + 2.5, rhz - 5.2, mScarlet);
+  batcher.add(group, createWorldScaledBoxGeometry(1.5, 11, 1.5, 1), rhx + 6.4, rhy + 6.8, rhz + 4.8, mScarlet);
 
   // Inner tell mudbrick residences
   const rng = mulberry32(1400);

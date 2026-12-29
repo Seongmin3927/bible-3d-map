@@ -121,11 +121,13 @@ export function buildBethlehemWorld(
   // Stone/wooden manger trough inside threshold
   batcher.add(group, createWorldScaledBoxGeometry(1.8, 0.9, 1.1, 1), mx + 9.4, my - 0.6, mz, mWood);
 
-  // Limestone agricultural terrace retaining walls down the eastern slope
+  // Limestone agricultural terrace retaining walls following the curved hillside (zero floating ends!)
   for (let tier = 0; tier < 4; tier += 1) {
     const tx = 18 + tier * 24;
-    const ty = getBethlehemHeight(tx, 10);
-    batcher.add(group, createWorldScaledBoxGeometry(1.8, 4.2, 190, 8), tx, ty - 0.2, 10, mStoneDark);
+    for (let z = -76; z <= 96; z += 19) {
+      const segY = getBethlehemHeight(tx, z);
+      batcher.add(group, createWorldScaledBoxGeometry(2.0, 9.5, 20.5, 3), tx, segY - 3.2, z, mStoneDark);
+    }
   }
 
   // Shepherds' Field watchtower & flock (Migdal Eder tradition, Luke 2:8)

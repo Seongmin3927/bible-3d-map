@@ -94,9 +94,9 @@ export function buildAthensWorld(
   const mRoof = new THREE.MeshStandardMaterial({ color: '#ad5e3c', roughness: 0.82, ...roofTex });
   const mBronze = new THREE.MeshStandardMaterial({ color: '#8f6536', roughness: 0.42, metalness: 0.72 });
 
-  // 1. Acropolis retaining walls, Propylaea gate, Parthenon & Erechtheion
+  // 1. Acropolis retaining walls seated snugly INSIDE the limestone mesa (zero overhang!)
   const [acx, acy, acz] = ATHENS_LANDMARKS.acropolis;
-  batcher.add(group, createWorldScaledBoxGeometry(156, 28, 86, 12), acx, acy - 12, acz, mStone);
+  batcher.add(group, createWorldScaledBoxGeometry(148, 46, 74, 12), acx, acy - 21, acz, mStone);
 
   // Parthenon (stylobate + cella + entablature + colonnade)
   const px = acx + 12;
@@ -131,7 +131,7 @@ export function buildAthensWorld(
   batcher.add(group, createWorldScaledBoxGeometry(24, 9.5, 13, 6), acx - 10, acy + 6.5, acz - 22, mMarble);
   batcher.add(group, createWorldScaledBoxGeometry(26, 1.5, 15, 6), acx - 10, acy + 12.0, acz - 22, mRoof);
   // Propylaea western gateway
-  batcher.add(group, createWorldScaledBoxGeometry(16, 12.5, 32, 6), acx - 62, acy + 7.5, acz + 2, mMarble);
+  batcher.add(group, createWorldScaledBoxGeometry(16, 12.5, 32, 6), acx - 58, acy + 7.5, acz + 2, mMarble);
 
   // 2. Areopagus rocky hill (Acts 17:19-22) + carved rock steps & Altar to an Unknown God
   const [arx, ary, arz] = ATHENS_LANDMARKS.areopagus;

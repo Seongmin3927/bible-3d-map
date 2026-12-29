@@ -13,9 +13,9 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  *  - Flat Classical Agora basin north-west (x=-95, z=175)
  */
 export function getAthensHeight(x: number, z: number): number {
-  // Acropolis flat-topped rock mesa
-  const acroDist = Math.hypot((x - 85) / 108, (z + 45) / 64);
-  const acroLift = (1 - smoothstep(0.55, 1.05, acroDist)) * 96;
+  // Acropolis flat-topped rock mesa (widened to cradle retaining walls cleanly!)
+  const acroDist = Math.hypot((x - 85) / 118, (z + 45) / 76);
+  const acroLift = (1 - smoothstep(0.72, 1.18, acroDist)) * 96;
 
   // Areopagus rocky hill just NW of Acropolis
   const areoDist = Math.hypot((x + 56) / 56, (z - 12) / 38);

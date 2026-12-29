@@ -5,6 +5,7 @@ import {
   TEMPLE_ALTAR_X,
   TEMPLE_COURT_Z,
   TEMPLE_MOUNT_SKEW_RAD,
+  getPilgrimageRoadX,
   getTerrainHeight,
   templeMountToWorld,
 } from '../components/scene/jerusalemHeightfield';
@@ -63,6 +64,23 @@ describe('jerusalem procedural heightfield', () => {
     );
     expect(lightDist).toBeLessThan(0.01);
     expect(originDist).toBeLessThan(0.01);
+  });
+
+  it('calibrates Gethsemane terrace elevation and connects Pilgrimage Road from Siloam to Hulda Steps', () => {
+    const templeGround = getTerrainHeight(0, 0);
+    const gethY = getTerrainHeight(395, -145);
+    const kidronFloor = getTerrainHeight(270, 80);
+    const olivesPeak = getTerrainHeight(840, 10);
+
+    // Gethsemane sits closer to Temple Mount elevation while Kidron remains deep
+    expect(Math.abs(templeGround - gethY)).toBeLessThan(35);
+    expect(kidronFloor).toBeLessThan(templeGround - 50);
+    expect(olivesPeak).toBeGreaterThan(kidronFloor + 120);
+
+    // Pilgrimage Road smoothly connects Siloam (-40, 770) to Southern Hulda Steps (18, 250)
+    expect(getPilgrimageRoadX(770)).toBeCloseTo(-40, 1);
+    expect(getPilgrimageRoadX(250)).toBeCloseTo(18, 1);
+    expect(Number.isFinite(getPilgrimageRoadX(510))).toBe(true);
   });
 });
 

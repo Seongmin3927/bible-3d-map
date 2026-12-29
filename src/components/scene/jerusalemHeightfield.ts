@@ -147,8 +147,29 @@ export function getTerrainHeight(x: number, z: number): number {
   const sBlend = 1 - smoothstep(64, 136, sDist);
   h = h * (1 - sBlend * 0.98) + 22 * (sBlend * 0.98);
 
+  // Gethsemane natural olive-grove terrace shoulder on lower Mount of Olives flank
+  // Calibrates elevation closer to Temple Mount bedrock while preserving dramatic Kidron gorge below
+  const gethDx = x - 395;
+  const gethDz = z - -145;
+  const gethDist = Math.sqrt(gethDx * gethDx + gethDz * gethDz);
+  const gethBlend = 1 - smoothstep(54, 130, gethDist);
+  h = h * (1 - gethBlend * 0.62) + 134 * (gethBlend * 0.62);
+
   // Ensure northern Golgotha garden tomb shelf stays balanced
   return Math.max(6, Math.min(310, h));
+}
+
+/**
+ * Shared centerline X coordinate of the 1st-century Pilgrimage Road climbing
+ * from the Pool of Siloam north portico (-40, 770) to the Southern Hulda Steps (18, 250).
+ * Shared by road slab generation and City of David house-clearance culling.
+ */
+export function getPilgrimageRoadX(z: number): number {
+  const t = Math.max(0, Math.min(1, (770 - z) / (770 - 250)));
+  // Smooth gentle eastward curve ascending the Tyropoeon/City of David ridge
+  const linear = -40 + t * 58;
+  const bend = Math.sin(t * Math.PI) * 14;
+  return linear + bend;
 }
 
 export interface JerusalemLandmarkCoords {
@@ -193,7 +214,7 @@ export function computeJerusalemLandmarks(): JerusalemLandmarkCoords {
     golgothaCrestY: golgothaY,
     tomb: [-592, getTerrainHeight(-592, -92) + 8, -92],
     siloam: [-40, siloamBaseY + 16, 815],
-    siloamWaterY: siloamBaseY + 1.85,
+    siloamWaterY: siloamBaseY + 1.96,
     david: [-15, davidY + 24, 480],
     kidron: [265, kidronY + 18, 110],
     gethsemane: [395, gethY + 22, -145],

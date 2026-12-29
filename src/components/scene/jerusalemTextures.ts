@@ -260,3 +260,93 @@ export function createTerracottaTextureSet(
     roughnessMap: configureTexture(roughCanvas, repeatX, repeatY, false),
   };
 }
+
+/**
+ * Josephus's 1st-century Babylonian Outer Veil (Wars 5.212):
+ * woven sapphire blue, royal purple, crimson scarlet, and gold/white linen
+ * with subtle vertical drapery folds.
+ */
+export function createTempleVeilTexture(): ProceduralTextureSet {
+  if (typeof document === 'undefined') return {};
+
+  const size = 256;
+  const rng = mulberry32(3079);
+
+  const colorCanvas = document.createElement('canvas');
+  const bumpCanvas = document.createElement('canvas');
+  colorCanvas.width = bumpCanvas.width = size;
+  colorCanvas.height = bumpCanvas.height = size;
+
+  const cCtx = colorCanvas.getContext('2d');
+  const bCtx = bumpCanvas.getContext('2d');
+  if (!cCtx || !bCtx) return {};
+
+  // Deep sapphire base tapestry
+  cCtx.fillStyle = '#1b3164';
+  cCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, size, size);
+
+  // Rich horizontal woven bands (blue, purple, crimson, fine linen & gold)
+  const bands: Array<[number, number, string]> = [
+    [0, 26, '#4c2159'],
+    [26, 36, '#d9aa3c'],
+    [36, 78, '#8c1d24'],
+    [78, 86, '#e8d8b0'],
+    [86, 134, '#1d356b'],
+    [134, 144, '#d9aa3c'],
+    [144, 178, '#4c2159'],
+    [178, 186, '#e8d8b0'],
+    [186, 224, '#8c1d24'],
+    [224, 234, '#d9aa3c'],
+    [234, 256, '#1b3164'],
+  ];
+  for (const [y0, y1, col] of bands) {
+    cCtx.fillStyle = col;
+    cCtx.fillRect(0, y0, size, y1 - y0);
+  }
+
+  // Embroidered celestial gold star-like linen diamond motifs
+  cCtx.fillStyle = '#e8d08c';
+  for (let row = 0; row < 4; row += 1) {
+    const cy = 56 + row * 48;
+    for (let col = 0; col < 6; col += 1) {
+      const cx = 22 + col * 42 + (row % 2 === 0 ? 0 : 14);
+      cCtx.beginPath();
+      cCtx.moveTo(cx, cy - 6);
+      cCtx.lineTo(cx + 5, cy);
+      cCtx.lineTo(cx, cy + 6);
+      cCtx.lineTo(cx - 5, cy);
+      cCtx.closePath();
+      cCtx.fill();
+    }
+  }
+
+  // Fine woven vertical & horizontal linen thread grain
+  for (let i = 0; i < size; i += 4) {
+    const a = 0.08 + rng() * 0.08;
+    cCtx.fillStyle = i % 8 === 0 ? `rgba(232,216,176,${a})` : `rgba(18,12,26,${a})`;
+    cCtx.fillRect(i, 0, 1, size);
+    bCtx.fillStyle = i % 8 === 0 ? '#9c9c9c' : '#686868';
+    bCtx.fillRect(i, 0, 1, size);
+  }
+  for (let y = 0; y < size; y += 6) {
+    cCtx.fillStyle = 'rgba(20,10,18,0.08)';
+    cCtx.fillRect(0, y, size, 1);
+  }
+
+  // Gentle vertical drapery fold shading
+  for (let x = 0; x < size; x += 2) {
+    const fold = Math.sin((x / size) * Math.PI * 10);
+    cCtx.fillStyle = fold > 0 ? `rgba(255,244,220,${fold * 0.14})` : `rgba(10,6,14,${-fold * 0.22})`;
+    cCtx.fillRect(x, 0, 2, size);
+    const bv = Math.round(128 + fold * 48);
+    bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    bCtx.fillRect(x, 0, 2, size);
+  }
+
+  return {
+    map: configureTexture(colorCanvas, 1, 1, true),
+    bumpMap: configureTexture(bumpCanvas, 1, 1, false),
+  };
+}

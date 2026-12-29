@@ -37,7 +37,7 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
       {
         id: 'temple',
         labelKo: '헤롯 성전',
-        subtitle: '홈 기둥·황금 포도나무 부조·번제단 연기와 솔로몬 행각',
+        subtitle: '12계단 · 바벨론 휘장 · 여인의 뜰 · 번제단',
         verseRef: '요한복음 2:19-21',
         verseText:
           '예수께서 대답하여 가라사대 너희가 이 성전을 헐라 내가 사흘 동안에 일으키리라',
@@ -65,7 +65,7 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
       {
         id: 'siloam',
         labelKo: '실로암 못',
-        subtitle: '다윗성 끝자락 계단식 못 · 실시간 GLSL 물결/물빛',
+        subtitle: '사다리꼴 계단·참 · 기혼 샘 유입구 · 순례의 길',
         verseRef: '요한복음 9:7',
         verseText:
           '실로암 못에 가서 씻으라 하시니 이에 가서 씻고 밝은 눈으로 왔더라',
@@ -79,7 +79,7 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
       {
         id: 'gethsemane',
         labelKo: '겟세마네',
-        subtitle: '바람에 흔들리는 올리브 숲과 기드론 너머 성벽',
+        subtitle: '올리브 숲 · 기드론 돌길과 성전 동문',
         verseRef: '마태복음 26:36',
         verseText:
           '이에 예수께서 제자들과 함께 겟세마네라 하는 곳에 이르러 제자들에게 이르시되 내가 저기 가서 기도할 동안에 너희는 여기 앉아 있으라',

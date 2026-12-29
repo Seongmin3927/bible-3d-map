@@ -8,11 +8,13 @@ import {
   TEMPLE_SANCT_X,
   buildTerrainGeometry,
   fbm2D,
+  getPilgrimageRoadX,
   getTerrainHeight,
   templeMountToWorld,
 } from './jerusalemHeightfield';
 import {
   createMarbleTextureSet,
+  createTempleVeilTexture,
   createTerracottaTextureSet,
 } from './jerusalemTextures';
 import {
@@ -125,6 +127,54 @@ function createQuarryRockGeometry(
   return geo;
 }
 
+/** Helper to build a subdivided trapezoidal horizontal plane (water surface / basin bed). */
+function createTrapezoidPlaneGeometry(
+  northWidth: number,
+  southWidth: number,
+  length: number,
+  segX = 28,
+  segZ = 20,
+): THREE.BufferGeometry {
+  const cols = segX + 1;
+  const rows = segZ + 1;
+  const positions = new Float32Array(cols * rows * 3);
+  const uvs = new Float32Array(cols * rows * 2);
+  const indices: number[] = [];
+
+  for (let iz = 0; iz < rows; iz += 1) {
+    const vz = iz / segZ; // 0 = north (-length/2), 1 = south (+length/2)
+    const z = -length * 0.5 + vz * length;
+    const w = northWidth + (southWidth - northWidth) * vz;
+    for (let ix = 0; ix < cols; ix += 1) {
+      const ux = ix / segX;
+      const x = -w * 0.5 + ux * w;
+      const idx = iz * cols + ix;
+      positions[idx * 3] = x;
+      positions[idx * 3 + 1] = 0;
+      positions[idx * 3 + 2] = z;
+      uvs[idx * 2] = ux;
+      uvs[idx * 2 + 1] = vz;
+    }
+  }
+
+  for (let iz = 0; iz < segZ; iz += 1) {
+    for (let ix = 0; ix < segX; ix += 1) {
+      const a = iz * cols + ix;
+      const b = a + 1;
+      const c = a + cols;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 /** Helper to populate an InstancedMesh from an array of Matrix4 transforms. */
 function makeInstanced(
   geo: THREE.BufferGeometry,
@@ -206,6 +256,15 @@ export function buildJerusalemWorld(
     roughness: 0.88,
     metalness: 0.02,
   });
+  const veilTex = createTempleVeilTexture();
+  const mVeil = new THREE.MeshStandardMaterial({
+    color: veilTex.map ? '#ffffff' : '#5e2348',
+    ...veilTex,
+    bumpScale: 0.16,
+    roughness: 0.86,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+  });
   const mDarkInterior = new THREE.MeshStandardMaterial({
     color: '#1e150e',
     roughness: 0.95,
@@ -246,6 +305,10 @@ export function buildJerusalemWorld(
   const colMatrices: THREE.Matrix4[] = [];
   const capMatrices: THREE.Matrix4[] = [];
   const baseMatrices: THREE.Matrix4[] = [];
+  const tmStepMatrices: THREE.Matrix4[] = [];
+  const siloamStepMatrices: THREE.Matrix4[] = [];
+  const roadSlabMatrices: THREE.Matrix4[] = [];
+  const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
 
   const pushColumn = (
     worldX: number,
@@ -363,47 +426,143 @@ export function buildJerusalemWorld(
   addBoxMesh(tmGroup, tmW - 8, 2.2, 17, 0, tmTop + 16.6, -tmL * 0.5 + 11, mAshlar);
   addBoxMesh(tmGroup, tmW - 6, 1.8, 19, 0, tmTop + 18.3, -tmL * 0.5 + 11, mTerracotta);
 
-  // Inner Sacred Precinct (Soreg -> Court of Women -> Inner Court)
-  const courtX = TEMPLE_COURT_X;
-  const courtZ = TEMPLE_COURT_Z;
-  const courtY = JERUSALEM_LANDMARKS.courtY;
-  addBoxMesh(tmGroup, 154, 6.5, 108, courtX, tmTop + 3.25, courtZ, mCourtyard);
-  // Soreg outer low balustrade
-  addBoxMesh(tmGroup, 166, 2.6, 1.4, courtX, tmTop + 2.5, courtZ - 60, mMarble);
-  addBoxMesh(tmGroup, 166, 2.6, 1.4, courtX, tmTop + 2.5, courtZ + 60, mMarble);
+  // Two-Tier Inner Sacred Precinct: Court of Priests/Israel + Court of Women (여인의 뜰)
+  const courtX = TEMPLE_COURT_X; // -8 (x: -83 .. +67)
+  const courtZ = TEMPLE_COURT_Z; // -18 (z: -72 .. +36)
+  const courtY = JERUSALEM_LANDMARKS.courtY; // tmTop + 6.5
+  const womenY = tmTop + 2.8;
+  const womenMinX = courtX + 75; // +67
+  const womenMaxX = 112; // clear of Solomon's Portico columns at +120 & +131
+  const womenW = womenMaxX - womenMinX; // 45
+  const womenCenterX = (womenMinX + womenMaxX) * 0.5; // +89.5
 
-  // Inner precinct walls with pilaster trim
+  // Inner Court platform
+  addBoxMesh(tmGroup, 154, 6.5, 108, courtX, tmTop + 3.25, courtZ, mCourtyard);
+  // Court of Women lower terrace platform
+  addBoxMesh(tmGroup, womenW, 2.8, 108, womenCenterX, tmTop + 1.4, courtZ, mCourtyard);
+
+  // Soreg outer low marble balustrade spanning both courts
+  const soregMinX = courtX - 80; // -88
+  const soregMaxX = womenMaxX + 6; // +118
+  const soregW = soregMaxX - soregMinX;
+  const soregCenterX = (soregMinX + soregMaxX) * 0.5;
+  addBoxMesh(tmGroup, soregW, 2.6, 1.4, soregCenterX, tmTop + 2.5, courtZ - 60, mMarble);
+  addBoxMesh(tmGroup, soregW, 2.6, 1.4, soregCenterX, tmTop + 2.5, courtZ + 60, mMarble);
+
+  // Inner Court walls with marble coping
   addBoxMesh(tmGroup, 154, 19, 4.5, courtX, tmTop + 13, courtZ - 52, mAshlar);
   addBoxMesh(tmGroup, 154, 19, 4.5, courtX, tmTop + 13, courtZ + 52, mAshlar);
   addBoxMesh(tmGroup, 4.5, 19, 108, courtX - 75, tmTop + 13, courtZ, mAshlar);
-  addBoxMesh(tmGroup, 4.5, 19, 108, courtX + 75, tmTop + 13, courtZ, mAshlar);
+  addBoxMesh(tmGroup, 4.5, 19, 108, womenMinX, tmTop + 13, courtZ, mAshlar);
   addBoxMesh(tmGroup, 156, 2.0, 5.5, courtX, tmTop + 23, courtZ - 52, mMarble);
   addBoxMesh(tmGroup, 156, 2.0, 5.5, courtX, tmTop + 23, courtZ + 52, mMarble);
 
-  // Beautiful Gate (Nicanor Gatehouse with gleaming bronze-gold doors)
-  addBoxMesh(tmGroup, 14, 28, 26, courtX + 75, tmTop + 17, courtZ, mMarble);
-  addBoxMesh(tmGroup, 15.2, 2.4, 27.4, courtX + 75, tmTop + 31.4, courtZ, mGold);
-  addBoxMesh(tmGroup, 1.8, 17, 11, courtX + 82.2, tmTop + 14.5, courtZ, mGold);
-  // Semicircular Nicanor Pilgrim Steps ascending toward the Sanctuary
-  for (let s = 0; s < 6; s += 1) {
-    addBoxMesh(tmGroup, 2.4, 1.0, 24 - s * 1.4, courtX + 64 - s * 2.1, courtY + s * 0.85, courtZ, mMarble);
+  // Court of Women perimeter walls (N, S, and split East wall for Beautiful Gate)
+  addBoxMesh(tmGroup, womenW, 16, 3.8, womenCenterX, tmTop + 10.8, courtZ - 52, mAshlar);
+  addBoxMesh(tmGroup, womenW, 16, 3.8, womenCenterX, tmTop + 10.8, courtZ + 52, mAshlar);
+  addBoxMesh(tmGroup, 3.8, 16, 40, womenMaxX, tmTop + 10.8, courtZ - 34, mAshlar);
+  addBoxMesh(tmGroup, 3.8, 16, 40, womenMaxX, tmTop + 10.8, courtZ + 34, mAshlar);
+  addBoxMesh(tmGroup, womenW + 1.5, 1.6, 4.8, womenCenterX, tmTop + 19.2, courtZ - 52, mMarble);
+  addBoxMesh(tmGroup, womenW + 1.5, 1.6, 4.8, womenCenterX, tmTop + 19.2, courtZ + 52, mMarble);
+
+  // 4 Corner Chambers inside the Court of Women (Nazarites, Wood, Lepers, Oils)
+  for (const [cx, cz] of [
+    [womenMinX + 7, courtZ - 46],
+    [womenMinX + 7, courtZ + 46],
+    [womenMaxX - 7, courtZ - 46],
+    [womenMaxX - 7, courtZ + 46],
+  ]) {
+    addBoxMesh(tmGroup, 13, 13, 13, cx, womenY + 6.5, cz, mAshlar);
+    addBoxMesh(tmGroup, 14, 1.4, 14, cx, womenY + 13.7, cz, mMarble);
   }
 
-  // HERO: Herod's Temple Sanctuary (Fluted façade columns, golden vine, spikes!)
+  // Nicanor Gatehouse (between Court of Women and Inner Court)
+  addBoxMesh(tmGroup, 14, 28, 26, womenMinX, tmTop + 17, courtZ, mMarble);
+  addBoxMesh(tmGroup, 15.2, 2.4, 27.4, womenMinX, tmTop + 31.4, courtZ, mGold);
+  addBoxMesh(tmGroup, 1.8, 17, 11, womenMinX + 7.2, tmTop + 14.5, courtZ, mGold);
+
+  // 15 Semicircular Levitical Steps descending from Nicanor Gate to Court of Women (instanced)
+  const nicanorCount = 15;
+  const nicanorRise = (courtY - womenY) / nicanorCount;
+  for (let s = 0; s < nicanorCount; s += 1) {
+    const t = (s + 1) / nicanorCount; // 0 = top near gate, 1 = bottom in Court of Women
+    const topY = courtY - s * nicanorRise;
+    const h = Math.max(0.25, topY - womenY);
+    const stepX = womenMinX + 7.8 + s * 0.85;
+    const stepW = 18 + Math.sin(t * Math.PI * 0.5) * 16;
+    dummy.position.set(stepX, womenY + h * 0.5, courtZ);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1.05, h, stepW);
+    dummy.updateMatrix();
+    tmStepMatrices.push(dummy.matrix.clone());
+  }
+
+  // Beautiful Gate (East entrance to Court of Women) + 4 outer steps
+  addBoxMesh(tmGroup, 10, 24, 22, womenMaxX, tmTop + 14.8, courtZ, mMarble);
+  addBoxMesh(tmGroup, 11.2, 2.2, 23.4, womenMaxX, tmTop + 27.6, courtZ, mGold);
+  addBoxMesh(tmGroup, 1.6, 15, 10, womenMaxX + 5.2, tmTop + 11.5, courtZ, mGold);
+  for (let s = 0; s < 4; s += 1) {
+    const topY = womenY - s * 0.35;
+    const h = Math.max(0.2, topY - (tmTop + 1.4));
+    dummy.position.set(womenMaxX + 5.8 + s * 1.1, tmTop + 1.4 + h * 0.5, courtZ);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1.2, h, 16);
+    dummy.updateMatrix();
+    tmStepMatrices.push(dummy.matrix.clone());
+  }
+
+  // Eastern Gate / Shushan Gate (Golden Gate) on eastern retaining wall facing Kidron & Gethsemane
+  addBoxMesh(tmGroup, 10, 32, 9, tmW * 0.5 + 3.2, tmTop + 2.0, courtZ - 11, mAshlar);
+  addBoxMesh(tmGroup, 10, 32, 9, tmW * 0.5 + 3.2, tmTop + 2.0, courtZ + 11, mAshlar);
+  addBoxMesh(tmGroup, 12, 3.6, 30, tmW * 0.5 + 3.2, tmTop + 19.2, courtZ, mMarble);
+  addBoxMesh(tmGroup, 2.6, 16, 6.2, tmW * 0.5 + 1.8, tmTop - 1.5, courtZ - 4.4, mDarkInterior, 0, false, false);
+  addBoxMesh(tmGroup, 2.6, 16, 6.2, tmW * 0.5 + 1.8, tmTop - 1.5, courtZ + 4.4, mDarkInterior, 0, false, false);
+
+  // HERO: Herod's Temple Sanctuary (12 steps, recessed porch, Babylonian outer veil, fluted columns!)
   const sanctX = TEMPLE_SANCT_X;
   const sanctZ = courtZ;
-  // Stepped white marble podium
-  addBoxMesh(tmGroup, 78, 5.2, 64, sanctX + 10, courtY + 2.6, sanctZ, mMarble);
+  // Stepped white marble podium trimmed slightly east so 12 steps sit cleanly before Bronze Altar
+  addBoxMesh(tmGroup, 74, 5.2, 64, sanctX + 8, courtY + 2.6, sanctZ, mMarble);
+  // 12 monumental marble Sanctuary steps ascending from courtY to courtY + 5.2
+  const sanctSteps = 12;
+  const sanctStepRise = 5.2 / sanctSteps;
+  for (let s = 0; s < sanctSteps; s += 1) {
+    const topY = courtY + (s + 1) * sanctStepRise;
+    const h = topY - courtY;
+    const sxLocal = sanctX + 45 + (sanctSteps - 1 - s) * 0.88 + 0.44;
+    dummy.position.set(sxLocal, courtY + h * 0.5, sanctZ);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(0.95, h, 34);
+    dummy.updateMatrix();
+    tmStepMatrices.push(dummy.matrix.clone());
+  }
   // Main Nave (Holy Place & Holy of Holies)
   addBoxMesh(tmGroup, 56, 48, 36, sanctX, courtY + 29.2, sanctZ, mMarble);
   // Side treasury chambers (tza'la'ot)
   addBoxMesh(tmGroup, 54, 26, 44, sanctX, courtY + 18.2, sanctZ, mAshlar);
   // Towering Ulam East Façade
   addBoxMesh(tmGroup, 18, 58, 60, sanctX + 30, courtY + 34.2, sanctZ, mMarble);
-  // Recessed dark sanctuary doorway + gilded stone jambs
-  addBoxMesh(tmGroup, 3.2, 28, 13.5, sanctX + 38.6, courtY + 19.2, sanctZ, mDarkInterior, 0, false, false);
+  // Recessed porch alcove piers + deep dark sanctuary doorway + gilded jambs
+  addBoxMesh(tmGroup, 3.2, 30, 4.2, sanctX + 39.2, courtY + 20.2, sanctZ - 9.6, mMarble);
+  addBoxMesh(tmGroup, 3.2, 30, 4.2, sanctX + 39.2, courtY + 20.2, sanctZ + 9.6, mMarble);
+  addBoxMesh(tmGroup, 2.6, 28, 13.5, sanctX + 37.8, courtY + 19.2, sanctZ, mDarkInterior, 0, false, false);
   addBoxMesh(tmGroup, 2.2, 30, 1.8, sanctX + 39.2, courtY + 20.2, sanctZ - 7.4, mGold);
   addBoxMesh(tmGroup, 2.2, 30, 1.8, sanctX + 39.2, courtY + 20.2, sanctZ + 7.4, mGold);
+  // Woven Babylonian Outer Veil (Josephus Wars 5.212) with soft vertical drapery ripples
+  const veilGeo = new THREE.PlaneGeometry(12.2, 26.5, 10, 6);
+  const veilPos = veilGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < veilPos.count; i += 1) {
+    const vx = veilPos.getX(i);
+    const vy = veilPos.getY(i);
+    const drape = Math.sin(vx * 1.45) * 0.24 + (1 - (vy + 13.25) / 26.5) * 0.14;
+    veilPos.setZ(i, drape);
+  }
+  veilGeo.computeVertexNormals();
+  const veilMesh = new THREE.Mesh(veilGeo, mVeil);
+  veilMesh.position.set(sanctX + 39.3, courtY + 19.4, sanctZ);
+  veilMesh.rotation.y = Math.PI / 2;
+  veilMesh.receiveShadow = true;
+  tmGroup.add(veilMesh);
   // Golden lintel & ornate grapevine relief frieze above portal!
   addBoxMesh(tmGroup, 3.4, 2.2, 28, sanctX + 39.6, courtY + 38.8, sanctZ, mGold);
   addBoxMesh(tmGroup, 3.4, 1.8, 25, sanctX + 39.6, courtY + 33.8, sanctZ, mGold);
@@ -440,6 +599,9 @@ export function buildJerusalemWorld(
   ramp.rotation.x = Math.atan2(8.0, 18.0);
   // Glowing ember bed
   addBoxMesh(tmGroup, 11.5, 1.6, 11.5, altarX, courtY + 9.8, sanctZ, mEmber, 0, false, false);
+
+  // Finalize all Temple Mount steps (Sanctuary 12 + Nicanor 15 + Beautiful Gate 4) in 1 draw call
+  tmGroup.add(makeInstanced(unitBoxGeo, mMarble, tmStepMatrices, true, true));
 
   // Live GPU rising incense/smoke plume + glowing embers directly above ember bed
   const altarPosWorld = new THREE.Vector3(...JERUSALEM_LANDMARKS.altarOrigin);
@@ -525,7 +687,6 @@ export function buildJerusalemWorld(
       }
     }
   }
-  const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
   // wallMatrices is finalized after Gethsemane adds its slope-hugging segments (0 extra draw calls)
   group.add(makeInstanced(unitBoxGeo, mWall, towerMatrices, true, true));
   group.add(makeInstanced(unitBoxGeo, mAshlar, merlonMatrices, false, true));
@@ -610,7 +771,7 @@ export function buildJerusalemWorld(
   group.add(rollingStone);
 
   // =========================================================================
-  // E. POOL OF SILOAM (Unobstructed 4-sided Stepped Basin + Animated Water!)
+  // E. POOL OF SILOAM (Trapezoidal 5-Step + Esplanade + 5-Step + Gihon Tunnel!)
   // =========================================================================
   const sx = -40;
   const sz = 815;
@@ -620,52 +781,153 @@ export function buildJerusalemWorld(
   poolGroup.rotation.y = -0.21;
   group.add(poolGroup);
 
-  const poolW = 78;
-  const poolL = 54;
+  const northW = 74;
+  const southW = 86;
+  const poolL = 56;
+  const halfL = poolL * 0.5;
+  const slopeAngle = Math.atan2((southW - northW) * 0.5, poolL);
+  const edgeHalfLen = Math.hypot((southW - northW) * 0.5, poolL) * 0.5;
+
   // Wide limestone outer plaza deck sunk deeply into bedrock (top at local y = -0.2)
-  addBoxMesh(poolGroup, poolW + 30, 34, poolL + 30, 0, -17.2, 0, mCourtyard, 0, false, true);
-  // Outer 4 concentric stepped stone rings grounded solidly down to -0.2 (NO center bar, NO floating rims)
-  for (let st = 0; st < 4; st += 1) {
-    const stepW = poolW + 18 - st * 5.2;
-    const stepL = poolL + 18 - st * 5.2;
-    const stepTopY = 3.4 - st * 0.9; // 3.4, 2.5, 1.6, 0.7
-    const stepH = stepTopY - -0.2; // 3.6, 2.7, 1.8, 0.9
+  addBoxMesh(poolGroup, 116, 34, 88, 0, -17.2, 0, mCourtyard, 0, false, true);
+
+  // 3-sided (North, East, West) alternating 5 steps + flat esplanade landing + 5 steps (1 draw call!)
+  // Upper 5 steps: st=0..4 (topY 3.60 -> 2.24, dry above 1.85m water)
+  // Esplanade landing: flat 3.8m promenade at y=2.24 between upper & lower flights
+  // Lower 5 steps: st=5..9 (topY 1.72 -> 0.44, cleanly submerged below 1.96±0.16m wave band)
+  let inset = 0;
+  for (let st = 0; st < 10; st += 1) {
+    const isLanding = st === 4;
+    const stepTopY = st < 5 ? 3.6 - st * 0.34 : 1.72 - (st - 5) * 0.32;
+    const stepH = Math.max(0.4, stepTopY - -0.2);
     const stepCenterY = -0.2 + stepH * 0.5;
-    const rim = 3.4;
-    addBoxMesh(poolGroup, stepW, stepH, rim, 0, stepCenterY, -stepL * 0.5 + rim * 0.5, mMarble);
-    addBoxMesh(poolGroup, stepW, stepH, rim, 0, stepCenterY, stepL * 0.5 - rim * 0.5, mMarble);
-    addBoxMesh(poolGroup, rim, stepH, stepL, -stepW * 0.5 + rim * 0.5, stepCenterY, 0, mMarble);
-    addBoxMesh(poolGroup, rim, stepH, stepL, stepW * 0.5 - rim * 0.5, stepCenterY, 0, mMarble);
+    const tread = isLanding ? 4.2 : 1.9;
+    const northEdgeZ = -halfL + inset;
+    const northEdgeW = northW + (southW - northW) * (inset / poolL) + 12;
+
+    // North horizontal step beam
+    dummy.position.set(0, stepCenterY, northEdgeZ - 2.0 + tread * 0.5);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(northEdgeW - inset * 1.4, stepH, tread + 0.5);
+    dummy.updateMatrix();
+    siloamStepMatrices.push(dummy.matrix.clone());
+
+    // Angled East & West trapezoidal step beams (Three.js +rotation.y moves +Z -> +X)
+    const avgHalfW = (northW + southW) * 0.25 - inset + 1.4;
+    const sideLen = edgeHalfLen * 2 + 4 - inset * 0.4;
+    for (const side of [-1, 1]) {
+      dummy.position.set(side * avgHalfW, stepCenterY, 0);
+      dummy.rotation.set(0, side * slopeAngle, 0);
+      dummy.scale.set(tread + 0.6, stepH, sideLen);
+      dummy.updateMatrix();
+      siloamStepMatrices.push(dummy.matrix.clone());
+    }
+
+    inset += isLanding ? 3.8 : 1.55;
   }
-  // Explicit wet stone basin floor so submerged steps & caustics read cleanly
-  addBoxMesh(poolGroup, poolW - 2, 0.4, poolL - 2, 0, 0.0, 0, mPoolBed, 0, false, true);
-  // Real-time GLSL animated wave / Fresnel / caustics water surface (tucks inside steps, 0m gap!)
-  const waterGeo = new THREE.PlaneGeometry(poolW + 2, poolL + 2, 28, 20);
-  waterGeo.rotateX(-Math.PI / 2);
+  poolGroup.add(makeInstanced(unitBoxGeo, mMarble, siloamStepMatrices, true, true));
+
+  // South retaining parapet dam wall closing the trapezoidal basin
+  addBoxMesh(poolGroup, southW + 18, 3.8, 4.2, 0, 1.7, halfL + 1.8, mAshlar, 0, true, true);
+
+  // Matching trapezoidal wet stone basin floor & GLSL animated water (0m gap!)
+  const bedGeo = createTrapezoidPlaneGeometry(northW + 2, southW + 2, poolL + 2, 16, 12);
+  const bedMesh = new THREE.Mesh(bedGeo, mPoolBed);
+  bedMesh.position.set(0, 0.05, 0);
+  bedMesh.receiveShadow = true;
+  poolGroup.add(bedMesh);
+
+  const waterGeo = createTrapezoidPlaneGeometry(northW + 2, southW + 2, poolL + 2, 28, 20);
   const waterMesh = new THREE.Mesh(waterGeo, mWater);
-  waterMesh.position.set(0, 1.85, 0);
+  waterMesh.position.set(0, 1.96, 0);
   poolGroup.add(waterMesh);
 
+  // NE Corner Hezekiah's Tunnel / Gihon Spring Outflow Archway & Spillway
+  const gihonX = northW * 0.5 - 5;
+  const gihonZ = -halfL - 2.2;
+  addBoxMesh(poolGroup, 11, 8.5, 5.5, gihonX, 4.05, gihonZ, mAshlar, 0, true, true);
+  addBoxMesh(poolGroup, 4.6, 5.4, 2.8, gihonX, 3.0, gihonZ + 1.8, mDarkInterior, 0, false, false);
+  addBoxMesh(poolGroup, 4.2, 1.0, 6.5, gihonX, 1.75, gihonZ + 4.4, mAshlar, 0, false, true);
+  const springGeo = new THREE.PlaneGeometry(6.5, 6.5, 6, 6);
+  springGeo.rotateX(-Math.PI / 2);
+  const springRipple = new THREE.Mesh(springGeo, mWater);
+  springRipple.position.set(gihonX, 2.02, gihonZ + 5.8);
+  poolGroup.add(springRipple);
+
   // North fluted-column portico along Pool of Siloam grounded on continuous stylobate (-0.2 .. +2.0)
-  const porticoZ = -poolL * 0.5 - 10;
-  addBoxMesh(poolGroup, poolW + 14, 2.2, 9.5, 0, 0.9, porticoZ, mAshlar, 0, true, true);
+  const porticoZ = -halfL - 11.5;
+  addBoxMesh(poolGroup, northW + 14, 2.2, 9.5, 0, 0.9, porticoZ, mAshlar, 0, true, true);
   const silCos = Math.cos(-0.21);
   const silSin = Math.sin(-0.21);
-  for (let lx = -34; lx <= 34; lx += 11.3) {
+  for (let lx = -32; lx <= 32; lx += 10.6) {
     const wx = sx + lx * silCos + porticoZ * silSin;
     const wz = sz - lx * silSin + porticoZ * silCos;
     pushColumn(wx, sBaseY + 2.0, wz, 13.5, 0.95, -0.21);
   }
-  addBoxMesh(poolGroup, poolW + 10, 1.8, 9, 0, 16.4, porticoZ, mAshlar);
-  addBoxMesh(poolGroup, poolW + 12, 2.0, 10.5, 0, 18.2, porticoZ, mTerracotta);
+  addBoxMesh(poolGroup, northW + 10, 1.8, 9, 0, 16.4, porticoZ, mAshlar);
+  addBoxMesh(poolGroup, northW + 12, 2.0, 10.5, 0, 18.2, porticoZ, mTerracotta);
 
-  // Stepped Pilgrim Street climbing North from Siloam toward City of David
-  for (let st = 0; st < 16; st += 1) {
-    const pz = sz - 42 - st * 14;
-    const px = sx + st * 2.2;
-    const py = getTerrainHeight(px, pz);
-    addBoxMesh(group, 12, 2.6, 15.5, px, py + 0.5, pz, mCourtyard, -0.15, false, true);
+  // Helper to push a terrain-grounded stepped stone road slab into roadSlabMatrices
+  const pushRoadSlab = (
+    xA: number,
+    zA: number,
+    xB: number,
+    zB: number,
+    width: number,
+    lenPad = 1.2,
+    topOffset = 0.55,
+  ) => {
+    const mx = (xA + xB) * 0.5;
+    const mz = (zA + zB) * 0.5;
+    const segLen = Math.hypot(xB - xA, zB - zA) + lenPad;
+    const yaw = -Math.atan2(zB - zA, xB - xA);
+    const rCos = Math.cos(yaw);
+    const rSin = Math.sin(yaw);
+    let minY = getTerrainHeight(mx, mz);
+    let maxY = minY;
+    for (const sxOff of [-segLen * 0.5, segLen * 0.5]) {
+      for (const szOff of [-width * 0.5, width * 0.5]) {
+        const cx = mx + sxOff * rCos + szOff * rSin;
+        const cz = mz - sxOff * rSin + szOff * rCos;
+        const cy = getTerrainHeight(cx, cz);
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
+      }
+    }
+    const baseY = minY - 3.5;
+    const topY = maxY + topOffset;
+    const slabH = topY - baseY;
+    dummy.position.set(mx, baseY + slabH * 0.5, mz);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.set(segLen, slabH, width);
+    dummy.updateMatrix();
+    roadSlabMatrices.push(dummy.matrix.clone());
+  };
+
+  // Continuous Stepped Pilgrimage Road (순례의 길): Pool of Siloam (z=768) -> Southern Hulda Steps (z=256)
+  const pilgrimSegs = 42;
+  for (let i = 0; i < pilgrimSegs; i += 1) {
+    const zA = 768 - (i / pilgrimSegs) * (768 - 256);
+    const zB = 768 - ((i + 1) / pilgrimSegs) * (768 - 256);
+    pushRoadSlab(getPilgrimageRoadX(zA), zA, getPilgrimageRoadX(zB), zB, 13.0, 1.4, 0.55);
   }
+
+  // Kidron Stepped Stone Causeway: Eastern Gate (Shushan Gate) -> Kidron Valley -> Gethsemane West Entrance
+  const [eastGateX, , eastGateZ] = templeMountToWorld(tmW * 0.5 + 14, 0, courtZ);
+  const gethGateX = 347;
+  const gethGateZ = -145;
+  const kidronSegs = 22;
+  for (let i = 0; i < kidronSegs; i += 1) {
+    const t0 = i / kidronSegs;
+    const t1 = (i + 1) / kidronSegs;
+    const xA = eastGateX + (gethGateX - eastGateX) * t0;
+    const zA = eastGateZ + (gethGateZ - eastGateZ) * t0 + Math.sin(t0 * Math.PI) * 14;
+    const xB = eastGateX + (gethGateX - eastGateX) * t1;
+    const zB = eastGateZ + (gethGateZ - eastGateZ) * t1 + Math.sin(t1 * Math.PI) * 14;
+    pushRoadSlab(xA, zA, xB, zB, 7.5, 1.4, 0.45);
+  }
+  // Finalize both Pilgrimage Road & Kidron Causeway in 1 InstancedMesh draw call!
+  group.add(makeInstanced(unitBoxGeo, mCourtyard, roadSlabMatrices, false, true));
 
   // Finalize all fluted columns, plinth bases & Corinthian capitals (3 draw calls total!)
   group.add(makeInstanced(createFlutedColumnGeometry(1.15, 16), mMarble, colMatrices, true, true));
@@ -697,10 +959,11 @@ export function buildJerusalemWorld(
       attempts += 1;
       const hx = xmin + rng() * (xmax - xmin);
       const hz = zmin + rng() * (zmax - zmin);
-      // Keep clear of Temple Mount, Antonia, Siloam, Golgotha
+      // Keep clear of Temple Mount, Antonia, Siloam, Golgotha, and the Pilgrimage Road corridor
       if (hx > -170 && hx < 170 && hz > -275 && hz < 255) continue;
       if (Math.hypot(hx - sx, hz - sz) < 76) continue;
       if (Math.hypot(hx - gx, hz - gz) < 118) continue;
+      if (hz > 250 && hz < 780 && Math.abs(hx - getPilgrimageRoadX(hz)) < 15) continue;
 
       const hy = getTerrainHeight(hx, hz);
       const w = (8.5 + rng() * 9.5) * scaleMult;

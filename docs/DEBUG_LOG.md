@@ -130,6 +130,17 @@
   - 겟세마네 4면 담장을 `~12m` 짧은 세그먼트(서쪽 출입구 포함)로 분할해 각 구간 `minY - 6.0 ~ maxY + 3.6`으로 지형에 밀착시킨 뒤 기존 `wallMatrices`(`InstancedMesh`)에 통합(추가 드로우콜 0개). 올리브 압착기는 중심·4방 지형 최솟값(`pressMinY - 2.0 ~ pressGroundY + 1.4`) 기단 위에 맷돌을 접지.
   - 검증 결과: `npm run test` **42/42**, `typecheck`/`build` 통과, 브라우저 시각 검증(`헤롯 성전` 표준 `188,766 tris` / 시네마틱 `272,110 tris`, `235 draw calls`, `실로암 못`, `겟세마네` 전/측면·밤하늘, `지도로 돌아가기`) 콘솔·WebGL·GLSL 오류 **0건**.
 
+## [DBG-011] 2026-12-29 | M21 | 실로암 못 평탄화 식 오타(`sx`/`sz` 상대 좌표 누락) 및 사다리꼴 동·서 계단 회전 부호 교정
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: M21 `[P2]` 브라우저 시각 검증 (`step_73_shot_1.png`, `실로암 못 + 새벽`)
+  - 증상: 실로암 못 북쪽 언덕 지형이 스타일로베이트·북쪽 열주 하단·기혼 샘 유입구 아치 절반을 덮어 기둥이 공중에 떠 보였고, 사다리꼴 동·서 계단 양끝이 수면과 반대로 기울어 톱니형 간섭이 생김.
+- **원인 진단 (Root Cause)**:
+  - `jerusalemHeightfield.ts`에 겟세마네 고도 숄더를 추가하던 중 실로암 평탄화 상대 좌표(`x - -40`, `z - 815`)가 상수(`-40`, `815`)로 잘못 치환되어 `sBlend = 0`이 됨.
+  - `jerusalemArchitecture.ts`의 사다리꼴 동·서 계단 `rotation.y` 부호가 반대(`-side * slopeAngle`)여서 `+Z`(남쪽) 방향으로 넓어지는 `waterGeo`와 반대로 회전됨.
+- **해결 (Resolution & Verification)**:
+  - `jerusalemHeightfield.ts`의 실로암 상대 좌표(`sx = x - -40`, `sz = z - 815`)를 복원하고 `siloamWaterY = siloamBaseY + 1.96`으로 동기화.
+  - `jerusalemArchitecture.ts`의 사다리꼴 계단 회전을 `side * slopeAngle`로 교정, 북쪽 열주 위치를 `porticoZ = -halfL - 11.5`로 분리, 수면 높이(`1.96 ± 0.16m`)와 계단 상단(`st=4: 2.24m`, `st=5: 1.72m`) 간 여유를 확보해 파동 클리핑을 제거.
+
 <!-- 템플릿:
 ## [DBG-001] YYYY-MM-DD | M{n} | 한 줄 요약
 - **발견 (Symptom & Context)**:

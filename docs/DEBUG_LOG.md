@@ -130,6 +130,25 @@
   - 겟세마네 4면 담장을 `~12m` 짧은 세그먼트(서쪽 출입구 포함)로 분할해 각 구간 `minY - 6.0 ~ maxY + 3.6`으로 지형에 밀착시킨 뒤 기존 `wallMatrices`(`InstancedMesh`)에 통합(추가 드로우콜 0개). 올리브 압착기는 중심·4방 지형 최솟값(`pressMinY - 2.0 ~ pressGroundY + 1.4`) 기단 위에 맷돌을 접지.
   - 검증 결과: `npm run test` **42/42**, `typecheck`/`build` 통과, 브라우저 시각 검증(`헤롯 성전` 표준 `188,766 tris` / 시네마틱 `272,110 tris`, `235 draw calls`, `실로암 못`, `겟세마네` 전/측면·밤하늘, `지도로 돌아가기`) 콘솔·WebGL·GLSL 오류 **0건**.
 
+## [DBG-011] 2026-12-29 | M21 | Apple 감성 UI 리디자인 중 `backdrop-filter` 누락, `MapControls` 도킹 잔류, 필터 `Escape` 미처리 교정
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: M21 브라우저 1차 시각 검증 (`step_10_shot_1.png`, `step_23_shot_1.png`, `step_31_shot_1.png`, `step_33_shot_1.png`)
+  - 증상:
+    1. `.glass-panel` / `.glass-island` 위성 지도 배경의 블러가 약하고 투명도가 높아 밝은 사막 위 텍스트 대비가 저하됨.
+    2. `PlaceDetailPanel` → `Sermon`/`Tour`/`ElevationProfileDrawer` 전환 시 우측 `MapControls`가 우측 끝(`16px`)으로 이동하지 않고 이전 `408px` 위치에 남아 하단 오버레이 카드 뒤에 겹침.
+    3. `SearchSidebar` 필터 팝오버가 열린 상태에서 `Escape` 키로 닫히지 않음.
+    4. `SermonToolbar` 2줄 래핑, `ElevationProfileDrawer` 하단 체감 비교 세로 잘림, `JerusalemSceneViewer` 개발자 수치(`tris / draw calls`) 상시 노출은 리디자인 설계 단계에서 함께 해소.
+- **원인 진단 (Root Cause)**:
+  - `src/index.css`에서 `backdrop-filter` 뒤에 `-webkit-backdrop-filter`를 선언하자 Vite/LightningCSS 미니파이어가 표준 `backdrop-filter` 속성을 제거하고 `-webkit-backdrop-filter`만 남김(`dist/assets/index-D2faHxWv.css` 확인).
+  - `src/App.tsx`의 `MapControls` 래퍼에 `transition-all duration-200`이 적용되어 있고 상태별 React `key`가 없어 `lg:right-[408px]` → `md:right-4` 전환 프레임이 잔류함.
+  - `SearchSidebar.tsx` 필터 팝오버에 `Escape` 캡처 리스너가 누락됨.
+- **해결 (Resolution & Verification)**:
+  - `src/index.css`에서 `-webkit-backdrop-filter`를 먼저 선언하고 표준 `backdrop-filter`를 뒤에 배치해 두 속성이 모두 빌드 산출물에 유지되도록 수정(`dist/assets/index-8WLyrknv.css` 검증)하고, 유리 불투명도를 상향(`panel 0.80`, `island 0.74`, `popover 0.90`).
+  - `src/App.tsx` `MapControls` 래퍼에 상태별 `key`(`controls-detail` / `controls-overlay` / `controls-edge`)를 부여하고 `transition-all`을 `transition-opacity`로 교체.
+  - `SearchSidebar.tsx`에 필터 팝오버 `Escape` 닫기 리스너 추가, 보조 텍스트 대비 상향(`#6e6e73` → `#8e8e93`, `#8e8e93` → `#a1a1a6`), `TourPlayerBar` 비활성 버튼 대비 상향(`opacity-35` → `opacity-45`).
+  - 검증 결과: `npm run test` **43/43**, `typecheck`/`build` 통과, 2차 브라우저 검증(`1280×800`, `1024×768`)에서 **`MapControls` computed `right: 16.0px`**, 오버레이와의 **여백 `~31px`**, `SermonToolbar` 1줄(`44px`), 단면도 세로 잘림 **0건**, 콘솔·WebGL 오류 **0건** 확인.
+  - 재발 방지 메모: Tailwind v4 + LightningCSS 환경에서 수동 벤더 프리픽스 작성 시 항상 `-webkit-*` → 표준 속성 순서를 지키고 빌드된 CSS를 확인한다.
+
 ## [DBG-011] 2026-12-29 | M21 | 실로암 못 평탄화 식 오타(`sx`/`sz` 상대 좌표 누락) 및 사다리꼴 동·서 계단 회전 부호 교정
 - **발견 (Symptom & Context)**:
   - 발생 단계/명령: M21 `[P2]` 브라우저 시각 검증 (`step_73_shot_1.png`, `실로암 못 + 새벽`)

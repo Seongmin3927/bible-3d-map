@@ -244,3 +244,28 @@
   - 검증 결과(테스트 명령/확인 내용):
   - 재발 방지 메모(필요 시):
 -->
+
+## [DBG-021] 2026-12-30 | M26 | `StaticBoxBatcher.flush()` 인덱스·비인덱스 지오메트리 병합 예외 및 `seqStart` 지연 초기화
+- **발견 (Symptom & Context)**: 아덴(`athens.test.ts`) 파르테논 박공(`ExtrudeGeometry`, 비인덱스)과 `BoxGeometry`(인덱스) 병합 시 `StaticBoxBatcher failed to merge 18 geometries` 실패. 갈멜산 불덩어리·여리고 먼지 시퀀스가 `seqStart = 0` 고정으로 마운트 후 재생 버튼 클릭 전에 이미 종료되는 타이밍 버그.
+- **원인 진단 (Root Cause)**: `mergeGeometries()`는 모든 입력이 동일하게 인덱스/비인덱스여야 하며, `SceneViewerShell`의 `elapsedSec`는 뷰어 마운트 시점부터 누적되어 월드 재빌드 시 0이 아님.
+- **해결 (Resolution & Verification)**: `sharedGeometry.ts` `StaticBoxBatcher.flush()`에서 모든 지오메트리를 `.toNonIndexed()`로 정규화. `sharedEffects.ts`의 `createDescendingFireballAndAltarBlaze`·`createDustBurstPlume`에서 `let seqStart: number | null = null;` 지연 초기화 및 `carmel.test.ts` 회귀 테스트(`onFrame(10.0) → 10.5 → 11.8`) 추가.
+
+## [DBG-022] 2026-12-30 | M26 | 예루살렘 석회암 지형 절벽 줄무늬(`jerusalemShaders.ts`) 및 법선 회귀 교정 (Opus P1-13 · P2-1)
+- **발견 (Symptom & Context)**: `m26_solomon.png` 급경사면에서 수평 줄무늬가 남았고, `M26_opus_audit_report.md`에서 `strataWave`는 `y*0.16`으로 완화했지만 법선 범프(`bumpGradY`)가 구 `sin((y+0.2)*0.58)`을 빼서 줄무늬가 법선으로 되살아나는 회귀(P1-13)와 GLSL `pow(negative, 2.0)` / 역순 `smoothstep` NaN 위험(P2-1)을 지적.
+- **원인 진단 (Root Cause)**: 알베도 지층 함수와 법선 차분 함수의 불일치, 모바일 GPU 미정의 GLSL 동작.
+- **해결 (Resolution & Verification)**: `jerusalemShaders.ts`에서 `strataWaveNext`를 동일 함수(`y+0.2, 0.16, macro*5.2, wallGrain*2.8`)로 일치시키고 `gd*gd`, `kd*kd`, `1.0 - smoothstep(...)`로 교체. `sharedEffects.ts` P2-2(`pow(max(1.0 - vUv.y, 0.0), 1.35)`) 동시 보정. `m26_opus_nehemiah.png`·`m26_opus_solomon.png`에서 매끄러운 석회암 사면 확인.
+
+## [DBG-023] 2026-12-30 | M26-opus | 저작권 문구 정밀 감사 교정 (Opus P1-1 · P2-14)
+- **발견 (Symptom & Context)**: Opus 5.6 독립 감사에서 `AthensSceneViewer.tsx:29`(행 17:23), `SinaiSceneViewer.tsx:29`(출 25:8)의 `KRV` 표기 문구 각 1어절 차이, `BethlehemSceneViewer.tsx:40,58,73`(눅 2:11·12·14)의 `SUMMARY` 개역개정 유사 표현, `jerusalemEraData.ts:86-87` 기혼 샘 구절 인용(`대상 11:6` → `삼하 5:8`) 불일치 지적.
+- **원인 진단 (Root Cause)**: 작성 시점 기억 기반 인용과 `SUMMARY` 패러프레이즈 검수 누락.
+- **해결 (Resolution & Verification)**: 웹 검색으로 개역한글(`KRV`) 원문을 대조해 행 17:23(`너희의 위하는 것들을`), 출 25:8(`그들을 시켜 나를 위하여 짓되`)을 정정하고, 눅 2:10-11·2:12·2:8-14를 독자적 현대어 `SUMMARY`로 전면 재작성. 다윗 기혼 샘 핫스팟 인용을 `사무엘하 5:8`로 교정.
+
+## [DBG-024] 2026-12-30 | M26-opus | 고정 Y 좌표 기반 부유·매몰 지오메트리 전수 교정 (Opus P1-2~P1-12 · P1-14 · P2-6~P2-9 · P2-13)
+- **발견 (Symptom & Context)**: Opus 5.6 감사에서 고정 `Y` 값과 지형 함수 불일치로 인한 여리고 라합의 집 부유(`~15m`)·샘 수조 매몰, 아덴 왕의 스토아 지붕 회전 오류·아크로폴리스 난간 돌출·파나테나익 길 끝단 부유·아레오바고 계단/베마 정합, 베들레헴 동굴 앞뜰 부유·우물 모닥불/Z-fighting, 에베소 대극장 오케스트라 매몰·방향·아데미 신전 정면(`-X`), 예루살렘 느헤미야 제2성전(`+1.8m`)·솔로몬 외벽/레바논 삼림궁·다윗 궁 기둥·히스기야 티로페온 성벽 간극, 갈멜산 혜성 꼬리 기울기 반전(`-0.12`) 등 총 P1 14건 확인.
+- **원인 진단 (Root Cause)**: 지형 높이 함수 대신 하드코딩 `Y`를 사용하거나 직선 장경간 양 끝점만 샘플링하고, 회전각(`rotY`, `rotation.z`, `CylinderGeometry` `thetaStart`)이 축 방향과 어긋남.
+- **해결 (Resolution & Verification)**: 모든 랜드마크를 지형 샘플링·기단/앞뜰 플린스·지형 분지 절삭(여리고 샘·에베소 대극장)·현장 현 길이 기반 연속 성벽(여리고 탑 양옆 보강)·세분화(`<=24m`, 히스기야)·정확한 회전각(`thetaStart=0`, `rotY=Math.PI*0.5`, `rotation.z=+0.12`)으로 일괄 교정. `npm run check` (`68/68` 테스트) 및 배치 A/B 브라우저 캡처 10장 `read_file` 직접 검수 통과.
+
+## [DBG-025] 2026-12-30 | M26-opus | 수면 거품 격리 · 갈멜산 폭풍 구름 깊이 정렬 · 접근성/성능 마감 (Opus P2-3~P2-5 · P2-11 · P2-12)
+- **발견 (Symptom & Context)**: 공용 셰이더의 가버나움 해안 거품(`z≈86`)이 갈멜산·에베소 바다에 가로줄로 노출, 갈멜산 불 OFF 상태에서 `지중해 폭풍 구름` 시점에 구름 미표시 및 투명 구름이 투명 바다와 깊이 정렬 겹침(`m26_opus_carmel_clouds_calm.png`), 연기/먼지 프러스텀 컬링·완료 후 미숨김, 모닥불 텐트 회전 미반영, 재생 버튼 `aria-pressed=true`, 충격 섬광 모션 민감도 미반영.
+- **원인 진단 (Root Cause)**: 공용 워터 셰이더 하드코딩, 투명 객체 간 정렬 충돌, `SceneEventToggle`의 액션 버튼 구분 부재.
+- **해결 (Resolution & Verification)**: `sharedShaders.ts`에 `uShoreFoam` 유니폼 도입(가버나움만 `true`), 갈멜산 폭풍 구름 상시 생성 + 불투명 재질 및 고도 상향(`y=112..146`)·카메라 틸트 조정(`m26_opus_carmel_clouds_v2.png` 검증 완료), 텐트 모닥불 회전 반영, `frustumCulled = false`·먼지 `4.3s` 후 숨김·`prefers-reduced-motion` 섬광 감쇠, `SceneViewerShell.tsx` `isAction` prop으로 재생 버튼 `aria-pressed` 제거.

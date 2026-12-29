@@ -135,3 +135,15 @@
 - [x] `Wave 2b` (`e533233`): **시내산 · 광야 성막** (`26,920 tris · 14 dc`, 붉은 화강암, 성막 덮개 투시, 구름/불기둥) + **에베소 AD 55** (대극장, 항구로 향하는 대로, 아고라, 두란노 `disputed`, 아데미 신전 — 후대 켈수스 도서관 제외)
 - [x] `Wave 3` (`f4fdffd` + 시각 교정): **갈멜산** (`43,956 tris · 11 dc`, 하늘의 불·바다 구름), **베들레헴** (BC 6~4년경 동굴 구유·성탄의 밤 별빛), **여리고 성** (`disputed`, 온전↔함락·라합의 붉은 줄), **아덴 AD 50** (`26,428 tris · 7 dc`, 아크로폴리스·아레오바고·아고라 — 후대 로마 유적 제외)
 - [x] 전체 검증: `validate:content` (**60 places (60 verified), 8 tours, 55 geo features, 0 warnings**), `vitest` (**16/16 파일, 68/68 테스트 통과**), `tsc --noEmit` 0 errors, `vite build` (8개 독립 lazy 청크 `7.05~70.37 kB` + SEO 68페이지) 통과, 모든 씬 콘솔/WebGL/GLSL 오류 **0건** *(로컬 커밋만 완료 — `git push` 및 Cloudflare 재배포는 사용자 승인 후 진행)*
+
+---
+
+## 4.14 M26 3D 현장 AAA 고도화 · 전수 디버깅 · Opus 5.6 독립 감사 완료 검증
+- [x] `M26-T1` (`0be17de`): 공용 GPU 이펙트·건축 빌더(`sharedEffects.ts`), `StaticBoxBatcher.flush()` 인덱스 정규화, 플래그십 3종(갈멜산 불덩어리 낙하/수증기/폭풍구름·베들레헴 56채 가옥/동굴 구유/28양 떼/성탄 별빛·아덴 8×17 도릭 파르테논/아레오바고/76채 시가지) 전면 재구축
+- [x] `M26-T2` (`dda58f2`): 시내산(60기둥/언약궤/등잔대/120장막/볼류메트릭 불·구름기둥), 에베소 AD 55(2단 스케네/항구 문/3 상선/44 인술라/아데미 신전), 여리고(`disputed`, 라합 집/삼대/붉은 줄/함락 먼지 폭발), 가버나움(박공 현무암 회당/맷돌/그물 건조대), 예루살렘 BC 4시대(`다윗·솔로몬·히스기야·느헤미야`) 세부 건축·수목·장막 고도화
+- [x] `M26 마감` (`3afb635`): `seqStart` 지연 초기화 + 회귀 테스트, `jerusalemShaders.ts` 지층 완화, 갈멜산/베들레헴/아덴/시내산 시각 미세 보정
+- [x] **Opus 5.6 독립 읽기 전용 감사** (`M26_opus_audit_report.md`, `claude-opus-5-6`, 5m51s): 초기 `FAIL` (**P0 0 / P1 14 / P2 14**) → **P1 14건 전체 및 P2 13건 일괄 수정** (`d17578c`, P2-10 선택적 ref 재생 우회 제외)
+- [x] 저작권·보안 스캔: `KRV` 원문 대조 정정(행 17:23·출 25:8) 및 눅 2장 `SUMMARY` 독자적 재작성, 위험 API/시크릿 `0건`
+- [x] 최종 자동 검증 (`npm run check`): `validate:content` (**60 places (60 verified), 8 tours, 55 geo features, 0 warnings**), `vitest` (**16/16 파일, 68/68 테스트 통과**), `tsc --noEmit` **0 errors**, `vite build && generate-seo.mjs` (`index-DMyiBoTE.js`, lazy 청크 `8.91~70.28 kB`, SEO 68페이지)
+- [x] 브라우저 시각 재검증 (`1280×800`, `1024×768` iPad, `390×844` 모바일): 모든 씬 콘솔/WebGL/GLSL/404 오류 **0건**, 전량 `read_file` 직접 검수 완료
+- [x] 디버깅 로그 기록: `docs/DEBUG_LOG.md` `[DBG-021]`~`[DBG-025]` 및 `docs/handoffs/M26_summary.md` 정리 완료

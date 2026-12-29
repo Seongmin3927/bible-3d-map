@@ -87,18 +87,31 @@ export class StaticBoxBatcher {
   flush(): void {
     for (const bucket of this.buckets.values()) {
       if (bucket.geos.length === 0) continue;
+      // Normalize indexed vs non-indexed geometries (e.g., BoxGeometry + ExtrudeGeometry)
+      const hasIndexed = bucket.geos.some((g) => Boolean(g.index));
+      const hasNonIndexed = bucket.geos.some((g) => !g.index);
+      const normalized =
+        hasIndexed && hasNonIndexed
+          ? bucket.geos.map((g) => (g.index ? g.toNonIndexed() : g))
+          : bucket.geos;
       const merged =
-        bucket.geos.length === 1
-          ? bucket.geos[0]
-          : mergeGeometries(bucket.geos, false);
+        normalized.length === 1
+          ? normalized[0]
+          : mergeGeometries(normalized, false);
       if (!merged) {
-        for (const g of bucket.geos) g.dispose();
+        for (const g of normalized) g.dispose();
+        if (normalized !== bucket.geos) {
+          for (const g of bucket.geos) g.dispose();
+        }
         throw new Error(
           `StaticBoxBatcher failed to merge ${bucket.geos.length} geometries`,
         );
       }
-      if (bucket.geos.length > 1) {
-        for (const g of bucket.geos) g.dispose();
+      if (normalized.length > 1) {
+        for (const g of normalized) g.dispose();
+        if (normalized !== bucket.geos) {
+          for (const g of bucket.geos) g.dispose();
+        }
       }
       const mesh = new THREE.Mesh(merged, bucket.mat);
       mesh.castShadow = bucket.castShadow;

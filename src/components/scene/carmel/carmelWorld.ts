@@ -1,6 +1,15 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../shared/SceneViewerShell';
 import {
+  createCampfirePoints,
+  addDetailedHouse,
+  addDistantSilhouettes,
+  addPitchedTent,
+  addTreeGroves,
+  createDescendingFireballAndAltarBlaze,
+  type FireballSequenceController,
+} from '../shared/sharedEffects';
+import {
   StaticBoxBatcher,
   computeMeshStats,
   createWorldScaledBoxGeometry,
@@ -10,6 +19,7 @@ import {
   createWaveWaterMaterial,
   type ShaderLightingUniforms,
 } from '../shared/sharedShaders';
+import { createMarbleTextureSet } from '../shared/sharedTextures';
 import {
   CARMEL_HALF_EXTENT,
   CARMEL_LANDMARKS,
@@ -68,29 +78,33 @@ function buildCarmelTerrainGeo(segments: number): THREE.BufferGeometry {
 }
 
 /**
- * Mount Carmel — Elijah vs Prophets of Baal (1 Kings 18).
- * - Muhraka (~480m `traditional`) cliff overlooking Mediterranean Sea & Jezreel Valley
- * - Elijah's 12-stone altar & water trench vs Baal's stone altar
- * - Toggle: 하늘의 불 & 바다 구름 (`uEventLight*` + rising western cloud!)
+ * M26 Flagship Mount Carmel — Elijah vs Prophets of Baal (1 Kings 18):
+ *  - Real choreographed descending meteoric fireball -> impact shockwave ->
+ *    roaring GPU flames, flying embers, rising dark smoke, sizzling water-trench steam!
+ *  - Gathering Mediterranean storm clouds + lush oak/olive & cypress groves
+ *  - Israelite spectator tents, campfires, offering jars, distant silhouettes,
+ *    and Jezreel valley farmsteads below!
  */
 export function buildCarmelWorld(
   quality: ShellQuality,
   sharedUniforms: ShaderLightingUniforms,
   fireFromHeaven: boolean,
+  replaySignal = 0,
 ): BuiltSceneWorld {
+  void replaySignal;
   const group = new THREE.Group();
   const batcher = new StaticBoxBatcher();
   const calmUniform = { value: fireFromHeaven ? 0.35 : 0.08 };
 
-  const segs = quality === 'cinematic' ? 168 : 112;
+  const segs = quality === 'cinematic' ? 184 : 128;
   const terrainMat = createBiomeTerrainMaterial(sharedUniforms, {
     soilWarm: '#8b7b56',
-    soilCool: '#5e563c',
-    cliffDark: '#4f4a40',
-    cliffLight: '#8c8370',
-    vegColor: '#364d24',
+    soilCool: '#5a5239',
+    cliffDark: '#4d483f',
+    cliffLight: '#8e8470',
+    vegColor: '#364f25',
     vegMinY: 8.0,
-    vegStrength: 0.72,
+    vegStrength: 0.78,
     noiseScale: 0.006,
   });
   const terrainMesh = new THREE.Mesh(buildCarmelTerrainGeo(segs), terrainMat);
@@ -98,119 +112,180 @@ export function buildCarmelWorld(
   group.add(terrainMesh);
 
   // Mediterranean Sea (west)
-  const seaGeo = new THREE.PlaneGeometry(520, 1440, 48, 64);
+  const seaGeo = new THREE.PlaneGeometry(540, 1440, 56, 72);
   seaGeo.rotateX(-Math.PI / 2);
   const seaMat = createWaveWaterMaterial(sharedUniforms, calmUniform, '#2b7c9c', '#0b3456');
   const seaMesh = new THREE.Mesh(seaGeo, seaMat);
-  seaMesh.position.set(-555, 0, 0);
+  seaMesh.position.set(-565, 0, 0);
   group.add(seaMesh);
 
-  // Kishon Brook ribbon (east valley floor)
-  const mWater = new THREE.MeshStandardMaterial({ color: '#3b8299', roughness: 0.25, metalness: 0.15 });
-  for (let z = -340; z <= 340; z += 42) {
+  // Kishon Brook winding ribbon on Jezreel floor
+  const mWater = new THREE.MeshStandardMaterial({ color: '#3b8299', roughness: 0.22, metalness: 0.18 });
+  for (let z = -380; z <= 380; z += 36) {
     const kx = 330 + Math.sin(z * 0.008) * 55;
-    batcher.add(group, createWorldScaledBoxGeometry(16, 1.4, 46, 4), kx, getCarmelHeight(kx, z) + 1.8, z, mWater);
+    batcher.add(group, createWorldScaledBoxGeometry(17, 1.6, 40, 4), kx, getCarmelHeight(kx, z) + 1.4, z, mWater);
   }
 
-  const mStone = new THREE.MeshStandardMaterial({ color: '#b8aa90', roughness: 0.9 });
-  const mBaalStone = new THREE.MeshStandardMaterial({ color: '#6b6258', roughness: 0.92 });
-  const mWood = new THREE.MeshStandardMaterial({ color: '#634328', roughness: 0.88 });
-  const mTrench = new THREE.MeshStandardMaterial({ color: '#266882', roughness: 0.18, metalness: 0.2 });
+  const stoneTex = createMarbleTextureSet(2, 2);
+  const mStone = new THREE.MeshStandardMaterial({ color: '#c4b69b', roughness: 0.88, ...stoneTex });
+  const mStoneDark = new THREE.MeshStandardMaterial({ color: '#8f826c', roughness: 0.94 });
+  const mBaalStone = new THREE.MeshStandardMaterial({ color: '#61584f', roughness: 0.92 });
+  const mWood = new THREE.MeshStandardMaterial({ color: '#5c3c22', roughness: 0.88 });
+  const mTrench = new THREE.MeshStandardMaterial({ color: '#22617a', roughness: 0.14, metalness: 0.25 });
+  const mTent = new THREE.MeshStandardMaterial({ color: '#8b7355', roughness: 0.95 });
+  const mTentLight = new THREE.MeshStandardMaterial({ color: '#b59f80', roughness: 0.93 });
+  const mJar = new THREE.MeshStandardMaterial({ color: '#b8764a', roughness: 0.82 });
+  const mDark = new THREE.MeshStandardMaterial({ color: '#1c1714', roughness: 0.98 });
+  const mRoof = new THREE.MeshStandardMaterial({ color: '#a88a5e', roughness: 0.94 });
 
-  // Elijah's 12-stone altar & surrounding water trench (1 Kgs 18:31-35)
+  // Elijah's 12-stone altar & surrounding stone-curbed water trench (1 Kgs 18:31-35)
   const [ex, ey, ez] = CARMEL_LANDMARKS.elijahAltar;
+  batcher.add(group, createWorldScaledBoxGeometry(16, 1.2, 16, 6), ex, ey - 0.1, ez, mStoneDark);
   for (let i = 0; i < 12; i += 1) {
     const ang = (i / 12) * Math.PI * 2;
-    const rad = 2.6;
-    batcher.add(group, createWorldScaledBoxGeometry(1.5, 2.2, 1.4, 1), ex + Math.cos(ang) * rad, ey + 1.1, ez + Math.sin(ang) * rad, mStone, -ang);
+    const rad = 2.9;
+    batcher.add(group, createWorldScaledBoxGeometry(1.7, 2.5, 1.5, 2), ex + Math.cos(ang) * rad, ey + 1.4, ez + Math.sin(ang) * rad, mStone, -ang);
   }
-  // Core rock & altar firewood
-  batcher.add(group, createWorldScaledBoxGeometry(4.2, 2.4, 4.2, 2), ex, ey + 1.2, ez, mStone);
-  batcher.add(group, createWorldScaledBoxGeometry(3.2, 0.7, 1.2, 1), ex, ey + 2.75, ez - 0.5, mWood, 0.3);
-  batcher.add(group, createWorldScaledBoxGeometry(3.2, 0.7, 1.2, 1), ex, ey + 2.75, ez + 0.5, mWood, -0.35);
-  // Water-filled trench encircling Elijah's altar
-  const trench = new THREE.Mesh(new THREE.RingGeometry(4.8, 6.2, 24), mTrench);
+  batcher.add(group, createWorldScaledBoxGeometry(4.6, 2.4, 4.6, 3), ex, ey + 1.35, ez, mStone);
+  // Crossed sacrifice firewood + charred offering silhouette
+  for (let w = 0; w < 5; w += 1) {
+    batcher.add(group, createWorldScaledBoxGeometry(3.8, 0.45, 0.65, 1), ex, ey + 2.75 + (w % 2) * 0.42, ez - 1.1 + w * 0.55, mWood, (w % 2 === 0 ? 0.2 : -0.25));
+  }
+  // 4 water-pouring jars flanking the altar (1 Kgs 18:33)
+  for (const [jx, jz] of [[-7.4, -2.5], [-7.4, 2.5], [7.2, -3.5], [7.2, 3.2]]) {
+    batcher.add(group, createWorldScaledBoxGeometry(0.95, 1.55, 0.95, 1), ex + jx, ey + 0.85, ez + jz, mJar);
+  }
+  // Water-filled stone trench ring encircling Elijah's altar
+  const trench = new THREE.Mesh(new THREE.RingGeometry(4.7, 6.4, 28), mTrench);
   trench.rotation.x = -Math.PI / 2;
-  trench.position.set(ex, ey + 0.22, ez);
+  trench.position.set(ex, ey + 0.56, ez);
   group.add(trench);
 
-  // Baal altar (opposite side of Muhraka plateau, cold & silent!)
+  // Baal altar (cold, cracked, dark stone on opposite side)
   const [bx, by, bz] = CARMEL_LANDMARKS.baalAltar;
-  batcher.add(group, createWorldScaledBoxGeometry(6.8, 2.6, 5.4, 3), bx, by + 1.3, bz, mBaalStone);
-  batcher.add(group, createWorldScaledBoxGeometry(4.4, 0.8, 2.8, 2), bx, by + 3.0, bz, mWood);
+  batcher.add(group, createWorldScaledBoxGeometry(8.2, 1.2, 6.8, 4), bx, by + 0.4, bz, mStoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(6.8, 2.8, 5.4, 3), bx, by + 2.2, bz, mBaalStone);
+  batcher.add(group, createWorldScaledBoxGeometry(4.6, 0.8, 3.0, 2), bx, by + 3.8, bz, mWood);
+  // Broken pagan pillar (asherah) stub nearby
+  batcher.add(group, createWorldScaledBoxGeometry(1.1, 4.8, 1.1, 2), bx + 6.2, by + 2.4, bz - 2.6, mBaalStone, 0.12);
 
-  // Lush evergreen Carmel oak & olive trees (InstancedMesh)
-  const rng = mulberry32(850);
-  const treeCount = 72;
-  const trunkGeo = new THREE.CylinderGeometry(0.4, 0.55, 5, 6);
-  const canopyGeo = new THREE.DodecahedronGeometry(4.2, 1);
-  const mTrunk = new THREE.MeshStandardMaterial({ color: '#543c27', roughness: 0.94 });
-  const mLeaf = new THREE.MeshStandardMaterial({ color: '#395228', roughness: 0.86 });
-  const trunks = new THREE.InstancedMesh(trunkGeo, mTrunk, treeCount);
-  const canopies = new THREE.InstancedMesh(canopyGeo, mLeaf, treeCount);
-  const dummy = new THREE.Object3D();
-  let placed = 0;
-  for (let i = 0; i < 200 && placed < treeCount; i += 1) {
-    const tx = -220 + rng() * 440;
-    const tz = -320 + rng() * 640;
-    const ty = getCarmelHeight(tx, tz);
-    if (ty < 16 || Math.hypot(tx, tz) < 55) continue;
-    const sc = 0.85 + rng() * 0.6;
-    dummy.position.set(tx, ty + 2.2 * sc, tz);
-    dummy.scale.set(sc, sc, sc);
-    dummy.updateMatrix();
-    trunks.setMatrixAt(placed, dummy.matrix);
-    dummy.position.set(tx, ty + 5.8 * sc, tz);
-    dummy.scale.set(sc * 1.25, sc * 0.82, sc * 1.1);
-    dummy.updateMatrix();
-    canopies.setMatrixAt(placed, dummy.matrix);
-    placed += 1;
+  // Muhraka ritual summit low dry-stone retaining perimeter & prayer stones
+  for (let i = 0; i < 16; i += 1) {
+    const a = (i / 16) * Math.PI * 2;
+    if (a > 2.4 && a < 3.6) continue; // clear western view toward the Mediterranean
+    const px = Math.cos(a) * 44;
+    const pz = Math.sin(a) * 44;
+    batcher.add(group, createWorldScaledBoxGeometry(11, 2.6, 1.6, 4), px, getCarmelHeight(px, pz) + 0.8, pz, mStoneDark, -a + Math.PI * 0.5);
   }
-  trunks.count = placed;
-  canopies.count = placed;
-  trunks.instanceMatrix.needsUpdate = true;
-  canopies.instanceMatrix.needsUpdate = true;
-  group.add(trunks);
-  group.add(canopies);
 
-  // Fire from heaven & hand-sized cloud rising over the Mediterranean Sea!
-  let fireColumn: THREE.Mesh | null = null;
-  let seaCloud: THREE.Mesh | null = null;
+  // Israelite gathering camp tents & campfires on summit shoulders
+  const rng = mulberry32(1838);
+  const campfirePositions: Array<[number, number, number]> = [];
+  const tentSpots: Array<[number, number, number]> = [
+    [-22, 34, 0.4], [-4, 38, -0.2], [18, 36, 0.6], [36, 28, -0.5],
+    [40, -14, 0.8], [26, -34, 0.2], [4, -40, -0.3], [-24, -36, 0.5],
+    [-46, 24, -0.6], [52, 8, 0.1],
+  ];
+  tentSpots.forEach(([tx, tz, rot], idx) => {
+    const ty = getCarmelHeight(tx, tz);
+    addPitchedTent(group, batcher, tx, ty, tz, 6.2, 7.6, 3.6, rot, idx % 2 === 0 ? mTent : mTentLight, mWood);
+    if (idx % 2 === 0) campfirePositions.push([tx + 3.2, ty + 0.2, tz + 2.5]);
+  });
+
+  // Distant Jezreel Valley farmsteads for monumental altitude scale!
+  for (let i = 0; i < 18; i += 1) {
+    const fx = 240 + rng() * 210;
+    const fz = -240 + rng() * 480;
+    const fy = getCarmelHeight(fx, fz);
+    addDetailedHouse(group, batcher, fx, fy, fz, 7 + rng() * 5, 7 + rng() * 4, 3.8 + rng() * 2.2, (rng() - 0.5) * 0.6, mStone, mRoof, mStoneDark, mDark, { pergola: i % 3 === 0, woodMat: mWood });
+  }
+
+  // Lush Carmel evergreen oak/olive & cypress groves (4 draw calls total!)
+  const oliveCoords: Array<[number, number, number]> = [];
+  const cypressCoords: Array<[number, number, number]> = [];
+  for (let i = 0; i < 280; i += 1) {
+    const tx = -230 + rng() * 480;
+    const tz = -380 + rng() * 760;
+    const ty = getCarmelHeight(tx, tz);
+    if (ty < 16 || Math.hypot(tx, tz) < 52) continue;
+    const sc = 0.8 + rng() * 0.65;
+    if (i % 4 === 0 && cypressCoords.length < 36) cypressCoords.push([tx, tz, sc]);
+    else if (oliveCoords.length < 96) oliveCoords.push([tx, tz, sc]);
+  }
+  addTreeGroves(group, oliveCoords, getCarmelHeight, 'olive');
+  addTreeGroves(group, cypressCoords, getCarmelHeight, 'cypress');
+
+  // Subtle distant spectator silhouettes watching the altar contest
+  const crowdCoords: Array<[number, number]> = [];
+  for (let i = 0; i < 28; i += 1) {
+    const a = -1.2 + (i / 27) * 2.4 + Math.PI * 0.5;
+    crowdCoords.push([Math.cos(a) * 24, Math.sin(a) * 26]);
+  }
+  addDistantSilhouettes(group, crowdCoords, getCarmelHeight, '#3f342a');
+
+  // Campfires along spectator ring
+  const campfires = addCampfirePointsSafe(campfirePositions);
+  group.add(campfires.points);
+
+  // CHOREOGRAPHED FIRE FROM HEAVEN SEQUENCE + Gathering Mediterranean Storm Clouds!
+  let fireballCtrl: FireballSequenceController | null = null;
+  const stormClouds = new THREE.Group();
   if (fireFromHeaven) {
-    const fireMat = new THREE.MeshBasicMaterial({
-      color: '#ff9633',
-      transparent: true,
-      opacity: 0.58,
-      depthWrite: false,
-    });
-    fireColumn = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 5.8, 220, 14, 1, true), fireMat);
-    fireColumn.position.set(ex, ey + 112, ez);
-    group.add(fireColumn);
+    fireballCtrl = createDescendingFireballAndAltarBlaze([ex, ey + 2.8, ez], 0, 225, 5.6);
+    group.add(fireballCtrl.group);
 
-    const cloudMat = new THREE.MeshStandardMaterial({ color: '#d0d7e0', roughness: 0.96, transparent: true, opacity: 0.88 });
-    seaCloud = new THREE.Mesh(new THREE.DodecahedronGeometry(34, 1), cloudMat);
-    seaCloud.scale.set(1.6, 0.72, 1.2);
-    seaCloud.position.set(-450, 92, -30);
-    group.add(seaCloud);
+    // Multi-cluster billowing Mediterranean storm cloud bank rising over the western horizon!
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: '#6b7482',
+      roughness: 0.96,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const puffGeo = new THREE.DodecahedronGeometry(34, 1);
+    const puffs: Array<[number, number, number, number]> = [
+      [-455, 86, -28, 1.4], [-420, 98, 22, 1.2], [-485, 108, 55, 1.5],
+      [-440, 114, -85, 1.3], [-410, 78, -55, 1.0],
+    ];
+    for (const [cx, cy, cz, sc] of puffs) {
+      const m = new THREE.Mesh(puffGeo, cloudMat);
+      m.position.set(cx, cy, cz);
+      m.scale.set(sc * 1.4, sc * 0.62, sc * 1.2);
+      stormClouds.add(m);
+    }
+    group.add(stormClouds);
   }
 
   batcher.flush();
+
+  const liveEventLight = {
+    position: [ex, ey + 24, ez] as [number, number, number],
+    color: '#ff9633',
+    radius: 250,
+    intensity: 0,
+  };
+
   return {
     group,
     stats: computeMeshStats(group),
     getTerrainHeight: getCarmelHeight,
-    eventLight: fireFromHeaven
-      ? { position: [ex, ey + 28, ez], color: '#ff8a24', radius: 220, intensity: 3.1 }
-      : null,
-    onFrame: (elapsedSec) => {
-      if (fireColumn) {
-        const s = 0.9 + 0.1 * Math.sin(elapsedSec * 9.0);
-        fireColumn.scale.set(s, 1, s);
-      }
-      if (seaCloud) {
-        seaCloud.position.y = 92 + Math.sin(elapsedSec * 0.6) * 8;
-        seaCloud.position.x = -450 + Math.sin(elapsedSec * 0.25) * 18;
+    eventLight: fireFromHeaven ? liveEventLight : null,
+    onFrame: (elapsedSec, dt) => {
+      campfires.update(elapsedSec);
+      if (fireballCtrl) {
+        const next = fireballCtrl.update(elapsedSec, dt);
+        liveEventLight.position[0] = next.position[0];
+        liveEventLight.position[1] = next.position[1];
+        liveEventLight.position[2] = next.position[2];
+        liveEventLight.intensity = next.intensity;
+        liveEventLight.radius = next.radius;
+        const p = fireballCtrl.getIntensity();
+        stormClouds.position.x = -70 * (1 - p) + Math.sin(elapsedSec * 0.35) * 14;
+        stormClouds.position.y = Math.sin(elapsedSec * 0.5) * 6;
       }
     },
   };
+}
+
+function addCampfirePointsSafe(centers: ReadonlyArray<[number, number, number]>) {
+  return createCampfirePoints(centers, 1.0);
 }

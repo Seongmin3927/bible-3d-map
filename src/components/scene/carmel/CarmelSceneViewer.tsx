@@ -17,31 +17,31 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
     verseText: '엘리야가 모든 백성에게 나아가 너희가 어느 때까지 둘 사이에서 머뭇머뭇 하려느냐 외쳤습니다.',
     translation: 'SUMMARY',
     youthInsight: '전승 위치인 무흐라카(약 480m)는 서쪽으로 지중해가, 동쪽으로 이스르엘 평원과 기손 시내가 동시에 보입니다.',
-    cameraPosition: [148, 228, 175],
-    cameraTarget: [0, 148, 4],
+    cameraPosition: [148, 224, 172],
+    cameraTarget: [-4, 148, 4],
     recommendedAtmosphere: 'day',
   },
   {
     id: 'car-altar',
     labelKo: '12돌 제단 · 불의 응답',
-    subtitle: '상단 [하늘의 불 & 바다 구름]으로 열왕기상 18장을 연출하세요',
+    subtitle: '상단 [하늘의 불]을 누르면 불덩어리가 하늘에서 제단으로 낙하합니다',
     verseRef: '열왕기상 18:38',
     verseText: '이에 여호와의 불이 내려서 번제물과 나무와 돌과 흙을 태우고 또 도랑의 물을 핥은지라',
     translation: 'KRV',
-    youthInsight: '엘리야는 무너진 여호와의 제단을 12돌로 고쳐 쌓고 물을 세 번 부어 기적이 온전히 하나님께 있음을 보였습니다.',
-    cameraPosition: [-64, 168, 52],
-    cameraTarget: [CARMEL_LANDMARKS.elijahAltar[0], 149, CARMEL_LANDMARKS.elijahAltar[2]],
+    youthInsight: '하늘에서 내리꽂힌 불덩어리가 제단을 사르고 물 도랑에서 수증기가 솟구치는 장면을 연속 시퀀스로 재현했습니다.',
+    cameraPosition: [-66, 174, 58],
+    cameraTarget: [CARMEL_LANDMARKS.elijahAltar[0] + 2, 152, CARMEL_LANDMARKS.elijahAltar[2]],
   },
   {
     id: 'car-cloud',
-    labelKo: '지중해 손바닥 구름',
-    subtitle: '3년 반 가뭄 끝에 서쪽 바다에서 올라온 작은 구름',
+    labelKo: '지중해 폭풍 구름',
+    subtitle: '3년 반 가뭄 끝에 서쪽 바다에서 몰려온 구름',
     verseRef: '열왕기상 18:44',
     verseText: '일곱 번째 이르러서는 바다에서 사람의 손 만한 작은 구름이 일어난다고 보고했습니다.',
     translation: 'SUMMARY',
-    youthInsight: '엘리야가 응답이 올 때까지 일곱 번 기도한 끝에 지중해 수평선에서 큰 비의 징조가 올라왔습니다.',
-    cameraPosition: [-155, 198, 45],
-    cameraTarget: [-430, 62, -25],
+    youthInsight: '엘리야가 응답이 올 때까지 일곱 번 기도한 끝에 지중해 수평선에서 큰 비의 징조가 몰려왔습니다.',
+    cameraPosition: [-145, 202, 52],
+    cameraTarget: [-435, 76, -22],
     recommendedAtmosphere: 'sunset',
   },
 ];
@@ -50,10 +50,10 @@ const HOTSPOTS: readonly SceneHotspot[] = [
   {
     id: 'hs-car-elijah',
     titleKo: '엘리야의 12돌 제단',
-    subtitleKo: '열두 지파의 돌과 물 도랑',
+    subtitleKo: '열두 지파의 돌 · 물 항아리 4개 · 물 도랑',
     position: [CARMEL_LANDMARKS.elijahAltar[0], 158, 0],
-    cameraPosition: [-64, 168, 52],
-    cameraTarget: [CARMEL_LANDMARKS.elijahAltar[0], 149, 0],
+    cameraPosition: [-66, 174, 58],
+    cameraTarget: [CARMEL_LANDMARKS.elijahAltar[0] + 2, 152, 0],
     verseRef: '열왕기상 18:31-38',
     verseText: '야곱의 아들들의 지파 수를 따라 열두 돌을 취해 제단을 쌓고 여호와께 응답을 구했습니다.',
     translation: 'SUMMARY',
@@ -91,30 +91,47 @@ export default function CarmelSceneViewer({
   onChangeAtmosphere,
   onExit,
 }: GenericSceneViewerProps) {
-  const [fireFromHeaven, setFireFromHeaven] = useState(false);
+  const [fireSeq, setFireSeq] = useState(0);
+  const fireActive = fireSeq > 0;
 
   const buildWorld = useCallback(
     (quality: 'standard' | 'cinematic', shared: Parameters<typeof buildCarmelWorld>[1]) =>
-      buildCarmelWorld(quality, shared, fireFromHeaven),
-    [fireFromHeaven],
+      buildCarmelWorld(quality, shared, fireActive, fireSeq),
+    [fireActive, fireSeq],
   );
 
   const eventToggles = useMemo(
-    () => [
-      {
-        id: 'carmel-fire',
-        labelKo: fireFromHeaven ? '하늘의 불 & 바다 구름 ON' : '하늘의 불 & 바다 구름',
-        active: fireFromHeaven,
-        onToggle: () => {
-          setFireFromHeaven((prev) => {
-            const next = !prev;
-            onChangeAtmosphere(next ? 'sunset' : 'day');
-            return next;
-          });
-        },
-      },
-    ],
-    [fireFromHeaven, onChangeAtmosphere],
+    () =>
+      fireActive
+        ? [
+            {
+              id: 'carmel-fire-replay',
+              labelKo: '불 내리기 다시 재생',
+              active: true,
+              onToggle: () => setFireSeq((n) => n + 1),
+            },
+            {
+              id: 'carmel-fire-stop',
+              labelKo: '불 끄기',
+              active: false,
+              onToggle: () => {
+                setFireSeq(0);
+                onChangeAtmosphere('day');
+              },
+            },
+          ]
+        : [
+            {
+              id: 'carmel-fire-start',
+              labelKo: '하늘의 불 내리기',
+              active: false,
+              onToggle: () => {
+                setFireSeq(1);
+                onChangeAtmosphere('sunset');
+              },
+            },
+          ],
+    [fireActive, onChangeAtmosphere],
   );
 
   return (
@@ -130,7 +147,7 @@ export default function CarmelSceneViewer({
       onChangeAtmosphere={onChangeAtmosphere}
       onExit={onExit}
       buildWorld={buildWorld}
-      worldKey={fireFromHeaven ? 'fire' : 'calm'}
+      worldKey={`carmel-${fireSeq}`}
       eventToggles={eventToggles}
       cameraBoundsHalf={650}
       shadowConfig={{ sunDistance: 1050, near: 320, far: 1850, extents: [200, 420, 820] }}

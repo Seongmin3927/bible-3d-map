@@ -29,5 +29,11 @@ describe('Wave 3: Mount Carmel', () => {
     expect(fire.stats.drawCalls).toBeLessThan(80);
     expect(std.eventLight).toBeNull();
     expect(fire.eventLight).not.toBeNull();
+    // Verify choreographed descending fireball sequence advances cleanly from descent -> impact blaze
+    fire.onFrame?.(0.5, 0.016);
+    const midDropY = fire.eventLight!.position[1];
+    fire.onFrame?.(1.6, 0.016);
+    const impactY = fire.eventLight!.position[1];
+    expect(midDropY).toBeGreaterThan(impactY + 40);
   });
 });

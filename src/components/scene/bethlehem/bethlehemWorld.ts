@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../shared/SceneViewerShell';
 import {
+  createCampfirePoints,
+  addDetailedHouse,
+  addDistantSilhouettes,
+  addSheepFlock,
+  addTreeGroves,
+  createBethlehemStarGroup,
+} from '../shared/sharedEffects';
+import {
   StaticBoxBatcher,
   computeMeshStats,
   createWorldScaledBoxGeometry,
@@ -9,6 +17,7 @@ import {
   createBiomeTerrainMaterial,
   type ShaderLightingUniforms,
 } from '../shared/sharedShaders';
+import { createMarbleTextureSet } from '../shared/sharedTextures';
 import {
   BETHLEHEM_HALF_EXTENT,
   BETHLEHEM_LANDMARKS,
@@ -67,11 +76,13 @@ function buildBethlehemTerrainGeo(segments: number): THREE.BufferGeometry {
 }
 
 /**
- * BC 6–4 Bethlehem (Luke 2, Micah 5:2):
- *  - Limestone hillside village + agricultural stone terraces
- *  - Rock-cut cave manger (`traditional`, strictly NO Church of the Nativity!)
- *  - Shepherds' Field with watchtower & grazing sheep flock
- *  - Toggle: 성탄의 밤 별빛 & 천사 영광 (`uEventLight*` + bright Bethlehem star!)
+ * M26 Flagship Bethlehem (BC 6-4, Luke 2, Micah 5:2):
+ *  - 56+ multi-level limestone courtyard houses w/ recessed doorways, windows,
+ *    parapets, pergolas, cobbled alleys, village gate/well & cistern!
+ *  - Carved rock-cut cave grotto (`traditional`, NO Church of Nativity!),
+ *    timber lean-to, wooden manger w/ golden hay, warm oil-lamp glow, ox & donkey!
+ *  - Migdal Eder stone watchtower, fenced sheep pen, 28 detailed wool sheep,
+ *    animated shepherd campfire, lush olive & cypress groves, radiant multi-ray Star!
  */
 export function buildBethlehemWorld(
   quality: ShellQuality,
@@ -81,84 +92,191 @@ export function buildBethlehemWorld(
   const group = new THREE.Group();
   const batcher = new StaticBoxBatcher();
 
-  const segs = quality === 'cinematic' ? 160 : 112;
+  const segs = quality === 'cinematic' ? 176 : 128;
   const terrainMat = createBiomeTerrainMaterial(sharedUniforms, {
     soilWarm: '#b8a27c',
-    soilCool: '#8c7a58',
+    soilCool: '#877656',
     cliffDark: '#6b604e',
-    cliffLight: '#bfb39a',
-    vegColor: '#56693a',
+    cliffLight: '#c4b8a0',
+    vegColor: '#4c6334',
     vegMinY: 14,
-    vegStrength: 0.45,
+    vegStrength: 0.56,
     noiseScale: 0.006,
   });
   const terrainMesh = new THREE.Mesh(buildBethlehemTerrainGeo(segs), terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
-  const mStone = new THREE.MeshStandardMaterial({ color: '#d4c8b0', roughness: 0.9 });
-  const mStoneDark = new THREE.MeshStandardMaterial({ color: '#a89b84', roughness: 0.94 });
-  const mWood = new THREE.MeshStandardMaterial({ color: '#6b4a2f', roughness: 0.88 });
-  const mCaveDark = new THREE.MeshStandardMaterial({ color: '#1c1814', roughness: 0.98 });
-  const mSheep = new THREE.MeshStandardMaterial({ color: '#efe9dc', roughness: 0.95 });
+  const stoneTex = createMarbleTextureSet(2, 2);
+  const mStone = new THREE.MeshStandardMaterial({ color: '#ddd0b6', roughness: 0.86, ...stoneTex });
+  const mStoneWarm = new THREE.MeshStandardMaterial({ color: '#cbba9c', roughness: 0.9, ...stoneTex });
+  const mStoneDark = new THREE.MeshStandardMaterial({ color: '#9c8f78', roughness: 0.94 });
+  const mRoof = new THREE.MeshStandardMaterial({ color: '#b5a284', roughness: 0.94 });
+  const mWood = new THREE.MeshStandardMaterial({ color: '#6b472a', roughness: 0.88 });
+  const mHay = new THREE.MeshStandardMaterial({ color: '#cfa94c', roughness: 0.96 });
+  const mCaveDark = new THREE.MeshStandardMaterial({ color: '#1b1612', roughness: 0.98 });
+  const mOx = new THREE.MeshStandardMaterial({ color: '#6e452d', roughness: 0.9 });
+  const mDonkey = new THREE.MeshStandardMaterial({ color: '#78736d', roughness: 0.92 });
+  const mLantern = new THREE.MeshStandardMaterial({
+    color: '#ffe8a8',
+    emissive: '#ffaa33',
+    emissiveIntensity: starNight ? 2.8 : 1.0,
+    roughness: 0.3,
+  });
+  const mRoad = new THREE.MeshStandardMaterial({ color: '#b8aa90', roughness: 0.95 });
 
-  // Small 1st-century Judean hillside village (32 homes — NO Church of Nativity!)
-  const rng = mulberry32(4);
-  for (let i = 0; i < 32; i += 1) {
-    const hx = -165 + rng() * 135;
-    const hz = -95 + rng() * 190;
-    const hy = getBethlehemHeight(hx, hz);
-    const w = 7 + rng() * 6;
-    const d = 7 + rng() * 5;
-    const h = 4.0 + rng() * 3.2;
-    batcher.add(group, createWorldScaledBoxGeometry(w, h + 10, d, 5), hx, hy + (h - 10) * 0.5, hz, rng() > 0.3 ? mStone : mStoneDark, (rng() - 0.5) * 0.35);
+  const rng = mulberry32(42026);
+  const placedHouses: Array<[number, number]> = [];
+  const [mx, my, mz] = BETHLEHEM_LANDMARKS.caveManger;
+
+  // 1. Cobble village lane winding along Bethlehem ridge down to the cave manger
+  for (let x = -195; x <= -20; x += 14) {
+    const z = Math.sin(x * 0.018) * 14 + 6;
+    batcher.add(group, createWorldScaledBoxGeometry(15.5, 1.8, 6.2, 4), x, getBethlehemHeight(x, z) - 0.55, z, mRoad, -Math.cos(x * 0.018) * 0.25);
   }
 
-  // Rock-cut cave manger shelter (`traditional` hillside animal cave)
-  const [mx, my, mz] = BETHLEHEM_LANDMARKS.caveManger;
-  batcher.add(group, createWorldScaledBoxGeometry(16, 12, 13, 5), mx, my + 1.5, mz, mStoneDark);
-  batcher.add(group, createWorldScaledBoxGeometry(7.2, 5.2, 2.4, 3), mx + 7.2, my + 0.8, mz, mCaveDark);
-  // Stone/wooden manger trough inside threshold
-  batcher.add(group, createWorldScaledBoxGeometry(1.8, 0.9, 1.1, 1), mx + 9.4, my - 0.6, mz, mWood);
+  // 2. Dense 56-house Judean hill town (NO Church of the Nativity!)
+  let hCount = 0;
+  for (let tries = 0; tries < 420 && hCount < 56; tries += 1) {
+    const hx = -215 + rng() * 195;
+    const hz = -135 + rng() * 270;
+    if (Math.hypot(hx - mx, hz - mz) < 26) continue;
+    // Keep cobbled lane clear
+    const laneZ = Math.sin(hx * 0.018) * 14 + 6;
+    if (Math.abs(hz - laneZ) < 9.5) continue;
+    if (placedHouses.some(([px, pz]) => Math.hypot(hx - px, hz - pz) < 12.5)) continue;
+    placedHouses.push([hx, hz]);
+    const hy = getBethlehemHeight(hx, hz);
+    const w = 7.5 + rng() * 6.5;
+    const d = 6.5 + rng() * 5.2;
+    const h = 4.2 + rng() * 4.4;
+    addDetailedHouse(
+      group,
+      batcher,
+      hx,
+      hy,
+      hz,
+      w,
+      d,
+      h,
+      (rng() - 0.5) * 0.55,
+      hCount % 3 === 0 ? mStoneWarm : mStone,
+      mRoof,
+      mStoneDark,
+      mCaveDark,
+      { pergola: hCount % 3 === 0, woodMat: mWood, skirtDepth: 11 },
+    );
+    hCount += 1;
+  }
 
-  // Limestone agricultural terrace retaining walls following the curved hillside (zero floating ends!)
-  for (let tier = 0; tier < 4; tier += 1) {
-    const tx = 18 + tier * 24;
-    for (let z = -76; z <= 96; z += 19) {
+  // Bethlehem town well / cistern at village center (2 Sam 23:15!)
+  const wX = -102;
+  const wZ = -6;
+  const wY = getBethlehemHeight(wX, wZ);
+  batcher.add(group, createWorldScaledBoxGeometry(6.5, 2.2, 6.5, 3), wX, wY + 0.5, wZ, mStoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(4.2, 1.4, 4.2, 2), wX, wY + 0.9, wZ, mCaveDark);
+
+  // 3. Carved Rock-Cut Cave Manger Shelter (`traditional` Judean limestone grotto)
+  // Rock overhang + dark interior chamber + carved arched mouth + timber lean-to porch
+  batcher.add(group, createWorldScaledBoxGeometry(19, 13, 16, 6), mx - 1.5, my + 2.2, mz, mStoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(14, 4.2, 13, 5), mx - 1.0, my + 9.8, mz, mStoneWarm);
+  batcher.add(group, createWorldScaledBoxGeometry(2.6, 5.8, 7.6, 3), mx + 7.2, my + 1.4, mz, mCaveDark);
+  // Timber lean-to porch roof & 2 corner posts
+  batcher.add(group, createWorldScaledBoxGeometry(7.2, 0.35, 9.2, 3), mx + 11.2, my + 4.9, mz, mWood);
+  batcher.add(group, createWorldScaledBoxGeometry(0.42, 5.8, 0.42, 2), mx + 14.2, my + 2.1, mz - 4.0, mWood);
+  batcher.add(group, createWorldScaledBoxGeometry(0.42, 5.8, 0.42, 2), mx + 14.2, my + 2.1, mz + 4.0, mWood);
+  // Low stone courtyard wall framing the manger grotto
+  batcher.add(group, createWorldScaledBoxGeometry(12, 2.4, 1.2, 4), mx + 10.5, my + 0.4, mz + 7.5, mStoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(12, 2.4, 1.2, 4), mx + 10.5, my + 0.4, mz - 7.5, mStoneDark);
+  // Wooden manger trough filled with golden hay + warm glowing oil lantern
+  batcher.add(group, createWorldScaledBoxGeometry(2.2, 1.1, 1.3, 1), mx + 10.6, my - 0.1, mz, mWood);
+  batcher.add(group, createWorldScaledBoxGeometry(1.9, 0.45, 1.0, 1), mx + 10.6, my + 0.52, mz, mHay);
+  batcher.add(group, createWorldScaledBoxGeometry(0.65, 0.85, 0.65, 1), mx + 9.2, my + 2.8, mz - 3.6, mLantern);
+  // Ox & Donkey flanking the manger trough (stylized architectural silhouettes)
+  batcher.add(group, createWorldScaledBoxGeometry(2.1, 1.3, 1.0, 1), mx + 11.4, my + 0.4, mz - 2.6, mOx, 0.25);
+  batcher.add(group, createWorldScaledBoxGeometry(0.75, 0.75, 0.7, 1), mx + 10.4, my + 0.9, mz - 2.2, mOx, 0.25);
+  batcher.add(group, createWorldScaledBoxGeometry(1.7, 1.05, 0.78, 1), mx + 11.8, my + 0.25, mz + 2.6, mDonkey, -0.35);
+  batcher.add(group, createWorldScaledBoxGeometry(0.62, 0.62, 0.52, 1), mx + 10.9, my + 0.72, mz + 2.2, mDonkey, -0.35);
+
+  // 4. Curved Grounded Limestone Agricultural Terraces (zero floating ends!)
+  for (let tier = 0; tier < 5; tier += 1) {
+    const tx = 18 + tier * 21;
+    for (let z = -110; z <= 130; z += 18) {
       const segY = getBethlehemHeight(tx, z);
-      batcher.add(group, createWorldScaledBoxGeometry(2.0, 9.5, 20.5, 3), tx, segY - 3.2, z, mStoneDark);
+      batcher.add(group, createWorldScaledBoxGeometry(1.9, 10.5, 19.5, 4), tx, segY - 3.6, z, mStoneDark);
     }
   }
 
-  // Shepherds' Field watchtower & flock (Migdal Eder tradition, Luke 2:8)
+  // 5. Shepherds' Field: Migdal Eder Watchtower, Fenced Sheep Pen, 28 Detailed Sheep, Campfire!
   const [sx, sy, sz] = BETHLEHEM_LANDMARKS.shepherdsField;
-  batcher.add(group, createWorldScaledBoxGeometry(6.8, 12, 6.8, 4), sx + 22, sy + 4.5, sz - 18, mStoneDark);
-  batcher.add(group, createWorldScaledBoxGeometry(22, 2.2, 1.2, 5), sx, sy + 0.8, sz + 14, mStoneDark);
-  for (let i = 0; i < 18; i += 1) {
-    const fx = sx - 18 + rng() * 36;
-    const fz = sz - 12 + rng() * 24;
-    const fy = getBethlehemHeight(fx, fz);
-    batcher.add(group, createWorldScaledBoxGeometry(1.3, 0.95, 2.0, 1), fx, fy + 0.55, fz, mSheep, rng() * Math.PI);
+  // Two-story stone watchtower w/ parapet merlons & wooden roof beam
+  batcher.add(group, createWorldScaledBoxGeometry(7.6, 15.5, 7.6, 5), sx + 26, sy + 5.2, sz - 22, mStoneWarm);
+  batcher.add(group, createWorldScaledBoxGeometry(8.2, 1.2, 8.2, 5), sx + 26, sy + 13.4, sz - 22, mStoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(1.8, 3.0, 0.3, 2), sx + 26, sy + 1.6, sz - 18.1, mCaveDark);
+  batcher.add(group, createWorldScaledBoxGeometry(0.7, 0.9, 0.7, 1), sx + 26, sy + 14.5, sz - 19.2, mLantern);
+  // Circular dry-stone sheep fold pen
+  for (let i = 0; i < 12; i += 1) {
+    if (i === 4) continue; // pen gate entrance
+    const a = (i / 12) * Math.PI * 2;
+    const px = sx + Math.cos(a) * 20;
+    const pz = sz + Math.sin(a) * 16;
+    batcher.add(group, createWorldScaledBoxGeometry(8.5, 2.4, 1.2, 3), px, getBethlehemHeight(px, pz) + 0.6, pz, mStoneDark, -a + Math.PI * 0.5);
   }
+  // 28 detailed wool sheep inside & outside the fold
+  const sheepCoords: Array<[number, number, number]> = [];
+  for (let i = 0; i < 28; i += 1) {
+    const a = rng() * Math.PI * 2;
+    const r = Math.sqrt(rng()) * 16;
+    sheepCoords.push([sx + Math.cos(a) * r, sz + Math.sin(a) * r * 0.8, rng() * Math.PI * 2]);
+  }
+  addSheepFlock(group, sheepCoords, getBethlehemHeight);
 
-  // Glowing Star of Bethlehem & soft golden beam over the cave manger when toggle ON
-  let starMesh: THREE.Mesh | null = null;
-  let beamMesh: THREE.Mesh | null = null;
+  // Subtle shepherd & village silhouettes
+  addDistantSilhouettes(
+    group,
+    [
+      [sx - 12, sz - 8], [sx + 10, sz + 14], [sx + 18, sz - 16],
+      [mx + 13.5, mz - 1.0], [mx + 13.2, mz + 1.2],
+    ],
+    getBethlehemHeight,
+    '#4a3c2f',
+  );
+
+  // Animated campfires (Shepherds' Field + village entrance + grotto lantern glow!)
+  const fires = createCampfirePoints(
+    [
+      [sx + 8, sy + 0.2, sz + 2],
+      [sx + 19, sy + 0.2, sz - 12],
+      [mx + 9.2, my + 2.8, mz - 3.6],
+      [-102, wY + 1.8, -6],
+    ],
+    0.85,
+  );
+  group.add(fires.points);
+
+  // 6. Lush Judean Olive & Cypress Groves framing village & terraces
+  const oliveCoords: Array<[number, number, number]> = [];
+  const cypressCoords: Array<[number, number, number]> = [];
+  for (let i = 0; i < 240; i += 1) {
+    const tx = -290 + rng() * 580;
+    const tz = -260 + rng() * 520;
+    if (placedHouses.some(([px, pz]) => Math.hypot(tx - px, tz - pz) < 11)) continue;
+    if (Math.hypot(tx - mx, tz - mz) < 22) continue;
+    if (Math.hypot(tx - sx, tz - sz) < 28) continue;
+    const laneZ = Math.sin(tx * 0.018) * 14 + 6;
+    if (tx >= -205 && tx <= -15 && Math.abs(tz - laneZ) < 9) continue;
+    const sc = 0.78 + rng() * 0.55;
+    if (i % 5 === 0 && cypressCoords.length < 28) cypressCoords.push([tx, tz, sc]);
+    else if (oliveCoords.length < 88) oliveCoords.push([tx, tz, sc]);
+  }
+  addTreeGroves(group, oliveCoords, getBethlehemHeight, 'olive');
+  addTreeGroves(group, cypressCoords, getBethlehemHeight, 'cypress');
+
+  // 7. Radiant Multi-Ray Star of Bethlehem & soft volumetric beam!
+  let starCtrl: ReturnType<typeof createBethlehemStarGroup> | null = null;
   if (starNight) {
-    const starMat = new THREE.MeshBasicMaterial({ color: '#fff7d6' });
-    starMesh = new THREE.Mesh(new THREE.OctahedronGeometry(5.5, 0), starMat);
-    starMesh.position.set(mx + 6, my + 128, mz);
-    group.add(starMesh);
-
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: '#ffe59c',
-      transparent: true,
-      opacity: 0.24,
-      depthWrite: false,
-    });
-    beamMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 14, 128, 14, 1, true), beamMat);
-    beamMesh.position.set(mx + 6, my + 64, mz);
-    group.add(beamMesh);
+    starCtrl = createBethlehemStarGroup(mx + 10, my + 102, my, mz);
+    group.add(starCtrl.group);
   }
 
   batcher.flush();
@@ -167,14 +285,11 @@ export function buildBethlehemWorld(
     stats: computeMeshStats(group),
     getTerrainHeight: getBethlehemHeight,
     eventLight: starNight
-      ? { position: [mx + 12, my + 32, mz], color: '#ffdfa0', radius: 260, intensity: 2.4 }
-      : null,
+      ? { position: [mx + 11, my + 24, mz], color: '#ffdfa0', radius: 280, intensity: 2.5 }
+      : { position: [sx + 8, sy + 5, sz + 2], color: '#ffaa44', radius: 65, intensity: 0.75 },
     onFrame: (elapsedSec) => {
-      if (starMesh) {
-        starMesh.rotation.y = elapsedSec * 0.7;
-        const p = 0.9 + 0.14 * Math.sin(elapsedSec * 3.0);
-        starMesh.scale.set(p, p, p);
-      }
+      fires.update(elapsedSec);
+      starCtrl?.update(elapsedSec);
     },
   };
 }

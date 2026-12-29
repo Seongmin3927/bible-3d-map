@@ -12,13 +12,13 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
   {
     id: 'ath-overview',
     labelKo: '아덴 전경',
-    subtitle: 'AD 50년경 아크로폴리스 · 아레오바고 · 아고라',
+    subtitle: 'AD 50년경 아크로폴리스 · 아레오바고 · 아고라 · 시가지',
     verseRef: '사도행전 17:16',
     verseText: '바울이 아덴에서 그들을 기다리다가 그 성에 우상이 가득한 것을 보고 마음에 격분했습니다.',
     translation: 'SUMMARY',
-    youthInsight: 'AD 132년 하드리아누스 도서관, AD 161년 헤로데스 아티쿠스 음악당 등 후대 로마 건물은 철저히 제외했습니다.',
-    cameraPosition: [-185, 132, 235],
-    cameraTarget: [10, 48, 30],
+    youthInsight: 'AD 132년 하드리아누스 도서관, AD 161년 헤로데스 아티쿠스 음악당을 제외하고 8×17 도릭 파르테논과 76채 고전 시가지를 복원했습니다.',
+    cameraPosition: [-215, 148, 255],
+    cameraTarget: [10, 46, 38],
     recommendedAtmosphere: 'day',
   },
   {

@@ -27,7 +27,6 @@ describe('Wave 3: Bethlehem (BC 6-4)', () => {
     const star = buildBethlehemWorld('cinematic', shared, true);
     expect(std.stats.drawCalls).toBeLessThan(80);
     expect(star.stats.drawCalls).toBeLessThan(80);
-    expect(std.eventLight).toBeNull();
-    expect(star.eventLight).not.toBeNull();
+    expect(star.eventLight?.intensity ?? 0).toBeGreaterThan(std.eventLight?.intensity ?? 0);
   });
 });

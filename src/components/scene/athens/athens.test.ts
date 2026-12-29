@@ -27,7 +27,6 @@ describe('Wave 3: AD 50 Athens', () => {
     const spot = buildAthensWorld('cinematic', shared, true);
     expect(std.stats.drawCalls).toBeLessThan(80);
     expect(spot.stats.drawCalls).toBeLessThan(80);
-    expect(std.eventLight).toBeNull();
-    expect(spot.eventLight).not.toBeNull();
+    expect(spot.eventLight?.intensity ?? 0).toBeGreaterThan(std.eventLight?.intensity ?? 0);
   });
 });

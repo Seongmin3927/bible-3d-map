@@ -1,0 +1,323 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "river-jordan",
+        "nameKo": "요단강",
+        "nameEn": "Jordan River",
+        "kind": "river",
+        "tier": "major",
+        "minZoom": 5.6,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#5fb7e8",
+        "relatedPlaceId": "jordan-river",
+        "labelLng": 35.56,
+        "labelLat": 32.30,
+        "summary": "헐몬산 샘에서 갈릴리 바다를 거쳐 사해로 흘러드는 구속사의 강입니다. 이스라엘의 도하와 예수님의 세례가 이루어졌습니다.",
+        "verseRef": "여호수아 3:17",
+        "verseText": "온 이스라엘 백성이 마른 땅으로 요단을 건너기까지 제사장들이 언약궤를 메고 강 가운데 굳게 섰습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[35.69,33.24],[35.62,33.04],[35.58,32.89],[35.57,32.71],[35.56,32.50],[35.55,32.22],[35.54,31.98],[35.54,31.76]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "river-yarmouk",
+        "nameKo": "야르묵강",
+        "nameEn": "Yarmouk River",
+        "kind": "river",
+        "tier": "minor",
+        "minZoom": 7.0,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#5fb7e8",
+        "labelLng": 35.80,
+        "labelLat": 32.71,
+        "summary": "갈릴리 남쪽에서 요단강으로 합류하는 최대 지류로, 골란(바산)과 길르앗의 자연 경계를 이룹니다.",
+        "verseRef": "신명기 3:10",
+        "verseText": "바산과 길르앗 사이의 경계를 이루며 요단 동편을 적시는 강입니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[36.12,32.74],[35.90,32.72],[35.72,32.68],[35.57,32.64]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "river-jabbok",
+        "nameKo": "얍복강",
+        "nameEn": "Jabbok River",
+        "kind": "river",
+        "tier": "minor",
+        "minZoom": 6.8,
+        "eras": ["old-testament"],
+        "color": "#5fb7e8",
+        "labelLng": 35.78,
+        "labelLat": 32.19,
+        "summary": "요단 동편에서 서쪽으로 흐르는 깊은 협곡 강입니다. 야곱이 나루터에서 밤새 하나님과 씨름하며 '이스라엘' 이름을 받았습니다.",
+        "verseRef": "창세기 32:22",
+        "verseText": "야곱이 밤에 일어나 가족을 데리고 얍복 나루를 건넜습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[36.02,32.18],[35.85,32.20],[35.68,32.14],[35.55,32.10]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "river-arnon",
+        "nameKo": "아르논강",
+        "nameEn": "Arnon River",
+        "kind": "river",
+        "tier": "minor",
+        "minZoom": 6.8,
+        "eras": ["old-testament"],
+        "color": "#5fb7e8",
+        "labelLng": 35.78,
+        "labelLat": 31.46,
+        "summary": "사해 동쪽 중앙으로 떨어지는 거대한 협곡(와디 무집)으로, 모압과 아모리(르우벤)의 전통 경계선입니다.",
+        "verseRef": "민수기 21:13",
+        "verseText": "아르논은 모압과 아모리 사이에 있는 모압의 경계라 기록되었습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[36.08,31.43],[35.85,31.46],[35.68,31.46],[35.56,31.47]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "river-kishon",
+        "nameKo": "기손강",
+        "nameEn": "Kishon River",
+        "kind": "river",
+        "tier": "minor",
+        "minZoom": 7.0,
+        "eras": ["old-testament"],
+        "color": "#5fb7e8",
+        "labelLng": 35.12,
+        "labelLat": 32.72,
+        "summary": "이스르엘 평야를 가로질러 갈멜산 북쪽 기슭으로 흐르는 시내로, 드보라·바락의 승리와 엘리야의 갈멜산 사건 무대입니다.",
+        "verseRef": "열왕기상 18:40",
+        "verseText": "엘리야가 바알의 선지자들을 기손 시내로 내려다가 그곳에서 심판했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[35.34,32.56],[35.20,32.64],[35.09,32.72],[35.02,32.81]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "river-euphrates",
+        "nameKo": "유프라테스강",
+        "nameEn": "Euphrates River",
+        "kind": "river",
+        "tier": "major",
+        "minZoom": 3.5,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#4ea8de",
+        "labelLng": 41.2,
+        "labelLat": 34.4,
+        "summary": "에덴의 네 강 중 하나이자 메소포타미아 문명의 젖줄입니다. 하란·바벨론·우르를 잇는 약속의 땅 동쪽 큰 경계입니다.",
+        "verseRef": "창세기 15:18",
+        "verseText": "애굽 강에서부터 큰 강 유프라테스까지 네 자손에게 주노라 언약하셨습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[38.2,37.2],[38.0,36.2],[39.0,35.8],[40.2,35.3],[41.0,34.4],[42.4,34.0],[43.8,33.2],[44.4,32.5],[45.6,31.3],[46.4,31.0],[47.4,30.9],[48.5,30.0]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "river-tigris",
+        "nameKo": "티그리스강",
+        "nameEn": "Tigris River",
+        "kind": "river",
+        "tier": "major",
+        "minZoom": 3.5,
+        "eras": ["old-testament"],
+        "color": "#4ea8de",
+        "labelLng": 43.8,
+        "labelLat": 35.1,
+        "summary": "히데겔이라 불린 앗수르의 대하로, 요나가 회개를 외친 니느웨 성읍과 다니엘의 환상 현장이 이 강변에 있었습니다.",
+        "verseRef": "다니엘 10:4",
+        "verseText": "다니엘이 힛데겔(티그리스) 큰 강 가에 있을 때 영광스러운 환상을 보았습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[40.2,37.9],[41.8,37.4],[42.5,36.9],[43.15,36.36],[43.5,35.4],[44.0,34.1],[44.4,33.3],[45.7,32.5],[47.4,31.0],[48.5,30.0]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "river-nile",
+        "nameKo": "나일강",
+        "nameEn": "Nile River",
+        "kind": "river",
+        "tier": "major",
+        "minZoom": 3.5,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#4ea8de",
+        "labelLng": 31.22,
+        "labelLat": 29.4,
+        "summary": "고대 애굽 문명의 생명줄로, 아기 모세의 갈대 상자 사건과 출애굽 첫 번째 재앙의 무대입니다.",
+        "verseRef": "출애굽기 2:3",
+        "verseText": "더 숨길 수 없게 되자 갈대 상자에 아기 모세를 담아 나일강 가 갈대 사이에 두었습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[31.2,31.5],[31.2,30.4],[31.25,29.8],[31.1,28.8],[31.2,27.8],[32.6,25.7]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "valley-elah",
+        "nameKo": "엘라 골짜기",
+        "nameEn": "Valley of Elah",
+        "kind": "valley",
+        "tier": "minor",
+        "minZoom": 7.6,
+        "eras": ["old-testament"],
+        "color": "#d4a76a",
+        "labelLng": 34.97,
+        "labelLat": 31.69,
+        "summary": "유다 산지와 블레셋 평야를 잇는 전략 통로로, 소년 다윗이 물매돌로 골리앗을 물리친 믿음의 현장입니다.",
+        "verseRef": "사무엘상 17:19",
+        "verseText": "사울과 이스라엘 사람들이 엘라 골짜기에 모여 블레셋과 대치했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[35.07,31.66],[34.98,31.69],[34.89,31.71],[34.80,31.74]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "valley-ayalon",
+        "nameKo": "아얄론 골짜기",
+        "nameEn": "Ayalon Valley",
+        "kind": "valley",
+        "tier": "minor",
+        "minZoom": 7.6,
+        "eras": ["old-testament"],
+        "color": "#d4a76a",
+        "labelLng": 35.02,
+        "labelLat": 31.85,
+        "summary": "해안 평야에서 예루살렘으로 오르는 가장 넓은 통로입니다. 여호수아가 전투 중 달이 아얄론 골짜기에 머물기를 외쳤습니다.",
+        "verseRef": "여호수아 10:12",
+        "verseText": "여호수아가 태양은 기브온 위에, 달은 아얄론 골짜기에 머무르라 외쳤습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[35.14,31.85],[35.03,31.84],[34.92,31.86]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "valley-achor",
+        "nameKo": "아골 골짜기",
+        "nameEn": "Valley of Achor",
+        "kind": "valley",
+        "tier": "minor",
+        "minZoom": 7.8,
+        "eras": ["old-testament"],
+        "color": "#d4a76a",
+        "labelLng": 35.39,
+        "labelLat": 31.82,
+        "summary": "여리고 서남쪽 메마른 계곡으로, 고통의 자리였던 곳을 하나님이 소망의 문으로 바꾸실 것을 약속하셨습니다.",
+        "verseRef": "호세아 2:15",
+        "verseText": "아골 골짜기로 소망의 문을 삼아 주시겠다고 회복을 약속하셨습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[35.35,31.81],[35.42,31.83],[35.48,31.85]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "valley-kidron",
+        "nameKo": "기드론 골짜기",
+        "nameEn": "Kidron Valley",
+        "kind": "valley",
+        "tier": "minor",
+        "minZoom": 8.0,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#9ec5e6",
+        "labelLng": 35.242,
+        "labelLat": 31.77,
+        "summary": "예루살렘 성전산과 감람산 사이를 가르는 깊은 건천으로, 예수님이 최후의 만찬 뒤 건너 겟세마네로 가신 길입니다.",
+        "verseRef": "요한복음 18:1",
+        "verseText": "예수님이 제자들과 함께 기드론 시내 건너편 동산으로 들어가셨습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[35.239,31.792],[35.240,31.777],[35.242,31.762],[35.265,31.745],[35.36,31.72]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "sea-mediterranean",
+        "nameKo": "지중해 (대해)",
+        "nameEn": "Great Sea / Mediterranean",
+        "kind": "sea",
+        "tier": "major",
+        "minZoom": 3.0,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#7bc2f0",
+        "labelLng": 33.4,
+        "labelLat": 33.2,
+        "summary": "성경에서 '대해(큰 바다)'로 불린 서쪽 바다이며, 바울의 선교 항해와 로마 압송 항로가 펼쳐진 무대입니다.",
+        "verseRef": "민수기 34:6",
+        "verseText": "서쪽 경계는 대해(지중해)이니 이것이 너희의 서쪽 경계니라 정하셨습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Point", "coordinates": [33.4, 33.2] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "sea-dead",
+        "nameKo": "사해 (염해)",
+        "nameEn": "Dead Sea / Salt Sea",
+        "kind": "sea",
+        "tier": "major",
+        "minZoom": 5.0,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#7bc2f0",
+        "relatedPlaceId": "dead-sea",
+        "labelLng": 35.48,
+        "labelLat": 31.52,
+        "summary": "지구에서 가장 낮은 해저 염호로, 성경에서는 '염해' 또는 '아라바 바다'로 불립니다.",
+        "verseRef": "에스겔 47:8",
+        "verseText": "성전에서 흐른 물이 사해로 들어가면 그 바다의 물이 되살아나리라 예언했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Point", "coordinates": [35.48, 31.52] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "sea-red",
+        "nameKo": "홍해 (갈대바다)",
+        "nameEn": "Red Sea / Yam Suph",
+        "kind": "sea",
+        "tier": "major",
+        "minZoom": 3.5,
+        "eras": ["old-testament"],
+        "color": "#7bc2f0",
+        "relatedPlaceId": "red-sea-crossing",
+        "labelLng": 34.0,
+        "labelLat": 27.6,
+        "summary": "출애굽 구원의 기적과 솔로몬의 에시온게벨 함대 출항지가 자리한 남쪽 바다입니다.",
+        "verseRef": "출애굽기 15:4",
+        "verseText": "바로의 병거와 군대가 홍해에 잠기고 이스라엘이 구원받은 것을 찬양했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Point", "coordinates": [34.0, 27.6] }
+    }
+  ]
+}

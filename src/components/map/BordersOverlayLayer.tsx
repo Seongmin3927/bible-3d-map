@@ -77,9 +77,11 @@ export function BordersOverlayLayer({
           existing.setData(data);
         } else {
           map.addSource(ERA_SRC, { type: 'geojson', data });
-          const beforeId = map.getLayer('bible-route-glow-layer')
-            ? 'bible-route-glow-layer'
-            : undefined;
+          const beforeId = map.getLayer('bible-anchor-waterways')
+            ? 'bible-anchor-waterways'
+            : map.getLayer('bible-route-glow-layer')
+              ? 'bible-route-glow-layer'
+              : undefined;
           map.addLayer(
             {
               id: ERA_FILL,
@@ -113,7 +115,7 @@ export function BordersOverlayLayer({
           const props = feat.properties ?? {};
           const lng = Number(props.labelLng);
           const lat = Number(props.labelLat);
-          const name = String(props.name ?? '');
+          const name = String(props.nameKo ?? props.name ?? '');
           if (!Number.isFinite(lng) || !Number.isFinite(lat) || !name) continue;
           const el = document.createElement('div');
           el.textContent = name;
@@ -124,8 +126,7 @@ export function BordersOverlayLayer({
           el.style.textShadow = '0 1px 4px rgba(0,0,0,0.92), 0 0 8px rgba(0,0,0,0.75)';
           el.style.letterSpacing = '0.02em';
           el.style.whiteSpace = 'nowrap';
-          el.style.opacity = '0.92';
-          const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+          const marker = new maplibregl.Marker({ element: el, anchor: 'center', opacity: '0.92' })
             .setLngLat([lng, lat])
             .addTo(map);
           eraMarkersRef.current.push(marker);

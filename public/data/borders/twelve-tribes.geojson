@@ -1,0 +1,278 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-judah",
+        "nameKo": "유다 (내부 시므온)",
+        "nameEn": "Judah (with Simeon)",
+        "kind": "border",
+        "tier": "major",
+        "minZoom": 5.5,
+        "eras": ["old-testament"],
+        "color": "#f59e0b",
+        "labelLng": 35.06,
+        "labelLat": 31.50,
+        "summary": "예루살렘 남부에서 네게브까지의 큰 기업으로, 시므온 지파는 유다 기업 안에서 분배받았고 레위 지파는 기업 땅 없이 48성읍에 흩어져 살았습니다.",
+        "verseRef": "여호수아 19:9",
+        "verseText": "시므온 자손의 기업은 유다 자손의 기업 중에서 나누어 주었습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.48,31.78],[35.42,31.78],[35.38,31.12],[34.55,31.10],[34.48,31.78]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-simeon",
+        "nameKo": "시므온",
+        "nameEn": "Simeon",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 6.8,
+        "eras": ["old-testament"],
+        "color": "#fbbf24",
+        "labelLng": 34.80,
+        "labelLat": 31.26,
+        "summary": "유다 기업 안의 브엘세바 주변 남부 성읍들을 분배받아 살아간 지파입니다.",
+        "verseRef": "여호수아 19:1-2",
+        "verseText": "시므온 자손이 유다 자손의 기업 중에서 브엘세바를 포함한 성읍들을 얻었습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.58,31.42],[35.05,31.42],[35.02,31.14],[34.60,31.14],[34.58,31.42]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-benjamin",
+        "nameKo": "베냐민",
+        "nameEn": "Benjamin",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 6.8,
+        "eras": ["old-testament"],
+        "color": "#fb7185",
+        "labelLng": 35.28,
+        "labelLat": 31.86,
+        "summary": "유다와 에브라임 사이에 놓인 작은 전략 지파로, 예루살렘·여리고·기브온·벧엘 인근을 포함합니다.",
+        "verseRef": "여호수아 18:11",
+        "verseText": "베냐민 지파의 기업이 유다 자손과 요셉 자손 사이에 놓였습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.02,31.95],[35.50,31.94],[35.46,31.78],[35.04,31.78],[35.02,31.95]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-dan-south",
+        "nameKo": "단 (초기)",
+        "nameEn": "Dan (Initial)",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 6.9,
+        "eras": ["old-testament"],
+        "color": "#c084fc",
+        "labelLng": 34.86,
+        "labelLat": 31.96,
+        "summary": "초기에는 해안 저지대를 분배받았으나 블레셋 압박으로 이후 북쪽 라이스(단)로 이주했습니다(사사기 18장).",
+        "verseRef": "사사기 18:1",
+        "verseText": "단 지파가 거할 땅을 찾다가 북쪽 라이스까지 이동해 정착했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.70,32.10],[35.02,32.08],[35.02,31.78],[34.70,31.82],[34.70,32.10]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-ephraim",
+        "nameKo": "에브라임",
+        "nameEn": "Ephraim",
+        "kind": "border",
+        "tier": "major",
+        "minZoom": 6.2,
+        "eras": ["old-testament"],
+        "color": "#a78bfa",
+        "labelLng": 35.22,
+        "labelLat": 32.08,
+        "summary": "회막이 있던 실로와 벧엘을 품은 중앙 산지 핵심 지파로, 이후 북이스라엘의 대표 이름으로 불렸습니다.",
+        "verseRef": "여호수아 18:1",
+        "verseText": "이스라엘 온 회중이 실로에 모여 거기에 회막을 세웠습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.96,32.20],[35.53,32.18],[35.50,31.94],[34.96,31.95],[34.96,32.20]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-manasseh-west",
+        "nameKo": "므낫세 (서부)",
+        "nameEn": "West Manasseh",
+        "kind": "border",
+        "tier": "major",
+        "minZoom": 6.0,
+        "eras": ["old-testament"],
+        "color": "#60a5fa",
+        "labelLng": 35.20,
+        "labelLat": 32.36,
+        "summary": "세겜·도단·므깃도를 포함하는 넓은 서편 기업입니다.",
+        "verseRef": "여호수아 17:7",
+        "verseText": "므낫세 서부 지파의 경계가 아셀에서 세겜 앞 믹므닷까지 이어졌습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.92,32.58],[35.55,32.52],[35.53,32.18],[34.94,32.20],[34.92,32.58]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-manasseh-east",
+        "nameKo": "므낫세 (동부)",
+        "nameEn": "East Manasseh",
+        "kind": "border",
+        "tier": "major",
+        "minZoom": 6.0,
+        "eras": ["old-testament"],
+        "color": "#38bdf8",
+        "labelLng": 35.86,
+        "labelLat": 32.78,
+        "summary": "요단 동편의 바산(골란 고원)과 북부 길르앗을 받은 반 지파의 땅입니다.",
+        "verseRef": "여호수아 13:29-30",
+        "verseText": "모세가 므낫세 반 지파에게 바산 온 땅을 기업으로 주었습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.58,33.16],[36.12,33.14],[36.06,32.50],[35.56,32.52],[35.58,33.16]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-issachar",
+        "nameKo": "잇사갈",
+        "nameEn": "Issachar",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 6.8,
+        "eras": ["old-testament"],
+        "color": "#34d399",
+        "labelLng": 35.42,
+        "labelLat": 32.60,
+        "summary": "이스르엘 동쪽과 다볼산 남쪽 비옥한 곡창 지대를 차지한 지파입니다.",
+        "verseRef": "여호수아 19:22",
+        "verseText": "잇사갈의 경계가 다볼과 사하수마에 닿고 요단이 그 끝이었습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.30,32.70],[35.57,32.70],[35.55,32.50],[35.28,32.52],[35.30,32.70]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-zebulun",
+        "nameKo": "스불론",
+        "nameEn": "Zebulun",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 6.8,
+        "eras": ["old-testament"],
+        "color": "#2dd4bf",
+        "labelLng": 35.26,
+        "labelLat": 32.73,
+        "summary": "나사렛을 품은 하부 갈릴리 내륙 산지로, 훗날 예수님이 공생애를 보내신 지경입니다.",
+        "verseRef": "마태복음 4:15",
+        "verseText": "스불론 땅과 납달리 땅이 큰 빛을 보리라 예언된 지역입니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.12,32.82],[35.40,32.82],[35.38,32.66],[35.12,32.66],[35.12,32.82]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-asher",
+        "nameKo": "아셀",
+        "nameEn": "Asher",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 6.6,
+        "eras": ["old-testament"],
+        "color": "#818cf8",
+        "labelLng": 35.14,
+        "labelLat": 33.04,
+        "summary": "갈멜산에서 두로·시돈 인근까지 이어진 지중해 북부 해안 산지입니다.",
+        "verseRef": "신명기 33:24",
+        "verseText": "아셀이 형제들의 기쁨이 되며 발을 기름에 담글 만큼 비옥할 것이라 축복받았습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.02,33.24],[35.28,33.24],[35.20,32.72],[35.00,32.68],[35.02,33.24]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-naphtali",
+        "nameKo": "납달리",
+        "nameEn": "Naphtali",
+        "kind": "border",
+        "tier": "major",
+        "minZoom": 6.2,
+        "eras": ["old-testament"],
+        "color": "#4ade80",
+        "labelLng": 35.46,
+        "labelLat": 33.04,
+        "summary": "갈릴리 바다 서북 해변(가버나움)과 상부 갈릴리·단 남부를 아우르는 북부 기업입니다.",
+        "verseRef": "여호수아 19:32-34",
+        "verseText": "납달리의 경계가 스불론과 아셀에 맞닿아 갈릴리 북부에 자리했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.28,33.28],[35.68,33.28],[35.60,32.74],[35.34,32.76],[35.28,33.28]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-gad",
+        "nameKo": "갓",
+        "nameEn": "Gad",
+        "kind": "border",
+        "tier": "major",
+        "minZoom": 6.2,
+        "eras": ["old-testament"],
+        "color": "#fb923c",
+        "labelLng": 35.78,
+        "labelLat": 32.22,
+        "summary": "요단 동편 얍복강 일대의 목초지와 길르앗 중부를 분배받았습니다.",
+        "verseRef": "여호수아 13:24-25",
+        "verseText": "모세가 갓 지파에게 길르앗 성읍 절반과 요단 동편을 기업으로 주었습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.55,32.50],[36.02,32.48],[36.00,31.96],[35.54,31.96],[35.55,32.50]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "tribe-reuben",
+        "nameKo": "르우벤",
+        "nameEn": "Reuben",
+        "kind": "border",
+        "tier": "major",
+        "minZoom": 6.2,
+        "eras": ["old-testament"],
+        "color": "#f472b6",
+        "labelLng": 35.76,
+        "labelLat": 31.70,
+        "summary": "사해 동북쪽 아르논강 북편 모압 평지와 느보산 일대를 받은 장자 지파입니다.",
+        "verseRef": "여호수아 13:15-16",
+        "verseText": "르우벤 지파의 경계가 아르논 골짜기에서 시작해 북쪽 평지에 이르렀습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.54,31.96],[36.00,31.96],[35.98,31.46],[35.56,31.47],[35.54,31.96]]] }
+    }
+  ]
+}

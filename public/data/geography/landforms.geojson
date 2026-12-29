@@ -1,0 +1,320 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "wilderness-judea",
+        "nameKo": "유다 광야",
+        "nameEn": "Wilderness of Judea",
+        "kind": "wilderness",
+        "tier": "major",
+        "minZoom": 5.5,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#d6a760",
+        "labelLng": 35.33,
+        "labelLat": 31.66,
+        "summary": "예루살렘 동쪽 능선에서 사해까지 급격히 떨어지는 비그늘 사막입니다. 다윗의 도피처이자 세례 요한과 예수님의 시험 현장입니다.",
+        "verseRef": "마태복음 3:1",
+        "verseText": "세례 요한이 유대 광야에 나타나 천국이 가까이 왔으니 회개하라고 전파했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.22,31.92],[35.42,31.92],[35.45,31.72],[35.38,31.26],[35.23,31.30],[35.20,31.68],[35.22,31.92]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "wilderness-negev",
+        "nameKo": "네게브 광야",
+        "nameEn": "Negev",
+        "kind": "wilderness",
+        "tier": "major",
+        "minZoom": 5.0,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#cfa058",
+        "labelLng": 34.85,
+        "labelLat": 30.88,
+        "summary": "브엘세바 남쪽에 펼쳐진 건조한 반사막 지대입니다. 족장들이 우물을 파며 언약을 맺고 남쪽 관문으로 삼았던 땅입니다.",
+        "verseRef": "창세기 20:1",
+        "verseText": "아브라함이 그곳에서 네게브 땅으로 옮겨 가데스와 술 사이에 거주했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.35,31.25],[35.28,31.25],[35.22,30.50],[34.45,30.50],[34.35,31.25]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "wilderness-paran",
+        "nameKo": "바란 광야",
+        "nameEn": "Wilderness of Paran",
+        "kind": "wilderness",
+        "tier": "major",
+        "minZoom": 4.8,
+        "eras": ["old-testament"],
+        "color": "#c99752",
+        "labelLng": 34.10,
+        "labelLat": 29.85,
+        "summary": "시나이 반도 북동부의 광활한 사막 고원입니다. 이스라엘이 시내산을 떠나 가나안 정탐꾼을 보냈던 방황의 무대입니다.",
+        "verseRef": "민수기 13:3",
+        "verseText": "모세가 여호와의 명령을 따라 바란 광야에서 이스라엘 각 지파의 대표들을 정탐꾼으로 보냈습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[33.30,30.40],[34.85,30.40],[34.70,29.10],[33.35,29.20],[33.30,30.40]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "wilderness-sin",
+        "nameKo": "신 광야 (Sin)",
+        "nameEn": "Wilderness of Sin",
+        "kind": "wilderness",
+        "tier": "minor",
+        "minZoom": 6.2,
+        "eras": ["old-testament"],
+        "color": "#d4a66a",
+        "labelLng": 33.42,
+        "labelLat": 28.95,
+        "summary": "출애굽기 16장의 엘림과 시내산 사이 해안 사막으로, 이스라엘 백성에게 하늘에서 만나와 메추라기가 처음 내린 곳입니다.",
+        "verseRef": "출애굽기 16:1",
+        "verseText": "이스라엘 온 회중이 엘림을 떠나 엘림과 시내산 사이에 있는 신 광야에 이르렀습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[33.15,29.25],[33.75,29.25],[33.80,28.68],[33.20,28.72],[33.15,29.25]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "wilderness-zin",
+        "nameKo": "진 광야 (Zin)",
+        "nameEn": "Wilderness of Zin",
+        "kind": "wilderness",
+        "tier": "minor",
+        "minZoom": 6.4,
+        "eras": ["old-testament"],
+        "color": "#c89056",
+        "labelLng": 34.80,
+        "labelLat": 30.52,
+        "summary": "민수기 20장의 가데스 바네아가 속한 네게브 남동부 협곡 지대입니다. 출애굽기 16장의 신 광야(Sin)와는 서로 다른 지역입니다.",
+        "verseRef": "민수기 20:1",
+        "verseText": "이스라엘 온 회중이 신(진) 광야에 이르러 가데스에 머무른 때에 미리암이 거기서 죽어 장사되었습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.35,30.72],[35.25,30.72],[35.15,30.30],[34.35,30.35],[34.35,30.72]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "plain-jezreel",
+        "nameKo": "이스르엘 평야",
+        "nameEn": "Jezreel Valley",
+        "kind": "plain",
+        "tier": "major",
+        "minZoom": 6.4,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#7fb86a",
+        "labelLng": 35.30,
+        "labelLat": 32.57,
+        "summary": "갈멜산과 다볼산 사이에 펼쳐진 비옥한 삼각형 평야입니다. 기드온의 승리와 드보라·바락의 전투, 므깃도 요충지가 놓여 있습니다.",
+        "verseRef": "사사기 6:33",
+        "verseText": "미디안과 아말렉과 동방 사람들이 모두 모여 요단을 건너와 이스르엘 골짜기에 진을 쳤습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.06,32.66],[35.42,32.68],[35.53,32.51],[35.24,32.48],[35.06,32.66]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "plain-sharon",
+        "nameKo": "샤론 평야",
+        "nameEn": "Plain of Sharon",
+        "kind": "plain",
+        "tier": "minor",
+        "minZoom": 6.8,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#74b06b",
+        "labelLng": 34.89,
+        "labelLat": 32.28,
+        "summary": "갈멜산 남쪽에서 욥바까지 이어지는 지중해 연안 평야로, 숲과 꽃이 풍성해 아름다움의 비유로 등장합니다.",
+        "verseRef": "아가 2:1",
+        "verseText": "자신을 샤론의 수선화요 골짜기의 백합화로 노래하는 시적 비유의 무대입니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.77,32.04],[34.96,32.04],[35.00,32.52],[34.88,32.54],[34.77,32.04]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "plain-philistia",
+        "nameKo": "블레셋 평야",
+        "nameEn": "Philistine Plain",
+        "kind": "plain",
+        "tier": "minor",
+        "minZoom": 6.8,
+        "eras": ["old-testament"],
+        "color": "#b79968",
+        "labelLng": 34.58,
+        "labelLat": 31.62,
+        "summary": "욥바 남쪽부터 가사까지 이어지는 해안 저지대로, 사사·왕정 시대 블레셋 5대 도시(가사·아스글론·아스돗·가드·에그론)가 위치했습니다.",
+        "verseRef": "여호수아 13:3",
+        "verseText": "가사·아스돗·아스글론·가드·에그론으로 대표되는 블레셋 다섯 방백의 해안 평야입니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.42,31.42],[34.72,31.42],[34.82,31.92],[34.62,31.92],[34.42,31.42]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "region-shephelah",
+        "nameKo": "쉐펠라 (저지대 구릉)",
+        "nameEn": "Shephelah",
+        "kind": "hill",
+        "tier": "minor",
+        "minZoom": 7.0,
+        "eras": ["old-testament"],
+        "color": "#bfa172",
+        "labelLng": 34.90,
+        "labelLat": 31.68,
+        "summary": "블레셋 평야와 유다 산지 사이의 완만한 구릉 완충지대입니다. 삼손의 활동 무대이자 다윗과 골리앗이 맞선 엘라 골짜기가 지나갑니다.",
+        "verseRef": "열왕기상 10:27",
+        "verseText": "솔로몬 시절 백향목이 저지대 평지(쉐펠라)의 뽕나무처럼 많아졌다고 묘사된 구릉지입니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.75,31.50],[35.02,31.50],[35.05,31.86],[34.80,31.86],[34.75,31.50]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "hill-judea",
+        "nameKo": "유다 산지",
+        "nameEn": "Hill Country of Judea",
+        "kind": "mountain",
+        "tier": "major",
+        "minZoom": 6.0,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#c9b086",
+        "labelLng": 35.14,
+        "labelLat": 31.60,
+        "summary": "예루살렘·베들레헴·헤브론이 솟아 있는 해발 700~1,000m 석회암 등뼈 산지입니다. 마리아가 엘리사벳을 찾아 급히 올라간 산골입니다.",
+        "verseRef": "누가복음 1:39",
+        "verseText": "마리아가 일어나 급히 유대 산골 한 동네로 올라가 사가랴의 집에 들어갔습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.00,31.92],[35.22,31.92],[35.22,31.34],[34.96,31.36],[35.00,31.92]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "hill-samaria",
+        "nameKo": "사마리아 산지",
+        "nameEn": "Hill Country of Samaria",
+        "kind": "mountain",
+        "tier": "major",
+        "minZoom": 6.2,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#b79ec4",
+        "labelLng": 35.24,
+        "labelLat": 32.22,
+        "summary": "세겜·실로·벧엘을 품은 북부 중앙 산지입니다. 그리심산과 에발산이 마주 서며 언약의 축복과 저주가 선포된 무대입니다.",
+        "verseRef": "신명기 11:29",
+        "verseText": "축복은 그리심산에, 저주는 에발산에 두라 명하신 중앙 산지 능선입니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.04,32.48],[35.44,32.46],[35.42,31.94],[35.00,31.96],[35.04,32.48]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "hill-galilee",
+        "nameKo": "갈릴리 산지",
+        "nameEn": "Galilee Highlands",
+        "kind": "mountain",
+        "tier": "major",
+        "minZoom": 6.2,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#8cb88a",
+        "labelLng": 35.34,
+        "labelLat": 32.92,
+        "summary": "나사렛·가나·스불론과 납달리 지경을 아우르는 북부 푸른 산지입니다. 강우량이 풍부해 숲과 과수원이 발달했습니다.",
+        "verseRef": "이사야 9:1-2",
+        "verseText": "흑암에 행하던 이방의 갈릴리가 큰 빛을 보리라 예언된 산지입니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.10,33.12],[35.56,33.12],[35.54,32.68],[35.12,32.68],[35.10,33.12]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "plateau-bashan",
+        "nameKo": "골란 고원 (바산)",
+        "nameEn": "Bashan / Golan Heights",
+        "kind": "plateau",
+        "tier": "major",
+        "minZoom": 6.2,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#90a888",
+        "labelLng": 35.80,
+        "labelLat": 32.94,
+        "summary": "갈릴리 바다 동쪽에 솟은 비옥한 현무암 고원입니다. 구약에서는 살찐 소와 상수리나무로 유명한 바산 땅이라 불렸습니다.",
+        "verseRef": "시편 22:12",
+        "verseText": "힘센 바산의 소들이 에워싸듯 강인한 목초지로 자주 비유되는 동쪽 고원입니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.63,33.24],[36.12,33.22],[36.06,32.68],[35.63,32.72],[35.63,33.24]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "region-gilead",
+        "nameKo": "길르앗 산지",
+        "nameEn": "Gilead",
+        "kind": "mountain",
+        "tier": "minor",
+        "minZoom": 6.6,
+        "eras": ["old-testament"],
+        "color": "#a8a472",
+        "labelLng": 35.78,
+        "labelLat": 32.28,
+        "summary": "야르묵강과 아르논강 사이의 요단 동편 숲 산지로, 치유의 유향(길르앗의 유향)과 갓·므낫세 반 지파의 땅으로 알려져 있습니다.",
+        "verseRef": "예레미야 8:22",
+        "verseText": "길르앗에는 유향이 있지 아니하냐며 치유의 상징으로 언급된 요단 동편 산지입니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.58,32.64],[36.04,32.60],[36.00,31.90],[35.58,31.92],[35.58,32.64]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "region-moab",
+        "nameKo": "모압 평지",
+        "nameEn": "Plains of Moab",
+        "kind": "plateau",
+        "tier": "minor",
+        "minZoom": 6.6,
+        "eras": ["old-testament"],
+        "color": "#c99f78",
+        "labelLng": 35.80,
+        "labelLat": 31.52,
+        "summary": "사해 동편 고원 지대로, 40년 광야 여정을 마친 이스라엘이 요단강을 건너기 직전 진을 친 곳입니다.",
+        "verseRef": "민수기 22:1",
+        "verseText": "이스라엘 자손이 여리고 맞은편 요단 강가 모압 평지에 진을 쳤습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.58,31.86],[36.02,31.86],[35.98,31.14],[35.56,31.16],[35.58,31.86]]] }
+    }
+  ]
+}

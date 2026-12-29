@@ -1,0 +1,110 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "road-via-maris",
+        "nameKo": "해변길 (Via Maris)",
+        "nameEn": "Via Maris",
+        "kind": "road",
+        "tier": "major",
+        "minZoom": 5.0,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#f2c179",
+        "labelLng": 34.92,
+        "labelLat": 32.16,
+        "summary": "애굽과 메소포타미아를 잇던 최고 국제 무역로입니다. 가사·욥바·므깃도·가버나움을 지나 다메섹으로 이어졌습니다.",
+        "verseRef": "이사야 9:1",
+        "verseText": "해변길과 요단 저쪽 이방의 갈릴리가 영화롭게 되리라 예언된 국제 도로입니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[31.82,30.79],[33.1,31.1],[34.47,31.50],[34.75,32.05],[34.92,32.38],[35.18,32.58],[35.57,32.88],[35.80,33.18],[36.28,33.51]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "road-kings-highway",
+        "nameKo": "왕의 대로 (King's Highway)",
+        "nameEn": "King's Highway",
+        "kind": "road",
+        "tier": "major",
+        "minZoom": 5.0,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#e09f5e",
+        "labelLng": 35.84,
+        "labelLat": 31.78,
+        "summary": "홍해 에시온게벨에서 에돔·모압·암몬 고원을 지나 다메섹으로 이어지던 요단 동편의 간선 도로입니다.",
+        "verseRef": "민수기 20:17",
+        "verseText": "이스라엘이 에돔 왕에게 왕의 대로로만 지나가게 해 달라고 요청했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[35.0,29.55],[35.50,30.32],[35.72,30.80],[35.78,31.32],[35.79,31.72],[35.93,31.95],[36.05,32.35],[36.15,32.85],[36.28,33.51]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "road-patriarchs",
+        "nameKo": "족장들의 길 (중앙 산지길)",
+        "nameEn": "Way of the Patriarchs",
+        "kind": "road",
+        "tier": "minor",
+        "minZoom": 6.2,
+        "eras": ["old-testament", "new-testament"],
+        "color": "#f5d79b",
+        "labelLng": 35.16,
+        "labelLat": 32.02,
+        "summary": "세겜·실로·벧엘·예루살렘·베들레헴·헤브론·브엘세바 능선을 잇는 길로, 아브라함·이삭·야곱과 예수님이 걸으셨던 산지 도로입니다.",
+        "verseRef": "창세기 12:6-8",
+        "verseText": "아브람이 세겜과 벧엘 사이 중앙 산지 능선을 따라 남쪽으로 이동하며 제단을 쌓았습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[35.30,32.70],[35.28,32.21],[35.29,32.05],[35.22,31.93],[35.23,31.78],[35.21,31.70],[35.11,31.52],[34.84,31.24]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "road-via-egnatia",
+        "nameKo": "에그나티아 가도",
+        "nameEn": "Via Egnatia",
+        "kind": "road",
+        "tier": "major",
+        "minZoom": 4.2,
+        "eras": ["new-testament"],
+        "color": "#e5989b",
+        "labelLng": 23.1,
+        "labelLat": 40.95,
+        "summary": "BC 2세기 로마가 건설한 발칸 횡단 군사·무역로입니다. 바울이 빌립보에서 데살로니가로 이동할 때 걸은 복음의 고속도로입니다.",
+        "verseRef": "사도행전 17:1",
+        "verseText": "바울과 실라가 암비볼리와 아볼로니아를 지나 에그나티아 가도를 따라 데살로니가에 이르렀습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[19.45,41.32],[20.75,41.12],[21.40,40.82],[22.94,40.64],[23.85,40.82],[24.28,41.01],[24.40,40.93],[25.88,40.85],[26.8,41.1]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "road-via-appia",
+        "nameKo": "아피아 가도",
+        "nameEn": "Via Appia",
+        "kind": "road",
+        "tier": "major",
+        "minZoom": 4.2,
+        "eras": ["new-testament"],
+        "color": "#e5989b",
+        "labelLng": 13.4,
+        "labelLat": 41.35,
+        "summary": "BC 312년 건설된 '도로의 여왕'으로, 보디올에 상륙한 바울이 로마 성도들의 마중을 받으며 제국 수도로 입성한 길입니다.",
+        "verseRef": "사도행전 28:15",
+        "verseText": "로마 형제들이 아피아 저자와 트레이스 타베르네까지 마중 나오자 바울이 하나님께 감사하며 담대함을 얻었습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "certain"
+      },
+      "geometry": { "type": "LineString", "coordinates": [[14.12,40.82],[13.80,41.12],[13.25,41.29],[12.88,41.58],[12.49,41.89]] }
+    }
+  ]
+}

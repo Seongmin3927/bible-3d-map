@@ -1,0 +1,152 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kingdom-israel",
+        "nameKo": "북이스라엘 왕국",
+        "nameEn": "Kingdom of Israel",
+        "kind": "border",
+        "tier": "major",
+        "minZoom": 5.0,
+        "eras": ["old-testament"],
+        "color": "#60a5fa",
+        "labelLng": 35.34,
+        "labelLat": 32.42,
+        "summary": "솔로몬 사후 BC 930년경 분열된 북쪽 10지파 왕국입니다(수도 세겜→디르사→사마리아, BC 722년 앗수르에 멸망).",
+        "verseRef": "열왕기상 12:19-20",
+        "verseText": "이스라엘이 다윗의 집을 배반하고 여로보암을 온 이스라엘의 왕으로 삼았습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.02,33.24],[35.95,33.15],[35.92,31.95],[35.00,31.95],[34.95,32.55],[35.02,33.24]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kingdom-judah",
+        "nameKo": "남유다 왕국",
+        "nameEn": "Kingdom of Judah",
+        "kind": "border",
+        "tier": "major",
+        "minZoom": 5.0,
+        "eras": ["old-testament"],
+        "color": "#f59e0b",
+        "labelLng": 35.14,
+        "labelLat": 31.52,
+        "summary": "예루살렘을 수도로 다윗 왕조가 이어진 남쪽 왕국(유다·베냐민)입니다(BC 586년 바벨론에 함락).",
+        "verseRef": "열왕기상 12:20-21",
+        "verseText": "유다 지파와 베냐민 지파만 르호보암과 다윗의 집을 따랐습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.72,31.92],[35.42,31.92],[35.40,31.05],[34.70,31.08],[34.72,31.92]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kingdom-aram",
+        "nameKo": "아람 (다메섹)",
+        "nameEn": "Aram-Damascus",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 5.8,
+        "eras": ["old-testament"],
+        "color": "#94a3b8",
+        "labelLng": 36.45,
+        "labelLat": 33.48,
+        "summary": "다메섹을 중심으로 북이스라엘과 자주 충돌했던 동북쪽 이웃 왕국입니다.",
+        "verseRef": "열왕기하 5:1",
+        "verseText": "아람 왕의 군대 장관 나아만이 엘리사를 통해 나병에서 고침받았습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.95,33.90],[36.90,33.85],[36.85,33.00],[35.95,33.05],[35.95,33.90]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kingdom-ammon",
+        "nameKo": "암몬",
+        "nameEn": "Ammon",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 6.2,
+        "eras": ["old-testament"],
+        "color": "#c084fc",
+        "labelLng": 36.12,
+        "labelLat": 32.02,
+        "summary": "요단 동편 랍바(현 암만)를 중심으로 한 이웃 왕국입니다.",
+        "verseRef": "사사기 11:33",
+        "verseText": "입다 시대에 암몬 자손이 이스라엘 앞에서 항복했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.92,32.32],[36.38,32.28],[36.34,31.78],[35.92,31.82],[35.92,32.32]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kingdom-moab",
+        "nameKo": "모압",
+        "nameEn": "Moab",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 6.2,
+        "eras": ["old-testament"],
+        "color": "#f472b6",
+        "labelLng": 35.86,
+        "labelLat": 31.34,
+        "summary": "사해 동쪽 고원에 자리한 왕국으로, 룻의 고향입니다.",
+        "verseRef": "룻기 1:16",
+        "verseText": "모압 여인 룻이 어머니의 백성이 내 백성, 하나님이 내 하나님이 되리라 고백했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.56,31.74],[36.08,31.72],[36.04,31.02],[35.56,31.04],[35.56,31.74]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kingdom-edom",
+        "nameKo": "에돔",
+        "nameEn": "Edom",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 6.0,
+        "eras": ["old-testament"],
+        "color": "#fb7185",
+        "labelLng": 35.56,
+        "labelLat": 30.52,
+        "summary": "사해 남쪽 붉은 사암 산지에 자리한 에서의 후손 왕국입니다.",
+        "verseRef": "창세기 36:8",
+        "verseText": "에서 곧 에돔이 세일 산에 거주했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[35.22,30.98],[35.92,30.95],[35.80,30.00],[35.10,30.05],[35.22,30.98]]] }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "kingdom-philistia",
+        "nameKo": "블레셋",
+        "nameEn": "Philistia",
+        "kind": "border",
+        "tier": "minor",
+        "minZoom": 6.2,
+        "eras": ["old-testament"],
+        "color": "#94a3b8",
+        "labelLng": 34.56,
+        "labelLat": 31.56,
+        "summary": "지중해 남부 해안의 다섯 도시 연합으로 구약 내내 유다와 긴장 관계에 있었습니다.",
+        "verseRef": "사무엘상 17:1",
+        "verseText": "블레셋 사람들이 유다 소고에 모여 싸움을 준비했습니다.",
+        "verseTranslation": "SUMMARY",
+        "certainty": "probable"
+      },
+      "geometry": { "type": "Polygon", "coordinates": [[[34.38,31.86],[34.72,31.84],[34.68,31.34],[34.36,31.36],[34.38,31.86]]] }
+    }
+  ]
+}

@@ -278,6 +278,125 @@ if (warnings.length > 0) {
   for (const w of warnings) console.warn(`  WARN  ${w}`);
 }
 
+// 3. Validate GeoJSON geography & new OT border overlays
+const GEOJSON_FILES = [
+  'public/data/geography/landforms.geojson',
+  'public/data/geography/waterways.geojson',
+  'public/data/geography/ancient-roads.geojson',
+  'public/data/borders/twelve-tribes.geojson',
+  'public/data/borders/divided-kingdom.geojson',
+];
+
+const geoFeatureIds = new Set();
+let geoFeatureCount = 0;
+
+function checkCoordPair(label, pair) {
+  if (!Array.isArray(pair) || pair.length < 2) {
+    errors.push(`[geojson] ${label}: invalid coordinate pair.`);
+    return;
+  }
+  const [lng, lat] = pair;
+  if (
+    typeof lng !== 'number' ||
+    !Number.isFinite(lng) ||
+    lng < -180 ||
+    lng > 180 ||
+    typeof lat !== 'number' ||
+    !Number.isFinite(lat) ||
+    lat < -90 ||
+    lat > 90
+  ) {
+    errors.push(`[geojson] ${label}: out-of-range [lng, lat] (${lng}, ${lat}).`);
+  }
+}
+
+for (const relPath of GEOJSON_FILES) {
+  const fullPath = join(ROOT, relPath);
+  let raw;
+  try {
+    raw = readFileSync(fullPath, 'utf8');
+  } catch (err) {
+    errors.push(`[geojson] Failed to read ${relPath}: ${err.message}`);
+    continue;
+  }
+  if (Buffer.byteLength(raw, 'utf8') > 250 * 1024) {
+    errors.push(`[geojson] ${relPath}: exceeds 250 kB size cap.`);
+  }
+  let fc;
+  try {
+    fc = JSON.parse(raw);
+  } catch (err) {
+    errors.push(`[geojson] Failed to parse ${relPath}: ${err.message}`);
+    continue;
+  }
+  if (fc?.type !== 'FeatureCollection' || !Array.isArray(fc.features)) {
+    errors.push(`[geojson] ${relPath}: root must be a FeatureCollection.`);
+    continue;
+  }
+  fc.features.forEach((feat, idx) => {
+    const props = feat?.properties ?? {};
+    const label = `${relPath}[${idx}](${props.id ?? 'unknown'})`;
+    assertNonEmptyString(`${label}.id`, props.id);
+    if (typeof props.id === 'string') {
+      if (geoFeatureIds.has(props.id)) {
+        errors.push(`[geojson-dup] ${label}: duplicate feature id "${props.id}".`);
+      }
+      geoFeatureIds.add(props.id);
+    }
+    assertNonEmptyString(`${label}.nameKo`, props.nameKo);
+    if (!VALID_CERTAINTIES.has(props.certainty)) {
+      errors.push(`[geojson] ${label}.certainty: invalid "${props.certainty}".`);
+    }
+    if (!Array.isArray(props.eras) || props.eras.length === 0) {
+      errors.push(`[geojson] ${label}.eras: must be a non-empty array.`);
+    }
+    checkCopyrightText(`${label}.summary`, props.summary);
+    checkCopyrightText(`${label}.verseText`, props.verseText);
+
+    const geom = feat?.geometry;
+    if (!geom) {
+      errors.push(`[geojson] ${label}: missing geometry.`);
+      return;
+    }
+    if (geom.type === 'Point') {
+      checkCoordPair(`${label}.Point`, geom.coordinates);
+    } else if (geom.type === 'LineString') {
+      if (!Array.isArray(geom.coordinates) || geom.coordinates.length < 2) {
+        errors.push(`[geojson] ${label}.LineString: needs >= 2 coords.`);
+      } else {
+        geom.coordinates.forEach((c, ci) => checkCoordPair(`${label}.Line[${ci}]`, c));
+      }
+    } else if (geom.type === 'Polygon') {
+      for (const ring of geom.coordinates ?? []) {
+        if (!Array.isArray(ring) || ring.length < 4) {
+          errors.push(`[geojson] ${label}.Polygon: ring needs >= 4 coords.`);
+          continue;
+        }
+        ring.forEach((c, ci) => checkCoordPair(`${label}.Ring[${ci}]`, c));
+        const first = ring[0];
+        const last = ring[ring.length - 1];
+        if (first[0] !== last[0] || first[1] !== last[1]) {
+          errors.push(`[geojson] ${label}.Polygon: ring is not closed.`);
+        }
+      }
+    }
+    geoFeatureCount += 1;
+  });
+}
+
+// 4. Copyright guard on scenes.ts (exempting explicit policy comments)
+try {
+  const scenesRaw = readFileSync(join(ROOT, 'src/data/scenes.ts'), 'utf8');
+  const scenesLines = scenesRaw.split(/\r?\n/);
+  scenesLines.forEach((line, idx) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('*') || trimmed.startsWith('//')) return;
+    checkCopyrightText(`src/data/scenes.ts:${idx + 1}`, line);
+  });
+} catch (err) {
+  errors.push(`[scenes] Failed to scan src/data/scenes.ts: ${err.message}`);
+}
+
 if (errors.length > 0) {
   console.error(`Content validation FAILED (${errors.length} errors):`);
   for (const e of errors) console.error(`  ERROR ${e}`);
@@ -286,5 +405,5 @@ if (errors.length > 0) {
 
 const verifiedCount = allPlaces.filter((p) => p.reviewStatus !== 'draft').length;
 console.log(
-  `Content validation PASSED: ${allPlaces.length} places (${verifiedCount} verified), ${tours.length} tours, ${warnings.length} warnings.`,
+  `Content validation PASSED: ${allPlaces.length} places (${verifiedCount} verified), ${tours.length} tours, ${geoFeatureCount} geo features, ${warnings.length} warnings.`,
 );

@@ -20,6 +20,10 @@ import {
   type BorderEra,
 } from './components/map/BordersOverlayLayer';
 import {
+  GeographyOverlayLayer,
+  type GeographyFeatureInfo,
+} from './components/map/GeographyOverlayLayer';
+import {
   Map3DView,
   type ElevationSample,
   type MapTargetCamera,
@@ -36,6 +40,7 @@ import {
 import { CinematicSubtitleBar } from './components/panel/CinematicSubtitleBar';
 import { CustomJourneyBuilder } from './components/panel/CustomJourneyBuilder';
 import { ElevationProfileDrawer } from './components/panel/ElevationProfileDrawer';
+import { FeatureInfoCard } from './components/panel/FeatureInfoCard';
 import { MapControls } from './components/panel/MapControls';
 import { PlaceDetailPanel } from './components/panel/PlaceDetailPanel';
 import { RegionSwitcher } from './components/panel/RegionSwitcher';
@@ -259,6 +264,11 @@ function BibleMapApp() {
   const prevModernBordersRef = useRef<boolean | null>(null);
   const [borderEra, setBorderEra] = useState<BorderEra>('none');
   const [borderError, setBorderError] = useState<string | null>(null);
+  const [showLandforms, setShowLandforms] = useState(false);
+  const [showWaterways, setShowWaterways] = useState(false);
+  const [showAncientRoads, setShowAncientRoads] = useState(false);
+  const [roadEraFilter, setRoadEraFilter] = useState<'all' | 'old-testament' | 'new-testament'>('all');
+  const [selectedFeature, setSelectedFeature] = useState<GeographyFeatureInfo | null>(null);
   const [showShortcutToast, setShowShortcutToast] = useState(false);
   const hoverMarkerRef = useRef<maplibregl.Marker | null>(null);
 
@@ -685,8 +695,48 @@ function BibleMapApp() {
     }
   }, [compareFromPlace, compareToPlace, fitRouteBounds]);
 
+  const handleApplyGeoPreset = useCallback(
+    (preset: 'off' | 'ot-geo' | 'tribes-water' | 'nt-roads') => {
+      setSelectedFeature(null);
+      if (preset === 'off') {
+        setShowLandforms(false);
+        setShowWaterways(false);
+        setShowAncientRoads(false);
+        setBorderEra('none');
+        setRoadEraFilter('all');
+      } else if (preset === 'ot-geo') {
+        setShowLandforms(true);
+        setShowWaterways(true);
+        setShowAncientRoads(true);
+        setRoadEraFilter('old-testament');
+        setBorderEra('none');
+      } else if (preset === 'tribes-water') {
+        setShowLandforms(false);
+        setShowWaterways(true);
+        setShowAncientRoads(false);
+        setRoadEraFilter('old-testament');
+        setBorderEra('twelve-tribes');
+      } else if (preset === 'nt-roads') {
+        setShowLandforms(false);
+        setShowWaterways(false);
+        setShowAncientRoads(true);
+        setRoadEraFilter('new-testament');
+        setBorderEra('roman-provinces');
+      }
+    },
+    [],
+  );
+
+  const handleSelectGeoFeature = useCallback((info: GeographyFeatureInfo | null) => {
+    setSelectedFeature(info);
+    if (info) {
+      setDetailOpen(false);
+    }
+  }, []);
+
   const handleSelectPlace = useCallback(
     (place: BiblePlace) => {
+      setSelectedFeature(null);
       if (builderOpen) {
         setBuilderDraft((prev) => {
           if (prev.stops.length >= MAX_CUSTOM_STOPS) return prev;
@@ -774,6 +824,7 @@ function BibleMapApp() {
         verseText: featuredVerse?.text,
         places: filteredPlaces,
         selectedPlaceId: activePlace?.id ?? null,
+        labelMode,
         routePoints: routeOverlay.points,
         activeStepIndex: routeOverlay.activeStepIndex,
         accentColor: routeOverlay.accentColor,
@@ -788,6 +839,7 @@ function BibleMapApp() {
     tourCurrentStep,
     selectedPlace,
     filteredPlaces,
+    labelMode,
     routeOverlay,
   ]);
 
@@ -1060,6 +1112,7 @@ function BibleMapApp() {
     !showBuilderDrawer &&
     !showSubtitleBar &&
     !showDetailPanel &&
+    !selectedFeature &&
     !isPlannedRegion &&
     Boolean(jerusalemPlace);
   const hasBottomOverlay = showTourPlayer || showCompareDrawer || showBuilderDrawer || showSubtitleBar;
@@ -1080,6 +1133,11 @@ function BibleMapApp() {
         if (hudHidden) {
           event.preventDefault();
           setHudHidden(false);
+          return;
+        }
+        if (selectedFeature) {
+          event.preventDefault();
+          setSelectedFeature(null);
           return;
         }
         if (activeTour) {
@@ -1229,6 +1287,7 @@ function BibleMapApp() {
     activeSceneConfig,
     attributionOpen,
     hudHidden,
+    selectedFeature,
     activeTour,
     tourCurrentPlace,
     tourStepIndex,
@@ -1300,6 +1359,17 @@ function BibleMapApp() {
         onElevationSample={setLiveElevation}
         onTileError={handleTileError}
       >
+        <GeographyOverlayLayer
+          map={mapInstance}
+          showLandforms={showLandforms}
+          showWaterways={showWaterways}
+          showAncientRoads={showAncientRoads}
+          roadEraFilter={roadEraFilter}
+          visiblePlaces={filteredPlaces}
+          onSelectFeature={handleSelectGeoFeature}
+          onError={setBorderError}
+        />
+
         <BordersOverlayLayer
           map={mapInstance}
           borderEra={borderEra}
@@ -1675,6 +1745,23 @@ function BibleMapApp() {
               </div>
             )}
 
+            {/* Lightweight clickable geography mini-card (non-overlapping) */}
+            {!hudHidden &&
+              selectedFeature &&
+              activeOverlay.kind === 'none' &&
+              !showSubtitleBar && (
+                <div
+                  className={`pointer-events-none absolute right-3 bottom-4 left-3 z-25 flex justify-center md:right-[84px] ${
+                    sidebarOpen ? 'md:left-[332px]' : 'md:left-4'
+                  }`}
+                >
+                  <FeatureInfoCard
+                    feature={selectedFeature}
+                    onClose={() => setSelectedFeature(null)}
+                  />
+                </div>
+              )}
+
             {/* Priority 5a: Subtle quick-start pill on unobstructed view */}
             {showJerusalemCta && jerusalemPlace && (
               <div className="pointer-events-auto absolute bottom-10 left-1/2 z-10 -translate-x-1/2 md:bottom-11">
@@ -1764,11 +1851,24 @@ function BibleMapApp() {
                 labelMode={labelMode}
                 showModernBorders={showModernBorders}
                 borderEra={borderEra}
+                showLandforms={showLandforms}
+                showWaterways={showWaterways}
+                showAncientRoads={showAncientRoads}
                 dimmed={sermonMode}
                 onToggleHillshade={() => setHillshadeEnabled((prev) => !prev)}
                 onChangeLabelMode={setLabelMode}
                 onToggleModernBorders={() => setShowModernBorders((prev) => !prev)}
                 onChangeBorderEra={setBorderEra}
+                onToggleLandforms={() => setShowLandforms((prev) => !prev)}
+                onToggleWaterways={() => setShowWaterways((prev) => !prev)}
+                onToggleAncientRoads={() => {
+                  setShowAncientRoads((prev) => {
+                    const next = !prev;
+                    if (next) setRoadEraFilter('all');
+                    return next;
+                  });
+                }}
+                onApplyGeoPreset={handleApplyGeoPreset}
                 onZoomIn={handleZoomIn}
                 onZoomOut={handleZoomOut}
                 onResetNorth={handleResetNorth}
@@ -1780,7 +1880,7 @@ function BibleMapApp() {
             </div>
 
             {/* Compact bottom attribution pill */}
-            {!hasBottomOverlay && (
+            {!hasBottomOverlay && !selectedFeature && (
               <button
                 type="button"
                 onClick={() => setAttributionOpen(true)}

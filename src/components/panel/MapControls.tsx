@@ -26,11 +26,18 @@ export interface MapControlsProps {
   labelMode?: LabelMode;
   showModernBorders?: boolean;
   borderEra?: BorderEra;
+  showLandforms?: boolean;
+  showWaterways?: boolean;
+  showAncientRoads?: boolean;
   dimmed?: boolean;
   onToggleHillshade?: () => void;
   onChangeLabelMode?: (mode: LabelMode) => void;
   onToggleModernBorders?: () => void;
   onChangeBorderEra?: (era: BorderEra) => void;
+  onToggleLandforms?: () => void;
+  onToggleWaterways?: () => void;
+  onToggleAncientRoads?: () => void;
+  onApplyGeoPreset?: (preset: 'off' | 'ot-geo' | 'tribes-water' | 'nt-roads') => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetNorth: () => void;
@@ -50,11 +57,18 @@ export function MapControls({
   labelMode = 'ko',
   showModernBorders = false,
   borderEra = 'none',
+  showLandforms = false,
+  showWaterways = false,
+  showAncientRoads = false,
   dimmed = false,
   onToggleHillshade,
   onChangeLabelMode,
   onToggleModernBorders,
   onChangeBorderEra,
+  onToggleLandforms,
+  onToggleWaterways,
+  onToggleAncientRoads,
+  onApplyGeoPreset,
   onZoomIn,
   onZoomOut,
   onResetNorth,
@@ -332,6 +346,104 @@ export function MapControls({
               </div>
             )}
 
+            {onApplyGeoPreset && (
+              <div className="border-t border-white/[0.08] pt-2.5">
+                <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">
+                  성경 지형 테마 프리셋 <span className="text-[#6e6e73]">(1클릭)</span>
+                </p>
+                <div className="grid grid-cols-2 gap-1">
+                  {(
+                    [
+                      ['ot-geo', '구약 지형·도로'],
+                      ['tribes-water', '12지파·수계'],
+                      ['nt-roads', '신약 로마 도로'],
+                      ['off', '모두 끄기'],
+                    ] as const
+                  ).map(([presetId, label]) => (
+                    <button
+                      key={presetId}
+                      type="button"
+                      onClick={() => onApplyGeoPreset(presetId)}
+                      className="cursor-pointer rounded-xl bg-white/[0.06] px-2 py-1.5 text-[10.5px] font-medium text-[#d1d1d6] transition hover:bg-white/[0.16] hover:text-[#f0d095]"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(onToggleLandforms || onToggleWaterways || onToggleAncientRoads) && (
+              <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
+                <p className="text-[10.5px] font-medium text-[#8e8e93]">
+                  성경 지형 레이어 <span className="text-[#6e6e73]">(줌 자동 조절)</span>
+                </p>
+                {onToggleLandforms && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-[#d1d1d6]">자연 지형 권역</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={showLandforms}
+                      aria-label="자연 지형 권역 토글"
+                      onClick={onToggleLandforms}
+                      className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
+                        showLandforms ? 'bg-[#e5b869]' : 'bg-white/15'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                          showLandforms ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )}
+                {onToggleWaterways && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-[#d1d1d6]">강 · 골짜기 · 바다</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={showWaterways}
+                      aria-label="강 골짜기 바다 토글"
+                      onClick={onToggleWaterways}
+                      className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
+                        showWaterways ? 'bg-[#e5b869]' : 'bg-white/15'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                          showWaterways ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )}
+                {onToggleAncientRoads && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-[#d1d1d6]">고대 도로망</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={showAncientRoads}
+                      aria-label="고대 도로망 토글"
+                      onClick={onToggleAncientRoads}
+                      className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
+                        showAncientRoads ? 'bg-[#e5b869]' : 'bg-white/15'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                          showAncientRoads ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {onChangeBorderEra && (
               <div className="border-t border-white/[0.08] pt-2.5">
                 <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">
@@ -341,6 +453,8 @@ export function MapControls({
                   {(
                     [
                       ['none', '꺼짐'],
+                      ['twelve-tribes', '이스라엘 12지파 (구약)'],
+                      ['divided-kingdom', '남북 분열왕국 (BC 930~)'],
                       ['jesus-era', '예수님 시대 (AD 30년경)'],
                       ['roman-provinces', '바울 시대 (로마 속주)'],
                     ] as const

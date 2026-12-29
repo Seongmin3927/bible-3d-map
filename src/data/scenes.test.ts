@@ -1,5 +1,17 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { buildJerusalemWorld } from '../components/scene/jerusalemArchitecture';
+import {
+  createAltarSmokeAndEmbers,
+  createAtmosphericSkyMaterial,
+  createHerodianAshlarMaterial,
+  createLimestoneTerrainMaterial,
+  createNaturalQuarryRockMaterial,
+  createSharedUniforms,
+  createSiloamWaterMaterial,
+  createWindOliveFoliageMaterial,
+  type SceneAtmosphereParams,
+} from '../components/scene/jerusalemShaders';
 import {
   JERUSALEM_LANDMARKS,
   SILOAM_CENTER_X,
@@ -184,5 +196,60 @@ describe('biblical 3D scenes integrity', () => {
         }
       }
     }
+  });
+});
+
+describe('M23 shaders, shadows, and static box batching', () => {
+  const sampleAtmo: SceneAtmosphereParams = {
+    sunDir: [0.58, 0.72, 0.38],
+    sunColor: '#fff5e0',
+    sunIntensity: 2.35,
+    ambientColor: '#bed7f2',
+    ambientIntensity: 0.92,
+    skyTop: '#23599c',
+    skyHorizon: '#d8e6f2',
+    fogColor: '#d9ccb6',
+    fogDensity: 0.00033,
+    nightFactor: 0,
+    sepiaFactor: 0,
+    exposure: 1.0,
+    envIntensity: 0.75,
+    altarLightIntensity: 650,
+  };
+
+  it('includes tone mapping and colorspace chunks in all 7 custom GLSL shaders and shadows in opaque shaders', () => {
+    const shared = createSharedUniforms(sampleAtmo);
+    const opaqueMats = [
+      createLimestoneTerrainMaterial(shared),
+      createHerodianAshlarMaterial('#cbb694', '#86745b', 10, 4, shared),
+      createNaturalQuarryRockMaterial(shared),
+      createWindOliveFoliageMaterial(shared),
+    ];
+    const otherMats = [
+      createAtmosphericSkyMaterial(sampleAtmo, shared),
+      createSiloamWaterMaterial(shared),
+      createAltarSmokeAndEmbers(new THREE.Vector3(0, 0, 0)).material,
+    ];
+
+    for (const mat of [...opaqueMats, ...otherMats]) {
+      expect(mat.fragmentShader).toContain('#include <tonemapping_fragment>');
+      expect(mat.fragmentShader).toContain('#include <colorspace_fragment>');
+    }
+    for (const mat of opaqueMats) {
+      expect(mat.lights).toBe(true);
+      expect(mat.fragmentShader).toContain('#include <shadowmap_pars_fragment>');
+      expect(mat.vertexShader).toContain('#include <shadowmap_vertex>');
+      // Verify live shared uniform reference is preserved (not cloned by UniformsUtils.merge)
+      expect(mat.uniforms.uSunDir).toBe(shared.uSunDir);
+      expect(mat.uniforms.uSunColor).toBe(shared.uSunColor);
+    }
+  });
+
+  it('batches static box geometries dramatically below 80/100 draw calls', () => {
+    const stdWorld = buildJerusalemWorld('standard', sampleAtmo);
+    const cinWorld = buildJerusalemWorld('cinematic', sampleAtmo);
+    expect(stdWorld.stats.drawCalls).toBeLessThan(80);
+    expect(cinWorld.stats.drawCalls).toBeLessThan(100);
+    expect(stdWorld.stats.triangles).toBeGreaterThan(100000);
   });
 });

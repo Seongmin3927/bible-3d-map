@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   JERUSALEM_LANDMARKS,
   SILOAM_CENTER_X,
@@ -60,26 +61,104 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function addBoxMesh(
-  parent: THREE.Object3D,
+/** Scales BoxGeometry face UVs by metric dimensions so textures never stretch across long roofs/walls. */
+function createWorldScaledBoxGeometry(
   w: number,
   h: number,
   d: number,
-  x: number,
-  y: number,
-  z: number,
-  mat: THREE.Material,
-  rotY = 0,
-  castShadow = true,
-  receiveShadow = true,
-): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.set(x, y, z);
-  m.rotation.y = rotY;
-  m.castShadow = castShadow;
-  m.receiveShadow = receiveShadow;
-  parent.add(m);
-  return m;
+  tileSizeM: number,
+): THREE.BufferGeometry {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const uv = geo.attributes.uv as THREE.BufferAttribute;
+  // Three.js BoxGeometry face order (4 verts each): +X, -X, +Y, -Y, +Z, -Z
+  const faceDims: Array<[number, number]> = [
+    [d, h],
+    [d, h],
+    [w, d],
+    [w, d],
+    [w, h],
+    [w, h],
+  ];
+  for (let face = 0; face < 6; face += 1) {
+    const [su, sv] = faceDims[face];
+    const uScale = su / tileSizeM;
+    const vScale = sv / tileSizeM;
+    const base = face * 4;
+    for (let k = 0; k < 4; k += 1) {
+      uv.setXY(base + k, uv.getX(base + k) * uScale, uv.getY(base + k) * vScale);
+    }
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+interface BoxBatchBucket {
+  parent: THREE.Object3D;
+  mat: THREE.Material;
+  castShadow: boolean;
+  receiveShadow: boolean;
+  geos: THREE.BufferGeometry[];
+}
+
+class StaticBoxBatcher {
+  private buckets = new Map<string, BoxBatchBucket>();
+  private objIds = new WeakMap<object, number>();
+  private nextId = 1;
+
+  private getId(obj: object): number {
+    let id = this.objIds.get(obj);
+    if (id === undefined) {
+      id = this.nextId++;
+      this.objIds.set(obj, id);
+    }
+    return id;
+  }
+
+  add(
+    parent: THREE.Object3D,
+    geo: THREE.BufferGeometry,
+    x: number,
+    y: number,
+    z: number,
+    mat: THREE.Material,
+    rotY = 0,
+    castShadow = true,
+    receiveShadow = true,
+  ): void {
+    const m = new THREE.Matrix4();
+    if (rotY !== 0) m.makeRotationY(rotY);
+    m.setPosition(x, y, z);
+    geo.applyMatrix4(m);
+    const key = `${this.getId(parent)}:${this.getId(mat)}:${castShadow ? 1 : 0}:${receiveShadow ? 1 : 0}`;
+    let bucket = this.buckets.get(key);
+    if (!bucket) {
+      bucket = { parent, mat, castShadow, receiveShadow, geos: [] };
+      this.buckets.set(key, bucket);
+    }
+    bucket.geos.push(geo);
+  }
+
+  flush(): void {
+    for (const bucket of this.buckets.values()) {
+      if (bucket.geos.length === 0) continue;
+      const merged =
+        bucket.geos.length === 1
+          ? bucket.geos[0]
+          : mergeGeometries(bucket.geos, false);
+      if (!merged) {
+        for (const g of bucket.geos) g.dispose();
+        continue;
+      }
+      if (bucket.geos.length > 1) {
+        for (const g of bucket.geos) g.dispose();
+      }
+      const mesh = new THREE.Mesh(merged, bucket.mat);
+      mesh.castShadow = bucket.castShadow;
+      mesh.receiveShadow = bucket.receiveShadow;
+      bucket.parent.add(mesh);
+    }
+    this.buckets.clear();
+  }
 }
 
 /** Builds a detailed fluted column geometry (shaft + base plinth + Corinthian flared capital). */
@@ -227,7 +306,7 @@ export function buildJerusalemWorld(
   const mWall = createHerodianAshlarMaterial('#ab9679', '#6e5e49', 9.5, 4.2, shared, 65, 0.54);
   const mHouseStone = createHerodianAshlarMaterial('#cab89c', '#9c8b72', 7.5, 3.8, shared, 50, 0.24);
   const mCourtyard = createHerodianAshlarMaterial('#d5c7af', '#ab9b82', 6.5, 6.5, shared, 165, 0.28);
-  const marbleTex = createMarbleTextureSet(3, 3);
+  const marbleTex = createMarbleTextureSet(1, 1);
   const mMarble = new THREE.MeshStandardMaterial({
     color: '#f3ede0',
     ...marbleTex,
@@ -248,7 +327,7 @@ export function buildJerusalemWorld(
     metalness: 0.8,
     envMapIntensity: 1.15,
   });
-  const terracottaTex = createTerracottaTextureSet(5, 2);
+  const terracottaTex = createTerracottaTextureSet(1, 1);
   const mTerracotta = new THREE.MeshStandardMaterial({
     color: terracottaTex.map ? '#ffffff' : '#8f442a',
     ...terracottaTex,
@@ -257,6 +336,27 @@ export function buildJerusalemWorld(
     metalness: 0.02,
     envMapIntensity: 0.65,
   });
+
+  // Batches static boxes by (parent, material, shadow flags) with metric world-space UVs
+  const batcher = new StaticBoxBatcher();
+  const addBoxMesh = (
+    parent: THREE.Object3D,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    mat: THREE.Material,
+    rotY = 0,
+    castShadow = true,
+    receiveShadow = true,
+  ): void => {
+    const tileSizeM =
+      mat === mTerracotta ? 6.0 : mat === mMarble ? 8.0 : 10.0;
+    const geo = createWorldScaledBoxGeometry(w, h, d, tileSizeM);
+    batcher.add(parent, geo, x, y, z, mat, rotY, castShadow, receiveShadow);
+  };
   const mPoolBed = new THREE.MeshStandardMaterial({
     color: '#3b4a4b',
     roughness: 0.88,
@@ -1260,7 +1360,7 @@ export function buildJerusalemWorld(
   group.add(
     makeInstanced(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mMarble, houseDomeMats, false, true),
   );
-  group.add(makeInstanced(unitBoxGeo, mTerracotta, houseRoofMats, false, true));
+  group.add(makeInstanced(createWorldScaledBoxGeometry(1, 1, 1, 0.35), mTerracotta, houseRoofMats, false, true));
   group.add(makeInstanced(unitBoxGeo, mAwning, houseAwningMats, false, true));
   group.add(makeInstanced(unitBoxGeo, mCrossWood, houseAwningPostMats, false, true));
 
@@ -1406,6 +1506,9 @@ export function buildJerusalemWorld(
   group.add(
     makeInstanced(new THREE.IcosahedronGeometry(1, 1), mFoliage, leafMats, true, true),
   );
+
+  // Flush all batched static box geometries into single draw calls per (parent, material, shadow)
+  batcher.flush();
 
   // Calculate accurate rendered triangle & draw-call counts
   let triangles = 0;

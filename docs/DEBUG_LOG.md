@@ -171,6 +171,18 @@
   - `jerusalemArchitecture.ts`: 12개 `[P0]` 항목 전량 수정(외부 훌다·동문 계단은 `mAshlar` `extStepMatrices`로 통일해 성벽과 석축 조화 확보, 드로우콜은 `231 → 222`로 감소).
   - 검증: `npm run test` **45/45 통과**(역변환 왕복·북동 모서리 평탄화·실로암 굴착·무덤 동기화·도로 단차 `<= 0.55m` 회귀 테스트 추가), `typecheck`·`build` 통과, 브라우저 시각 검증 8개 시점(콘솔/WebGL/GLSL 오류 **0건**).
 
+## [DBG-013] 2026-12-29 | M23 | 커스텀 GLSL 그림자·ACES/sRGB 출력·월드 UV·정적 박스 배칭·접근성 고도화
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: M22 Opus 감사 `[P1]` 항목 `13–18`
+  - 증상: 지형·석축·마당·가옥·올리브잎 커스텀 `ShaderMaterial`에 Three.js 그림자 청크와 `<tonemapping_fragment>`/`<colorspace_fragment>`가 빠져 그림자가 전혀 떨어지지 않고 노을 대비가 틀어짐; 388m 지붕 기와가 48.5m 굵은 띠로 늘어남; `PCFSoftShadowMap` 경고(r188), `bias -0.0004 × 4100m = 1.64m`, 222개 드로우콜, 매 프레임 그림자 패스, `webglcontextlost` 미처리, 숨은 핫스팟 Tab 포커스, 작은 터치 버튼(`28–32px`), `prefers-reduced-motion` 미준수.
+- **원인 진단 (Root Cause)**:
+  - PBR 재질(`MeshStandardMaterial`)과 커스텀 `ShaderMaterial` 간 광원/톤매핑/색공간 파이프라인이 분리되어 있었고, 정적 박스 메시들이 개별 드로우콜 및 단위 `[0, 1]` UV로 생성되고 있었음.
+- **해결 (Resolution & Verification)**:
+  - `jerusalemShaders.ts`: 4개 불투명 셰이더에 `lights: true` + `UniformsUtils.clone(THREE.UniformsLib.lights)`(공유 `shared.*` 참조 보존!) + Three.js r188 그림자 청크(`getDirShadow()`), 올리브잎 `transpose(inverse(mat3(instanceMatrix)))` 노멀 보정, 하드코딩 팔레트 `srgbToLin()`, 7개 전 셰이더에 `<tonemapping_fragment>`·`<colorspace_fragment>` 추가.
+  - `jerusalemArchitecture.ts`: `createWorldScaledBoxGeometry`(타일 크기 `6/8/10m`, 가옥 기와 `0.35`) + `StaticBoxBatcher`(`mergeGeometries`)로 정적 박스 병합 → 드로우콜 **`222 → 76`개(-66%)**.
+  - `JerusalemSceneViewer.tsx`: `PCFShadowMap`, `shadowMap.autoUpdate = false`, `near=600 / far=2500 / bias=-0.00012 / normalBias=0.25`, 280단계 거리 기준 `310m`, 비행 중 그림자 갱신, `InstancedMesh.dispose()`, `webglcontextlost`/`webglcontextrestored`, 숨은 핫스팟 `visibility:hidden` + `tabIndex=-1`, 시점 바 `role="group"` + `aria-pressed`, `pointer:coarse` 44px 터치 영역, `prefers-reduced-motion`, 오류 `role="alert"` + HUD 숨김, WASD 클램프 델타 동기화 및 Ctrl/Meta/Alt 가드.
+  - 검증: `npm run test` **47/47 통과**, `typecheck`·`build` 통과, 5개 시간대 전체(`한낮·노을·새벽·밤·세피아`) 및 성전 상공 그림자/기와 UV 브라우저 검증 콘솔/WebGL/GLSL 오류 **0건**.
+
 <!-- 템플릿:
 ## [DBG-001] YYYY-MM-DD | M{n} | 한 줄 요약
 - **발견 (Symptom & Context)**:

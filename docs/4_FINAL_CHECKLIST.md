@@ -95,3 +95,15 @@
 - [x] `[12]` 동산 무덤 굴림돌 `rotation.z = +0.45` 및 경사 접지, `JERUSALEM_LANDMARKS.tomb` `[-587, y+8, -17]` 동기화
 - [x] 브라우저 시각 검증 8종(`m22_*.png`): 콘솔/WebGL/GLSL 오류 **0건**, **`표준 209,982 tris · 222 draw calls`** / **`시네마틱 290,144 tris · 222 draw calls`**
 - [x] 테스트(`6개 파일 / 45개 통과`) · 타입체크 · 빌드(`JerusalemSceneViewer-CXON96ID.js` `117.52 kB` gzip) · 보안/저작권 정적 스캔 통과 *(로컬 커밋만 완료 — 원격 GitHub 푸시는 사용자 승인 후 진행)*
+
+---
+
+## 4.11 M23 `[P1]` GLSL 실시간 그림자 · ACES/sRGB · 월드 UV · 박스 배칭 · UI 접근성 & 배포 검증
+- [x] 4개 불투명 커스텀 셰이더(`terrain`, `ashlar`, `quarry`, `olive`)에 `lights: true` + 그림자 맵 수신(`getDirShadow()`) 및 올리브잎 역전치 노멀 보정 적용
+- [x] 7개 전 커스텀 GLSL 셰이더에 `srgbToLin()` + `#include <tonemapping_fragment>` + `#include <colorspace_fragment>` 적용 (5개 시간대 색 균형 확인)
+- [x] `createWorldScaledBoxGeometry`로 월드 미터 기준 UV 적용(388m 기와 늘어짐 제거) + `StaticBoxBatcher`(`mergeGeometries`)로 드로우콜 **`222 → 76`개(-66%)** 축소
+- [x] `PCFShadowMap`, `shadowMap.autoUpdate = false`, `near=600/far=2500/bias=-0.00012/normalBias=0.25`, 280단계 기준 `310m`, 비행 중 그림자 갱신
+- [x] `InstancedMesh.dispose()`, 생성 실패 시 정리 강화, `webglcontextlost`/`webglcontextrestored` 복구 처리
+- [x] UI 접근성: 숨은 핫스팟 `visibility:hidden`/`tabIndex=-1`, 시점 바 `role="group"`+`aria-pressed`, `pointer:coarse` 44px 터치 타깃, `prefers-reduced-motion`, 오류 `role="alert"`+HUD 숨김, WASD 델타 클램프 및 보조키 가드
+- [x] 브라우저 검증(`한낮`·`노을`·`새벽`·`밤`·`세피아` + 성전 상공): 콘솔/WebGL/GLSL 오류 **0건**
+- [x] 테스트(`6개 파일 / 47개 통과`) · 타입체크 · 빌드(`JerusalemSceneViewer-BSwduvcF.js` `119.95 kB` gzip) · 보안/저작권 정적 스캔 통과

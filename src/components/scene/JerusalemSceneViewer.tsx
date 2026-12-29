@@ -142,6 +142,9 @@ function disposeObject3D(root: THREE.Object3D): void {
   const texs = new Set<THREE.Texture>();
 
   root.traverse((obj) => {
+    if (obj instanceof THREE.InstancedMesh) {
+      obj.dispose();
+    }
     if (
       obj instanceof THREE.Mesh ||
       obj instanceof THREE.Line ||
@@ -219,6 +222,7 @@ export function JerusalemSceneViewer({
   } | null>(null);
 
   const [quality, setQuality] = useState<SceneQuality>('standard');
+  const [contextRestoreKey, setContextRestoreKey] = useState(0);
   const [renderStats, setRenderStats] = useState({ triangles: 0, drawCalls: 0 });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeViewpointId, setActiveViewpointId] = useState<string>(
@@ -275,6 +279,17 @@ export function JerusalemSceneViewer({
   ) => {
     const eng = engineRefs.current;
     if (!eng) return;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      flyAnimRef.current = null;
+      eng.camera.position.set(...pos);
+      eng.controls.target.set(...target);
+      eng.controls.update();
+      eng.updateShadowCamera(true);
+      return;
+    }
     flyAnimRef.current = {
       startTime: performance.now(),
       duration,
@@ -343,8 +358,25 @@ export function JerusalemSceneViewer({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = initialParams.exposure;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     container.appendChild(renderer.domElement);
+
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      setLoadError('그래픽 장치(WebGL) 연결이 잠시 중단되었습니다. 지도로 돌아가거나 잠시 후 다시 시도해 주세요.');
+    };
+    const handleContextRestored = () => {
+      setLoadError(null);
+      setContextRestoreKey((prev) => prev + 1);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', handleContextLost, false);
+    renderer.domElement.addEventListener('webglcontextrestored', handleContextRestored, false);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(...startTarget);
@@ -362,7 +394,6 @@ export function JerusalemSceneViewer({
 
     // Mount-once procedural PMREM environment map (no external HDR download!)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    pmremGenerator.compileEquirectangularShader();
     const roomEnv = new RoomEnvironment();
     const envRT = pmremGenerator.fromScene(roomEnv, 0.04);
     roomEnv.dispose();
@@ -388,15 +419,15 @@ export function JerusalemSceneViewer({
     sun.castShadow = true;
     const shadowSize = quality === 'cinematic' ? 2048 : 1024;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
-    sun.shadow.camera.near = 100;
-    sun.shadow.camera.far = 4200;
+    sun.shadow.camera.near = 600;
+    sun.shadow.camera.far = 2500;
     let currentShadowExtent = 1120;
     sun.shadow.camera.left = -currentShadowExtent;
     sun.shadow.camera.right = currentShadowExtent;
     sun.shadow.camera.top = currentShadowExtent;
     sun.shadow.camera.bottom = -currentShadowExtent;
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.08;
+    sun.shadow.bias = -0.00012;
+    sun.shadow.normalBias = 0.25;
     scene.add(sun);
     scene.add(sun.target);
 
@@ -422,11 +453,19 @@ export function JerusalemSceneViewer({
     } catch (error) {
       console.error('Failed to build procedural Jerusalem world:', error);
       setLoadError('3D 절차적 지형 생성 중 오류가 발생했습니다.');
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost, false);
+      renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored, false);
+      disposeObject3D(scene);
       scene.environment = null;
       envRT.dispose();
       pmremGenerator.dispose();
       controls.dispose();
       renderer.dispose();
+      try {
+        renderer.forceContextLoss();
+      } catch {
+        // Ignore if already lost
+      }
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -444,16 +483,16 @@ export function JerusalemSceneViewer({
     const pickShadowExtent = (dist: number, current: number): number => {
       const h = 35; // hysteresis band to prevent tier thrashing
       if (current === 280) {
-        if (dist <= 260 + h) return 280;
+        if (dist <= 310 + h) return 280;
         if (dist <= 650) return 540;
         return 1120;
       }
       if (current === 540) {
-        if (dist <= 260 - h) return 280;
+        if (dist <= 310 - h) return 280;
         if (dist <= 650 + h) return 540;
         return 1120;
       }
-      if (dist <= 260 - h) return 280;
+      if (dist <= 310 - h) return 280;
       if (dist <= 650 - h) return 540;
       return 1120;
     };
@@ -500,6 +539,7 @@ export function JerusalemSceneViewer({
         currentShadowExtent = nextSc;
       }
       lastShadowCenter.copy(controls.target);
+      renderer.shadowMap.needsUpdate = true;
     };
 
     updateShadowCamera(true);
@@ -562,9 +602,8 @@ export function JerusalemSceneViewer({
           flyAnimRef.current = null;
           updateShadowCamera(true);
         }
-      } else {
-        updateShadowCamera(false);
       }
+      updateShadowCamera(false);
 
       // Distance-adaptive WASD / Arrow horizontal navigation
       const keys = keysPressedRef.current;
@@ -598,8 +637,14 @@ export function JerusalemSceneViewer({
           moved = true;
         }
         if (moved) {
-          camera.position.x = THREE.MathUtils.clamp(camera.position.x, -1240, 1240);
-          camera.position.z = THREE.MathUtils.clamp(camera.position.z, -1240, 1240);
+          const clampedX = THREE.MathUtils.clamp(camera.position.x, -1240, 1240);
+          const clampedZ = THREE.MathUtils.clamp(camera.position.z, -1240, 1240);
+          const dx = clampedX - camera.position.x;
+          const dz = clampedZ - camera.position.z;
+          camera.position.x = clampedX;
+          camera.position.z = clampedZ;
+          controls.target.x += dx;
+          controls.target.z += dz;
         }
       }
 
@@ -666,7 +711,10 @@ export function JerusalemSceneViewer({
           item.y > ch - 160
         ) {
           item.el.style.opacity = '0';
+          item.el.style.visibility = 'hidden';
           item.el.style.pointerEvents = 'none';
+          item.el.tabIndex = -1;
+          item.el.setAttribute('aria-hidden', 'true');
           continue;
         }
         const halfW = 54;
@@ -683,10 +731,16 @@ export function JerusalemSceneViewer({
           );
         if (overlaps) {
           item.el.style.opacity = '0';
+          item.el.style.visibility = 'hidden';
           item.el.style.pointerEvents = 'none';
+          item.el.tabIndex = -1;
+          item.el.setAttribute('aria-hidden', 'true');
         } else {
           item.el.style.opacity = '1';
+          item.el.style.visibility = 'visible';
           item.el.style.pointerEvents = 'auto';
+          item.el.tabIndex = 0;
+          item.el.setAttribute('aria-hidden', 'false');
           item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
           placedBoxes.push(box);
         }
@@ -705,6 +759,8 @@ export function JerusalemSceneViewer({
       flyAnimRef.current = null;
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost, false);
+      renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored, false);
       controls.removeEventListener('start', cancelFlight);
       controls.dispose();
       disposeObject3D(scene);
@@ -722,7 +778,7 @@ export function JerusalemSceneViewer({
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quality, sceneConfig.placeId]);
+  }, [quality, sceneConfig.placeId, contextRestoreKey]);
 
   // Synchronize all GLSL shader & Three.js light uniforms live on atmosphere switch
   useEffect(() => {
@@ -765,7 +821,9 @@ export function JerusalemSceneViewer({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
       const lower = event.key.toLowerCase();
-      keysPressedRef.current.add(lower);
+      if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+        keysPressedRef.current.add(lower);
+      }
 
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -834,15 +892,18 @@ export function JerusalemSceneViewer({
                   else hotspotRefs.current.delete(hs.id);
                 }}
                 type="button"
+                tabIndex={-1}
+                aria-hidden="true"
                 onClick={() => handleSelectHotspot(hs)}
                 style={{
                   position: 'absolute',
                   left: 0,
                   top: 0,
                   opacity: 0,
+                  visibility: 'hidden',
                   willChange: 'transform',
                 }}
-                className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap shadow-lg backdrop-blur-xl transition-opacity ${
+                className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap shadow-lg backdrop-blur-xl transition-opacity [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-3.5 ${
                   selected
                     ? 'border-[#e5b869]/80 bg-[#141418]/90 text-[#f5f5f7] ring-1 ring-[#e5b869]/40'
                     : 'border-white/20 bg-[#121216]/68 text-[#f5f5f7]/95 hover:border-white/40 hover:bg-[#141418]/85'
@@ -861,7 +922,10 @@ export function JerusalemSceneViewer({
 
       {/* Error overlay */}
       {loadError && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#0c0c0f]/88 p-6 backdrop-blur-md">
+        <div
+          role="alert"
+          className="absolute inset-0 z-40 flex items-center justify-center bg-[#0c0c0f]/88 p-6 backdrop-blur-md"
+        >
           <div className="glass-panel max-w-sm rounded-3xl p-6 text-center">
             <AlertCircle className="mx-auto mb-3 h-7 w-7 text-[#de9a70]" />
             <h2 className="font-serif text-base font-semibold text-[#f5f5f7]">
@@ -873,7 +937,7 @@ export function JerusalemSceneViewer({
             <button
               type="button"
               onClick={onExit}
-              className="btn-primary-apple mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs"
+              className="btn-primary-apple mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-5"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               3D 지도로 돌아가기
@@ -883,11 +947,11 @@ export function JerusalemSceneViewer({
       )}
 
       {/* Pure 3D View Restore Chip (H key) */}
-      {hudHidden && (
+      {hudHidden && !loadError && (
         <button
           type="button"
           onClick={() => setHudHidden(false)}
-          className="glass-island fixed right-4 bottom-4 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[#f5f5f7] transition hover:bg-white/[0.14]"
+          className="glass-island fixed right-4 bottom-4 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[#f5f5f7] transition hover:bg-white/[0.14] [@media(pointer:coarse)]:min-h-11"
         >
           <Eye className="h-3.5 w-3.5 text-[#e5b869]" />
           <span>UI 복원</span>
@@ -896,14 +960,14 @@ export function JerusalemSceneViewer({
       )}
 
       {/* Single-row Balanced Top HUD Bar */}
-      {!hudHidden && (
+      {!hudHidden && !loadError && (
         <div className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex flex-nowrap items-center justify-between gap-2 sm:top-4 sm:right-4 sm:left-4">
           {/* Left: Return pill + calm title (telemetry hidden unless ?debug=1) */}
           <div className="glass-island pointer-events-auto flex h-11 min-w-0 shrink items-center gap-2 rounded-full px-2 pr-3.5">
             <button
               type="button"
               onClick={onExit}
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.08] px-3 text-[12px] font-medium whitespace-nowrap text-[#f5f5f7] transition hover:bg-white/[0.16]"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.08] px-3 text-[12px] font-medium whitespace-nowrap text-[#f5f5f7] transition hover:bg-white/[0.16] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4"
             >
               <ArrowLeft className="h-3.5 w-3.5 text-[#e5b869]" />
               <span>지도</span>
@@ -939,7 +1003,7 @@ export function JerusalemSceneViewer({
                     aria-pressed={active}
                     aria-label={`${ATMOSPHERE_PRESETS[id].labelKo} 분위기`}
                     title={ATMOSPHERE_PRESETS[id].labelKo}
-                    className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
+                    className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
                       active
                         ? 'bg-white/[0.22] text-[#f0d095] shadow-sm'
                         : 'text-[#a1a1a6] hover:bg-white/[0.08] hover:text-white'
@@ -964,7 +1028,7 @@ export function JerusalemSceneViewer({
                 onClick={() => setQuality('standard')}
                 aria-pressed={quality === 'standard'}
                 title="표준 (경량 60fps 권장)"
-                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition ${
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 ${
                   quality === 'standard'
                     ? 'bg-white/[0.2] text-white'
                     : 'text-[#a1a1a6] hover:text-white'
@@ -977,7 +1041,7 @@ export function JerusalemSceneViewer({
                 onClick={() => setQuality('cinematic')}
                 aria-pressed={quality === 'cinematic'}
                 title="시네마틱 (고해상도 지형·2048px 그림자)"
-                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition ${
+                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 ${
                   quality === 'cinematic'
                     ? 'bg-white/[0.2] text-[#f0d095]'
                     : 'text-[#a1a1a6] hover:text-white'
@@ -993,7 +1057,7 @@ export function JerusalemSceneViewer({
               aria-pressed={showHotspots}
               aria-label="핫스팟 핀 표시 전환"
               title={showHotspots ? '핀 숨기기' : '핀 표시'}
-              className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
+              className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
                 showHotspots
                   ? 'bg-white/[0.14] text-[#e5b869]'
                   : 'text-[#a1a1a6] hover:bg-white/[0.1] hover:text-white'
@@ -1008,7 +1072,7 @@ export function JerusalemSceneViewer({
               aria-expanded={showControlsTip}
               aria-label="조작 방법 안내"
               title="드래그 회전 · 휠 줌 · WASD 이동"
-              className={`hidden h-8 w-8 cursor-pointer items-center justify-center rounded-full transition sm:flex ${
+              className={`hidden h-8 w-8 cursor-pointer items-center justify-center rounded-full transition sm:flex [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
                 showControlsTip
                   ? 'bg-white/[0.16] text-[#f5f5f7]'
                   : 'text-[#a1a1a6] hover:bg-white/[0.1] hover:text-white'
@@ -1022,7 +1086,7 @@ export function JerusalemSceneViewer({
               onClick={() => setHudHidden(true)}
               aria-label="모든 UI 숨기기"
               title="순수 3D 뷰 (H)"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:bg-white/[0.1] hover:text-white"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:bg-white/[0.1] hover:text-white [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
             >
               <EyeOff className="h-3.5 w-3.5" />
             </button>
@@ -1043,11 +1107,11 @@ export function JerusalemSceneViewer({
       )}
 
       {/* Bottom Viewpoint Switcher + Keynote Scripture Card */}
-      {!hudHidden && (
+      {!hudHidden && !loadError && (
         <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 flex flex-col items-center gap-2 sm:right-4 sm:bottom-4 sm:left-4">
           {/* 6 Curated Viewpoints — serene frosted Apple pill bar */}
           <div
-            role="tablist"
+            role="group"
             aria-label="1세기 예루살렘 핵심 시점"
             className="glass-island no-scrollbar pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full p-1"
           >
@@ -1057,10 +1121,9 @@ export function JerusalemSceneViewer({
                 <button
                   key={vp.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => handleSelectViewpoint(vp)}
-                  className={`inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-[11.5px] font-medium whitespace-nowrap transition-all duration-200 ${
+                  className={`inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-[11.5px] font-medium whitespace-nowrap transition-all duration-200 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 ${
                     active
                       ? 'btn-primary-apple'
                       : 'text-[#d1d1d6] hover:bg-white/[0.08] hover:text-white'
@@ -1101,7 +1164,7 @@ export function JerusalemSceneViewer({
                     type="button"
                     onClick={() => setActiveHotspotId(null)}
                     aria-label="핫스팟 닫기"
-                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-[#a1a1a6] transition hover:bg-white/[0.15] hover:text-white"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-[#a1a1a6] transition hover:bg-white/[0.15] hover:text-white [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1110,7 +1173,7 @@ export function JerusalemSceneViewer({
                   type="button"
                   onClick={() => setShowInsight((prev) => !prev)}
                   aria-expanded={showInsight}
-                  className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition ${
+                  className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4 ${
                     showInsight
                       ? 'bg-white/[0.16] text-[#f0d095]'
                       : 'bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.12] hover:text-white'

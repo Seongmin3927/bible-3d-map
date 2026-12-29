@@ -10,6 +10,7 @@ import {
   EyeOff,
   HelpCircle,
   MapPin,
+  Mountain,
   Moon,
   ScrollText,
   Sparkles,
@@ -32,6 +33,7 @@ import {
   type SceneQuality,
 } from './jerusalemArchitecture';
 import { getTerrainHeight } from './jerusalemHeightfield';
+import { getKidronCenterX } from './jerusalemMath';
 import type {
   SceneAtmosphereParams,
   ShaderLightingUniforms,
@@ -181,6 +183,38 @@ function disposeObject3D(root: THREE.Object3D): void {
   });
 }
 
+interface TerrainLabelItem {
+  id: string;
+  labelKo: string;
+  position: [number, number, number];
+}
+
+const JERUSALEM_TERRAIN_LABELS: readonly TerrainLabelItem[] = [
+  { id: 'jer-kidron', labelKo: '기드론 골짜기', position: [getKidronCenterX(180), getTerrainHeight(getKidronCenterX(180), 180) + 16, 180] },
+  { id: 'jer-hinnom', labelKo: '힌놈 골짜기', position: [-220, getTerrainHeight(-220, 895) + 18, 895] },
+  { id: 'jer-tyropoeon', labelKo: '티로포에온 골짜기', position: [-165, getTerrainHeight(-165, 420) + 18, 420] },
+  { id: 'jer-olives', labelKo: '감람산', position: [820, getTerrainHeight(820, 10) + 28, 10] },
+  { id: 'jer-moriah', labelKo: '모리아산', position: [0, getTerrainHeight(0, -10) + 46, -10] },
+  { id: 'jer-zion', labelKo: '시온산', position: [-480, getTerrainHeight(-480, 340) + 24, 340] },
+  { id: 'jer-ophel', labelKo: '오벨 능선', position: [-20, getTerrainHeight(-20, 460) + 20, 460] },
+];
+
+function isTerrainLabelOccluded(
+  from: THREE.Vector3,
+  to: [number, number, number],
+  getH: (x: number, z: number) => number,
+): boolean {
+  const steps = 24;
+  for (let i = 1; i < steps - 1; i += 1) {
+    const t = i / steps;
+    const sx = from.x + (to[0] - from.x) * t;
+    const sy = from.y + (to[1] - from.y) * t;
+    const sz = from.z + (to[2] - from.z) * t;
+    if (getH(sx, sz) > sy + 6) return true;
+  }
+  return false;
+}
+
 interface CaptionContent {
   title: string;
   subtitle: string;
@@ -198,8 +232,11 @@ export function JerusalemSceneViewer({
 }: JerusalemSceneViewerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const hotspotRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const terrainLabelRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
   const keysPressedRef = useRef<Set<string>>(new Set());
   const activeHotspotIdRef = useRef<string | null>(null);
+  const showTerrainLabelsRef = useRef(false);
+  const hudHiddenRef = useRef(false);
 
   const flyAnimRef = useRef<{
     startTime: number;
@@ -240,6 +277,7 @@ export function JerusalemSceneViewer({
   );
   const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
   const [showHotspots, setShowHotspots] = useState(true);
+  const [showTerrainLabels, setShowTerrainLabels] = useState(false);
   const [hudHidden, setHudHidden] = useState(false);
   const [showInsight, setShowInsight] = useState(false);
   const [showControlsTip, setShowControlsTip] = useState(false);
@@ -257,6 +295,8 @@ export function JerusalemSceneViewer({
   };
 
   activeHotspotIdRef.current = activeHotspotId;
+  showTerrainLabelsRef.current = showTerrainLabels;
+  hudHiddenRef.current = hudHidden;
 
   const activeViewpoint =
     sceneConfig.viewpoints.find((vp) => vp.id === activeViewpointId) ??
@@ -615,6 +655,8 @@ export function JerusalemSceneViewer({
     const upVec = new THREE.Vector3(0, 1, 0);
     const startTimeMs = performance.now();
     let lastTs = startTimeMs;
+    let lastOcclusionCheckMs = 0;
+    const occlusionMap = new Map<string, boolean>();
 
     const animate = (ts: number) => {
       if (disposed) return;
@@ -639,36 +681,7 @@ export function JerusalemSceneViewer({
         controls.target.lerpVectors(fly.fromTarget, fly.toTarget, eased);
         if (rawT >= 1) {
           flyAnimRef.current = null;
-          // Apply atmosphere right after build so quality switches at night keep uNightFactor synced.
-    const applyAtmosphereNow = (atmoKey: AtmospherePreset) => {
-      const eng = engineRefs.current;
-      if (!eng) return;
-      const p = ATMOSPHERE_PARAMS[atmoKey];
-      const dir = new THREE.Vector3(...p.sunDir).normalize();
-      eng.sharedUniforms.uSunDir.value.copy(dir);
-      eng.sharedUniforms.uSunColor.value.set(p.sunColor);
-      eng.sharedUniforms.uSunIntensity.value = p.sunIntensity;
-      eng.sharedUniforms.uAmbientColor.value.set(p.ambientColor);
-      eng.sharedUniforms.uAmbientIntensity.value = p.ambientIntensity;
-      eng.sharedUniforms.uFogColor.value.set(p.fogColor);
-      eng.sharedUniforms.uFogDensity.value = p.fogDensity;
-      eng.sharedUniforms.uNightFactor.value = p.nightFactor;
-      eng.sharedUniforms.uSepiaFactor.value = p.sepiaFactor;
-      eng.skyMat.uniforms.uTopColor.value.set(p.skyTop);
-      eng.skyMat.uniforms.uHorizonColor.value.set(p.skyHorizon);
-      eng.altarParticleMat.uniforms.uNightFactor.value = p.nightFactor;
-      eng.fog.color.set(p.fogColor);
-      eng.fog.density = p.fogDensity;
-      eng.sun.color.set(p.sunColor);
-      eng.sun.intensity = p.sunIntensity;
-      eng.hemi.color.set(p.ambientColor);
-      eng.hemi.intensity = p.ambientIntensity;
-      eng.scene.environmentIntensity = p.envIntensity;
-      eng.renderer.toneMappingExposure = p.exposure;
-      eng.baseAltarIntensity = p.altarLightIntensity;
-    };
-    applyAtmosphereNow(atmosphere);
-    updateShadowCamera(true);
+          updateShadowCamera(true);
         }
       }
       updateShadowCamera(false);
@@ -811,6 +824,41 @@ export function JerusalemSceneViewer({
           item.el.setAttribute('aria-hidden', 'false');
           item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px, 0) translate(-50%, -100%)`;
           placedBoxes.push(box);
+        }
+      }
+
+      // Project 3D internal terrain labels (default OFF, 5Hz 24-step ray occlusion, yields to hotspots)
+      if (!hudHiddenRef.current && showTerrainLabelsRef.current) {
+        const runOcclusion = ts - lastOcclusionCheckMs >= 200;
+        if (runOcclusion) lastOcclusionCheckMs = ts;
+
+        for (const lbl of JERUSALEM_TERRAIN_LABELS) {
+          const el = terrainLabelRefs.current.get(lbl.id);
+          if (!el) continue;
+          if (runOcclusion) {
+            occlusionMap.set(
+              lbl.id,
+              isTerrainLabelOccluded(camera.position, lbl.position, getTerrainHeight),
+            );
+          }
+          tempVec.set(...lbl.position).project(camera);
+          const inFront = tempVec.z >= -1 && tempVec.z <= 1;
+          const lx = (tempVec.x * 0.5 + 0.5) * cw;
+          const ly = (-tempVec.y * 0.5 + 0.5) * ch;
+          const occluded = occlusionMap.get(lbl.id) ?? false;
+          const lbox = { l: lx - 48, r: lx + 48, t: ly - 16, b: ly + 6 };
+          const lOverlaps = placedBoxes.some(
+            (p) => !(lbox.r < p.l || lbox.l > p.r || lbox.b < p.t || lbox.t > p.b),
+          );
+          if (!inFront || occluded || lOverlaps || lx < 40 || lx > cw - 40 || ly < 64 || ly > ch - 125) {
+            el.style.opacity = '0';
+            el.style.visibility = 'hidden';
+          } else {
+            el.style.opacity = '0.86';
+            el.style.visibility = 'visible';
+            el.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) translate(-50%, -50%)`;
+            placedBoxes.push(lbox);
+          }
         }
       }
     };
@@ -1013,6 +1061,34 @@ export function JerusalemSceneViewer({
         </div>
       )}
 
+      {/* 3D Internal Terrain Labels (default OFF, zero backdrop-blur, 5Hz ray-occluded) */}
+      {!loadError && showTerrainLabels && !hudHidden && (
+        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          {JERUSALEM_TERRAIN_LABELS.map((lbl) => (
+            <span
+              key={lbl.id}
+              ref={(node) => {
+                if (node) terrainLabelRefs.current.set(lbl.id, node);
+                else terrainLabelRefs.current.delete(lbl.id);
+              }}
+              aria-hidden="true"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                opacity: 0,
+                visibility: 'hidden',
+                pointerEvents: 'none',
+                textShadow: '0 1px 4px rgba(0,0,0,0.95), 0 0 10px rgba(0,0,0,0.75)',
+              }}
+              className="text-[11px] font-medium italic tracking-wider whitespace-nowrap text-[#e5d4b3]"
+            >
+              {lbl.labelKo}
+            </span>
+          ))}
+        </div>
+      )}
+
       {/* Error overlay */}
       {loadError && (
         <div
@@ -1160,6 +1236,21 @@ export function JerusalemSceneViewer({
               }`}
             >
               <MapPin className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowTerrainLabels((prev) => !prev)}
+              aria-pressed={showTerrainLabels}
+              aria-label="지형명 라벨 표시 전환"
+              title="3D 지형명 표시 (기본 꺼짐)"
+              className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 ${
+                showTerrainLabels
+                  ? 'bg-white/[0.16] text-[#f0d095]'
+                  : 'text-[#a1a1a6] hover:bg-white/[0.1] hover:text-white'
+              }`}
+            >
+              <Mountain className="h-3.5 w-3.5" />
             </button>
 
             <button

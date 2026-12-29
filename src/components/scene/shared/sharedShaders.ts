@@ -283,6 +283,7 @@ export function createWaveWaterMaterial(
       uniform vec3 uAmbientColor;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
+      uniform float uTime;
       uniform float uNightFactor;
       uniform float uSepiaFactor;
       uniform float uStorm;
@@ -292,25 +293,75 @@ export function createWaveWaterMaterial(
       varying vec3 vNormal;
       varying float vViewDist;
       varying float vCrest;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.5);
+        return fract(p.x * p.y);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+      float fbm3(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+        for (int i = 0; i < 3; i++) {
+          v += a * vnoise(p);
+          p = rot * p * 2.07 + vec2(3.1, 1.7);
+          a *= 0.5;
+        }
+        return v;
+      }
+
       void main() {
-        vec3 N = normalize(vNormal);
+        vec2 uv1 = vWorldPos.xz * 0.14 + vec2(uTime * (0.28 + uStorm * 0.55), -uTime * (0.16 + uStorm * 0.35));
+        vec2 uv2 = vWorldPos.xz * 0.36 + vec2(-uTime * (0.22 + uStorm * 0.45), uTime * (0.31 + uStorm * 0.52));
+        float n1 = fbm3(uv1);
+        float n2 = fbm3(uv2);
+        float chop = (n1 - 0.5) * 0.24 + (n2 - 0.5) * 0.16;
+        vec3 rippleOff = vec3(chop * (0.65 + uStorm * 0.95), 0.0, (n2 - 0.5) * 0.30 * (0.65 + uStorm * 0.95));
+        vec3 N = normalize(vNormal + rippleOff);
+
         vec3 V = normalize(cameraPosition - vWorldPos);
         float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-        vec3 col = mix(uDeep, uShallow, 0.28 + 0.42 * vCrest * (1.0 - uStorm * 0.4));
-        vec3 skyRef = mix(vec3(0.18, 0.34, 0.54), vec3(0.05, 0.08, 0.14), max(uNightFactor, uStorm * 0.55));
-        col = mix(col, skyRef, fresnel * 0.65);
+        float detail = n1 * 0.6 + n2 * 0.4;
+        vec3 col = mix(uDeep, uShallow, 0.22 + 0.38 * vCrest * (1.0 - uStorm * 0.35) + 0.14 * detail);
+        vec3 skyRef = mix(vec3(0.20, 0.36, 0.56), vec3(0.05, 0.08, 0.14), max(uNightFactor, uStorm * 0.52));
+        col = mix(col, skyRef, fresnel * 0.62);
+
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 96.0) * uSunIntensity * (1.0 - uStorm * 0.65);
+        float spec = pow(max(dot(N, H), 0.0), mix(96.0, 42.0, uStorm)) * uSunIntensity * (1.0 - uStorm * 0.45);
         col += uSunColor * spec * 0.85;
-        // Whitecaps during storm
-        float foam = smoothstep(0.76, 0.94, vCrest) * uStorm;
-        col = mix(col, vec3(0.84, 0.90, 0.94), foam * 0.72);
-        col *= mix(1.0, 0.48, uStorm * 0.45);
+
+        // Crisp multi-frequency streaky whitecaps during storm
+        float ridge = fbm3(vec2(vWorldPos.x * 0.09 + uTime * 0.42, vWorldPos.z * 0.22 - uTime * 0.58));
+        float whitecapMask = smoothstep(0.55, 0.88, vCrest * 0.65 + (n1 * 0.55 + n2 * 0.45) * 0.55);
+        float streakFoam = smoothstep(0.58, 0.82, ridge * 0.85 + vCrest * 0.25);
+        float foam = (whitecapMask * 0.82 + streakFoam * 0.45) * uStorm;
+
+        // Subtle animated shoreline surf foam near the northern Capernaum beach
+        float shoreZ = 86.0 + sin(vWorldPos.x * 0.005) * 24.0;
+        float distShore = vWorldPos.z - shoreZ;
+        float surfBand = exp(-pow(max(distShore, 0.0) / (6.0 + uStorm * 9.0), 2.0)) * step(-6.0, distShore);
+        float surfWave = 0.5 + 0.5 * sin(distShore * 0.65 - uTime * (1.8 + uStorm * 1.4) + n2 * 4.0);
+        float surfFoam = surfBand * smoothstep(0.35, 0.85, surfWave * 0.75 + n2 * 0.45) * (0.35 + uStorm * 0.45);
+
+        col = mix(col, vec3(0.86, 0.91, 0.95), clamp(foam + surfFoam, 0.0, 0.82));
+        col *= mix(1.0, 0.56, uStorm * 0.42);
+
         float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
         col = mix(col, uFogColor, clamp(fogAmt, 0.0, 0.92));
         float lum = dot(col, vec3(0.299, 0.587, 0.114));
         col = mix(col, vec3(lum * 1.10, lum * 0.96, lum * 0.72), uSepiaFactor);
-        gl_FragColor = vec4(col, 0.92);
+        gl_FragColor = vec4(col, 0.93);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

@@ -13,11 +13,10 @@ export type SceneLoader = () => Promise<{ default: ComponentType<GenericSceneVie
  * Dynamic import registry for independent lazy 3D scene chunks.
  * New scenes (Wave 1/2/3) register here without bloating the initial map bundle!
  */
-export const SCENE_LOADERS: Record<string, SceneLoader> = {};
-
-export function registerSceneLoader(placeId: string, loader: SceneLoader): void {
-  SCENE_LOADERS[placeId.trim().toLowerCase()] = loader;
-}
+export const SCENE_LOADERS: Record<string, SceneLoader> = {
+  jerusalem: () => import('./JerusalemSceneEntry'),
+  capernaum: () => import('./capernaum/CapernaumSceneViewer'),
+};
 
 export function getSceneLoader(placeId: string | null | undefined): SceneLoader | undefined {
   if (!placeId) return undefined;

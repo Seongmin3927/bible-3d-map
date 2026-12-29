@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -384,17 +384,39 @@ for (const relPath of GEOJSON_FILES) {
   });
 }
 
-// 4. Copyright guard on scenes.ts (exempting explicit policy comments)
-try {
-  const scenesRaw = readFileSync(join(ROOT, 'src/data/scenes.ts'), 'utf8');
-  const scenesLines = scenesRaw.split(/\r?\n/);
-  scenesLines.forEach((line, idx) => {
+// 4. Copyright guard on scenes.ts and all 3D scene modules (exempting explicit policy comments)
+function scanCodeFileForCopyright(relPath) {
+  const fullPath = join(ROOT, relPath);
+  const raw = readFileSync(fullPath, 'utf8');
+  const lines = raw.split(/\r?\n/);
+  lines.forEach((line, idx) => {
     const trimmed = line.trim();
-    if (trimmed.startsWith('*') || trimmed.startsWith('//')) return;
-    checkCopyrightText(`src/data/scenes.ts:${idx + 1}`, line);
+    if (trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) return;
+    checkCopyrightText(`${relPath}:${idx + 1}`, line);
   });
+}
+
+function collectSceneTsFiles(relDir) {
+  const out = [];
+  const entries = readdirSync(join(ROOT, relDir), { withFileTypes: true });
+  for (const entry of entries) {
+    const childRel = `${relDir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      out.push(...collectSceneTsFiles(childRel));
+    } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+      out.push(childRel);
+    }
+  }
+  return out;
+}
+
+try {
+  scanCodeFileForCopyright('src/data/scenes.ts');
+  for (const relFile of collectSceneTsFiles('src/components/scene')) {
+    scanCodeFileForCopyright(relFile);
+  }
 } catch (err) {
-  errors.push(`[scenes] Failed to scan src/data/scenes.ts: ${err.message}`);
+  errors.push(`[scenes] Failed to scan 3D scene files: ${err.message}`);
 }
 
 if (errors.length > 0) {

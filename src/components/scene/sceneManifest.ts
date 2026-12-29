@@ -14,6 +14,11 @@ export const SCENE_MANIFEST: readonly SceneManifestEntry[] = [
     titleKo: '1세기 예루살렘 · 헤롯 성전',
     eraLabel: 'AD 30년경 · 5대 시대 타임라인',
   },
+  {
+    placeId: 'capernaum',
+    titleKo: '가버나움 · 갈릴리 호수',
+    eraLabel: 'AD 30년경 · 예수님 공생애',
+  },
 ];
 
 const MANIFEST_SET = new Set(SCENE_MANIFEST.map((e) => e.placeId));

@@ -29,5 +29,6 @@ describe('Wave 3: Jericho (Tell es-Sultan)', () => {
     expect(collapsed.stats.drawCalls).toBeLessThan(80);
     expect(intact.eventLight).toBeNull();
     expect(collapsed.eventLight).not.toBeNull();
+    collapsed.onFrame?.(1.2, 0.016);
   });
 });

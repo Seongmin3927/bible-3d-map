@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
+import { addDetailedHouse, addTreeGroves } from '../../shared/sharedEffects';
 import {
   StaticBoxBatcher,
   computeMeshStats,
@@ -56,6 +57,7 @@ export function buildDavidWorld(
   const mStoneDark = new THREE.MeshStandardMaterial({ color: '#9c8b6f', roughness: 0.94, metalness: 0.01 });
   const mCedar = new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.85, metalness: 0.02 });
   const mPlaster = new THREE.MeshStandardMaterial({ color: '#d7cab2', roughness: 0.92, metalness: 0.01 });
+  const mDark = new THREE.MeshStandardMaterial({ color: '#1f1914', roughness: 0.96 });
   const mRock = new THREE.MeshStandardMaterial({ color: '#b5a892', roughness: 0.96, metalness: 0 });
   const mWater = new THREE.MeshStandardMaterial({ color: '#2b7b94', roughness: 0.25, metalness: 0.15 });
 
@@ -96,16 +98,28 @@ export function buildDavidWorld(
     batcher.add(group, createWorldScaledBoxGeometry(1.1, 7.5, 1.1, 2), palX - 11 + i * 7.3, palY + 7.2, palZ + 15.2, mCedar);
   }
 
-  // Compact 4-5ha terraced mudbrick/stone houses inside City of David ONLY
+  // Compact 4-5ha terraced mudbrick/stone houses inside City of David ONLY (doorways, windows, parapets!)
   const rng = mulberry32(1000);
   for (let i = 0; i < 46; i += 1) {
     const hz = 340 + rng() * 270;
     const hx = -40 + rng() * 82;
     const hy = getH(hx, hz);
-    const w = 7 + rng() * 6;
-    const d = 7 + rng() * 5;
-    const h = 3.8 + rng() * 3.0;
-    batcher.add(group, createWorldScaledBoxGeometry(w, h + 9, d, 5), hx, hy + (h - 9) * 0.5, hz, rng() > 0.35 ? mPlaster : mStoneDark, (rng() - 0.5) * 0.35);
+    addDetailedHouse(
+      group,
+      batcher,
+      hx,
+      hy,
+      hz,
+      7 + rng() * 6,
+      7 + rng() * 5,
+      3.8 + rng() * 3.0,
+      (rng() - 0.5) * 0.35,
+      rng() > 0.35 ? mPlaster : mStoneDark,
+      mStone,
+      mStoneDark,
+      mDark,
+      { pergola: i % 4 === 0, woodMat: mCedar, skirtDepth: 10 },
+    );
   }
 
   // Gihon Spring Tower (`disputed`) at Kidron floor (80, 555) Y=24.3
@@ -126,34 +140,19 @@ export function buildDavidWorld(
   // Threshing grain heaps
   batcher.add(group, createWorldScaledBoxGeometry(2.6, 1.1, 2.6, 2), morX + 8.5, morY + 2.0, morZ + 4, mPlaster);
 
-  // Natural olive & scrub trees across bare Mt. Moriah north & Mt. of Olives
-  const treeCount = 72;
-  const trunkGeo = new THREE.CylinderGeometry(0.4, 0.55, 5, 6);
-  const canopyGeo = new THREE.DodecahedronGeometry(4.2, 1);
-  const mTrunk = new THREE.MeshStandardMaterial({ color: '#5b422a', roughness: 0.94 });
-  const mLeaf = new THREE.MeshStandardMaterial({ color: '#5a6940', roughness: 0.88 });
-  const trunks = new THREE.InstancedMesh(trunkGeo, mTrunk, treeCount);
-  const canopies = new THREE.InstancedMesh(canopyGeo, mLeaf, treeCount);
-  const dummy = new THREE.Object3D();
-  for (let i = 0; i < treeCount; i += 1) {
-    const onOlives = i < 52;
+  // Multi-lobe olive & cypress groves across bare Mt. Moriah north & Mt. of Olives
+  const oliveCoords: Array<[number, number, number]> = [];
+  const cypressCoords: Array<[number, number, number]> = [];
+  for (let i = 0; i < 84; i += 1) {
+    const onOlives = i < 60;
     const tx = onOlives ? 320 + rng() * 540 : -360 + rng() * 680;
     const tz = onOlives ? -360 + rng() * 780 : -320 + rng() * 200;
-    const ty = getH(tx, tz);
     const sc = 0.8 + rng() * 0.6;
-    dummy.position.set(tx, ty + 2.2 * sc, tz);
-    dummy.scale.set(sc, sc, sc);
-    dummy.updateMatrix();
-    trunks.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(tx, ty + 5.8 * sc, tz);
-    dummy.scale.set(sc * 1.2, sc * 0.78, sc * 1.1);
-    dummy.updateMatrix();
-    canopies.setMatrixAt(i, dummy.matrix);
+    if (i % 5 === 0) cypressCoords.push([tx, tz, sc]);
+    else oliveCoords.push([tx, tz, sc]);
   }
-  trunks.instanceMatrix.needsUpdate = true;
-  canopies.instanceMatrix.needsUpdate = true;
-  group.add(trunks);
-  group.add(canopies);
+  addTreeGroves(group, oliveCoords, getH, 'olive');
+  addTreeGroves(group, cypressCoords, getH, 'cypress');
 
   batcher.flush();
   return {

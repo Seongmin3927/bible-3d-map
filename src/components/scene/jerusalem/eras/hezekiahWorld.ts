@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
+import { addDetailedHouse, addPitchedTent } from '../../shared/sharedEffects';
 import {
   StaticBoxBatcher,
   computeMeshStats,
@@ -106,24 +107,29 @@ export function buildHezekiahWorld(
     );
   }
 
-  // City of David + dense Western Hill refugee housing (Israelite fall of 722 BC!)
+  // City of David + dense Western Hill refugee housing w/ doorways, windows & pergolas!
+  const mDark = new THREE.MeshStandardMaterial({ color: '#1f1914', roughness: 0.96 });
   const rng = mulberry32(701);
-  for (let i = 0; i < 150; i += 1) {
-    const inWest = i >= 55;
+  for (let i = 0; i < 130; i += 1) {
+    const inWest = i >= 50;
     const hx = inWest ? -405 + rng() * 290 : -45 + rng() * 96;
     const hz = inWest ? 275 + rng() * 420 : 210 + rng() * 520;
     const hy = getH(hx, hz);
-    const w = 8 + rng() * 9;
-    const d = 8 + rng() * 8;
-    const h = 4.2 + rng() * 4.5;
-    batcher.add(
+    addDetailedHouse(
       group,
-      createWorldScaledBoxGeometry(w, h + 12, d, 6),
+      batcher,
       hx,
-      hy + (h - 12) * 0.5,
+      hy,
       hz,
-      rng() > 0.35 ? mats.plaster : mats.limestoneDark,
+      8 + rng() * 8.5,
+      8 + rng() * 7.5,
+      4.2 + rng() * 4.5,
       (rng() - 0.5) * 0.4,
+      rng() > 0.35 ? mats.plaster : mats.limestoneDark,
+      mats.limestone,
+      mats.limestoneDark,
+      mDark,
+      { pergola: i % 5 === 0, woodMat: mats.cedar, skirtDepth: 12 },
     );
   }
 
@@ -162,12 +168,12 @@ export function buildHezekiahWorld(
     }
   }
 
-  // Distant Assyrian siege camp tents (northwest ridge outside Broad Wall)
+  // Distant Assyrian siege camp pitched tents (northwest ridge outside Broad Wall)
   const mTent = new THREE.MeshStandardMaterial({ color: '#5c342e', roughness: 0.92 });
-  for (let i = 0; i < 18; i += 1) {
+  for (let i = 0; i < 20; i += 1) {
     const tx = -760 + rng() * 190;
     const tz = -310 + rng() * 220;
-    batcher.add(group, createWorldScaledBoxGeometry(8, 5, 11, 4), tx, getH(tx, tz) + 2.0, tz, mTent, rng() * 0.4);
+    addPitchedTent(group, batcher, tx, getH(tx, tz), tz, 9, 12, 6, rng() * 0.4, mTent, mats.cedar);
   }
 
   const { points: smokePoints, material: altarParticleMat } = createAltarSmokeAndEmbers(

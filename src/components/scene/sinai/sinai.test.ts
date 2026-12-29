@@ -27,7 +27,6 @@ describe('Wave 2b: Mount Sinai & Tabernacle', () => {
     const openFire = buildSinaiWorld('cinematic', shared, { cutawayRoof: true, firePillar: true });
     expect(std.stats.drawCalls).toBeLessThan(80);
     expect(openFire.stats.drawCalls).toBeLessThan(80);
-    expect(std.eventLight).toBeNull();
-    expect(openFire.eventLight).not.toBeNull();
+    expect(openFire.eventLight?.intensity ?? 0).toBeGreaterThan(std.eventLight?.intensity ?? 0);
   });
 });

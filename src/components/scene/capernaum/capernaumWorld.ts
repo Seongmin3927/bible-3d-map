@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../shared/SceneViewerShell';
 import {
+  addClassicalPediment,
+  addTreeGroves,
+  createCampfirePoints,
+} from '../shared/sharedEffects';
+import {
   StaticBoxBatcher,
   computeMeshStats,
   createFlutedColumnGeometry,
@@ -189,9 +194,14 @@ export function buildCapernaumWorld(
   // Interior stepped basalt benches
   batcher.add(group, createWorldScaledBoxGeometry(1.5, 1.2, synL - 4, 4), synX - synW * 0.5 + 1.5, synY + 1.8, synZ, mBasaltLight);
   batcher.add(group, createWorldScaledBoxGeometry(1.5, 1.2, synL - 4, 4), synX + synW * 0.5 - 1.5, synY + 1.8, synZ, mBasaltLight);
-  // Timber gabled roof rafters
+  // Timber gabled roof rafters + true triangular classical pediment facing Jerusalem!
   batcher.add(group, createWorldScaledBoxGeometry(synW + 1.6, 1.2, synL + 1.6, 6), synX, synY + 1.2 + synH + 0.6, synZ, mTimber);
-  batcher.add(group, createWorldScaledBoxGeometry(synW - 3, 1.6, synL + 1.2, 6), synX, synY + 1.2 + synH + 1.9, synZ, mThatch);
+  addClassicalPediment(group, batcher, synX, synY + 1.2 + synH + 1.2, synZ, synW + 1.2, 3.6, synL + 1.4, mBasaltLight, mThatch, 0);
+  // Decorative carved lintel above triple entrance
+  batcher.add(group, createWorldScaledBoxGeometry(8.2, 1.1, 0.7, 3), synX, synY + 1.2 + 5.6, synZ + synL * 0.5 + 0.65, mBasaltLight);
+  // Adjacent basalt courtyard wall east of synagogue
+  batcher.add(group, createWorldScaledBoxGeometry(10, 2.6, 1.0, 4), synX + synW * 0.5 + 5.5, synY + 2.1, synZ + 8, mBasalt);
+  batcher.add(group, createWorldScaledBoxGeometry(1.0, 2.6, 18, 4), synX + synW * 0.5 + 10.2, synY + 2.1, synZ - 0.5, mBasalt);
   // Entry steps descending south
   for (let s = 0; s < 3; s += 1) {
     batcher.add(
@@ -247,9 +257,17 @@ export function buildCapernaumWorld(
       mBasaltLight,
     );
   }
-  // Wooden roof beam framing the lowered opening
+  // Wooden roof beam framing the lowered opening + interior sleeping mat & oil jar!
   batcher.add(group, createWorldScaledBoxGeometry(6.0, 0.32, 0.32, 2), px, py + 4.88, pz - 2.3, mTimber);
   batcher.add(group, createWorldScaledBoxGeometry(6.0, 0.32, 0.32, 2), px, py + 4.88, pz + 2.3, mTimber);
+  batcher.add(group, createWorldScaledBoxGeometry(2.6, 0.25, 4.4, 2), px, py + 0.75, pz, mThatch);
+  batcher.add(group, createWorldScaledBoxGeometry(0.18, 4.6, 0.18, 1), px - 1.1, py + 2.8, pz - 1.9, mTimber);
+  batcher.add(group, createWorldScaledBoxGeometry(0.18, 4.6, 0.18, 1), px + 1.1, py + 2.8, pz - 1.9, mTimber);
+  // Basalt olive oil press / millstone beside courtyard
+  const millstone = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.85, 12), mBasaltLight);
+  millstone.position.set(px + 9.2, py + 0.45, pz + 3.2);
+  millstone.castShadow = true;
+  group.add(millstone);
 
   // 6. Grounded basalt insula courtyard village houses (22 houses w/ doorways, courtyards & pergolas)
   const rng = mulberry32(2030);
@@ -302,12 +320,18 @@ export function buildCapernaumWorld(
     batcher.add(group, createWorldScaledBoxGeometry(0.45, 1.8, 0.45, 2), jx - 2.3, 2.0, z, mTimber);
     batcher.add(group, createWorldScaledBoxGeometry(0.45, 1.8, 0.45, 2), jx + 2.3, 2.0, z, mTimber);
   }
-  // Coastal retaining wall along village waterfront
+  // Coastal retaining wall along village waterfront + fishing net drying rack
   for (let x = -96; x <= 96; x += 12) {
     if (Math.abs(x - jx) < 7) continue;
     const wz = 86 + Math.sin(x * 0.005) * 24;
     batcher.add(group, createWorldScaledBoxGeometry(12.2, 4.8, 2.2, 5), x, 0.2, wz, mBasalt);
   }
+  batcher.add(group, createWorldScaledBoxGeometry(0.28, 3.2, 0.28, 1), jx - 14, 2.8, 76, mTimber);
+  batcher.add(group, createWorldScaledBoxGeometry(0.28, 3.2, 0.28, 1), jx - 6, 2.8, 76, mTimber);
+  batcher.add(group, createWorldScaledBoxGeometry(8.2, 1.6, 0.14, 2), jx - 10, 3.6, 76, mSail);
+  // Subtle shoreline village campfire
+  const shoreFires = createCampfirePoints([[jx - 16, 2.4, 72], [px + 7.5, py + 0.5, pz + 6]], 0.7);
+  group.add(shoreFires.points);
 
   // 8. 1st-century Galilee wooden fishing boat (Migdal / Ginosar proportions: 8.2m x 2.3m)
   const boatGroup = new THREE.Group();
@@ -374,20 +398,11 @@ export function buildCapernaumWorld(
   boatGroup.rotation.y = -0.35;
   group.add(boatGroup);
 
-  // 9. Shoreline olive & palm trees (InstancedMesh, collision-checked against ALL houses & jetty)
-  const treeCount = 46;
-  const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 4.5, 6);
-  const canopyGeo = new THREE.DodecahedronGeometry(2.6, 1);
-  const mTrunk = new THREE.MeshStandardMaterial({ color: '#5c432b', roughness: 0.94 });
-  const mFoliage = new THREE.MeshStandardMaterial({ color: '#455a2e', roughness: 0.88 });
-  const trunks = new THREE.InstancedMesh(trunkGeo, mTrunk, treeCount);
-  const canopies = new THREE.InstancedMesh(canopyGeo, mFoliage, treeCount);
-  trunks.castShadow = true;
-  canopies.castShadow = true;
-  canopies.receiveShadow = true;
-  let placed = 0;
+  // 9. Multi-lobe olive & palm trees (collision-checked against ALL houses & jetty)
+  const oliveCoords: Array<[number, number, number]> = [];
+  const palmCoords: Array<[number, number, number]> = [];
   let tries = 0;
-  while (placed < treeCount && tries < 600) {
+  while (oliveCoords.length + palmCoords.length < 52 && tries < 650) {
     tries += 1;
     const tx = (rng() - 0.5) * 420;
     const tz = -160 + rng() * 230;
@@ -397,25 +412,13 @@ export function buildCapernaumWorld(
     if (Math.hypot(tx - px, tz - pz) < 20) continue;
     if (Math.abs(tx - jx) < 10 && tz > 60) continue;
     if (houseSpots.some(([hx, hz]) => Math.hypot(tx - hx, tz - hz) < 13)) continue;
-    const sc = 0.8 + rng() * 0.55;
-    dummy.position.set(tx, ty + 2.0 * sc, tz);
-    dummy.rotation.set(0, rng() * Math.PI * 2, 0);
-    dummy.scale.set(sc, sc, sc);
-    dummy.updateMatrix();
-    trunks.setMatrixAt(placed, dummy.matrix);
-    dummy.position.set(tx, ty + 4.8 * sc, tz);
-    dummy.scale.set(sc * 1.15, sc * 0.82, sc * 1.05);
-    dummy.updateMatrix();
-    canopies.setMatrixAt(placed, dummy.matrix);
+    const sc = 0.8 + rng() * 0.52;
+    if (tz > 42 && palmCoords.length < 10) palmCoords.push([tx, tz, sc * 0.85]);
+    else oliveCoords.push([tx, tz, sc]);
     options?.outTreeCoords?.push([tx, tz]);
-    placed += 1;
   }
-  trunks.count = placed;
-  canopies.count = placed;
-  trunks.instanceMatrix.needsUpdate = true;
-  canopies.instanceMatrix.needsUpdate = true;
-  group.add(trunks);
-  group.add(canopies);
+  addTreeGroves(group, oliveCoords, getCapernaumHeight, 'olive');
+  addTreeGroves(group, palmCoords, getCapernaumHeight, 'palm');
 
   batcher.flush();
   const stats = computeMeshStats(group);
@@ -425,6 +428,7 @@ export function buildCapernaumWorld(
     stats,
     getTerrainHeight: getCapernaumHeight,
     onFrame: (elapsedSec, dt) => {
+      shoreFires.update(elapsedSec);
       const target = getStormTarget() ? 1 : 0;
       stormUniform.value += (target - stormUniform.value) * Math.min(1, dt * 2.2);
       const s = stormUniform.value;

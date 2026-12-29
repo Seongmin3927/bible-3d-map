@@ -12,7 +12,7 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
   {
     id: 'jer-overview',
     labelKo: '여리고 성 전경',
-    subtitle: '상단 [온전한 성벽 ↔ 함락 직후]로 성벽 붕괴를 비교해 보세요',
+    subtitle: '상단 [온전한 성벽 ↔ 함락]으로 먼지 구름·붕괴를 연출하세요',
     verseRef: '여호수아 6:20',
     verseText: '백성이 크게 소리 지를 때에 성벽이 무너져 내렸고 백성이 각기 앞으로 나아가 성을 점령했습니다.',
     translation: 'SUMMARY',
@@ -24,7 +24,7 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
   {
     id: 'jer-rahab',
     labelKo: '라합의 집 · 붉은 줄',
-    subtitle: '성벽이 무너지는 가운데서도 보존된 북쪽 성벽',
+    subtitle: '지붕의 삼대와 성벽이 무너져도 보존된 북쪽 구간',
     verseRef: '여호수아 2:18',
     verseText: '우리를 달아내린 창문에 이 붉은 줄을 매고 네 가족을 다 네 집에 모으라 약속했습니다.',
     translation: 'SUMMARY',
@@ -34,7 +34,7 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
   },
   {
     id: 'jer-oasis',
-    labelKo: '오아시스 샘',
+    labelKo: '오아시스 · 종려나무',
     subtitle: '사막 한가운데 종려나무 성읍을 살린 수원 (후대 엘리사의 샘)',
     verseRef: '열왕기하 2:21',
     verseText: '후대 엘리사가 물 근원에 나아가 소금을 던지며 이 물을 고쳤습니다.',
@@ -49,7 +49,7 @@ const HOTSPOTS: readonly SceneHotspot[] = [
   {
     id: 'hs-jer-rahab',
     titleKo: '라합의 집 · 붉은 줄',
-    subtitleKo: '믿음으로 구원받은 북쪽 성벽 구간',
+    subtitleKo: '지붕의 삼대 · 구원받은 북쪽 성벽',
     position: [JERICHO_LANDMARKS.rahabHouse[0], 44, JERICHO_LANDMARKS.rahabHouse[2]],
     cameraPosition: [-148, 62, -138],
     cameraTarget: [JERICHO_LANDMARKS.rahabHouse[0], 28, JERICHO_LANDMARKS.rahabHouse[2]],
@@ -89,23 +89,40 @@ export default function JerichoSceneViewer({
   onChangeAtmosphere,
   onExit,
 }: GenericSceneViewerProps) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapseSeq, setCollapseSeq] = useState(0);
+  const collapsed = collapseSeq > 0;
 
   const buildWorld = useCallback(
     (quality: 'standard' | 'cinematic', shared: Parameters<typeof buildJerichoWorld>[1]) =>
-      buildJerichoWorld(quality, shared, collapsed),
-    [collapsed],
+      buildJerichoWorld(quality, shared, collapsed, collapseSeq),
+    [collapsed, collapseSeq],
   );
 
   const eventToggles = useMemo(
-    () => [
-      {
-        id: 'jericho-collapse',
-        labelKo: collapsed ? '함락 직후 (무너진 성벽)' : '온전한 성벽',
-        active: collapsed,
-        onToggle: () => setCollapsed((v) => !v),
-      },
-    ],
+    () =>
+      collapsed
+        ? [
+            {
+              id: 'jericho-replay',
+              labelKo: '함락 다시 재생',
+              active: true,
+              onToggle: () => setCollapseSeq((n) => n + 1),
+            },
+            {
+              id: 'jericho-restore',
+              labelKo: '성벽 복원',
+              active: false,
+              onToggle: () => setCollapseSeq(0),
+            },
+          ]
+        : [
+            {
+              id: 'jericho-collapse',
+              labelKo: '성벽 함락 연출',
+              active: false,
+              onToggle: () => setCollapseSeq(1),
+            },
+          ],
     [collapsed],
   );
 
@@ -122,7 +139,7 @@ export default function JerichoSceneViewer({
       onChangeAtmosphere={onChangeAtmosphere}
       onExit={onExit}
       buildWorld={buildWorld}
-      worldKey={collapsed ? 'collapsed' : 'intact'}
+      worldKey={`jericho-${collapseSeq}`}
       eventToggles={eventToggles}
       cameraBoundsHalf={580}
       shadowConfig={{ sunDistance: 950, near: 280, far: 1650, extents: [180, 380, 740] }}

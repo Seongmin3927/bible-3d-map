@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
+import { addDetailedHouse, addTreeGroves } from '../../shared/sharedEffects';
 import {
   StaticBoxBatcher,
   computeMeshStats,
@@ -88,23 +89,28 @@ export function buildSolomonWorld(
     );
   }
 
-  // City of David terraced houses (compact ridge settlement)
+  // City of David terraced houses (compact ridge settlement w/ doorways, windows & pergolas!)
+  const mDark = new THREE.MeshStandardMaterial({ color: '#1f1914', roughness: 0.96 });
   const rng = mulberry32(950);
   for (let i = 0; i < 65; i += 1) {
     const hz = 225 + rng() * 410;
     const hx = -44 + rng() * 94;
     const hy = getH(hx, hz);
-    const w = 8 + rng() * 7;
-    const d = 8 + rng() * 6;
-    const h = 4.5 + rng() * 4.0;
-    batcher.add(
+    addDetailedHouse(
       group,
-      createWorldScaledBoxGeometry(w, h + 10, d, 6),
+      batcher,
       hx,
-      hy + (h - 10) * 0.5,
+      hy,
       hz,
-      rng() > 0.3 ? mats.plaster : mats.limestoneDark,
+      8 + rng() * 7,
+      8 + rng() * 6,
+      4.5 + rng() * 4.0,
       (rng() - 0.5) * 0.35,
+      rng() > 0.3 ? mats.plaster : mats.limestoneDark,
+      mats.limestone,
+      mats.limestoneDark,
+      mDark,
+      { pergola: i % 4 === 0, woodMat: mats.cedar, skirtDepth: 11 },
     );
   }
 
@@ -115,33 +121,18 @@ export function buildSolomonWorld(
   group.add(gihonWater);
   batcher.add(group, createWorldScaledBoxGeometry(19, 4.5, 19, 6), GIHON_SPRING_X, GIHON_WATER_Y - 2.6, GIHON_SPRING_Z, mats.limestoneDark);
 
-  // Olive groves along Mt. of Olives
-  const treeCount = 64;
-  const trunkGeo = new THREE.CylinderGeometry(0.4, 0.55, 5, 6);
-  const canopyGeo = new THREE.DodecahedronGeometry(4.2, 1);
-  const mTrunk = new THREE.MeshStandardMaterial({ color: '#5b422a', roughness: 0.94 });
-  const mLeaf = new THREE.MeshStandardMaterial({ color: '#5c6b42', roughness: 0.88 });
-  const trunks = new THREE.InstancedMesh(trunkGeo, mTrunk, treeCount);
-  const canopies = new THREE.InstancedMesh(canopyGeo, mLeaf, treeCount);
-  const dummy = new THREE.Object3D();
-  for (let i = 0; i < treeCount; i += 1) {
+  // Olive & cypress groves along Mt. of Olives
+  const oliveCoords: Array<[number, number, number]> = [];
+  const cypressCoords: Array<[number, number, number]> = [];
+  for (let i = 0; i < 80; i += 1) {
     const tx = 360 + rng() * 520;
     const tz = -340 + rng() * 760;
-    const ty = getH(tx, tz);
     const sc = 0.85 + rng() * 0.6;
-    dummy.position.set(tx, ty + 2.2 * sc, tz);
-    dummy.scale.set(sc, sc, sc);
-    dummy.updateMatrix();
-    trunks.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(tx, ty + 5.8 * sc, tz);
-    dummy.scale.set(sc * 1.2, sc * 0.78, sc * 1.1);
-    dummy.updateMatrix();
-    canopies.setMatrixAt(i, dummy.matrix);
+    if (i % 5 === 0) cypressCoords.push([tx, tz, sc]);
+    else oliveCoords.push([tx, tz, sc]);
   }
-  trunks.instanceMatrix.needsUpdate = true;
-  canopies.instanceMatrix.needsUpdate = true;
-  group.add(trunks);
-  group.add(canopies);
+  addTreeGroves(group, oliveCoords, getH, 'olive');
+  addTreeGroves(group, cypressCoords, getH, 'cypress');
 
   // Altar smoke & fire embers
   const { points: smokePoints, material: altarParticleMat } = createAltarSmokeAndEmbers(

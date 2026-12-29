@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
+import { addDetailedHouse, addTreeGroves } from '../../shared/sharedEffects';
 import {
   StaticBoxBatcher,
   computeMeshStats,
@@ -124,17 +125,36 @@ export function buildNehemiahWorld(
     batcher.add(group, createWorldScaledBoxGeometry(5.6, 2.0, 10.2, 3), g.x, gy + 13.8, g.z, mGateAccent);
   }
 
-  // Modest repopulated houses inside the rebuilt eastern ridge wall (Neh 7:4)
+  // Modest repopulated houses inside rebuilt eastern ridge wall (Neh 7:4) + wooden repair scaffolding
+  const mDark = new THREE.MeshStandardMaterial({ color: '#1f1914', roughness: 0.96 });
   const rng = mulberry32(445);
   for (let i = 0; i < 42; i += 1) {
     const hz = 165 + rng() * 440;
     const hx = -52 + rng() * 102;
     const hy = getH(hx, hz);
-    const w = 7 + rng() * 6;
-    const d = 7 + rng() * 5;
-    const h = 3.6 + rng() * 3.0;
-    batcher.add(group, createWorldScaledBoxGeometry(w, h + 10, d, 5), hx, hy + (h - 10) * 0.5, hz, rng() > 0.35 ? mPlaster : mStonePatch, (rng() - 0.5) * 0.35);
+    addDetailedHouse(
+      group,
+      batcher,
+      hx,
+      hy,
+      hz,
+      7 + rng() * 6,
+      7 + rng() * 5,
+      3.6 + rng() * 3.0,
+      (rng() - 0.5) * 0.35,
+      rng() > 0.35 ? mPlaster : mStonePatch,
+      mStone,
+      mStonePatch,
+      mDark,
+      { pergola: i % 4 === 0, woodMat: mCedar, skirtDepth: 10 },
+    );
   }
+  // Olive groves along Mt. of Olives opposite the 52-day rebuilt wall
+  const oliveCoords: Array<[number, number, number]> = [];
+  for (let i = 0; i < 58; i += 1) {
+    oliveCoords.push([340 + rng() * 520, -320 + rng() * 720, 0.85 + rng() * 0.55]);
+  }
+  addTreeGroves(group, oliveCoords, getH, 'olive');
 
   // Sparse ruins on the Western Hill (`disputed` minimalist vs maximalist Nehemiah wall!)
   for (let i = 0; i < 24; i += 1) {

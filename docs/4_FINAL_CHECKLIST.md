@@ -107,3 +107,17 @@
 - [x] UI 접근성: 숨은 핫스팟 `visibility:hidden`/`tabIndex=-1`, 시점 바 `role="group"`+`aria-pressed`, `pointer:coarse` 44px 터치 타깃, `prefers-reduced-motion`, 오류 `role="alert"`+HUD 숨김, WASD 델타 클램프 및 보조키 가드
 - [x] 브라우저 검증(`한낮`·`노을`·`새벽`·`밤`·`세피아` + 성전 상공): 콘솔/WebGL/GLSL 오류 **0건**
 - [x] 테스트(`6개 파일 / 47개 통과`) · 타입체크 · 빌드(`JerusalemSceneViewer-BSwduvcF.js` `119.95 kB` gzip) · 보안/저작권 정적 스캔 통과
+
+---
+
+## 4.12 M24-prep · M24a · M24b · Phase 1 ~ Phase 4 통합 마스터 플랜 검증
+- [x] `M24-prep` (`7892b18`): `jerusalemMath.ts` 순수 수학 분리, 성전산 방위각 **`+8°`** 교정, `scenes.ts`/`tours.ts` KRV·SUMMARY 정리, 미사용 1.88MB GLB/Draco 제거, 장식 `InstancedMesh` 병합(`76 → 62 dc`), `npm run check` 구축
+- [x] `M24a` (`e635659`): 회칠한 돌 번제단(*미돗* 3:1~4), 안토니아→성전 뜰 계단, 남쪽 미크베군 4개, 핫스팟 `certainty`/`sourceNote`, `eraLabel` 헤더 및 고증/스케일 안내
+- [x] `M24b` (`70a5fc4`): 베데스다 못(AD 30 성벽 밖 쌍둥이 못·5행각), 헤롯 궁·3망대(서성벽 확장, 골고다 성벽 밖 유지), 기드론 무덤군(압살롬 기념비·헤지르 자손 무덤 기둥 `bhX - 5.8` 재검증 완료)
+- [x] `Phase 1` (`4915c08`): 현대/예수님 시대/로마 속주 GeoJSON 오버레이, 라벨 3단(`한영`/`한글만`/`숨김`), 마커 `backdropFilter` 제거, `activeOverlay` 단일화, 독립 `CinematicSubtitleBar`, 설교 버튼 중복 제거, `event.code` 단축키 및 토스트
+- [x] `Phase 1.5` (`38ba04c`): 권역별 JSON 분리(`israel-core`, `roman-empire`, `exodus-mesopotamia`, `tours.json`), `scripts/validate-content.mjs`, `docs/CONTENT_GUIDE.md`
+- [x] `Phase 2` (`9c87fea`): 단계별 `camera`/`exaggeration`(1회 전환), `RouteOverlayLayer` 소스 재사용 및 650ms 구간 애니메이션(`prefers-reduced-motion`·`pauseAnimation`), `TourPlayerBar` 해상 `항해 약 N일`·번역본 배지·미니 고도 바, `ElevationProfileDrawer` 호버 십자선 ↔ 3D 지도 골든 핀 동기화, `0m` DEM 가드, `과거↔현재` 비교 토글
+- [x] `Phase 3` (`8ed230c`): `로마·지중해`(22곳)·`출애굽·고대`(8곳) 오픈 → 총 **60개 검수 완료 지명 · 8개 여정**, 4탭 `RegionSwitcher`, 전체 지명 고도 비교 풀, 경계 오류 재시도 버튼
+- [x] `Phase 4` (`59adbee`): 강단 16:9 PNG 캡처(`slideCapture.ts`, MapLibre/Three.js, 출처 필수 표기), No-DB 나만의 설교 동선 빌더 & 경량 QR(**145자 / 300자 이하**), 클린 URL(`/place/:id`, `/journey/:id`, `?custom=`), 빌드 타임 정적 SEO(`60 place pages, 8 journey pages, sitemap.xml, robots.txt`)
+- [x] 전체 자동 검증 통과: `validate:content`(**60/60 verified · 8 tours · 0 warnings**), `vitest`(**7개 파일 / 52개 통과**), `tsc` **0 errors**, `vite build && generate-seo.mjs` 성공, 정적 보안/저작권 스캔 클린
+- [x] 최종 브라우저 시각 검증 9장(`final_*.png`, `1280×800`): 콘솔/페이지/WebGL/GLSL/404 오류 **0건**, `read_file` 직접 검수 완료 *(모든 커밋은 로컬 `main`에만 존재 — 원격 GitHub 푸시/Cloudflare 재배포는 사용자 승인 후 진행)*

@@ -183,6 +183,24 @@
   - `JerusalemSceneViewer.tsx`: `PCFShadowMap`, `shadowMap.autoUpdate = false`, `near=600 / far=2500 / bias=-0.00012 / normalBias=0.25`, 280단계 거리 기준 `310m`, 비행 중 그림자 갱신, `InstancedMesh.dispose()`, `webglcontextlost`/`webglcontextrestored`, 숨은 핫스팟 `visibility:hidden` + `tabIndex=-1`, 시점 바 `role="group"` + `aria-pressed`, `pointer:coarse` 44px 터치 영역, `prefers-reduced-motion`, 오류 `role="alert"` + HUD 숨김, WASD 클램프 델타 동기화 및 Ctrl/Meta/Alt 가드.
   - 검증: `npm run test` **47/47 통과**, `typecheck`·`build` 통과, 5개 시간대 전체(`한낮·노을·새벽·밤·세피아`) 및 성전 상공 그림자/기와 UV 브라우저 검증 콘솔/WebGL/GLSL 오류 **0건**.
 
+## [DBG-014] 2026-12-29 | M24-prep ~ Phase 4 | 성전산 +8° 방위각 교정 · 헤지르 기둥 · DEM 0m 가드 · 빌드 타임 정적 SEO
+- **발견 (Symptom & Context)**:
+  - 발생 단계/명령: Opus 5.6 통합 마스터 플랜 리뷰(`docs/handoffs/M24_opus_plan_review.md`, `SESSION_ID: df5143a8-1d62-4e82-99a9-e0ed714e8ade`) 및 M24b/Phase 1~4 구현 검증.
+  - 주요 이슈: (1) 성전산 실제 방위각(`350°~354°`, 진북 서쪽 기울기) 대비 Three.js 좌표계 부호가 `-8°`(북동)로 반대였음, (2) 초기 `index-*.js`에 `jerusalemHeightfield.ts`의 Three.js 의존 코드가 딸려 포함됨, (3) `public/`에 미사용 GLB/Draco(1.88MB)가 남아 있었음, (4) M24b 시각 검증에서 헤지르 자손 무덤의 플루티드 도릭 기둥 2개가 어두운 암실 포치 안쪽에 파묻힘, (5) `worker.ts` 방식은 `cf deploy ./dist`와 충돌, (6) `RouteOverlayLayer`가 단계 변경마다 소스를 파괴·재생성해 깜빡임 가능, (7) DEM 미로드 타일이 `0m`를 반환할 경우 해발고도 오판 위험, (8) 메모가 포함된 QR URL이 길어져 주보 인쇄 스캔률이 저하됨.
+- **원인 진단 (Root Cause)**:
+  - 오른손 좌표계(`-Z`=북, `+X`=동)에서 서쪽 기울기 회전 부호 오판, 순수 수학과 Three.js 메시 빌더 미분리, 암실 깊이 대비 기둥 X 좌표 여유 부족, 정적 배포 파이프라인 구조와 SSR Worker 혼용, 긴 압축 페이로드의 QR 버전 팽창.
+- **해결 (Resolution & Verification)**:
+  - `M24-prep`(`7892b18`): `jerusalemMath.ts` 분리(초기 번들 1,700→1,508 kB), `TEMPLE_MOUNT_SKEW_RAD = (+8 * Math.PI) / 180` 교정 및 관련 랜드마크/도로 재정렬, `scenes.ts`/`tours.ts` KRV·SUMMARY 정리, 미사용 1.88MB 자산 삭제, 황금 장식 `InstancedMesh` 병합(`76 → 62 dc`), RNG 시드 분리, `npm run check` 추가.
+  - `M24a`(`e635659`): 회칠한 돌 번제단(*미돗* 3:1~4), 안토니아→성전 뜰 계단, 남쪽 미크베군 4개, 핫스팟 `certainty`/`sourceNote`, `eraLabel` 배지 및 과장 안내.
+  - `M24b`(`70a5fc4`): 베데스다 못(AD 30 성벽 밖 쌍둥이 못·5행각), 헤롯 궁 및 3망대(서성벽 확장, 골고다 성벽 밖 유지), 기드론 무덤군(압살롬 기념비·헤지르 자손 무덤, 기둥을 `bhX - 5.8`로 전진 배치하여 암실 포치 앞 선명 노출 재확인).
+  - `Phase 1`(`4915c08`): `BordersOverlayLayer`(현대/예수님 시대/로마 속주 GeoJSON), `labelMode` 3단, 마커 `backdropFilter` 제거, `activeOverlay` 구별 유니언, 독립 `CinematicSubtitleBar`, 설교 버튼 중복 제거, `event.code` 단축키 + 토스트.
+  - `Phase 1.5`(`38ba04c`): 권역별 JSON 분리(`israel-core`, `roman-empire`, `exodus-mesopotamia`, `tours.json`), `scripts/validate-content.mjs` 및 `docs/CONTENT_GUIDE.md` 추가(`check` 파이프라인 연동).
+  - `Phase 2`(`9c87fea`): 여정 단계별 `camera`/`exaggeration`(1회 전환), `RouteOverlayLayer` `[map]` 라이프사이클 분리·`setData` 재사용·650ms 구간 애니메이션·`prefers-reduced-motion`/`pauseAnimation`, `TourPlayerBar` 해상 `항해 약 N일`·번역본 배지·미니 고도 바, `ElevationProfileDrawer` 포인터 호버 십자선 ↔ `hoverMarkerRef` 직접 갱신(App 리렌더 0), `terrainProfile.ts` `0m` 미로드 DEM 가드·285km+ 한국 체감 비교 확장, `과거↔현재` 비교 토글.
+  - `Phase 3`(`8ed230c`): `roman-empire`(22곳)·`exodus-mesopotamia`(8곳) 활성화 → 총 **60개 검수 완료 지명 / 8개 여정**, 4탭 `RegionSwitcher`, 단면도 전체 지명 풀, 경계 로드 재시도 버튼.
+  - `Phase 4`(`59adbee`): `slideCapture.ts`(16:9 PNG 캡처, MapLibre `once('render')`+폰트 로드+DOM 마커 재렌더+출처 고정 / Three.js 동시 틱), `customJourney.ts`(`lz-string` + 주보용 경량 QR `<= 300자`, 실제 테스트 **145자**), `CustomJourneyBuilder.tsx`, 클린 URL(`/place/:id`, `/journey/:id`, `?custom=`), 빌드 타임 `scripts/generate-seo.mjs`(지명 60개·여정 8개 정적 HTML·`sitemap.xml`·`robots.txt`, `worker.ts` 불필요).
+  - 검증: `npm run check` 통과(`validate:content` 60/60 verified · 8 tours · 0 warnings, vitest **52/52 passed**, `tsc` 0 errors, `vite build` + SEO 68페이지 생성), 보안/저작권 정적 스캔 클린, 최종 브라우저 시각 검증 9장(`final_*.png`) 콘솔/WebGL/GLSL/404 오류 **0건**(`read_file` 직접 검수 완료).
+  - 메모: 로컬 `vite preview`는 확장자 없는 `/place/capernaum` 요청에 루트 `dist/index.html`을 폴백으로 서빙하므로 화면상 `가버나움` 패널은 정상 오픈되나 `document.title`은 기본 타이틀로 표시됨(정적 파일 `dist/place/capernaum/index.html`은 크롤러/Cloudflare 정적 자산 경로에서 전용 `<title>`/`og:*`/`canonical` 정상 제공).
+
 <!-- 템플릿:
 ## [DBG-001] YYYY-MM-DD | M{n} | 한 줄 요약
 - **발견 (Symptom & Context)**:

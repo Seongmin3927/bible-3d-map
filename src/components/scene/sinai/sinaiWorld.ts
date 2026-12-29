@@ -229,7 +229,7 @@ export function buildSinaiWorld(
     const r = 135 + rng() * 140;
     const bx = Math.cos(a) * r;
     const bz = 120 + Math.sin(a) * r * 0.75 - (Math.sin(a) < 0 ? 45 : 0);
-    batcher.add(group, createWorldScaledBoxGeometry(4 + rng() * 6, 3 + rng() * 4, 4 + rng() * 5, 4), bx, getSinaiHeight(bx, bz) + 0.8, bz, mGranite, rng() * 1.5);
+    batcher.add(group, createWorldScaledBoxGeometry(4 + rng() * 6, 6 + rng() * 4, 4 + rng() * 5, 4), bx, getSinaiHeight(bx, bz) - 1.2, bz, mGranite, rng() * 1.5);
   }
 
   // PITCHED RIDGE-POLE BEDOUIN TENTS (Levites inner + 12 tribes outer + Tribal Banners + Campfires!)

@@ -57,7 +57,8 @@ export function createDescendingFireballAndAltarBlaze(
 ): FireballSequenceController {
   const group = new THREE.Group();
   const [tx, ty, tz] = targetPos;
-  let seqStart = startTimeSec;
+  void startTimeSec;
+  let seqStart: number | null = null;
   let intensity = 0;
 
   // 1. Meteoric plasma fireball core
@@ -287,8 +288,8 @@ export function createDescendingFireballAndAltarBlaze(
         p.z += cos(uTime * 0.7 + aSeed.x * 9.0) * mix(5.0, 1.8, isSteam);
         p.y += life * mix(68.0, 14.0, isSteam);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        float sz = mix(92.0, 44.0, isSteam) * (0.45 + 1.25 * life) * uStrength;
-        gl_PointSize = clamp(sz * (160.0 / max(-mv.z, 12.0)), 0.0, 150.0);
+        float sz = mix(64.0, 38.0, isSteam) * (0.45 + 1.15 * life) * uStrength;
+        gl_PointSize = clamp(sz * (160.0 / max(-mv.z, 12.0)), 0.0, 96.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -302,7 +303,7 @@ export function createDescendingFireballAndAltarBlaze(
         float soft = pow(1.0 - d, 1.9);
         float fade = smoothstep(0.0, 0.16, vLife) * (1.0 - smoothstep(0.55, 1.0, vLife));
         vec3 col = mix(vec3(0.14, 0.12, 0.11), vec3(0.84, 0.88, 0.92), vSteam);
-        gl_FragColor = vec4(col, soft * fade * mix(0.58, 0.42, vSteam));
+        gl_FragColor = vec4(col, soft * fade * mix(0.46, 0.40, vSteam));
       }
     `,
   });
@@ -323,6 +324,7 @@ export function createDescendingFireballAndAltarBlaze(
     },
     getIntensity: () => intensity,
     update: (elapsedSec: number) => {
+      if (seqStart === null) seqStart = elapsedSec;
       const localT = Math.max(0, elapsedSec - seqStart);
       coreMat.uniforms.uTime.value = elapsedSec;
       trailMat.uniforms.uTime.value = elapsedSec;
@@ -575,13 +577,15 @@ export function createDustBurstPlume(
       }
     `,
   });
-  let seqStart = startTimeSec;
+  void startTimeSec;
+  let seqStart: number | null = null;
   return {
     points: new THREE.Points(geo, mat),
     replay: (elapsedSec: number) => {
       seqStart = elapsedSec;
     },
     update: (elapsedSec: number) => {
+      if (seqStart === null) seqStart = elapsedSec;
       mat.uniforms.uElapsed.value = Math.max(0, elapsedSec - seqStart);
     },
   };
@@ -975,16 +979,22 @@ export function addDistantSilhouettes(
   if (coords.length === 0) return;
   const dummy = new THREE.Object3D();
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
-  const body = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.48, 1.75, 6), mat, coords.length);
+  const body = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.44, 1.55, 6), mat, coords.length);
+  const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.22, 6, 5), mat, coords.length);
   body.castShadow = true;
   coords.forEach(([x, z], i) => {
     const y = getH(x, z);
-    dummy.position.set(x, y + 0.88, z);
+    const sc = 0.88 + ((i * 37) % 100) / 420;
+    dummy.position.set(x, y + 0.78 * sc, z);
     dummy.rotation.set(0, i * 0.8, 0);
-    dummy.scale.set(1, 1, 1);
+    dummy.scale.set(sc, sc, sc);
     dummy.updateMatrix();
     body.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, y + 1.66 * sc, z);
+    dummy.updateMatrix();
+    head.setMatrixAt(i, dummy.matrix);
   });
   body.instanceMatrix.needsUpdate = true;
-  group.add(body);
+  head.instanceMatrix.needsUpdate = true;
+  group.add(body, head);
 }

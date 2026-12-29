@@ -178,7 +178,7 @@ export function buildBethlehemWorld(
 
   // 3. Carved Rock-Cut Cave Manger Shelter (`traditional` Judean limestone grotto)
   // Rock overhang + dark interior chamber + carved arched mouth + timber lean-to porch
-  batcher.add(group, createWorldScaledBoxGeometry(19, 13, 16, 6), mx - 1.5, my + 2.2, mz, mStoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(19, 13, 16, 6), mx - 1.5, my + 2.2, mz, mStoneWarm);
   batcher.add(group, createWorldScaledBoxGeometry(14, 4.2, 13, 5), mx - 1.0, my + 9.8, mz, mStoneWarm);
   batcher.add(group, createWorldScaledBoxGeometry(2.6, 5.8, 7.6, 3), mx + 7.2, my + 1.4, mz, mCaveDark);
   // Timber lean-to porch roof & 2 corner posts
@@ -275,7 +275,7 @@ export function buildBethlehemWorld(
   // 7. Radiant Multi-Ray Star of Bethlehem & soft volumetric beam!
   let starCtrl: ReturnType<typeof createBethlehemStarGroup> | null = null;
   if (starNight) {
-    starCtrl = createBethlehemStarGroup(mx + 10, my + 102, my, mz);
+    starCtrl = createBethlehemStarGroup(mx + 10, my + 48, my, mz);
     group.add(starCtrl.group);
   }
 

@@ -128,7 +128,7 @@ export function buildAthensWorld(
   const colPositions: Array<[number, number, number, number]> = []; // [x, baseY, z, heightScale]
 
   // 1. Cliff-hugging Acropolis fortification wall & paved sanctuary plateau (zero overhang!)
-  batcher.add(group, createWorldScaledBoxGeometry(148, 46, 74, 12), acx, acy - 21, acz, mStone);
+  batcher.add(group, createWorldScaledBoxGeometry(144, 56, 68, 12), acx, acy - 26, acz, mStone);
   // Subtle perimeter parapet rim
   batcher.add(group, createWorldScaledBoxGeometry(149, 2.2, 2.2, 12), acx, acy + 2.5, acz - 36, mStoneDark);
   batcher.add(group, createWorldScaledBoxGeometry(149, 2.2, 2.2, 12), acx, acy + 2.5, acz + 36, mStoneDark);
@@ -238,12 +238,12 @@ export function buildAthensWorld(
   // 7. Classical Agora: 2-story Stoa of Attalos, Stoa Basileios, Tholos & Hephaisteion!
   const [agx, agy, agz] = ATHENS_LANDMARKS.agora;
   batcher.add(group, createWorldScaledBoxGeometry(96, 1.0, 96, 12), agx, agy + 0.3, agz, mStone);
-  // Panathenaic Way paved diagonal ribbon linking Agora to Propylaea
-  for (let t = 0; t <= 8; t += 1) {
+  // Panathenaic Way paved diagonal ribbon linking Agora to base of Acropolis (skip steep cliff!)
+  for (let t = 0; t <= 5; t += 1) {
     const k = t / 8;
     const wx = agx + (prX - 12 - agx) * k;
     const wz = agz + (prZ - agz) * k;
-    batcher.add(group, createWorldScaledBoxGeometry(9.0, 2.2, 18.0, 5), wx, getAthensHeight(wx, wz) - 0.5, wz, mMarbleWarm, -0.35);
+    batcher.add(group, createWorldScaledBoxGeometry(9.0, 6.0, 18.0, 5), wx, getAthensHeight(wx, wz) - 2.6, wz, mMarbleWarm, -0.35);
   }
   // 2-story Stoa of Attalos (east side of Agora)
   batcher.add(group, createWorldScaledBoxGeometry(15, 13.5, 88, 8), agx + 44, agy + 7.0, agz, mMarble);

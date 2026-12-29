@@ -231,9 +231,9 @@ export function createLimestoneTerrainMaterial(
         float micro = vnoise(vWorldPos.xz * 0.24) * 0.6 + vnoise(vWorldPos.xz * 0.92) * 0.4;
         float wallGrain = fbm3(vec2(vWorldPos.x * 0.035 + vWorldPos.z * 0.035, vWorldPos.y * 0.14));
 
-        // Judean sedimentary limestone horizontal strata bands on cliffs
-        float strataWave = sin(vWorldPos.y * 0.58 + macro * 7.5 + wallGrain * 2.4);
-        float strata = smoothstep(-0.45, 0.65, strataWave);
+        // Judean sedimentary limestone organic strata bands on cliffs (zero zebra stripes!)
+        float strataWave = sin(vWorldPos.y * 0.16 + macro * 5.2 + wallGrain * 2.8) * 0.5 + 0.5;
+        float strata = mix(wallGrain, strataWave, 0.30);
         float crack = smoothstep(0.68, 0.88, fbm3(vec2((vWorldPos.x + vWorldPos.z) * 0.09, vWorldPos.y * 0.03)));
 
         // Palette (converted sRGB -> linear for accurate ACES tone mapping + colorspace output)

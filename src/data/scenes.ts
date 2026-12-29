@@ -91,6 +91,34 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
         recommendedAtmosphere: 'night',
       },
       {
+        id: 'bethesda',
+        labelKo: '베데스다 못',
+        subtitle: '성벽 밖 북쪽 쌍둥이 못 · 다섯 행각',
+        verseRef: '요한복음 5:2, 8-9',
+        verseText:
+          '예루살렘 양문 곁에 히브리 말로 베데스다라 하는 못이 있고 다섯 행각이 있었는데, 주께서 일어나 자리를 들고 걸어가라 하시니 곧 나았습니다.',
+        translation: 'SUMMARY',
+        youthInsight:
+          'AD 30년에는 성벽 바깥 북쪽에 있던 치유의 쌍둥이 못입니다. 38년 된 병자가 말씀 하나로 일어난 현장입니다.',
+        cameraPosition: [L.bethesda[0] + 74, L.bethesda[1] + 54, L.bethesda[2] - 88],
+        cameraTarget: [L.bethesda[0], L.bethesda[1] - 10, L.bethesda[2]],
+        recommendedAtmosphere: 'dawn',
+      },
+      {
+        id: 'herod-palace',
+        labelKo: '헤롯 궁',
+        subtitle: '서쪽 상부 도시 · 세 망대(히피쿠스·파사엘·마리암네)',
+        verseRef: '마태복음 27:1-2, 24',
+        verseText:
+          '유월절에 총독 빌라도가 거처하던 서쪽 궁전은 예수님의 재판 장소로 가장 유력하게 꼽히는 곳입니다(안토니아 요새 전승 병기).',
+        translation: 'SUMMARY',
+        youthInsight:
+          '세 개의 거대한 망대가 성벽 북서쪽을 지키던 왕궁입니다. 세상의 권력이 앉은 법정 앞에서 참 왕이신 예수님이 침묵으로 순종하셨습니다.',
+        cameraPosition: [L.herodPalace[0] - 140, L.herodPalace[1] + 80, L.herodPalace[2] - 120],
+        cameraTarget: [L.herodPalace[0], L.herodPalace[1] - 18, L.herodPalace[2] + 40],
+        recommendedAtmosphere: 'sunset',
+      },
+      {
         id: 'overview',
         labelKo: '전체 조감',
         subtitle: '360° 자유 탐색 · 무한 확대 GLSL 지형 디오라마',
@@ -224,6 +252,57 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
         accentColor: '#a78bfa',
         certainty: 'probable',
         sourceNote: '요세푸스 전쟁사 5.243 · 계단 단수 및 세부 위치 추정',
+      },
+      {
+        id: 'hs-bethesda',
+        titleKo: '베데스다 못',
+        subtitleKo: '쌍둥이 못 · 다섯 행각',
+        position: [L.bethesda[0], L.bethesda[1] + 18, L.bethesda[2]],
+        cameraPosition: [L.bethesda[0] + 74, L.bethesda[1] + 54, L.bethesda[2] - 88],
+        cameraTarget: [L.bethesda[0], L.bethesda[1] - 10, L.bethesda[2]],
+        verseRef: '요한복음 5:2, 8-9',
+        verseText:
+          '양문 곁 베데스다 못의 다섯 행각에서 예수께서 38년 된 병자에게 일어나 자리를 들고 걸어가라 명하셨습니다.',
+        translation: 'SUMMARY',
+        youthInsight:
+          '사본 이견이 있는 요 5:3b–4를 제외하고도, 쌍둥이 못과 중앙 둑을 포함한 다섯 행각 유적이 실제로 발굴되었습니다.',
+        accentColor: '#38bdf8',
+        certainty: 'certain',
+        sourceNote: '성 안나 교회 인근 베데스다 발굴 유적 (AD 30년 제3성벽 이전 성벽 밖)',
+      },
+      {
+        id: 'hs-herod-palace',
+        titleKo: '헤롯 궁 · 세 망대',
+        subtitleKo: '히피쿠스 · 파사엘 · 마리암네',
+        position: [L.herodPalace[0], L.herodPalace[1] + 38, L.herodPalace[2]],
+        cameraPosition: [L.herodPalace[0] - 140, L.herodPalace[1] + 80, L.herodPalace[2] - 120],
+        cameraTarget: [L.herodPalace[0], L.herodPalace[1] - 18, L.herodPalace[2] + 40],
+        verseRef: '마태복음 27:2',
+        verseText:
+          '백성의 대제사장들과 장로들이 예수를 결박하여 로마 총독 빌라도에게 넘겨 주었습니다.',
+        translation: 'SUMMARY',
+        youthInsight:
+          '빌라도 재판 장소는 서쪽 헤롯 궁(총독 관저)이 유력하며, 안토니아 요새 전승도 함께 전해집니다.',
+        accentColor: '#f59e0b',
+        certainty: 'probable',
+        sourceNote: '다윗의 탑(파사엘 망대 기단) 유적 및 요세푸스 전쟁사 5권',
+      },
+      {
+        id: 'hs-kidron-tombs',
+        titleKo: '기드론 무덤군',
+        subtitleKo: '헤지르 자손 무덤 · 압살롬 기념비',
+        position: [L.kidronTombs[0], L.kidronTombs[1] + 18, L.kidronTombs[2]],
+        cameraPosition: [L.kidronTombs[0] - 85, L.kidronTombs[1] + 32, L.kidronTombs[2] + 42],
+        cameraTarget: [L.kidronTombs[0], L.kidronTombs[1] - 2, L.kidronTombs[2]],
+        verseRef: '마태복음 23:29',
+        verseText:
+          '선지자들의 무덤을 쌓고 의인들의 비석을 꾸미며 겉과 속이 다른 위선을 책망하신 예수님의 말씀과 연결됩니다.',
+        translation: 'SUMMARY',
+        youthInsight:
+          '헤지르 자손 무덤은 BC 2세기경이며, 압살롬 기념비는 AD 1세기 제작으로 추정되어 AD 30년 현존 여부는 학계 논의가 있습니다.',
+        accentColor: '#fb923c',
+        certainty: 'disputed',
+        sourceNote: '기드론 석굴 무덤군 · 압살롬 명칭은 후대 전승',
       },
     ],
   },

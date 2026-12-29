@@ -6,7 +6,7 @@ export type PlaceCategory = 'city' | 'mountain' | 'water' | 'wilderness' | 'regi
 
 export type VerseTranslation = 'KRV' | 'SUMMARY' | 'CUSTOM';
 
-export type PlaceCertainty = 'certain' | 'probable' | 'traditional';
+export type PlaceCertainty = 'certain' | 'probable' | 'traditional' | 'disputed';
 
 export type BasemapId = 'esri-satellite' | 'eox-sentinel2';
 

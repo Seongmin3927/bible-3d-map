@@ -3,8 +3,18 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   ANTONIA_WORLD_X,
   ANTONIA_WORLD_Z,
+  BETHESDA_CENTER_X,
+  BETHESDA_CENTER_Z,
+  BETHESDA_TERRACE_Y,
+  HEROD_PALACE_CENTER_X,
+  HEROD_PALACE_MAX_X,
+  HEROD_PALACE_MAX_Z,
+  HEROD_PALACE_MIN_X,
+  HEROD_PALACE_MIN_Z,
   HULDA_TRIPLE_FOOT_Z,
   JERUSALEM_LANDMARKS,
+  KIDRON_TOMBS_X,
+  KIDRON_TOMBS_Z,
   SILOAM_CENTER_X,
   SILOAM_CENTER_Z,
   SILOAM_ROT_Y,
@@ -951,12 +961,13 @@ export function buildJerusalemWorld(
   const wallPath: [number, number][] = [
     [tmNwX, tmNwZ], // joins Antonia / Temple Mount NW corner (+8° skew)
     [-295, -195],
-    [-395, -95], // Runs EAST of Golgotha (-545, -55)!
-    [-455, 80],
-    [-495, 280],
-    [-465, 520],
+    [-395, -95],  // Runs EAST of Golgotha (-545, -55)!
+    [-440, 110],  // Keeps Golgotha & Garden Tomb strictly OUTSIDE the AD 30 wall!
+    [-730, 175],  // Wraps west around Herod's Palace & 3 Towers
+    [-745, 520],
+    [-660, 700],
     [-245, 780],
-    [-115, 905], // pushed past Pool of Siloam for crisp framing
+    [-115, 905],  // pushed past Pool of Siloam for crisp framing
     [55, 885],
     [138, 620],
     [tmSeX, tmSeZ], // exact Temple Mount SE retaining wall corner (+8° skew)
@@ -1279,6 +1290,123 @@ export function buildJerusalemWorld(
   // Finalize both Pilgrimage Road & Kidron Causeway in 1 InstancedMesh draw call!
   group.add(makeInstanced(unitBoxGeo, mCourtyard, roadSlabMatrices, false, true));
 
+  // =========================================================================
+  // E2. POOL OF BETHESDA (John 5 — Twin Pools + 5 Porticoes, OUTSIDE AD 30 wall!)
+  // =========================================================================
+  const bx = BETHESDA_CENTER_X;
+  const bz = BETHESDA_CENTER_Z;
+  const by = BETHESDA_TERRACE_Y;
+  const bBot = by - 14;
+  // Perimeter courtyard deck (top = by + 3.4) built around open twin basins
+  addBoxMesh(group, 86, 17.4, 10, bx, bBot + 8.7, bz - 33, mCourtyard, 0, false, true); // North edge
+  addBoxMesh(group, 86, 17.4, 10, bx, bBot + 8.7, bz + 33, mCourtyard, 0, false, true); // South edge
+  addBoxMesh(group, 12, 17.4, 56, bx - 37, bBot + 8.7, bz, mCourtyard, 0, false, true); // West edge
+  addBoxMesh(group, 12, 17.4, 56, bx + 37, bBot + 8.7, bz, mCourtyard, 0, false, true); // East edge
+  // Central dam wall dividing North & South twin pools (6.5m wide)
+  addBoxMesh(group, 62, 17.4, 6.5, bx, bBot + 8.7, bz, mAshlar, 0, true, true);
+  // Twin pool floors + water sheets
+  addBoxMesh(group, 62, 1.0, 25.5, bx, by - 0.5, bz - 15.8, mPoolBed, 0, false, true);
+  addBoxMesh(group, 62, 1.0, 25.5, bx, by - 0.5, bz + 15.8, mPoolBed, 0, false, true);
+  const bWaterGeo = new THREE.PlaneGeometry(62, 25.5, 8, 6);
+  bWaterGeo.rotateX(-Math.PI / 2);
+  const bWaterN = new THREE.Mesh(bWaterGeo, mWater);
+  bWaterN.position.set(bx, by + 1.85, bz - 15.8);
+  group.add(bWaterN);
+  const bWaterS = new THREE.Mesh(bWaterGeo, mWater);
+  bWaterS.position.set(bx, by + 1.85, bz + 15.8);
+  group.add(bWaterS);
+  // 5 Covered Porticoes (4 outer + central dam portico; columns pushed before instancing!)
+  const bColY = by + 3.4;
+  for (let px = -30; px <= 30; px += 15) {
+    pushColumn(bx + px, bColY, bz - 31, 12.5, 0.85, 0);
+    pushColumn(bx + px, bColY, bz + 31, 12.5, 0.85, 0);
+    pushColumn(bx + px, bColY, bz, 12.5, 0.85, 0);
+  }
+  for (let pz = -18; pz <= 18; pz += 18) {
+    pushColumn(bx - 35, bColY, bz + pz, 12.5, 0.85, 0);
+    pushColumn(bx + 35, bColY, bz + pz, 12.5, 0.85, 0);
+  }
+  for (const rZ of [bz - 32, bz, bz + 32]) {
+    addBoxMesh(group, 80, 1.6, 8.2, bx, bColY + 13.3, rZ, mAshlar);
+    addBoxMesh(group, 82, 1.6, 9.2, bx, bColY + 14.9, rZ, mTerracotta);
+  }
+  for (const rX of [bx - 36, bx + 36]) {
+    addBoxMesh(group, 8.2, 1.6, 70, rX, bColY + 13.3, bz, mAshlar);
+    addBoxMesh(group, 9.2, 1.6, 72, rX, bColY + 14.9, bz, mTerracotta);
+  }
+
+  // =========================================================================
+  // E3. HEROD'S PALACE & THREE TOWERS (Hippicus, Phasael, Mariamne)
+  // =========================================================================
+  const hpCx = HEROD_PALACE_CENTER_X; // -635
+  // 2 stepped monumental foundation terraces absorb the ~40m north-south hillside slope
+  const hpNorthTop = 164;
+  const hpNorthBot = 132; // well below min corner ~139.6 - 6
+  const hpSouthTop = 146;
+  const hpSouthBot = 114; // well below min corner ~122.1 - 6
+  addBoxMesh(group, 108, hpNorthTop - hpNorthBot, 120, hpCx, (hpNorthTop + hpNorthBot) * 0.5, 275, mAshlar);
+  addBoxMesh(group, 108, hpSouthTop - hpSouthBot, 125, hpCx, (hpSouthTop + hpSouthBot) * 0.5, 397.5, mAshlar);
+  addBoxMesh(group, 102, 1.2, 114, hpCx, hpNorthTop + 0.6, 275, mCourtyard, 0, false, true);
+  addBoxMesh(group, 102, 1.2, 118, hpCx, hpSouthTop + 0.6, 397.5, mCourtyard, 0, false, true);
+  // North Grand Palace Wing (marble façade + terracotta roof)
+  addBoxMesh(group, 88, 22, 34, hpCx, hpNorthTop + 11.6, 294, mMarble);
+  addBoxMesh(group, 92, 3.2, 38, hpCx, hpNorthTop + 24.2, 294, mTerracotta);
+  // South Grand Palace Wing (Caesareum / Agrippium)
+  addBoxMesh(group, 86, 20, 32, hpCx, hpSouthTop + 10.6, 422, mMarble);
+  addBoxMesh(group, 90, 3.0, 36, hpCx, hpSouthTop + 22.1, 422, mTerracotta);
+  // Central reflecting garden pool between wings
+  addBoxMesh(group, 46, 0.8, 34, hpCx, hpSouthTop + 1.0, 372, mPoolBed, 0, false, true);
+  const hpPoolGeo = new THREE.PlaneGeometry(42, 30, 4, 4);
+  hpPoolGeo.rotateX(-Math.PI / 2);
+  const hpPool = new THREE.Mesh(hpPoolGeo, mWater);
+  hpPool.position.set(hpCx, hpSouthTop + 1.55, 372);
+  group.add(hpPool);
+  // Three Named Towers along north flank: Hippicus (W), Phasael (center tallest), Mariamne (E)
+  const palaceTowers: Array<[number, number, number, number]> = [
+    [-676, 16, 42, 16], // Hippicus
+    [-635, 18, 52, 18], // Phasael
+    [-594, 14, 36, 14], // Mariamne
+  ];
+  for (const [txp, tw, th, td] of palaceTowers) {
+    addBoxMesh(group, tw, th, td, txp, hpNorthTop + th * 0.5, 228, mAshlar);
+    addBoxMesh(group, tw + 2.0, 2.6, td + 2.0, txp, hpNorthTop + th + 1.3, 228, mMarble);
+    addBoxMesh(group, tw + 0.6, 2.4, td + 0.6, txp, hpNorthTop + th + 3.8, 228, mTerracotta);
+  }
+  // Colonnaded courtyard front piers (push before column InstancedMesh finalization!)
+  for (let px = -34; px <= 34; px += 17) {
+    pushColumn(hpCx + px, hpNorthTop + 1.2, 315, 18, 1.15, 0);
+    pushColumn(hpCx + px, hpSouthTop + 1.2, 402, 16, 1.1, 0);
+  }
+
+  // =========================================================================
+  // E4. KIDRON VALLEY TOMBS (Monument of Absalom & Tomb of Benei Hezir, Mt 23:29)
+  // =========================================================================
+  const absX = 335;
+  const absZ = 120;
+  const absBot = getTerrainHeight(absX - 10, absZ) - 8;
+  const absTop = getTerrainHeight(absX, absZ) + 12;
+  addBoxMesh(group, 10.5, absTop - absBot, 10.5, absX, (absTop + absBot) * 0.5, absZ, mMarble);
+  addBoxMesh(group, 11.4, 1.8, 11.4, absX, absTop + 0.9, absZ, mAshlar);
+  const absDrum = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 5.5, 16), mMarble);
+  absDrum.position.set(absX, absTop + 4.5, absZ);
+  absDrum.castShadow = true;
+  absDrum.receiveShadow = true;
+  group.add(absDrum);
+  const absCone = new THREE.Mesh(new THREE.ConeGeometry(4.4, 10.5, 16), mMarble);
+  absCone.position.set(absX, absTop + 12.5, absZ);
+  absCone.castShadow = true;
+  group.add(absCone);
+
+  // Tomb of Benei Hezir rock-cut façade (columns stand clearly in front of dark porch recess)
+  const bhX = 338;
+  const bhZ = 155;
+  const bhBot = getTerrainHeight(bhX - 10, bhZ) - 8;
+  const bhTop = getTerrainHeight(bhX, bhZ) + 12;
+  addBoxMesh(group, 10, bhTop - bhBot, 14, bhX, (bhTop + bhBot) * 0.5, bhZ, mAshlar);
+  addBoxMesh(group, 1.2, 8.5, 9.5, bhX - 4.5, bhTop - 5.2, bhZ, mDarkInterior, 0, false, false);
+  pushColumn(bhX - 5.8, bhTop - 9.4, bhZ - 2.6, 8.5, 0.72, 0);
+  pushColumn(bhX - 5.8, bhTop - 9.4, bhZ + 2.6, 8.5, 0.72, 0);
+
   // Finalize all fluted columns, plinth bases & Corinthian capitals (3 draw calls total!)
   group.add(makeInstanced(createFlutedColumnGeometry(1.15, 16), mMarble, colMatrices, true, true));
   group.add(makeInstanced(createCorinthianCapitalGeometry(1.15), mMarble, capMatrices, false, true));
@@ -1333,10 +1461,17 @@ export function buildJerusalemWorld(
       attempts += 1;
       const hx = xmin + dRng() * (xmax - xmin);
       const hz = zmin + dRng() * (zmax - zmin);
-      // Keep clear of Temple Mount (+8 deg), Antonia, Siloam, Golgotha, and the Pilgrimage Road corridor
+      // Keep clear of Temple Mount (+8 deg), Antonia, Siloam, Golgotha, Bethesda, Herod Palace, and Pilgrimage Road
       if (hx > -188 && hx < 188 && hz > -295 && hz < 262) continue;
       if (Math.hypot(hx - sx, hz - sz) < 76) continue;
       if (Math.hypot(hx - gx, hz - gz) < 118) continue;
+      if (Math.hypot(hx - BETHESDA_CENTER_X, hz - BETHESDA_CENTER_Z) < 88) continue;
+      if (
+        hx > HEROD_PALACE_MIN_X - 24 &&
+        hx < HEROD_PALACE_MAX_X + 24 &&
+        hz > HEROD_PALACE_MIN_Z - 24 &&
+        hz < HEROD_PALACE_MAX_Z + 24
+      ) continue;
       if (hz > HULDA_TRIPLE_FOOT_Z - 6 && hz < 780 && Math.abs(hx - getPilgrimageRoadX(hz)) < 14) continue;
 
       const w = (8.5 + dRng() * 9.5) * scaleMult;
@@ -1437,7 +1572,7 @@ export function buildJerusalemWorld(
 
   const dense = quality === 'cinematic' ? 1.25 : 1.0;
   scatterHouses(-95, 130, 265, 735, Math.round(185 * dense), 0.94, 0.18, 1001); // City of David
-  scatterHouses(-455, -145, -155, 625, Math.round(285 * dense), 1.08, 0.28, 2002); // Upper City / Zion
+  scatterHouses(-690, -145, -155, 650, Math.round(310 * dense), 1.08, 0.28, 2002); // Upper City / Zion (expanded west)
   scatterHouses(-290, -25, -490, -260, Math.round(80 * dense), 0.98, 0.22, 3003); // North suburb
 
   group.add(makeInstanced(unitBoxGeo, mHouseStone, houseBodyMats, true, true));
@@ -1573,12 +1708,13 @@ export function buildJerusalemWorld(
     pushOliveTree(ox, oz, 1.05 + rng() * 0.42);
     gethTreesPlaced += 1;
   }
-  // Mount of Olives ridge groves
+  // Mount of Olives ridge groves (keep clear of Gethsemane and Kidron Tombs!)
   const ridgeTrees = quality === 'cinematic' ? 320 : 230;
   for (let i = 0; i < ridgeTrees; i += 1) {
     const ox = 330 + rng() * 760;
     const oz = -820 + rng() * 1640;
     if (Math.hypot(ox - gethX, oz - gethZ) < 62) continue;
+    if (Math.hypot(ox - KIDRON_TOMBS_X, oz - KIDRON_TOMBS_Z) < 34) continue;
     pushOliveTree(ox, oz, 0.9 + rng() * 0.55);
   }
   // Garden Tomb cypress/olive cluster near Golgotha

@@ -37,6 +37,21 @@ export const TEMPLE_ALTAR_HEIGHT = 5.0; // Middot 3:1-4 whitewashed stone altar 
 export const ANTONIA_LOCAL_X = -94;
 export const ANTONIA_LOCAL_Z = -254;
 
+// Outer Jerusalem historical landmarks (M24b)
+export const BETHESDA_CENTER_X = 12;
+export const BETHESDA_CENTER_Z = -410;
+export const BETHESDA_TERRACE_Y = 130.0;
+
+export const HEROD_PALACE_MIN_X = -690;
+export const HEROD_PALACE_MAX_X = -580;
+export const HEROD_PALACE_MIN_Z = 215;
+export const HEROD_PALACE_MAX_Z = 460;
+export const HEROD_PALACE_CENTER_X = (HEROD_PALACE_MIN_X + HEROD_PALACE_MAX_X) * 0.5;
+export const HEROD_PALACE_CENTER_Z = (HEROD_PALACE_MIN_Z + HEROD_PALACE_MAX_Z) * 0.5;
+
+export const KIDRON_TOMBS_X = 336;
+export const KIDRON_TOMBS_Z = 138;
+
 /**
  * Matches Three.js right-handed rotation.y(TEMPLE_MOUNT_SKEW_RAD):
  * worldX = lx * cos + lz * sin, worldZ = -lx * sin + lz * cos
@@ -201,6 +216,13 @@ export function getTerrainHeight(x: number, z: number): number {
   const gethBlend = 1 - smoothstep(54, 130, gethDist);
   h = h * (1 - gethBlend * 0.62) + 134 * (gethBlend * 0.62);
 
+  // Pool of Bethesda gentle northern terrace (compact radius <= 92 m so Temple Mount is untouched)
+  const bDx = x - BETHESDA_CENTER_X;
+  const bDz = z - BETHESDA_CENTER_Z;
+  const bDist = Math.sqrt(bDx * bDx + bDz * bDz);
+  const bBlend = 1 - smoothstep(50, 92, bDist);
+  h = h * (1 - bBlend * 0.88) + BETHESDA_TERRACE_Y * (bBlend * 0.88);
+
   return Math.max(6, Math.min(310, h));
 }
 
@@ -330,6 +352,9 @@ export interface JerusalemLandmarkCoords {
   kidron: [number, number, number];
   gethsemane: [number, number, number];
   olives: [number, number, number];
+  bethesda: [number, number, number];
+  herodPalace: [number, number, number];
+  kidronTombs: [number, number, number];
 }
 
 export function computeJerusalemLandmarks(): JerusalemLandmarkCoords {
@@ -344,6 +369,12 @@ export function computeJerusalemLandmarks(): JerusalemLandmarkCoords {
   const gethY = getTerrainHeight(395, -145);
   const antoniaY = Math.max(templeTopY - 2, getTerrainHeight(ANTONIA_WORLD_X, ANTONIA_WORLD_Z));
   const olivesY = getTerrainHeight(840, 10);
+  const bethesdaY = BETHESDA_TERRACE_Y;
+  const palaceY = Math.max(
+    getTerrainHeight(HEROD_PALACE_CENTER_X, HEROD_PALACE_MIN_Z + 20),
+    162,
+  );
+  const tombsY = getTerrainHeight(KIDRON_TOMBS_X, KIDRON_TOMBS_Z);
 
   return {
     temple: templeMountToWorld(TEMPLE_SANCT_X + 12, courtY + 34, TEMPLE_COURT_Z),
@@ -369,6 +400,9 @@ export function computeJerusalemLandmarks(): JerusalemLandmarkCoords {
     kidron: [265, kidronY + 18, 110],
     gethsemane: [395, gethY + 22, -145],
     olives: [840, olivesY + 24, 10],
+    bethesda: [BETHESDA_CENTER_X, bethesdaY + 16, BETHESDA_CENTER_Z],
+    herodPalace: [HEROD_PALACE_CENTER_X, palaceY + 28, HEROD_PALACE_CENTER_Z - 40],
+    kidronTombs: [KIDRON_TOMBS_X, tombsY + 16, KIDRON_TOMBS_Z],
   };
 }
 

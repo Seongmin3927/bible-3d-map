@@ -96,6 +96,11 @@ export const CERTAINTY_META: Record<
     description: '교회사·지역 전승으로 이어져 온 장소입니다.',
     badgeClass: 'bg-white/[0.07] text-[#a1a1a6]',
   },
+  disputed: {
+    labelKo: '논쟁 중',
+    description: '정확한 위치나 연대에 대해 학계의 여러 견해가 병존합니다.',
+    badgeClass: 'bg-white/[0.07] text-[#f0cdb6]',
+  },
 };
 
 export const TRANSLATION_META: Record<

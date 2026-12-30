@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildFortification,
+} from './sharedFortification';
+import {
   createClassicalColumnGeometry,
   createFlutedColumnGeometry,
   disposeObject3D,
 } from './sharedGeometry';
+import { createSteppedStoneTerraceMesh } from './sharedRocks';
 import { createSharedUniforms, type SceneAtmosphereParams } from './sharedShaders';
 import { buildDavidWorld } from '../jerusalem/eras/davidWorld';
 import { BROAD_WALL_POS, buildHezekiahWorld } from '../jerusalem/eras/hezekiahWorld';
 import { NEHEMIAH_GATES, buildNehemiahWorld } from '../jerusalem/eras/nehemiahWorld';
 import { buildSolomonWorld } from '../jerusalem/eras/solomonWorld';
+import * as THREE from 'three';
 
 const DAY_ATMO: SceneAtmosphereParams = {
   sunDir: [0.58, 0.72, 0.38],
@@ -27,7 +32,7 @@ const DAY_ATMO: SceneAtmosphereParams = {
   altarLightIntensity: 650,
 };
 
-describe('M27 Geometric Regression Gates (Walls, Gates, Broad Wall, Fluted Columns)', () => {
+describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
   it('guarantees real concave fluting and entasis bulge on classical columns (fixes heightSegments=1 bug)', () => {
     const r = 1.0;
     const h = 16;
@@ -56,10 +61,8 @@ describe('M27 Geometric Regression Gates (Walls, Gates, Broad Wall, Fluted Colum
       }
     }
     expect(midN).toBeGreaterThan(20);
-    // Flutes visibly carve mid-height circumference!
     expect(midMax - midMin).toBeGreaterThan(r * 0.035);
-    // Entasis mean radius bulges slightly over average cap radius (tapered shaft midpoint ~0.935 * 1.048 * ~0.96)
-    expect(midSum / midN).toBeGreaterThan(capSum / capN * 0.94);
+    expect(midSum / midN).toBeGreaterThan((capSum / capN) * 0.94);
     geo.dispose();
 
     for (const order of ['doric', 'ionic', 'corinthian', 'proto-aeolic'] as const) {
@@ -69,7 +72,36 @@ describe('M27 Geometric Regression Gates (Walls, Gates, Broad Wall, Fluted Colum
     }
   });
 
-  it('keeps every 5m wall station within [5m, 15m] above terrain across all 4 BC eras (prevents 120m slab regression)', () => {
+  it('rejects mismatched closed:true fortification endpoints (>5m gap)', () => {
+    expect(() =>
+      buildFortification({
+        path: [[-76, 62], [-100, 300], [76, 62]],
+        closed: true,
+        getH: () => 100,
+        masonry: 'iron-age',
+        quality: 'standard',
+        wallHeightM: 10,
+        thicknessM: 4.5,
+      }),
+    ).toThrow(/closed=true/);
+  });
+
+  it('orients Stepped Stone Structure risers outward (+X toward Kidron)', () => {
+    const mat = new THREE.MeshBasicMaterial();
+    const mesh = createSteppedStoneTerraceMesh(315, 36, 52, 86, 4, (x) => 120 - (x - 52) * 1.1, mat);
+    const norm = mesh.geometry.attributes.normal;
+    let outwardCount = 0;
+    let inwardCount = 0;
+    for (let i = 0; i < norm.count; i += 1) {
+      const nx = norm.getX(i);
+      if (nx > 0.4) outwardCount += 1;
+      if (nx < -0.4) inwardCount += 1;
+    }
+    expect(outwardCount).toBeGreaterThan(inwardCount);
+    disposeObject3D(mesh);
+  });
+
+  it('keeps every <=6m wall station within [5m, 15m] above terrain with zero giant closing slabs', () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const worlds = [
       { name: 'david', w: buildDavidWorld('standard', shared, true) },
@@ -79,6 +111,7 @@ describe('M27 Geometric Regression Gates (Walls, Gates, Broad Wall, Fluted Colum
     ];
     for (const { name, w } of worlds) {
       expect(w.fortification.samples.length, `${name} samples`).toBeGreaterThan(50);
+      expect(w.fortification.maxStationGapM, `${name} max gap`).toBeLessThanOrEqual(6.2);
       for (const st of w.fortification.samples) {
         const relH = st.topY - st.groundY;
         expect(relH, `${name} @ (${st.x.toFixed(1)}, ${st.z.toFixed(1)})`).toBeLessThanOrEqual(15.0);
@@ -90,7 +123,7 @@ describe('M27 Geometric Regression Gates (Walls, Gates, Broad Wall, Fluted Colum
     }
   });
 
-  it('aligns every gate <= 1.0m from its wall centerline with a real pass-through opening', () => {
+  it('aligns every gate <= 1.0m from its real wall centerline with exact carved pass-through edges', () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const david = buildDavidWorld('standard', shared);
     const solomon = buildSolomonWorld('standard', shared);
@@ -101,8 +134,8 @@ describe('M27 Geometric Regression Gates (Walls, Gates, Broad Wall, Fluted Colum
     for (const w of [david, solomon, hezekiah, nehemiah]) {
       expect(w.fortification.resolvedGates.length).toBeGreaterThan(0);
       for (const g of w.fortification.resolvedGates) {
-        expect(g.distToWallM, g.labelKo).toBeLessThanOrEqual(1.0);
-        expect(g.hasOpening, g.labelKo).toBe(true);
+        expect(g.distToWallM, `${g.labelKo} real dist`).toBeLessThanOrEqual(1.0);
+        expect(g.hasOpening, `${g.labelKo} carved edge`).toBe(true);
       }
       disposeObject3D(w.group);
     }

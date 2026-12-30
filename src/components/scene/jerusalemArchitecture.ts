@@ -181,7 +181,7 @@ class StaticBoxBatcher {
 function createFlutedColumnGeometry(
   radius = 1.15,
   height = 16,
-  radialSegments = 32,
+  radialSegments = 56,
   heightSegments = 8,
 ): THREE.BufferGeometry {
   const geo = new THREE.CylinderGeometry(radius * 0.87, radius, height, radialSegments, heightSegments);
@@ -1065,25 +1065,56 @@ export function buildJerusalemWorld(
     group.add(makeInstanced(unitBoxGeo, mDarkInterior, gateOpenMatrices, false, false));
   }
 
-  // Optional [고증 보기] certainty beacons for Herod AD 30 key landmarks
+  // Optional [고증 보기] certainty outlines for Herod AD 30 key landmarks (rectangular Temple Mount!)
   if (showCertainty) {
-    const addRing = (x: number, y: number, z: number, r: number, colorHex: string) => {
-      const m = new THREE.Mesh(
-        new THREE.RingGeometry(Math.max(2, r - 3.5), r, 36),
+    const tmRect = new THREE.Mesh(
+      new THREE.RingGeometry(1, 1.03, 4),
+      new THREE.MeshBasicMaterial({
+        color: '#10b981',
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    tmRect.rotation.x = -Math.PI / 2;
+    tmRect.rotation.z = Math.PI / 4 + TEMPLE_MOUNT_SKEW_RAD;
+    tmRect.scale.set(tmW * 0.73, tmL * 0.73, 1);
+    tmRect.position.set(0, tmTop + 1.2, 0);
+    group.add(tmRect);
+
+    const gSegs = 32;
+    const gPos: number[] = [];
+    const gIdx: number[] = [];
+    for (let i = 0; i <= gSegs; i += 1) {
+      const a = (i / gSegs) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const x0 = -545 + ca * 54;
+      const z0 = -55 + sa * 54;
+      const x1 = -545 + ca * 58;
+      const z1 = -55 + sa * 58;
+      gPos.push(x0, getTerrainHeight(x0, z0) + 1.2, z0, x1, getTerrainHeight(x1, z1) + 1.2, z1);
+      if (i < gSegs) {
+        const b = i * 2;
+        gIdx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+      }
+    }
+    const gGeo = new THREE.BufferGeometry();
+    gGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
+    gGeo.setIndex(gIdx);
+    group.add(
+      new THREE.Mesh(
+        gGeo,
         new THREE.MeshBasicMaterial({
-          color: colorHex,
+          color: '#f59e0b',
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.78,
           side: THREE.DoubleSide,
           depthWrite: false,
         }),
-      );
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(x, y + 1.1, z);
-      group.add(m);
-    };
-    addRing(0, tmTop, 0, 165, '#10b981'); // Temple Mount platform (certain)
-    addRing(-545, getTerrainHeight(-545, -55), -55, 58, '#f59e0b'); // Golgotha (probable)
+      ),
+    );
   }
 
   // =========================================================================

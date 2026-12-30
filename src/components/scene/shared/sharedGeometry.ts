@@ -135,7 +135,7 @@ export function createFlutedColumnGeometry(
   radialSegments?: number,
   heightSegments = 8,
 ): THREE.BufferGeometry {
-  const radSegs = Math.max(24, radialSegments ?? Math.max(32, flutes * 3));
+  const radSegs = Math.max(32, radialSegments ?? flutes * 4);
   const hSegs = Math.max(8, heightSegments);
   const geo = new THREE.CylinderGeometry(radius * 0.87, radius, height, radSegs, hSegs);
   const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -168,7 +168,7 @@ export function createClassicalColumnGeometry(
   quality: 'standard' | 'cinematic' = 'standard',
 ): THREE.BufferGeometry {
   const flutes = order === 'doric' ? 14 : order === 'proto-aeolic' ? 10 : 12;
-  const radSegs = quality === 'cinematic' ? 40 : 28;
+  const radSegs = quality === 'cinematic' ? flutes * 4 : Math.max(32, flutes * 3);
   const hSegs = quality === 'cinematic' ? 10 : 8;
   const capH = radius * (order === 'corinthian' ? 1.55 : order === 'proto-aeolic' ? 1.75 : 0.95);
   const baseH = order === 'doric' ? 0 : radius * 0.55;
@@ -231,7 +231,6 @@ export function createClassicalColumnGeometry(
   if (!merged) {
     throw new Error(`createClassicalColumnGeometry failed to merge order "${order}"`);
   }
-  merged.computeVertexNormals();
   return merged;
 }
 

@@ -84,12 +84,20 @@ export function addFirstTempleComplex(
       px: number,
       pz: number,
     ) => {
-      // Lower 3 stone courses (3.6m)
-      batcher.add(group, createWorldScaledBoxGeometry(w, 3.6, d, 8), px, courtY + 1.8, pz, mats.limestone);
-      // Horizontal cedar beam course (0.55m, proud by 0.15m for crisp shadow line!)
-      batcher.add(group, createWorldScaledBoxGeometry(w + 0.3, 0.55, d + 0.3, 6), px, courtY + 3.88, pz, mats.cedar);
-      // Upper limestone coping course (0.75m)
-      batcher.add(group, createWorldScaledBoxGeometry(w + 0.15, 0.75, d + 0.15, 6), px, courtY + 4.53, pz, mats.limestone);
+      // Three distinct visible courses of dressed limestone (1.15m each w/ crisp joint shadow!)
+      for (let c = 0; c < 3; c += 1) {
+        const inset = c === 1 ? -0.1 : 0;
+        batcher.add(
+          group,
+          createWorldScaledBoxGeometry(w + inset, 1.12, d + inset, 6),
+          px,
+          courtY + 0.58 + c * 1.22,
+          pz,
+          c === 1 ? mats.limestoneDark : mats.limestone,
+        );
+      }
+      // Single crowning horizontal course of cedar beams (0.58m, proud for crisp shadow!)
+      batcher.add(group, createWorldScaledBoxGeometry(w + 0.34, 0.58, d + 0.34, 6), px, courtY + 3.96, pz, mats.cedar);
     };
     addCourtyardRun(platW, 2.4, cx, cz - platL * 0.5 + 1.2);
     addCourtyardRun(platW, 2.4, cx, cz + platL * 0.5 - 1.2);
@@ -112,14 +120,16 @@ export function addFirstTempleComplex(
   const floorY = courtY + 1.2 + 2.4;
   const { lengthM: len, widthM: wid, heightM: hgt, pillarHeightM: pilH } = FIRST_TEMPLE_DIMENSIONS;
 
-  // Stepped stone foundation platform (10 eastern steps)
+  // Stepped stone foundation platform (solid grounded eastern steps down to courtY + 1.2!)
   batcher.add(group, createWorldScaledBoxGeometry(len + 12, 2.4, wid + 10, 6), tx + 2, courtY + 2.4, tz, mats.limestoneDark);
   for (let s = 0; s < 6; s += 1) {
+    const stepTop = floorY - s * 0.38;
+    const stepH = Math.max(0.42, stepTop - (courtY + 1.2));
     batcher.add(
       group,
-      createWorldScaledBoxGeometry(1.1, 0.42, 11.5, 4),
+      createWorldScaledBoxGeometry(1.1, stepH, 11.5, 4),
       tx + len * 0.5 + 8.5 + s * 1.0,
-      floorY - 0.2 - s * 0.38,
+      courtY + 1.2 + stepH * 0.5,
       tz,
       mats.limestone,
     );

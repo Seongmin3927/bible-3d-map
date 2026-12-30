@@ -121,7 +121,7 @@ export default function JerusalemSceneEntry({
       onChangeAtmosphere={onChangeAtmosphere}
       onExit={onExit}
       buildWorld={buildWorld}
-      worldKey={`${activeEra}:${showCertainty ? 'cert' : 'clean'}`}
+      worldKey={`${activeEra}:${showCertainty ? 'cert' : 'clean'}:${activeEra === 'hezekiah' && siegeFocus ? 'siege' : 'calm'}`}
       eraTimeline={eraTimeline}
       eventToggles={eventToggles}
       showCertaintyLegend={showCertainty}

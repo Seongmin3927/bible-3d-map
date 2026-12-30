@@ -84,8 +84,10 @@ export interface ResolvedFortificationGate {
 
 export interface FortificationResult {
   group: THREE.Group;
+  wallMesh: THREE.Mesh | null;
   samples: FortificationSample[];
   resolvedGates: ResolvedFortificationGate[];
+  maxStationGapM: number;
 }
 
 function mulberry32(seed: number): () => number {
@@ -117,7 +119,6 @@ interface Station {
   nx: number;
   nz: number;
   miterScale: number;
-  isGateOpening: boolean;
 }
 
 function projectToPolyline(
@@ -156,12 +157,38 @@ function projectToPolyline(
   return { x: bestX, z: bestZ, s: bestS, dist: bestDist, tx: bestTx, tz: bestTz };
 }
 
+function sampleAtArcLength(
+  path: ReadonlyArray<[number, number]>,
+  targetS: number,
+): { x: number; z: number; tx: number; tz: number } {
+  let acc = 0;
+  for (let i = 0; i < path.length - 1; i += 1) {
+    const [x0, z0] = path[i];
+    const [x1, z1] = path[i + 1];
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    if (len < 1e-4) continue;
+    if (targetS <= acc + len || i === path.length - 2) {
+      const t = Math.max(0, Math.min(1, (targetS - acc) / len));
+      return {
+        x: x0 + (x1 - x0) * t,
+        z: z0 + (z1 - z0) * t,
+        tx: (x1 - x0) / len,
+        tz: (z1 - z0) / len,
+      };
+    }
+    acc += len;
+  }
+  const last = path[path.length - 1];
+  return { x: last[0], z: last[1], tx: 1, tz: 0 };
+}
+
 /**
- * Shared terrain-following architectural sweep fortification builder (M27+).
- *  - Eliminates 500m flat slabs & 120m cliff walls (clamped topY - groundY <= 14.5m).
- *  - Sweeps 9-vertex battered wall + plinth + walkway + parapet in ONE BufferGeometry.
- *  - Projects every gate orthogonally onto the wall centerline with real openings & towers.
- *  - Adds instanced merlons/buttresses/watchtowers, rubble skirts, & optional scaffolding.
+ * Shared terrain-following architectural sweep fortification builder (M27 + Opus P1/P2 fixes).
+ *  - Rejects mismatched `closed: true` endpoints (> 5m gap).
+ *  - Inserts exact stations at every gate edge `[s0, s1]` so passages are cleanly carved open.
+ *  - Uses thin dark jamb/soffit liners (ZERO solid plug blocking the passage!).
+ *  - Samples `getH` independently at every scaffold pole, ladder foot, and threshold corner.
+ *  - Shares baked Sobel normal/roughness/AO textures between `wallMat` and `accentMat`.
  */
 export function buildFortification(config: FortificationConfig): FortificationResult {
   const {
@@ -191,16 +218,41 @@ export function buildFortification(config: FortificationConfig): FortificationRe
 
   const group = new THREE.Group();
   if (path.length < 2) {
-    return { group, samples: [], resolvedGates: [] };
+    return { group, wallMesh: null, samples: [], resolvedGates: [], maxStationGapM: 0 };
   }
 
-  const rng = mulberry32(seed);
-  const closed =
-    config.closed ??
-    Math.hypot(path[0][0] - path[path.length - 1][0], path[0][1] - path[path.length - 1][1]) < 1.0;
+  const endGap = Math.hypot(
+    path[0][0] - path[path.length - 1][0],
+    path[0][1] - path[path.length - 1][1],
+  );
+  if (config.closed === true && endGap > 5.0) {
+    throw new Error(
+      `buildFortification: closed=true requires matching endpoints, but gap is ${endGap.toFixed(1)}m`,
+    );
+  }
+  const closed = config.closed ?? endGap < 1.0;
 
-  // 1. Resample polyline evenly at <= sampleStepM
-  const stations: Station[] = [];
+  const rng = mulberry32(seed);
+
+  // Compute total arc length
+  let totalLen = 0;
+  for (let i = 0; i < path.length - 1; i += 1) {
+    totalLen += Math.hypot(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]);
+  }
+
+  // Project gates orthogonally first so exact edge stations [s0, s1] can be inserted!
+  const gateArcSpans: Array<[number, number]> = [];
+  const rawGateProjs = gates.map((gate) => {
+    const proj = projectToPolyline(path, gate.nearX, gate.nearZ);
+    const openW = gate.openingWidthM ?? 6.2;
+    const s0 = Math.max(0.2, proj.s - openW * 0.5);
+    const s1 = Math.min(totalLen - 0.2, proj.s + openW * 0.5);
+    gateArcSpans.push([s0, s1]);
+    return { gate, proj, s0, s1, openW };
+  });
+
+  // Collect sorted arc-length values: regular <= sampleStepM samples + path vertices + exact gate edges!
+  const sValues: number[] = [];
   let accS = 0;
   for (let i = 0; i < path.length - 1; i += 1) {
     const [x0, z0] = path[i];
@@ -209,52 +261,52 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     if (segLen < 1e-4) continue;
     const steps = Math.max(1, Math.ceil(segLen / sampleStepM));
     for (let k = 0; k < steps; k += 1) {
-      const t = k / steps;
-      const x = x0 + (x1 - x0) * t;
-      const z = z0 + (z1 - z0) * t;
-      let effThick = thicknessM;
-      for (const ov of thicknessOverrides) {
-        if (Math.hypot(x - ov.x, z - ov.z) <= ov.radiusM) {
-          effThick = Math.max(effThick, ov.thicknessM);
-        }
-      }
-      stations.push({
-        x,
-        z,
-        s: accS + segLen * t,
-        groundY: getH(x, z),
-        topY: 0,
-        thicknessM: effThick,
-        tx: (x1 - x0) / segLen,
-        tz: (z1 - z0) / segLen,
-        nx: 0,
-        nz: 0,
-        miterScale: 1,
-        isGateOpening: false,
-      });
+      sValues.push(accS + (segLen * k) / steps);
     }
     accS += segLen;
   }
-  const lastPt = path[path.length - 1];
-  if (!closed) {
-    stations.push({
-      x: lastPt[0],
-      z: lastPt[1],
-      s: accS,
-      groundY: getH(lastPt[0], lastPt[1]),
+  if (!closed) sValues.push(totalLen);
+  for (const { s0, s1 } of gateArcSpans.map(([s0, s1]) => ({ s0, s1 }))) {
+    sValues.push(s0, s1);
+  }
+  sValues.sort((a, b) => a - b);
+
+  // Deduplicate stations closer than 0.05m
+  const uniqueS: number[] = [];
+  for (const sv of sValues) {
+    if (uniqueS.length === 0 || sv - uniqueS[uniqueS.length - 1] > 0.05) {
+      uniqueS.push(sv);
+    }
+  }
+
+  const getEffThickness = (x: number, z: number) => {
+    let eff = thicknessM;
+    for (const ov of thicknessOverrides) {
+      if (Math.hypot(x - ov.x, z - ov.z) <= ov.radiusM) {
+        eff = Math.max(eff, ov.thicknessM);
+      }
+    }
+    return eff;
+  };
+
+  const stations: Station[] = uniqueS.map((sv) => {
+    const pt = sampleAtArcLength(path, sv);
+    return {
+      x: pt.x,
+      z: pt.z,
+      s: sv,
+      groundY: getH(pt.x, pt.z),
       topY: 0,
-      thicknessM,
-      tx: stations[stations.length - 1]?.tx ?? 1,
-      tz: stations[stations.length - 1]?.tz ?? 0,
+      thicknessM: getEffThickness(pt.x, pt.z),
+      tx: pt.tx,
+      tz: pt.tz,
       nx: 0,
       nz: 0,
       miterScale: 1,
-      isGateOpening: false,
-    });
-  }
+    };
+  });
 
   const n = stations.length;
-  // Determine outward normal sign using signed area for closed rings (default right-hand normal)
   let signedArea = 0;
   for (let i = 0; i < n; i += 1) {
     const a = stations[i];
@@ -262,6 +314,15 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     signedArea += a.x * b.z - b.x * a.z;
   }
   const outSign = closed ? (signedArea >= 0 ? -1 : 1) : 1;
+
+  let maxStationGapM = 0;
+  const segCount = closed ? n : n - 1;
+  for (let i = 0; i < segCount; i += 1) {
+    const a = stations[i];
+    const b = stations[(i + 1) % n];
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    if (d > maxStationGapM) maxStationGapM = d;
+  }
 
   for (let i = 0; i < n; i += 1) {
     const prev = closed ? stations[(i - 1 + n) % n] : stations[Math.max(0, i - 1)];
@@ -308,7 +369,7 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     stations[i].miterScale = Math.min(1.42, 1 / cosHalf);
   }
 
-  // 2. Smooth & strictly clamp wall topY relative to groundY at every station
+  // Smooth & clamp wall topY strictly within [minRelH, 14.5] above ground at every station
   const maxRelH = Math.min(wallHeightM + 2.4, 14.5);
   const minRelH = Math.max(5.0, wallHeightM * 0.78);
   let tops = stations.map((st) => st.groundY + wallHeightM);
@@ -326,16 +387,19 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     stations[i].topY = Math.max(g + minRelH, Math.min(g + maxRelH, tops[i]));
   }
 
-  // 3. Project every gate orthogonally onto the wall centerline (distToWallM ~ 0)
-  const resolvedGates: ResolvedFortificationGate[] = [];
-  const gateArcSpans: Array<[number, number]> = [];
-  for (const gate of gates) {
-    const proj = projectToPolyline(path, gate.nearX, gate.nearZ);
-    const openingW = gate.openingWidthM ?? 6.2;
+  const isInGateSpan = (s: number, pad = 0) =>
+    gateArcSpans.some(([s0, s1]) => s >= s0 - pad && s <= s1 + pad);
+
+  // Resolve gates with REAL orthogonal projection distance & passage clearance check
+  const resolvedGates: ResolvedFortificationGate[] = rawGateProjs.map(({ gate, proj, s0, s1 }) => {
     const gy = getH(proj.x, proj.z);
     const nx = -proj.tz * outSign;
     const nz = proj.tx * outSign;
-    resolvedGates.push({
+    // Verify at least one exact carved span matches [s0, s1]
+    const hasExactEdge =
+      stations.some((st) => Math.abs(st.s - s0) < 0.08) &&
+      stations.some((st) => Math.abs(st.s - s1) < 0.08);
+    return {
       id: gate.id,
       labelKo: gate.labelKo,
       x: proj.x,
@@ -345,32 +409,33 @@ export function buildFortification(config: FortificationConfig): FortificationRe
       tangentAngle: -Math.atan2(proj.tz, proj.tx),
       normalX: nx,
       normalZ: nz,
-      distToWallM: 0, // Placed directly on the projected wall centerline!
-      hasOpening: true,
+      distToWallM: proj.dist,
+      hasOpening: hasExactEdge,
       certainty: gate.certainty ?? certainty,
-    });
-    gateArcSpans.push([proj.s - openingW * 0.5, proj.s + openingW * 0.5]);
-  }
+    };
+  });
 
-  const isInGateSpan = (s: number, pad = 0) =>
-    gateArcSpans.some(([s0, s1]) => s >= s0 - pad && s <= s1 + pad);
-  for (let i = 0; i < n; i += 1) {
-    stations[i].isGateOpening = isInGateSpan(stations[i].s, -0.5);
-  }
-
-  // 4. Sweep 9-vertex battered wall cross-section into ONE BufferGeometry!
+  // Share ONE baked PBR texture set between wallMat (vertexColors:true) & accentMat (vertexColors:false)!
   const wallMat = createMasonryMaterial(masonry, quality, {
     vertexColors: true,
     tintHex,
   });
   wallMat.side = THREE.DoubleSide;
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: wallMat.map ? 0xffffff : wallMat.color.clone(),
+    roughness: wallMat.roughness,
+    metalness: wallMat.metalness,
+    ...(wallMat.map ? { map: wallMat.map } : {}),
+    ...(wallMat.normalMap ? { normalMap: wallMat.normalMap, normalScale: wallMat.normalScale.clone() } : {}),
+    ...(wallMat.roughnessMap ? { roughnessMap: wallMat.roughnessMap } : {}),
+  });
 
   const positions: number[] = [];
   const uvs: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
 
-  const profileVerts = (st: Station): Array<[number, number, number, number, number]> => {
+  const profileVerts = (st: Station): Array<[number, number, number, number]> => {
     const half = st.thicknessM * 0.5;
     const batter = Math.max(0.5, wallHeightM * batterRatio * 0.35);
     const plinth = batter + 0.55;
@@ -379,32 +444,36 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     const top = st.topY;
     const bTop = g + Math.min(2.8, (top - g) * 0.35);
     const s = st.miterScale;
-    // [signed offset along outward normal, y, vCoord, ao]
+    // Consistent `(half + offset) * miterScale` across ALL profile levels (Opus P2-10!)
     return [
-      [half + plinth * s, g - skirtDepthM, -skirtDepthM / tileM, 0.44, 0],
-      [half + plinth * s, g + 0.9, 0.9 / tileM, 0.62, 0],
-      [half + batter * 0.45 * s, bTop, (bTop - g) / tileM, 0.85, 0],
-      [half * s, top, (top - g) / tileM, 1.0, 0],
-      [half * s, top + parapetHeightM, (top + parapetHeightM - g) / tileM, 1.0, 0],
-      [(half - parapetW) * s, top + parapetHeightM, (top + parapetHeightM + parapetW - g) / tileM, 0.94, 0],
-      [(half - parapetW) * s, top, (top - g + parapetW * 2) / tileM, 0.78, 0],
-      [-half * s, top, (top - g + st.thicknessM) / tileM, 0.8, 0],
-      [-half * s, g - skirtDepthM, -skirtDepthM / tileM, 0.5, 0],
+      [(half + plinth) * s, g - skirtDepthM, -skirtDepthM / tileM, 0.44],
+      [(half + plinth) * s, g + 0.9, 0.9 / tileM, 0.62],
+      [(half + batter * 0.45) * s, bTop, (bTop - g) / tileM, 0.85],
+      [half * s, top, (top - g) / tileM, 1.0],
+      [half * s, top + parapetHeightM, (top + parapetHeightM - g) / tileM, 1.0],
+      [(half - parapetW) * s, top + parapetHeightM, (top + parapetHeightM + parapetW - g) / tileM, 0.94],
+      [(half - parapetW) * s, top, (top - g + parapetW * 2) / tileM, 0.78],
+      [-half * s, top, (top - g + st.thicknessM) / tileM, 0.8],
+      [-half * s, g - skirtDepthM, -skirtDepthM / tileM, 0.5],
     ];
   };
 
   const pCount = 9;
-  const segCount = closed ? n : n - 1;
   for (let i = 0; i < segCount; i += 1) {
     const a = stations[i];
     const b = stations[(i + 1) % n];
-    const midS = (a.s + (i === n - 1 && closed ? accS : b.s)) * 0.5;
-    if (isInGateSpan(midS, -0.4)) continue; // Leave physical pass-through gate opening!
+    const sA = a.s;
+    const sB = i === n - 1 && closed ? totalLen : b.s;
+    const midS = (sA + sB) * 0.5;
+    // Skip EXACT segments strictly inside any gate's carved opening [s0, s1]!
+    if (gateArcSpans.some(([s0, s1]) => midS > s0 + 0.02 && midS < s1 - 0.02)) {
+      continue;
+    }
 
     const profA = profileVerts(a);
     const profB = profileVerts(b);
-    const uA = a.s / tileM;
-    const uB = (i === n - 1 && closed ? accS : b.s) / tileM;
+    const uA = sA / tileM;
+    const uB = sB / tileM;
     const base = positions.length / 3;
 
     for (let k = 0; k < pCount; k += 1) {
@@ -428,6 +497,27 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     }
   }
 
+  // Cap open ends (Opus P2-11 — closes Solomon's ±76, 62 ends!)
+  if (!closed && n >= 2) {
+    for (const endIdx of [0, n - 1]) {
+      const st = stations[endIdx];
+      const half = st.thicknessM * 0.5;
+      const bot = st.groundY - skirtDepthM;
+      const top = st.topY + parapetHeightM;
+      const base = positions.length / 3;
+      positions.push(
+        st.x - st.nx * half, bot, st.z - st.nz * half,
+        st.x + st.nx * half, bot, st.z + st.nz * half,
+        st.x + st.nx * half, top, st.z + st.nz * half,
+        st.x - st.nx * half, top, st.z - st.nz * half,
+      );
+      uvs.push(0, 0, st.thicknessM / tileM, 0, st.thicknessM / tileM, (top - bot) / tileM, 0, (top - bot) / tileM);
+      colors.push(0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95);
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+
+  let wallMesh: THREE.Mesh | null = null;
   if (positions.length > 0) {
     const wallGeo = new THREE.BufferGeometry();
     wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -435,17 +525,12 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     wallGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     wallGeo.setIndex(indices);
     wallGeo.computeVertexNormals();
-    const wallMesh = new THREE.Mesh(wallGeo, wallMat);
+    wallMesh = new THREE.Mesh(wallGeo, wallMat);
     wallMesh.castShadow = true;
     wallMesh.receiveShadow = true;
     group.add(wallMesh);
   }
 
-  // Secondary non-vertex-color masonry material for batched towers/gatehouses/buttresses/merlons
-  const accentMat = createMasonryMaterial(masonry, quality, {
-    vertexColors: false,
-    tintHex: tintHex ?? '#f2ede4',
-  });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mTimber = new THREE.MeshStandardMaterial({ color: '#6b4728', roughness: 0.88 });
   const mBronze = new THREE.MeshStandardMaterial({ color: '#5c4630', roughness: 0.45, metalness: 0.65 });
@@ -453,7 +538,7 @@ export function buildFortification(config: FortificationConfig): FortificationRe
   const unitBox = new THREE.BoxGeometry(1, 1, 1);
   const dummy = new THREE.Object3D();
 
-  // 5. Real Gatehouses with twin flanking towers, lintel, bridge, timber doors & crossbars
+  // 5. Real PASS-THROUGH Gatehouses (thin dark jamb/soffit liners — ZERO solid plug!)
   for (let gi = 0; gi < resolvedGates.length; gi += 1) {
     const rg = resolvedGates[gi];
     const gIn = gates[gi];
@@ -462,14 +547,15 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     const towW = gIn.towerWidthM ?? 5.6;
     const towH = gIn.towerHeightM ?? wallHeightM + 4.4;
     const towDepth = thicknessM + 5.4;
-    const baseBot = rg.y - skirtDepthM;
-    const totalTowH = Math.max(12, rg.y + towH - baseBot);
 
     const tx = Math.cos(rg.tangentAngle);
     const tz = -Math.sin(rg.tangentAngle);
     for (const side of [-1, 1]) {
       const ox = rg.x + tx * side * (openW * 0.5 + towW * 0.5) + rg.normalX * 1.4;
       const oz = rg.z + tz * side * (openW * 0.5 + towW * 0.5) + rg.normalZ * 1.4;
+      const tGround = Math.min(rg.y, getH(ox, oz));
+      const baseBot = tGround - skirtDepthM;
+      const totalTowH = Math.max(12, rg.y + towH - baseBot);
       batcher.add(
         group,
         createWorldScaledBoxGeometry(towW, totalTowH, towDepth, tileM),
@@ -479,7 +565,6 @@ export function buildFortification(config: FortificationConfig): FortificationRe
         accentMat,
         rg.tangentAngle,
       );
-      // Coping rim atop gate tower
       batcher.add(
         group,
         createWorldScaledBoxGeometry(towW + 0.7, 0.9, towDepth + 0.7, 4),
@@ -489,8 +574,18 @@ export function buildFortification(config: FortificationConfig): FortificationRe
         accentMat,
         rg.tangentAngle,
       );
+      // Thin dark interior jamb liner (leaves the passage OPEN!)
+      batcher.add(
+        group,
+        createWorldScaledBoxGeometry(0.28, openH, thicknessM + 0.4, 3),
+        rg.x + tx * side * (openW * 0.5 - 0.14),
+        rg.y + openH * 0.5,
+        rg.z + tz * side * (openW * 0.5 - 0.14),
+        mDark,
+        rg.tangentAngle,
+      );
     }
-    // Overhead bridge + stone lintel above open passage
+    // Overhead bridge + timber lintel + thin dark soffit ceiling liner
     const bridgeH = Math.max(3.2, wallHeightM + parapetHeightM - openH);
     batcher.add(
       group,
@@ -510,22 +605,29 @@ export function buildFortification(config: FortificationConfig): FortificationRe
       mTimber,
       rg.tangentAngle,
     );
-    // Dark recessed interior passage shadow (does NOT seal the outer wall face!)
     batcher.add(
       group,
-      createWorldScaledBoxGeometry(openW - 0.3, openH - 0.1, thicknessM * 0.65, 4),
+      createWorldScaledBoxGeometry(openW, 0.25, thicknessM + 0.4, 3),
       rg.x,
-      rg.y + openH * 0.5,
+      rg.y + openH - 0.35,
       rg.z,
       mDark,
       rg.tangentAngle,
     );
-    // Grounded threshold approach slab
+    // Grounded threshold slab sampling ALL 4 corners so it never overhangs steep slopes (Opus P1-7!)
+    const thD = thicknessM + 6.5;
+    const thW = openW + 2.4;
+    const thMinY = Math.min(
+      rg.y,
+      getH(rg.x + rg.normalX * (thD * 0.5), rg.z + rg.normalZ * (thD * 0.5)),
+      getH(rg.x - rg.normalX * (thD * 0.5), rg.z - rg.normalZ * (thD * 0.5)),
+    );
+    const thH = Math.max(2.6, rg.y + 0.2 - (thMinY - 1.8));
     batcher.add(
       group,
-      createWorldScaledBoxGeometry(openW + 2.4, 2.2, thicknessM + 6.5, 4),
+      createWorldScaledBoxGeometry(thW, thH, thD, 4),
       rg.x + rg.normalX * 1.4,
-      rg.y - 0.95,
+      rg.y + 0.15 - thH * 0.5,
       rg.z + rg.normalZ * 1.4,
       accentMat,
       rg.tangentAngle,
@@ -543,10 +645,9 @@ export function buildFortification(config: FortificationConfig): FortificationRe
           rg.y + (openH - 0.5) * 0.5,
           dz,
           mTimber,
-          rg.tangentAngle + side * 0.38,
+          rg.tangentAngle + side * 0.42,
         );
       }
-      // Horizontal crossbar bolt across lintel
       batcher.add(
         group,
         createWorldScaledBoxGeometry(openW + 1.0, 0.35, 0.35, 2),
@@ -559,7 +660,7 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     }
   }
 
-  // 6. Instanced Crenellations / Merlons / Lachish Shields (1 draw call!)
+  // 6. Instanced Crenellations / Merlons / Lachish Shields
   if (crenellations && crenellations.style !== 'parapet') {
     const spacing = crenellations.spacingM ?? 4.2;
     const mats: THREE.Matrix4[] = [];
@@ -596,7 +697,7 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     }
   }
 
-  // 7. Instanced Watchtowers & Buttresses (each 1 draw call!)
+  // 7. Instanced Watchtowers & Buttresses
   if (towerEveryM > 0) {
     const tMats: THREE.Matrix4[] = [];
     let nextT = towerEveryM * 0.65;
@@ -607,11 +708,11 @@ export function buildFortification(config: FortificationConfig): FortificationRe
       if (isInGateSpan(st.s, 14)) continue;
       const tw = 8.4;
       const td = st.thicknessM + 5.0;
-      const topH = st.topY + 4.2;
-      const botH = st.groundY - skirtDepthM;
-      const th = topH - botH;
       const tx = st.x + st.nx * 1.6;
       const tz = st.z + st.nz * 1.6;
+      const topH = st.topY + 4.2;
+      const botH = Math.min(st.groundY, getH(tx, tz)) - skirtDepthM;
+      const th = topH - botH;
       dummy.position.set(tx, botH + th * 0.5, tz);
       dummy.rotation.set(0, -Math.atan2(st.tz, st.tx), 0);
       dummy.scale.set(tw, th, td);
@@ -636,10 +737,11 @@ export function buildFortification(config: FortificationConfig): FortificationRe
       if (st.s < nextB) continue;
       nextB = st.s + buttressEveryM;
       if (isInGateSpan(st.s, 8)) continue;
-      const bh = st.topY - (st.groundY - skirtDepthM * 0.6);
       const bx = st.x + st.nx * (st.thicknessM * 0.5 + 0.9);
       const bz = st.z + st.nz * (st.thicknessM * 0.5 + 0.9);
-      dummy.position.set(bx, st.groundY - skirtDepthM * 0.6 + bh * 0.5, bz);
+      const botH = Math.min(st.groundY, getH(bx, bz)) - skirtDepthM * 0.6;
+      const bh = st.topY - botH;
+      dummy.position.set(bx, botH + bh * 0.5, bz);
       dummy.rotation.set(0, -Math.atan2(st.tz, st.tx), 0);
       dummy.scale.set(2.2, bh, 2.2);
       dummy.updateMatrix();
@@ -655,7 +757,7 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     }
   }
 
-  // 8. Optional outer wall-foot rubble/scree apron (1 InstancedMesh draw call!)
+  // 8. Outer wall-foot rubble/scree apron
   if (rubbleSkirt) {
     const anchors: Array<[number, number]> = [];
     const stride = quality === 'cinematic' ? 3 : 5;
@@ -670,7 +772,7 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     }
   }
 
-  // 9. Optional 52-day repair timber scaffolding & leaning ladders (batched into 1 draw call!)
+  // 9. Timber repair scaffolding — ground-sampled at EACH pole & ladder foot (Opus P1-7!)
   if (scaffolding?.enabled) {
     const targetCount = scaffolding.count ?? 10;
     const step = Math.max(1, Math.floor(n / targetCount));
@@ -681,71 +783,53 @@ export function buildFortification(config: FortificationConfig): FortificationRe
       const ang = -Math.atan2(st.tz, st.tx);
       const sx = st.x + st.nx * (st.thicknessM * 0.5 + 1.45);
       const sz = st.z + st.nz * (st.thicknessM * 0.5 + 1.45);
-      const poleH = Math.max(6.5, st.topY - st.groundY + 1.6);
-      // Two vertical scaffold poles
+      const topTarget = st.topY + 1.4;
       for (const side of [-2.4, 2.4]) {
-        batcher.add(
-          group,
-          createWorldScaledBoxGeometry(0.28, poleH, 0.28, 2),
-          sx + st.tx * side,
-          st.groundY + poleH * 0.5 - 0.5,
-          sz + st.tz * side,
-          mTimber,
-          ang,
-        );
+        const px = sx + st.tx * side;
+        const pz = sz + st.tz * side;
+        const pg = getH(px, pz) - 1.2;
+        const poleH = Math.max(6.5, topTarget - pg);
+        batcher.add(group, createWorldScaledBoxGeometry(0.28, poleH, 0.28, 2), px, pg + poleH * 0.5, pz, mTimber, ang);
       }
-      // Two horizontal plank decks
+      const deckBase = getH(sx, sz);
+      const deckSpan = Math.max(5.5, topTarget - deckBase);
       for (const hFrac of [0.42, 0.78]) {
         batcher.add(
           group,
           createWorldScaledBoxGeometry(5.8, 0.22, 1.35, 3),
           sx - st.nx * 0.25,
-          st.groundY + poleH * hFrac,
+          deckBase + deckSpan * hFrac,
           sz - st.nz * 0.25,
           mTimber,
           ang,
         );
       }
-      // Leaning ladder rails
-      batcher.add(
-        group,
-        createWorldScaledBoxGeometry(0.18, poleH * 0.88, 0.18, 2),
-        sx + st.nx * 0.9 - st.tx * 0.4,
-        st.groundY + poleH * 0.42,
-        sz + st.nz * 0.9 - st.tz * 0.4,
-        mTimber,
-        ang,
-      );
-      batcher.add(
-        group,
-        createWorldScaledBoxGeometry(0.18, poleH * 0.88, 0.18, 2),
-        sx + st.nx * 0.9 + st.tx * 0.4,
-        st.groundY + poleH * 0.42,
-        sz + st.nz * 0.9 + st.tz * 0.4,
-        mTimber,
-        ang,
-      );
+      for (const lOff of [-0.4, 0.4]) {
+        const lx = sx + st.nx * 0.9 + st.tx * lOff;
+        const lz = sz + st.nz * 0.9 + st.tz * lOff;
+        const lg = getH(lx, lz) - 1.0;
+        const lH = Math.max(5.5, topTarget - 0.8 - lg);
+        batcher.add(group, createWorldScaledBoxGeometry(0.18, lH, 0.18, 2), lx, lg + lH * 0.5, lz, mTimber, ang);
+      }
       built += 1;
     }
   }
 
-  // 10. Optional [고증 보기] certainty crest ribbon (emerald / amber / violet)
+  // 10. Optional [고증 보기] certainty crest ribbon (per-span color support!)
   if (showCertainty) {
-    const cMat = new THREE.MeshBasicMaterial({
-      color: CERTAINTY_COLORS[certainty],
-      transparent: true,
-      opacity: 0.78,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
     const rPos: number[] = [];
+    const rCol: number[] = [];
     const rIdx: number[] = [];
+    const baseCol = new THREE.Color(CERTAINTY_COLORS[certainty]);
+    const certCol = new THREE.Color(CERTAINTY_COLORS.certain);
     for (let i = 0; i < segCount; i += 1) {
       const a = stations[i];
       const b = stations[(i + 1) % n];
       const yA = a.topY + parapetHeightM + 1.85;
       const yB = b.topY + parapetHeightM + 1.85;
       const w = 1.65;
+      const isThickOverride = a.thicknessM > thicknessM + 1.0;
+      const col = isThickOverride ? certCol : baseCol;
       const base = rPos.length / 3;
       rPos.push(
         a.x - a.nx * w, yA, a.z - a.nz * w,
@@ -753,12 +837,23 @@ export function buildFortification(config: FortificationConfig): FortificationRe
         b.x - b.nx * w, yB, b.z - b.nz * w,
         b.x + b.nx * w, yB, b.z + b.nz * w,
       );
+      for (let v = 0; v < 4; v += 1) rCol.push(col.r, col.g, col.b);
       rIdx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     }
     const rGeo = new THREE.BufferGeometry();
     rGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+    rGeo.setAttribute('color', new THREE.Float32BufferAttribute(rCol, 3));
     rGeo.setIndex(rIdx);
-    const ribbon = new THREE.Mesh(rGeo, cMat);
+    const ribbon = new THREE.Mesh(
+      rGeo,
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
     group.add(ribbon);
   }
 
@@ -766,6 +861,7 @@ export function buildFortification(config: FortificationConfig): FortificationRe
 
   return {
     group,
+    wallMesh,
     samples: stations.map((st) => ({
       x: st.x,
       z: st.z,
@@ -775,11 +871,12 @@ export function buildFortification(config: FortificationConfig): FortificationRe
       thicknessM: st.thicknessM,
     })),
     resolvedGates,
+    maxStationGapM,
   };
 }
 
 /**
- * Helper to place a subtle translucent certainty marker ring around a landmark when [고증 보기] is ON.
+ * Terrain-draped certainty ring outline (replaces flat hovering/buried RingGeometry — Opus P2-19!).
  */
 export function addCertaintyBeacon(
   group: THREE.Group,
@@ -788,18 +885,43 @@ export function addCertaintyBeacon(
   z: number,
   radius: number,
   level: CertaintyLevel,
+  getH?: (px: number, pz: number) => number,
 ): void {
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(Math.max(1, radius - 2.2), radius, 32),
-    new THREE.MeshBasicMaterial({
-      color: CERTAINTY_COLORS[level],
-      transparent: true,
-      opacity: 0.72,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    }),
+  const segs = 36;
+  const w = Math.max(1.8, radius * 0.055);
+  const rIn = Math.max(1, radius - w);
+  const rOut = radius;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= segs; i += 1) {
+    const a = (i / segs) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const x0 = x + ca * rIn;
+    const z0 = z + sa * rIn;
+    const x1 = x + ca * rOut;
+    const z1 = z + sa * rOut;
+    const y0 = (getH ? getH(x0, z0) : y) + 1.2;
+    const y1 = (getH ? getH(x1, z1) : y) + 1.2;
+    pos.push(x0, y0, z0, x1, y1, z1);
+    if (i < segs) {
+      const b = i * 2;
+      idx.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  group.add(
+    new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({
+        color: CERTAINTY_COLORS[level],
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    ),
   );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(x, y + 0.85, z);
-  group.add(ring);
 }

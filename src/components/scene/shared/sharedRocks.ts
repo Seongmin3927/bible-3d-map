@@ -173,15 +173,15 @@ export function createSteppedStoneTerraceMesh(
         0.92,
         0.98,
       );
-      // Battered stone riser facing +X down toward Kidron
+      // Battered stone riser facing +X outward toward Kidron (CCW winding -> normal.x > 0!)
       emitQuad(
-        [x1, bot0, z0],
         [x1, bot1, z1],
-        [x1, top1, z1],
+        [x1, bot0, z0],
         [x1, top0, z0],
-        u0,
-        0,
+        [x1, top1, z1],
         u1,
+        0,
+        u0,
         1.1,
         0.58,
         0.96,

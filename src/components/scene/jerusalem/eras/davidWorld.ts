@@ -97,8 +97,8 @@ export function buildDavidWorld(
     crenellations: { style: 'merlon', spacingM: 4.8 },
     towerEveryM: 76,
     gates: [
-      { id: 'dav-gihon', labelKo: '기혼 수구 문', nearX: 60, nearZ: 515, openingWidthM: 5.6, timberDoors: true, certainty: 'disputed' },
-      { id: 'dav-south', labelKo: '남문', nearX: -16, nearZ: 635, openingWidthM: 5.8, timberDoors: true, certainty: 'disputed' },
+      { id: 'dav-gihon', labelKo: '기혼 수구 문', nearX: 61.4, nearZ: 469.5, openingWidthM: 5.6, timberDoors: true, certainty: 'disputed' },
+      { id: 'dav-south', labelKo: '남문', nearX: 12, nearZ: 621.5, openingWidthM: 5.8, timberDoors: true, certainty: 'disputed' },
     ],
     rubbleSkirt: true,
     certainty: 'disputed',
@@ -110,6 +110,9 @@ export function buildDavidWorld(
   // Slope-hugging Stepped Stone Structure (Millo candidate — `disputed`!)
   const steppedMesh = createSteppedStoneTerraceMesh(315, 36, 52, 86, 6, getH, mFieldstoneAO);
   group.add(steppedMesh);
+  if (showCertainty) {
+    addCertaintyBeacon(group, 68, getH(68, 315), 315, 24, 'disputed', getH);
+  }
 
   // David's Cedar Palace (upper City of David, `disputed` identification)
   const palX = 4;
@@ -121,7 +124,7 @@ export function buildDavidWorld(
     batcher.add(group, createWorldScaledBoxGeometry(1.15, 15.5, 1.15, 2), palX - 11 + i * 7.3, palY + 3.2, palZ + 15.2, mCedar);
   }
   if (showCertainty) {
-    addCertaintyBeacon(group, palX, palY, palZ, 28, 'disputed');
+    addCertaintyBeacon(group, palX, palY, palZ, 28, 'disputed', getH);
   }
 
   // Compact 4-5ha terraced mudbrick/fieldstone houses inside City of David ONLY
@@ -157,7 +160,7 @@ export function buildDavidWorld(
   batcher.add(group, createWorldScaledBoxGeometry(13.5, 9.5, 13.5, 5), GIHON_SPRING_X - 12, GIHON_WATER_Y + 9.2, GIHON_SPRING_Z - 6, mFieldstone);
   batcher.add(group, createWorldScaledBoxGeometry(14.5, 1.1, 14.5, 4), GIHON_SPRING_X - 12, GIHON_WATER_Y + 14.2, GIHON_SPRING_Z - 6, mStoneLight);
   if (showCertainty) {
-    addCertaintyBeacon(group, GIHON_SPRING_X - 12, GIHON_WATER_Y, GIHON_SPRING_Z - 6, 18, 'disputed');
+    addCertaintyBeacon(group, GIHON_SPRING_X - 12, GIHON_WATER_Y, GIHON_SPRING_Z - 6, 18, 'disputed', getH);
   }
 
   // Araunah's Threshing Floor & sculpted bare Mt. Moriah limestone bedrock (2 Sam 24:18-25)

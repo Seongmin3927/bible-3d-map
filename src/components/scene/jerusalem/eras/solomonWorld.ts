@@ -67,7 +67,7 @@ export function buildSolomonWorld(
     cedar: new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.82, metalness: 0.04 }),
     gold: new THREE.MeshStandardMaterial({ color: '#d8aa43', roughness: 0.3, metalness: 0.86 }),
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
-    plaster: new THREE.MeshStandardMaterial({ color: '#e6dcc6', roughness: 0.88 }),
+    plaster: new THREE.MeshStandardMaterial({ color: '#d9cdb5', roughness: 0.9 }),
   };
 
   const { altarPos } = addFirstTempleComplex(group, batcher, getH, mats, {
@@ -94,8 +94,8 @@ export function buildSolomonWorld(
     towerEveryM: 84,
     buttressEveryM: 24,
     gates: [
-      { id: 'sol-east', labelKo: '동편 성문', nearX: 70, nearZ: 340, openingWidthM: 6.4, timberDoors: true, certainty: 'disputed' },
-      { id: 'sol-south', labelKo: '남편 샘문', nearX: -14, nearZ: 670, openingWidthM: 6.2, timberDoors: true, certainty: 'disputed' },
+      { id: 'sol-east', labelKo: '동편 성문', nearX: 72.5, nearZ: 340, openingWidthM: 6.4, timberDoors: true, certainty: 'disputed' },
+      { id: 'sol-south', labelKo: '남쪽 문', nearX: 17, nearZ: 652.5, openingWidthM: 6.2, timberDoors: true, certainty: 'disputed' },
     ],
     rubbleSkirt: true,
     certainty: 'disputed',

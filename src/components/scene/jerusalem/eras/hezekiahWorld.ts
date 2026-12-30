@@ -95,10 +95,10 @@ export function buildHezekiahWorld(
     quality,
   });
 
-  // Integrated Iron Age Fortification Circuit — 7.0m Broad Wall built directly into NW circuit!
+  // Integrated Iron Age Fortification Circuit — OPEN north at Temple Terrace (NO 152m closing edge!)
   const fortification = buildFortification({
     path: HEZEKIAH_WALL_PATH,
-    closed: true,
+    closed: false,
     getH,
     masonry: 'iron-age',
     quality,
@@ -116,9 +116,9 @@ export function buildHezekiahWorld(
     towerEveryM: 88,
     buttressEveryM: 26,
     gates: [
-      { id: 'hez-corner', labelKo: '모퉁이 문', nearX: -432, nearZ: 282, openingWidthM: 6.4, timberDoors: true, certainty: 'probable' },
-      { id: 'hez-valley', labelKo: '골짜기 문', nearX: -360, nearZ: 725, openingWidthM: 6.4, timberDoors: true, certainty: 'probable' },
-      { id: 'hez-fountain', labelKo: '샘문', nearX: -62, nearZ: 835, openingWidthM: 6.0, timberDoors: true, certainty: 'probable' },
+      { id: 'hez-corner', labelKo: '모퉁이 문', nearX: -448, nearZ: 396, openingWidthM: 6.4, timberDoors: true, certainty: 'probable' },
+      { id: 'hez-valley', labelKo: '골짜기 문', nearX: -412, nearZ: 618, openingWidthM: 6.4, timberDoors: true, certainty: 'probable' },
+      { id: 'hez-fountain', labelKo: '샘문', nearX: -144.3, nearZ: 828.5, openingWidthM: 6.0, timberDoors: true, certainty: 'probable' },
     ],
     rubbleSkirt: true,
     certainty: 'probable',
@@ -127,21 +127,21 @@ export function buildHezekiahWorld(
   });
   group.add(fortification.group);
 
-  // Demolished Iron Age house foundations right inside the 7m Broad Wall (Isa 22:10!)
+  // Demolished Iron Age house foundations cleanly INSIDE the 7m Broad Wall (Isa 22:10!)
   const demolRubble: Array<[number, number]> = [];
   for (let i = 0; i < 6; i += 1) {
-    const dx = BROAD_WALL_POS.x - 36 + i * 16;
-    const dz = BROAD_WALL_POS.z + 18 + (i % 2) * 8;
-    const dy = getH(dx, dz);
-    batcher.add(group, createWorldScaledBoxGeometry(9.5, 2.1, 1.4, 3), dx, dy + 0.6, dz, mats.limestoneDark, 0.35);
-    batcher.add(group, createWorldScaledBoxGeometry(1.4, 1.9, 7.2, 3), dx + 4.1, dy + 0.5, dz + 2.9, mats.limestoneDark, 0.35);
+    const dx = BROAD_WALL_POS.x - 20 + i * 16;
+    const dz = BROAD_WALL_POS.z + 32 + (i % 2) * 8;
+    const dy = Math.min(getH(dx, dz), getH(dx + 4, dz + 3));
+    batcher.add(group, createWorldScaledBoxGeometry(9.5, 2.8, 1.4, 3), dx, dy + 0.9, dz, mats.limestoneDark, 0.35);
+    batcher.add(group, createWorldScaledBoxGeometry(1.4, 2.6, 7.2, 3), dx + 4.1, dy + 0.8, dz + 2.9, mats.limestoneDark, 0.35);
     demolRubble.push([dx - 2, dz + 4], [dx + 3, dz - 3]);
   }
   group.add(createRubbleSkirtInstanced(demolRubble, getH, mats.limestoneDark, 70109, [0.75, 1.5]));
 
   if (showCertainty) {
     // Excavated Broad Wall stretch is archaeologically CERTAIN!
-    addCertaintyBeacon(group, BROAD_WALL_POS.x, getH(BROAD_WALL_POS.x, BROAD_WALL_POS.z), BROAD_WALL_POS.z, 34, 'certain');
+    addCertaintyBeacon(group, BROAD_WALL_POS.x, getH(BROAD_WALL_POS.x, BROAD_WALL_POS.z), BROAD_WALL_POS.z, 34, 'certain', getH);
   }
 
   // City of David + dense Western Hill (Mishneh) refugee housing
@@ -181,8 +181,8 @@ export function buildHezekiahWorld(
   const gihonWater = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 1.2, 16), mWater);
   gihonWater.position.set(GIHON_SPRING_X, GIHON_WATER_Y - 0.4, GIHON_SPRING_Z);
   group.add(gihonWater);
-  const siloamWater = new THREE.Mesh(new THREE.BoxGeometry(28, 1.2, 34), mWater);
-  siloamWater.position.set(SILOAM_CENTER_X, SILOAM_TERRACE_Y + 1.5, SILOAM_CENTER_Z);
+  const siloamWater = new THREE.Mesh(new THREE.BoxGeometry(22, 1.2, 22), mWater);
+  siloamWater.position.set(SILOAM_CENTER_X, SILOAM_TERRACE_Y + 1.5, SILOAM_CENTER_Z - 14);
   group.add(siloamWater);
 
   const tunnelPts: ReadonlyArray<[number, number]> = [

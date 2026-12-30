@@ -302,7 +302,7 @@ export function createMasonryTextureSet(
       const invLen = 1 / Math.hypot(dx, dy, dz);
       const idx4 = (py * size + px) * 4;
       nImg.data[idx4] = clampByte((-dx * invLen * 0.5 + 0.5) * 255);
-      nImg.data[idx4 + 1] = clampByte((-dy * invLen * 0.5 + 0.5) * 255);
+      nImg.data[idx4 + 1] = clampByte((dy * invLen * 0.5 + 0.5) * 255);
       nImg.data[idx4 + 2] = clampByte((dz * invLen * 0.5 + 0.5) * 255);
       nImg.data[idx4 + 3] = 255;
     }

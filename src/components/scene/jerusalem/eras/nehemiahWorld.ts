@@ -44,8 +44,8 @@ function mulberry32(seed: number): () => number {
 /**
  * Nehemiah's 52-day rebuilt Jerusalem (~BC 445):
  *  - Terrain-following patched-masonry eastern ridge wall (eliminating the 120m slab bug!)
- *  - ALL 9 Nehemiah 3 gates projected directly onto the wall circuit with real open passages,
- *    flanking towers, timber doors, and bronze crossbar bolts!
+ *  - 9 key Nehemiah 3 gates placed along straight segments with real open passages,
+ *    flanking towers, timber doors, and bronze crossbar bolts! (옛 문 Neh 3:6 omitted in compact circuit)
  *  - Timber repair scaffolding, leaning ladders, rubble skirts, & Western Hill ruins (`disputed`).
  */
 export const NEHEMIAH_WALL_PATH: ReadonlyArray<[number, number]> = [
@@ -55,11 +55,11 @@ export const NEHEMIAH_WALL_PATH: ReadonlyArray<[number, number]> = [
 
 export const NEHEMIAH_GATES: ReadonlyArray<{ id: string; labelKo: string; x: number; z: number }> = [
   { id: 'sheep', labelKo: '양문', x: 18, z: -135 },
-  { id: 'fish', labelKo: '어문', x: -72, z: -135 },
-  { id: 'valley', labelKo: '골짜기 문', x: -78, z: 340 },
-  { id: 'dung', labelKo: '분문', x: -45, z: 644 },
-  { id: 'fountain', labelKo: '샘문', x: -12, z: 745 },
-  { id: 'water', labelKo: '수문', x: 74, z: 540 },
+  { id: 'fish', labelKo: '어문', x: -50, z: -135 },
+  { id: 'valley', labelKo: '골짜기 문', x: -72, z: 410 },
+  { id: 'dung', labelKo: '분문', x: -41, z: 657 },
+  { id: 'fountain', labelKo: '샘문', x: -24, z: 707 },
+  { id: 'water', labelKo: '수문', x: 75, z: 505 },
   { id: 'horse', labelKo: '마문', x: 87, z: 185 },
   { id: 'east', labelKo: '동문', x: 92, z: -18 },
   { id: 'inspection', labelKo: '함밉갓 문', x: 90, z: -102 },
@@ -129,11 +129,12 @@ export function buildNehemiahWorld(
   const mPlaster = new THREE.MeshStandardMaterial({ color: '#ddd2bc', roughness: 0.9 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
 
-  // Modest Second Temple platform + 1.8m court foundation slab (Zerubbabel's Temple — Ezra 6:3)
+  // Modest Second Temple platform + smooth stone courtyard cap + 1.8m sanctuary plinth
   const cx = 0;
   const cz = -25;
   const courtY = Math.max(getH(cx, cz), 144.2);
   batcher.add(group, createWorldScaledBoxGeometry(156, 18, 178, 12), cx, courtY - 9, cz, mStonePatch);
+  batcher.add(group, createWorldScaledBoxGeometry(154, 0.35, 176, 12), cx, courtY + 0.12, cz, mPlaster);
   batcher.add(group, createWorldScaledBoxGeometry(92, 1.8, 66, 10), cx + 2, courtY + 0.9, cz, mStone);
   const tx = cx - 16;
   const floorY = courtY + 1.8;
@@ -207,7 +208,7 @@ export function buildNehemiahWorld(
   }
   group.add(createRubbleSkirtInstanced(westRubble, getH, mRuin, 44509, [0.9, 2.0]));
   if (showCertainty) {
-    addCertaintyBeacon(group, -280, getH(-280, 420), 420, 145, 'disputed');
+    addCertaintyBeacon(group, -280, getH(-280, 420), 420, 145, 'disputed', getH);
   }
 
   // Gihon & Siloam waters

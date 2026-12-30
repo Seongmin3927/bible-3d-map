@@ -347,3 +347,19 @@
   - **잔여 P1 2건 (Loop #5 핵심 범위)**:
     1. **테라스 패드 역쐐기 & 문턱 매몰 가능성** (`sharedHouseKit.ts:378-397,491-493,534-537`): 평평한 단일 `22×19.5m` 박스가 급경사에서 역삼각 쐐기로 돌출되며, 주택 배치 후 생성되어 경사 하향 출입문이 최대 `0.6~1.3m` 매몰될 수 있음 → 패드를 2~4단 등고선 스텝(노출 `<=1.5m`)으로 선(先)생성하고 패드 높이 기준 주택 배치·테스트(`max(padY, terrainY)`).
     2. **연속 도시 조직(Urban Fabric) 미달** (`sharedHouseKit.ts:507-538`, `hezekiahWorld.ts:300`, `jerusalemArchitecture.ts:1857,1882-1893`): 히스기야 360채/31.6ha(≈11채/ha)도 모래 위 섬처럼 보이고 헤롯 `scatterHouses` 역시 독립 박스·간극 구조 → 도로/골목망 기반 연속 블록, 담장/마당/흙길 마스크, 내부 인스턴싱 저디테일 가옥 확장 필요.
+
+## [DBG-033] M27.5 Opus 5.6 멀티모달 Game-QA 검수 Loop #5 (`9b628c2` + `f3f7fee`, 2026-12-30)
+- **조치 (`9b628c2` + `f3f7fee`)**:
+  - `sharedHouseKit.ts`: 테라스 패드 선(先)생성 및 최대 노출 `1.35m` 캡(`:464-465`), 출입문 문턱을 `max(doorGroundY, padSurfaceY)` 기준으로 상승 배치(`:190-192,689-691`), `createUrbanGroundMaskTexture` 기본 해상도 `128 → 96`, Layer B/C 인스턴스 가옥 및 담장 추가.
+  - `sharedMasonry.ts`·`sharedWaterFeatures.ts`: 기혼 샘 전용 유기적 암석 텍스처(`'limestone-rock'`) 신설, 동굴 측면 어두운 패널 z-offset 분리(Z-fighting 방지).
+  - `jerusalemArchitecture.ts`: 훌다 순례길 계단 계단식 측벽 연석(cheek curbs) 적용, `houseYardWallMats`를 `housePlinthMats`에 병합(`80 → 79 dc`), 헤롯 `scatterHouses` `280→260`·`460→415`·`115→105` 조정(삼각형 `451,684 → 442,908`).
+  - `sharedFortification.ts`: 느헤미야 비계 4개소(카메라 방향·따뜻한 목재/밝은 석재 적재).
+  - `jerusalemMath.ts`·`nehemiahWorld.ts`: 히스기야·느헤미야 실로암 못 좌표를 `(-42, 782)`로 통일.
+  - `hezekiahWorld.ts` (`f3f7fee`): 기존 `AdditiveBlending` 저알파 터널이 밝은 모래/성벽 위에서 안 보이던 문제를 `NormalBlending` + 선명한 시안 그라데이션(`#0284c7 → #73e0ff`)으로 교정.
+  - `SceneViewerShell.tsx`·`jerusalemEras.test.ts`: 그림자 패스 직전 `didShadowPass` 플래그로 일시적 `112 dc` 스파이크 제거, 그림자 포함 드로우콜 예산 테스트 추가, 10회 해제 테스트 타임아웃 `30s → 60s`.
+- **검증 (`f3f7fee`)**: `npm run check` 통과(60장소 0경고, **17/17 파일 · 77/77 테스트**, TS 0오류, Vite 빌드 + SEO 정상), `1280×800` **10장**(`9b628c2` 9장 + `f3f7fee` `qa_6`) 콘솔/WebGL/GLSL/404 오류 **0건**.
+  - **정직한 HUD 메모**: `qa_6_hezekiah_tunnel_on.png` 실제 PNG HUD에는 **`70 dc`**가 표기됨(Opus도 확인; `SceneViewerShell.tsx:837` 초기 메시 카운트 잔존 여부 후속 확인 필요).
+- **Loop #5 (`9b628c2` + `f3f7fee`) 결과**: `VERDICT: FAIL`, **7.60 / 10** (+0.33, Loop #1 `5.95` → #2 `6.56` → #3 `6.98` → #4 `7.27` → #5 `7.60`), **0 P0 · 1 P1 · 12 P2**.
+  - **종결 확인 (`FIXED`)**: 테라스 패드 역쐐기 & 매몰 문턱(`FIXED`), 기혼 암석 텍스처(`FIXED`), 동굴 측면 패널 Z-offset(`FIXED`), 훌다 순례길 계단 측벽 연석(`FIXED`), 느헤미야 비계 4개소(`FIXED`), 실측 드로우콜 HUD & 그림자 포함 예산 테스트(`FIXED`), 히스기야·느헤미야 실로암 좌표 통일(`FIXED`).
+  - **잔여 P1 1건**: 연속 도시 조직 미달(`qa_2`, `qa_4`–`qa_7`) — Layer B/C 지터 그리드·≈20m 저해상도 마스크·가옥 중심 간 담장(외곽선 내 숨김)·헤롯 `scatterHouses` 무작위 산포 → **골목망 선(先)생성 → 필지 분할 → 벽체 맞붙임 연속 가옥/담장(BC+헤롯 공용) + 점유율/최단 이웃 간격 테스트**.
+  - **잔여 P2 12건**: (1) 소형/인스턴스 가옥 문턱 계단 누락, (2) 인스턴스 가옥 지붕 자갈 석재 노출, (3) 인스턴스 가옥 0–1 UV 늘어짐, (4) 도로 침범(패드/가옥/인스턴스 담장), (5) 기혼 수면 쐐기(`waterY + 0.18`), (6) 터널 지하 깊이감/S자 굴곡/솔리드 박스 칼라, (7) 성전 뜰 반복 풍화 격자(월드 좌표화 필요), (8) 동어반복 테스트(훌다/패드), (9) 헤롯 외성벽 단차·밝은 기드론 오솔길, (10) 헤롯 별도 밝은 나무 블롭, (11) 훌다 필라스터 문 가림·계단 디딤판/도로 접합부, (12) 다윗 계단식 석조 구조물 타일형 느낌(불규칙 석재 켜/잡석 가장자리 필요).

@@ -172,4 +172,4 @@
   - 히스기야 BC 701 (OFF / ON): `131,010 tris · 50 dc` / `132,290 tris · 51 dc`
   - 느헤미야 BC 445: `104,910 tris · 36 dc`
   - 헤롯 AD 30: `415,788 tris · 78 dc`
-- [ ] **Opus 5.6 멀티모달 Game-QA 게이트 (Loop #4 완료, 잔여 P1 2건)**: Loop #1 `5.95` → Loop #2 `6.56` → Loop #3 `6.98` → Loop #4 **`7.27 / 10 (FAIL · 0 P0 · 2 P1 · 13 P2)`** (`docs/handoffs/M27_5_opus_game_qa_report.md`). 훌다 연결·계단식 석조 UV·궁전 계단 경사·기혼 연석·실로암 `36m` 이격·번제단 램프·회벽 텍스처는 종결됨(`FIXED`). 남은 P1 2건(등고선 분할 테라스 패드 & 패드 기준 문턱 배치, 도로/골목망 기반 연속 도시 조직[BC+헤롯])과 P2 13건(기혼 암석 전용 텍스처 등)은 사용자 결정 대기(`docs/handoffs/M27_5_next_steps_plan.md`).
+- [ ] **Opus 5.6 멀티모달 Game-QA 게이트 (Loop #5 완료, 잔여 P1 1건)**: Loop #1 `5.95` → Loop #2 `6.56` → Loop #3 `6.98` → Loop #4 `7.27` → Loop #5 **`7.60 / 10 (FAIL · 0 P0 · 1 P1 · 12 P2)`** (`docs/handoffs/M27_5_opus_game_qa_report.md`). Loop #5에서 테라스 패드 역쐐기/매몰 문턱, 기혼 전용 암석 텍스처, 동굴 측면 패널, 훌다 계단 측벽 연석, 느헤미야 비계 4개소, 그림자 포함 드로우콜 예산 테스트, 실로암 좌표 통일(`-42, 782`)이 종결됨(`FIXED`). 남은 **P1 1건**(골목망 기반 필지 분할·연속 도시 조직[BC+헤롯])과 P2 12건은 사용자 결정 대기(`docs/handoffs/M27_5_next_steps_plan.md`). *(로컬 커밋 체인 `67cb774` → `ea1faaa` → `5257589` → `9b628c2` → `f3f7fee`, **`git push` 미실행**; `origin/main`은 `e0d260b`)*

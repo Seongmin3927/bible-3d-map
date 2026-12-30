@@ -542,3 +542,134 @@ None.
 **Best order of work:** fix P1 #1 first, because it affects every BC city frame and is contained in one function. Then tackle P1 #2 as a layout change; raising house counts alone will only add more islands. The score cannot realistically reach 8.5 until both are done.
 
 VERDICT: FAIL
+
+---
+
+## Loop #5 — Build 9b628c2 + f3f7fee (VERDICT: FAIL · 7.60 / 10 · 0 P0 · 1 P1 · 12 P2)
+
+> `SESSION_ID: b7bd4c82-c346-49fc-945b-2a16a3a3027e` · `DURATION: 2m41s`
+
+# M27.5 Loop #5 audit: `9b628c2` + `f3f7fee`
+
+**Result: FAIL, 7.60 / 10 (up from 7.27), with 0 P0, 1 P1 and 12 P2.** The inverted wedges and buried doors are fixed. The remaining blocker is urban fabric: the wider city views still show separate boxes on open ground.
+
+**Limits of this audit**
+- It is read-only. I did not run `npm run check`, so the test results are yours.
+- My viewer showed the PNGs at 1024×640.
+- Values marked "≈" are hand calculations from the code.
+- The `qa_6` HUD reads **70 dc**, not your 54/48. It may be the initial mesh count set at `SceneViewerShell.tsx:837`, before the GPU count replaces it. I did not confirm that.
+
+## 1. Per-screenshot visual inspection log
+
+1. **`qa_1` David palace**
+   - **Improved:** Large wedges are gone and the stair treads are readable.
+   - **Defects:** Many roofs are covered in wall cobbles. The Stepped Stone Structure still looks like a tiled roof. The ground around the palace is bare.
+2. **`qa_extra` palace landing**
+   - **Improved:** The biggest gain of this loop. Houses step down the slope as real terraces.
+   - **Defects:** Several doors hang above the ground with no steps. Bare sand strips separate the street from the houses.
+3. **`qa_3` David slope**
+   - **Improved:** The best city frame. It is dense along the spine, and the Gihon rock no longer looks bricked.
+   - **Defects:** The edges break into loose cubes. Gihon's water shows as a wedge, not a full pool.
+4. **`qa_2` Herod SE**
+   - **Improved:** The Hulda route is clear, and the ground is slightly darker.
+   - **Defects:** The city is still white cubes on stone plinths. The outer wall descends as stacked blocks. The trail is a thin pale line, and the trees are bright green blobs.
+5. **`qa_extra` Hulda**
+   - **Improved:** The dark slot is gone and the road stair is open.
+   - **Defects:** The road stair reads as a blank ramp with a visible break where it meets the road. Pilasters cut some gate portals down to slivers. Houses press against the west terrace.
+6. **`qa_4` Solomon Gihon**
+   - **Improved:** The rock is organic and the wedges are gone.
+   - **Defects:** Away from the streets, houses look like scattered dice. The water is again a wedge, and the foreground terrain is blurry and blotchy.
+7. **`qa_8` Solomon Temple**
+   - **Improved:** Still the strongest hero frame, with a darker court.
+   - **Defects:** The paving grid still repeats visibly to the horizon.
+8. **`qa_5` Hezekiah, tunnel off**
+   - **Improved:** More houses, and Siloam is clean.
+   - **Defects:** Open ground dominates. It reads as a sparse village, not a crowded refugee capital.
+9. **`qa_6` Hezekiah, tunnel on**
+   - **Improved:** The tunnel is now easy to see.
+   - **Defects:** It looks like a flat blue line drawn over the wall. No flow bands or underground cue are visible.
+10. **`qa_7` Nehemiah**
+    - **Improved:** All four scaffolding sites are visible, and Siloam is consistent.
+    - **Defects:** Houses are sparse, the court grid repeats, and the western ruins are specks.
+
+## 2. Loop #4 closure
+
+### P1 items
+
+| # | Finding | Status | Evidence |
+|---|---|---|---|
+| 1 | Wedge pads and buried doors | **FIXED** | Pads are capped at 1.35 m (`sharedHouseKit.ts:464-465`). Sills use the higher of door ground and pad (`:190-192`, `:689-691`). `qa_1`, `qa_extra` landing and `qa_3` confirm it. Raised doors are now a P2. |
+| 2 | Continuous urban fabric | **PARTIAL (P1)** | David's core works. `qa_2` and `qa_4`–`qa_7` do not. |
+
+### P2 items: 6 fixed, 7 partial
+
+| # | Item | Status | Note |
+|---|---|---|---|
+| 1 | Gihon rock | **FIXED** | `sharedMasonry.ts:249-269`; confirmed in `qa_3` and `qa_4` |
+| 2 | Vault panels | **FIXED** | `sharedWaterFeatures.ts:101-102`; code only |
+| 3 | Pad overlap | **PARTIAL** | Checks the pad centre, not its footprint |
+| 4 | Road-stair curbs | **FIXED** | `jerusalemArchitecture.ts:1603-1608` |
+| 5 | Hulda metrics | **PARTIAL** | Reuses the input values; see P2 #8 |
+| 6 | Herod wall and trail | **PARTIAL** | Smoothed in code; steps and a pale trail remain on screen |
+| 7 | Tunnel | **PARTIAL** | Vivid, but not underground |
+| 8 | Courts | **PARTIAL** | Darker, still repeating |
+| 9 | Scaffolding | **FIXED** | Four sites visible in `qa_7` |
+| 10 | Vegetation | **PARTIAL** | BC eras fixed; Herod uses a separate tree builder |
+| 11 | Stair and Stepped Stone Structure | **PARTIAL** | Stair fixed; the structure still looks tiled |
+| 12 | Draw calls | **FIXED** | `SceneViewerShell.tsx:679-691`; `jerusalemEras.test.ts:63, 75` |
+| 13 | Siloam position | **FIXED** | Same coordinates in both eras |
+
+## 3. Scorecard
+
+| Category | Weight | Loop #1 | Loop #2 | Loop #3 | Loop #4 | Loop #5 | Reason |
+|---|---:|---:|---:|---:|---:|---:|---|
+| 1. Grounding and terrain | 15% | 6.0 | 6.3 | 7.2 | 7.2 | **7.9** | Wedges gone; raised doors remain |
+| 2. Silhouette and massing | 15% | 5.8 | 6.8 | 7.0 | 7.1 | **7.4** | Good David terraces; cubes elsewhere |
+| 3. UV and materials | 15% | 6.0 | 6.9 | 7.0 | 7.7 | **7.8** | Real rock; cobbled roofs, repeating courts |
+| 4. Urban fabric and props | 15% | 5.0 | 5.6 | 6.0 | 6.5 | **6.9** | David improved; other cities sparse |
+| 5. Water and rock | 10% | 5.0 | 5.7 | 6.8 | 7.1 | **7.4** | Better cliff; broken-looking Gihon water |
+| 6. Historical fidelity | 10% | 7.0 | 7.3 | 7.4 | 7.5 | **7.7** | Siloam unified; Hezekiah too empty |
+| 7. Polish and readability | 10% | 5.8 | 6.5 | 6.9 | 7.2 | **7.6** | Clearer stairs, scaffolding and tunnel |
+| 8. Code, performance and tests | 10% | 7.5 | 7.7 | 7.9 | 8.1 | **8.3** | Shadow budget added; some checks cannot fail |
+
+**Weighted Overall Score: 7.60 / 10**
+
+## 4. Remaining findings
+
+### P0
+None.
+
+### P1
+
+1. **Cities still do not read as continuous urban fabric** (`qa_2`, `qa_4`–`qa_7`)
+   - **Hezekiah is too sparse:** The caps allow at most 740 houses (`hezekiahWorld.ts:321-322`). Over ≈31.6 ha, that is ≈23 per hectare and ≈11% ground coverage. The tested floor of 500 is only ≈16 per hectare.
+   - **Interior houses are isolated:** Layer C places single houses on a jittered 11.5 × 10.5 m grid (`sharedHouseKit.ts:644-668`). This fills gaps with more loose boxes.
+   - **There are no alleys:** Layer B is also a jittered grid, with no lane geometry (`:588-633`). The ground mask has ≈20 m texels, too coarse to draw lanes (`:66-137`).
+   - **Many yard walls are hidden:** They run from house centre to house centre (`:580`, `:629`). In street rows the houses touch, so the walls sit inside them.
+   - **Herod is still a random scatter:** House positions are random (`jerusalemArchitecture.ts:1843-1877`), and each house keeps its plinth (`:1912-1923`). Yard walls only link consecutive random placements 11–28 m apart (`:1880-1892`), which gives only ≈10 walls for up to 780 houses.
+   - **Fix:**
+     - Generate lanes first, then divide the land between them into lots.
+     - Fill each lot with attached houses and courtyard walls running edge to edge.
+     - Use the same generator for Herod.
+     - Test ground coverage and nearest-neighbour gaps, not house counts.
+
+### P2
+
+1. **Raised doors:** compact and instanced houses return before the threshold step is built (`sharedHouseKit.ts:197-217`, `:707-712`). The test allows sills up to 3.8 m above ground (`fortification.test.ts:247`).
+2. **Cobbled roofs:** instanced houses have no roof mesh, so the wall-stone rim covers the whole top (`sharedHouseKit.ts:702-705, 754`).
+3. **Stretched textures:** instanced houses scale a 0–1 UV box (`:744-757`). The stretch test only checks fortifications (`fortification.test.ts:267`).
+4. **Street overlap:** pads need only 3.6 m and houses 4.4 m from the street centreline, less than their half-depth plus the street's 2.2 m half-width (`sharedHouseKit.ts:471, 505, 667`). Instanced yard walls have no street check (`:715-724`).
+5. **Gihon water:** only a wedge is visible in `qa_3` and `qa_4`. The sheet sits just 0.18 m above the graded terrain (`sharedWaterFeatures.ts:110`; `jerusalemMath.ts:214`). I did not confirm the cause.
+6. **Tunnel:** `depthTest: false` draws it over everything, with no depth fade (`hezekiahWorld.ts:255-291`). The "collars" are solid boxes (`:297-301`). The path is nearly straight, while the real tunnel winds in an S shape.
+7. **Court repetition:** the weathering is baked into the repeating tile, so it repeats too (`sharedMasonry.ts:336`). Use world-space variation.
+8. **Tests that cannot fail:**
+   - The portal gap is always 11.0, and foot heights are derived from the terrain maximum they are compared with (`jerusalemArchitecture.ts:550-556, 1559-1563`).
+   - The pad test checks a value already clamped to 1.35 against 1.55.
+9. **Herod wall and trail:** the stacked-block descent and pale trail remain (`jerusalemArchitecture.ts:1095-1121, 1638-1663`).
+10. **Herod trees:** bright, smooth blobs from a separate builder (`:2049-2074, 2184`). Reuse the BC olive.
+11. **Hulda finish:** pilasters hide the portals, the road stair lacks tread contrast, and it breaks at the road join (`:613-616, 1597-1602`).
+12. **Stepped Stone Structure:** it needs broken courses and rubble edges to stop reading as a tiled roof (`davidWorld.ts:144`; `sharedRocks.ts:152-179`).
+
+**Best order of work:** start with the P1 as a lot-based layout change. Raising house counts again will not fix it. P2 #1–#4 are in the same file and should be done in the same pass. Urban fabric alone cannot lift the score to 8.5; materials, massing and water also need to improve.
+
+VERDICT: FAIL

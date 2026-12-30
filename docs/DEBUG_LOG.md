@@ -317,3 +317,18 @@
 - **검증 (`f331c1d`)**: `npm run check` 통과(17/17 파일, 76/76 테스트, TS 오류 0건), `1280×800` 8장 전 샷 콘솔/WebGL/GLSL/404 오류 **0건**.
 - **Loop #2 (`d2d0feb` + `f331c1d`) 결과**: `VERDICT: FAIL`, **6.56 / 10** (+0.61), **0 P0 · 6 P1 · 14 P2** *(7/13 P1 종결, 6/9 P2 종결; 최대 2루프 정책 도달)*.
 - **남은 P1 6건 (Loop #3 사용자 승인 대기)**: (1) 다윗 궁전 계단 중간 참 전방 0.6m 틈 보정(`davidWorld.ts:204-222`), (2) 도로 길이 비례 쿼터 배분·반대편 주택 π 회전·히스기야 밀도 확대(`sharedHouseKit.ts:365-406`), (3) 주택 공용 앞치마 4코너 접지·경사 분할 바닥(`sharedHouseKit.ts:97-108,389-401`), (4) 훌다 테라스 분할 및 연결 계단 정합(`jerusalemArchitecture.ts:1457-1491`), (5) 기혼 샘 18m 둔덕 보정(헤롯 골든 스냅샷 의도적 갱신 필요, `jerusalemMath.ts:196-201`) + 절벽 암석화, (6) 실로암 `terraceY + 0.8`(22.8m) 최소 높이 제거 및 무굴착 지반 기준 테두리 산정(`sharedWaterFeatures.ts:148`).
+
+
+## [DBG-031] M27.5 Opus 5.6 멀티모달 Game-QA 검수 Loop #3 (`49a2364` + `4341ad2`, 2026-12-30)
+- **조치 (`49a2364` + `4341ad2`)**:
+  - `jerusalemMath.ts`: `z=260` 이남 기드론 바닥선 완만 구배화(18m 기혼 둔덕 제거, `jerusalemGolden.test.ts` `[0,600]` `17.66→21.77` · `[0,900]` `6→19.91` 의도적 갱신 + `getTerrainHeight(80,630) >= 20.0` 검증) 및 실로암 레벨 테라스 패드(`pDist < 52`, `pTarget = 22.0`) + 내부 분지 굴착(`-4.2m`, `pDist < 20`).
+  - `sharedWaterFeatures.ts`: 기혼 샘 각진 계단식 암석 절벽 + 5개 아치 석재 + 실로암 `rimTop = outerMaxY + 0.35` / `waterY = rimTop - 1.25` 직사각형 전폭 계단(수몰 90% 해소).
+  - `davidWorld.ts`: 누적 커서 기반 무간극 궁전 계단(`+0.4m` 중첩, `palaceStairMetrics` 검증), 필라스터-계단 분리, 필드스톤 텍스처 공유(`.clone()`).
+  - `solomonTemple.ts`: 놋바다 중앙 받침대 + 12마리 놋소 밀착 + 파동 수면, 번제단 오목 화로(재/잔불/격자/장작) + `ExtrudeGeometry` 매끄러운 경사 램프.
+  - `sharedHouseKit.ts`: 경사 분할 바닥(`floorY = (minY+maxY)*0.5+0.35`), 도로 길이 비례 쿼터(`stageACap=68%`) + 반대편 `π` 회전 + 4코너 앞치마 + 열린 아키타입-3 앞뜰.
+  - `jerusalemArchitecture.ts`: 비중첩 4단 4코너 훌다 테라스 + 3개 정확 연결 계단, 외성벽 2패스 스무딩, 흙빛 기드론 오솔길.
+  - `fortification.test.ts`·`jerusalemEras.test.ts`: `palaceStairMetrics.maxGapM <= 0.05`, `maxRiseM <= 0.32`, Siloam `rimTop - outerMinY <= 1.25`, `hez.placedHouses >= 100`, 고유 리소스 `.dispose()` 스파이 추가.
+- **검증 (`4341ad2`)**: `npm run check` 통과(60장소 0경고, **17/17 파일 · 77/77 테스트 통과**, TS 0오류, Vite 빌드/SEO 정상), `1280×800` **10장**(`49a2364` Shot 1–7 + `4341ad2` Shot 8–10) 콘솔/WebGL/GLSL/404 오류 **0건**.
+- **Loop #3 (`49a2364` + `4341ad2`) 결과**: `VERDICT: FAIL`, **6.98 / 10** (+0.42, Loop #1 `5.95` → #2 `6.56` → #3 `6.98`), **0 P0 · 4 P1 · 14 P2**.
+  - **종결 확인**: 다윗 궁전 계단 틈(`FIXED`), 실로암 못 수면/레벨(`FIXED`), 놋바다 받침/수면(`FIXED`), 번제단 화로/경사 램프(`FIXED`), 열린 앞뜰(`FIXED`), 기혼 골짜기 구배(`FIXED`, 절벽 암석화는 P2).
+  - **잔여 P1 4건**: (1) 도시 밀도/연립 블록 부족(`sharedHouseKit.ts:397-461`, `hezekiahWorld.ts:280` — 31.6ha에 165채≈5채/ha), (2) 흰 회벽·상자형 기단 & 급경사 출입문 매몰 위험(`sharedHouseKit.ts:99,104-126`, `davidWorld.ts:93`), (3) 훌다 계단 발치·테라스 높이 불일치 & 순례길 종료부 테라스 4 벽체 차단(`jerusalemArchitecture.ts:526,1497-1519`), (4) **[신규 발견]** 다윗 계단식 석조 구조물 텍스처 4배 늘어짐(`sharedRocks.ts:161-188`).

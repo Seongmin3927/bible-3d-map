@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -6,13 +6,19 @@ import {
   AlertCircle,
   ArrowLeft,
   Camera,
+  ChevronDown,
+  ChevronUp,
+  Download,
   Eye,
   EyeOff,
   HelpCircle,
   MapPin,
+  Maximize2,
+  Minimize2,
   Moon,
   Mountain,
   ScrollText,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Sunrise,
@@ -24,6 +30,8 @@ import type {
   SceneHotspot,
   SceneViewpoint,
 } from '../../../types/bibleMap';
+import { useFullscreen } from '../../../hooks/useFullscreen';
+import { useInstallPrompt } from '../../../hooks/useInstallPrompt';
 import { captureThreeSlidePng } from '../../../utils/slideCapture';
 import { ATMOSPHERE_IDS, ATMOSPHERE_PRESETS } from '../../map/mapStyle';
 import { TRANSLATION_META } from '../../common/placeMeta';
@@ -290,6 +298,56 @@ export function SceneViewerShell({
   const [hudHidden, setHudHidden] = useState(false);
   const [showInsight, setShowInsight] = useState(false);
   const [showControlsTip, setShowControlsTip] = useState(false);
+  const [captionExpanded, setCaptionExpanded] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [eraMenuOpen, setEraMenuOpen] = useState(false);
+  const [isOrbiting, setIsOrbiting] = useState(false);
+  const orbitEndTimerRef = useRef<number | null>(null);
+  const settingsRef = useRef<HTMLDivElement | null>(null);
+  const eraMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const { fullscreenSupported, isFullscreen, toggleFullscreen } = useFullscreen();
+  const { canInstall, isStandalone, promptInstall } = useInstallPrompt();
+
+  const showDebugStats = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('debug') === '1',
+    [],
+  );
+
+  // Close popovers on outside click
+  useEffect(() => {
+    if (!settingsOpen && !eraMenuOpen) return;
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        settingsOpen &&
+        settingsRef.current &&
+        !settingsRef.current.contains(target)
+      ) {
+        setSettingsOpen(false);
+      }
+      if (
+        eraMenuOpen &&
+        eraMenuRef.current &&
+        !eraMenuRef.current.contains(target)
+      ) {
+        setEraMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [settingsOpen, eraMenuOpen]);
+
+  // Clear pending orbit debounce timer on unmount
+  useEffect(() => {
+    return () => {
+      if (orbitEndTimerRef.current !== null) {
+        window.clearTimeout(orbitEndTimerRef.current);
+      }
+    };
+  }, []);
 
   activeHotspotIdRef.current = activeHotspotId;
   showHotspotsRef.current = showHotspots;
@@ -409,10 +467,25 @@ export function SceneViewerShell({
     controls.maxDistance = maxDistance;
     controls.update();
 
-    const cancelFlight = () => {
+    const handleOrbitStart = () => {
       flyAnimRef.current = null;
+      if (orbitEndTimerRef.current !== null) {
+        window.clearTimeout(orbitEndTimerRef.current);
+        orbitEndTimerRef.current = null;
+      }
+      setIsOrbiting(true);
     };
-    controls.addEventListener('start', cancelFlight);
+    const handleOrbitEnd = () => {
+      if (orbitEndTimerRef.current !== null) {
+        window.clearTimeout(orbitEndTimerRef.current);
+      }
+      orbitEndTimerRef.current = window.setTimeout(() => {
+        orbitEndTimerRef.current = null;
+        if (!disposed) setIsOrbiting(false);
+      }, 220);
+    };
+    controls.addEventListener('start', handleOrbitStart);
+    controls.addEventListener('end', handleOrbitEnd);
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
@@ -779,7 +852,12 @@ export function SceneViewerShell({
       window.removeEventListener('resize', handleResize);
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost, false);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored, false);
-      controls.removeEventListener('start', cancelFlight);
+      controls.removeEventListener('start', handleOrbitStart);
+      controls.removeEventListener('end', handleOrbitEnd);
+      if (orbitEndTimerRef.current !== null) {
+        window.clearTimeout(orbitEndTimerRef.current);
+        orbitEndTimerRef.current = null;
+      }
       controls.dispose();
       const prevWorld = engineRef.current?.world;
       if (prevWorld) {
@@ -856,9 +934,13 @@ export function SceneViewerShell({
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (hudHidden) setHudHidden(false);
-        else if (activeHotspotId) setActiveHotspotId(null);
-        else onExit();
+        if (settingsOpen) setSettingsOpen(false);
+        else if (eraMenuOpen) setEraMenuOpen(false);
+        else if (hudHidden) setHudHidden(false);
+        else if (captionExpanded || activeHotspotId) {
+          setCaptionExpanded(false);
+          setActiveHotspotId(null);
+        } else onExit();
         return;
       }
       if (e.code === 'KeyH') {
@@ -891,9 +973,235 @@ export function SceneViewerShell({
       window.removeEventListener('blur', onBlur);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hudHidden, activeHotspotId, viewpoints, onExit]);
+  }, [hudHidden, activeHotspotId, captionExpanded, settingsOpen, eraMenuOpen, viewpoints, onExit]);
 
   const transMeta = TRANSLATION_META[caption.translation];
+  const fadeActive = isOrbiting && !settingsOpen && !eraMenuOpen && !captionExpanded;
+  const activeEraOpt = eraTimeline
+    ? eraTimeline.options.find((o) => o.id === eraTimeline.activeId) ?? eraTimeline.options[0]
+    : null;
+  // Promote at most 1 primary non-certainty event toggle on sm+ screens
+  const primaryEventToggle = eventToggles.find((tg) => !tg.id.includes('certainty')) ?? null;
+
+  const renderSettingsContent = (isMobileSheet: boolean) => (
+    <div className="space-y-3 text-[#f5f5f7]">
+      {isMobileSheet && (
+        <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
+          <span className="text-[13px] font-semibold">설정</span>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(false)}
+            aria-label="설정 닫기"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/[0.08] text-[#a1a1a6]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Atmosphere 5 presets */}
+      <div>
+        <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">분위기</p>
+        <div
+          className="seg-track grid grid-cols-5 gap-0.5"
+          role="group"
+          aria-label="분위기 전환"
+        >
+          {ATMOSPHERE_IDS.map((id) => {
+            const active = atmosphere === id;
+            const Icon = ATMO_ICON[id];
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onChangeAtmosphere(id)}
+                aria-pressed={active}
+                aria-label={`${ATMOSPHERE_PRESETS[id].labelKo} 분위기`}
+                title={ATMOSPHERE_PRESETS[id].labelKo}
+                className={`flex h-8 cursor-pointer items-center justify-center rounded-[9px] transition ${
+                  active
+                    ? 'seg-active text-[#f0d095]'
+                    : 'text-[#a1a1a6] hover:text-white'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Quality */}
+      <div>
+        <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">화질</p>
+        <div
+          role="group"
+          aria-label="렌더링 화질 선택"
+          className="seg-track grid grid-cols-2 gap-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setQuality('standard')}
+            aria-pressed={quality === 'standard'}
+            className={`h-8 cursor-pointer rounded-[9px] text-[11.5px] font-medium transition ${
+              quality === 'standard' ? 'seg-active' : 'text-[#a1a1a6]'
+            }`}
+          >
+            표준
+          </button>
+          <button
+            type="button"
+            onClick={() => setQuality('cinematic')}
+            aria-pressed={quality === 'cinematic'}
+            className={`h-8 cursor-pointer rounded-[9px] text-[11.5px] font-medium transition ${
+              quality === 'cinematic' ? 'seg-active text-[#f0d095]' : 'text-[#a1a1a6]'
+            }`}
+          >
+            고화질
+          </button>
+        </div>
+      </div>
+
+      {/* Display switches */}
+      <div className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
+        <p className="mb-1 text-[10.5px] font-medium text-[#8e8e93]">표시</p>
+        <button
+          type="button"
+          onClick={() => setShowHotspots((v) => !v)}
+          aria-pressed={showHotspots}
+          className="flex h-8 w-full cursor-pointer items-center justify-between rounded-xl px-2.5 text-[12px] text-[#e5e5ea] transition hover:bg-white/[0.08]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <MapPin className={`h-3.5 w-3.5 ${showHotspots ? 'text-[#e5b869]' : 'text-[#8e8e93]'}`} />
+            장소 핀
+          </span>
+          <span className={`text-[10.5px] ${showHotspots ? 'text-[#f0d095]' : 'text-[#8e8e93]'}`}>
+            {showHotspots ? '켜짐' : '꺼짐'}
+          </span>
+        </button>
+
+        {terrainLabels.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowTerrainLabels((v) => !v)}
+            aria-pressed={showTerrainLabels}
+            className="flex h-8 w-full cursor-pointer items-center justify-between rounded-xl px-2.5 text-[12px] text-[#e5e5ea] transition hover:bg-white/[0.08]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Mountain className={`h-3.5 w-3.5 ${showTerrainLabels ? 'text-[#e5b869]' : 'text-[#8e8e93]'}`} />
+              지형명
+            </span>
+            <span className={`text-[10.5px] ${showTerrainLabels ? 'text-[#f0d095]' : 'text-[#8e8e93]'}`}>
+              {showTerrainLabels ? '켜짐' : '꺼짐'}
+            </span>
+          </button>
+        )}
+
+        {eventToggles.map((tg) => (
+          <button
+            key={tg.id}
+            type="button"
+            aria-pressed={tg.isAction ? undefined : tg.active}
+            onClick={() => {
+              tg.onToggle();
+              if (isMobileSheet && tg.isAction) setSettingsOpen(false);
+            }}
+            className="flex h-8 w-full cursor-pointer items-center justify-between rounded-xl px-2.5 text-[12px] text-[#e5e5ea] transition hover:bg-white/[0.08]"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Sparkles className={`h-3.5 w-3.5 ${tg.active ? 'text-[#e5b869]' : 'text-[#8e8e93]'}`} />
+              {tg.labelKo}
+            </span>
+            {!tg.isAction && (
+              <span className={`text-[10.5px] ${tg.active ? 'text-[#f0d095]' : 'text-[#8e8e93]'}`}>
+                {tg.active ? '켜짐' : '꺼짐'}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Tools */}
+      <div className="space-y-1 border-t border-white/[0.08] pt-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            const eng = engineRef.current;
+            if (!eng) return;
+            void captureThreeSlidePng({
+              renderAndGetCanvas: () => {
+                eng.renderer.render(eng.scene, eng.camera);
+                return eng.renderer.domElement;
+              },
+              title: caption.title,
+              subtitle: `${eraLabel} · ${caption.subtitle}`,
+              verseRef: caption.verseRef,
+              verseText: caption.verseText,
+            });
+            setSettingsOpen(false);
+          }}
+          className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 text-[12px] text-[#e5e5ea] transition hover:bg-white/[0.08]"
+        >
+          <Camera className="h-3.5 w-3.5 text-[#e5b869]" />
+          슬라이드 저장 (PNG)
+        </button>
+
+        {fullscreenSupported && (
+          <button
+            type="button"
+            onClick={() => {
+              toggleFullscreen();
+              setSettingsOpen(false);
+            }}
+            className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 text-[12px] text-[#e5e5ea] transition hover:bg-white/[0.08]"
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5 text-[#a1a1a6]" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5 text-[#e5b869]" />
+            )}
+            {isFullscreen ? '전체화면 종료' : '전체화면'}
+          </button>
+        )}
+
+        {canInstall && !isStandalone && (
+          <button
+            type="button"
+            onClick={() => {
+              void promptInstall();
+              setSettingsOpen(false);
+            }}
+            className="flex h-8 w-full cursor-pointer items-center gap-2 rounded-xl bg-[#e5b869]/12 px-2.5 text-[12px] font-medium text-[#f0d095] transition hover:bg-[#e5b869]/22"
+          >
+            <Download className="h-3.5 w-3.5" />
+            앱으로 설치 (주소창 숨김)
+          </button>
+        )}
+      </div>
+
+      {/* Collapsible Controls & Fidelity Tip */}
+      <div className="border-t border-white/[0.08] pt-2">
+        <button
+          type="button"
+          onClick={() => setShowControlsTip((v) => !v)}
+          aria-expanded={showControlsTip}
+          className="flex h-7 w-full cursor-pointer items-center justify-between rounded-lg px-2 text-[11px] text-[#a1a1a6] hover:text-white"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <HelpCircle className="h-3.5 w-3.5" />
+            조작 · 고증 안내
+          </span>
+          {showControlsTip ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        </button>
+        {showControlsTip && (
+          <div className="mt-1.5 space-y-1.5 rounded-xl bg-white/[0.04] p-2.5 text-[11px] leading-relaxed text-[#a1a1a6]">
+            <p>드래그 회전 · 휠/핀치 줌 · WASD 이동 · 1–{viewpoints.length} 시점 · H UI 숨김</p>
+            <p className="text-[10.5px] text-[#8e8e93]">{disclaimerNote}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <section
@@ -904,7 +1212,11 @@ export function SceneViewerShell({
 
       {/* 3D Hotspots */}
       {!loadError && showHotspots && !hudHidden && (
-        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+        <div
+          className={`chrome-fade-target pointer-events-none absolute inset-0 z-10 overflow-hidden ${
+            settingsOpen || eraMenuOpen ? 'opacity-0' : fadeActive ? 'chrome-fade-active' : ''
+          }`}
+        >
           {hotspots.map((hs) => {
             const selected = hs.id === activeHotspotId;
             return (
@@ -919,6 +1231,8 @@ export function SceneViewerShell({
                 aria-hidden="true"
                 onClick={() => {
                   setActiveHotspotId(hs.id);
+                  setCaptionExpanded(true);
+                  setShowInsight(false);
                   flyTo(hs.cameraPosition, hs.cameraTarget);
                 }}
                 style={{
@@ -1009,265 +1323,223 @@ export function SceneViewerShell({
         </button>
       )}
 
-      {/* Top HUD */}
+      {/* Minimal Single-Row Top HUD */}
       {!hudHidden && !loadError && (
-        <div className="pointer-events-none absolute top-3 right-3 left-3 z-30 flex flex-nowrap items-center justify-between gap-2 sm:top-4 sm:right-4 sm:left-4">
-          <div className="glass-island pointer-events-auto flex h-11 min-w-0 shrink items-center gap-2 rounded-full px-2 pr-3.5">
+        <div
+          className={`chrome-fade-target pt-safe pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-30 flex flex-nowrap items-center justify-between gap-2 sm:top-3.5 sm:right-4 sm:left-4 ${
+            fadeActive ? 'chrome-fade-active' : ''
+          }`}
+        >
+          {/* Left: Back + Title + Era Dropdown */}
+          <div className="glass-island pointer-events-auto relative flex h-10 min-w-0 shrink items-center gap-1.5 rounded-full px-1.5 pr-3">
             <button
               type="button"
               onClick={onExit}
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-white/[0.08] px-3 text-[12px] font-medium whitespace-nowrap text-[#f5f5f7] transition hover:bg-white/[0.16]"
+              aria-label="지도로 돌아가기"
+              className="touch-target-safe inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-white/[0.08] px-2.5 text-[11.5px] font-medium whitespace-nowrap text-[#f5f5f7] transition hover:bg-white/[0.16]"
             >
               <ArrowLeft className="h-3.5 w-3.5 text-[#e5b869]" />
-              <span>지도</span>
+              <span className="hidden sm:inline">지도</span>
             </button>
-            <div className="flex min-w-0 items-baseline gap-2 truncate">
-              <span className="truncate font-serif text-[13.5px] font-semibold text-[#f5f5f7]">
-                {titleKo}
-              </span>
-              <span className="hidden rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-[#f0d095] md:inline">
-                {eraLabel}
-              </span>
-              <span className="hidden text-[10px] text-[#8e8e93] tabular-nums xl:inline">
+
+            <span className="truncate font-serif text-[13px] font-semibold text-[#f5f5f7]">
+              {titleKo}
+            </span>
+
+            {eraTimeline && activeEraOpt && (
+              <div ref={eraMenuRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEraMenuOpen((v) => !v);
+                    setSettingsOpen(false);
+                  }}
+                  aria-expanded={eraMenuOpen}
+                  aria-label="시대 선택"
+                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full bg-white/[0.09] px-2 text-[10.5px] font-medium whitespace-nowrap text-[#f0d095] transition hover:bg-white/[0.16]"
+                >
+                  <span>{activeEraOpt.labelKo}</span>
+                  <span className="hidden opacity-75 md:inline">{activeEraOpt.yearLabel}</span>
+                  <ChevronDown className={`h-3 w-3 transition-transform ${eraMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {eraMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="시대 타임라인 전환"
+                    className="glass-popover apple-enter absolute top-full left-0 z-50 mt-2 w-48 space-y-0.5 rounded-2xl p-1.5"
+                  >
+                    {eraTimeline.options.map((opt) => {
+                      const active = opt.id === eraTimeline.activeId;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => {
+                            eraTimeline.onSelect(opt.id);
+                            setEraMenuOpen(false);
+                          }}
+                          className={`flex h-9 w-full cursor-pointer items-center justify-between rounded-xl px-3 text-[12px] font-medium transition ${
+                            active
+                              ? 'bg-white/[0.16] text-[#f0d095]'
+                              : 'text-[#d1d1d6] hover:bg-white/[0.08] hover:text-white'
+                          }`}
+                        >
+                          <span>{opt.labelKo}</span>
+                          <span className="text-[10.5px] opacity-75">{opt.yearLabel}</span>
+                        </button>
+                      );
+                    })}
+                    {eraTimeline.onJumpToRepView && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          eraTimeline.onJumpToRepView?.();
+                          setEraMenuOpen(false);
+                        }}
+                        className="mt-1 flex h-8 w-full cursor-pointer items-center justify-center rounded-xl border-t border-white/[0.08] pt-1 text-[11px] font-medium text-[#e5b869] hover:bg-white/[0.06]"
+                      >
+                        대표 시점
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {showDebugStats && (
+              <span className="hidden rounded-full bg-black/40 px-2 py-0.5 font-mono text-[10px] text-[#8e8e93] tabular-nums xl:inline">
                 {renderStats.triangles.toLocaleString()} tris · {renderStats.drawCalls} dc
               </span>
-            </div>
+            )}
           </div>
 
-          <div className="glass-island pointer-events-auto relative flex h-11 shrink-0 flex-nowrap items-center gap-1 rounded-full px-2">
-            <div
-              className="flex items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5"
-              role="group"
-              aria-label="분위기 전환"
-            >
-              {ATMOSPHERE_IDS.map((id) => {
-                const active = atmosphere === id;
-                const Icon = ATMO_ICON[id];
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => onChangeAtmosphere(id)}
-                    aria-pressed={active}
-                    aria-label={`${ATMOSPHERE_PRESETS[id].labelKo} 분위기`}
-                    title={ATMOSPHERE_PRESETS[id].labelKo}
-                    className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
-                      active
-                        ? 'bg-white/[0.22] text-[#f0d095]'
-                        : 'text-[#a1a1a6] hover:text-white'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              role="group"
-              aria-label="렌더링 화질 선택"
-              className="hidden items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5 sm:flex"
-            >
+          {/* Right: 1 Primary Event Chip (sm+) + Fullscreen (1-tap) + Settings + Hide UI */}
+          <div className="glass-island pointer-events-auto relative flex h-10 shrink-0 flex-nowrap items-center gap-0.5 rounded-full px-1.5">
+            {primaryEventToggle && (
               <button
                 type="button"
-                onClick={() => setQuality('standard')}
-                aria-pressed={quality === 'standard'}
-                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition ${
-                  quality === 'standard' ? 'bg-white/[0.2] text-white' : 'text-[#a1a1a6]'
+                aria-pressed={primaryEventToggle.isAction ? undefined : primaryEventToggle.active}
+                onClick={primaryEventToggle.onToggle}
+                className={`hidden h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition sm:inline-flex ${
+                  primaryEventToggle.active
+                    ? 'bg-[#e5b869]/28 text-[#f0d095] ring-1 ring-[#e5b869]/55'
+                    : 'text-[#d1d1d6] hover:bg-white/[0.1] hover:text-white'
                 }`}
               >
-                표준
-              </button>
-              <button
-                type="button"
-                onClick={() => setQuality('cinematic')}
-                aria-pressed={quality === 'cinematic'}
-                className={`h-7 cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition ${
-                  quality === 'cinematic' ? 'bg-white/[0.2] text-[#f0d095]' : 'text-[#a1a1a6]'
-                }`}
-              >
-                고화질
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowHotspots((v) => !v)}
-              aria-pressed={showHotspots}
-              aria-label="핫스팟 핀 표시 전환"
-              title="핫스팟 핀"
-              className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
-                showHotspots ? 'bg-white/[0.14] text-[#e5b869]' : 'text-[#a1a1a6]'
-              }`}
-            >
-              <MapPin className="h-3.5 w-3.5" />
-            </button>
-
-            {terrainLabels.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowTerrainLabels((v) => !v)}
-                aria-pressed={showTerrainLabels}
-                aria-label="지형명 라벨 표시 전환"
-                title="3D 지형명 표시 (기본 꺼짐)"
-                className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
-                  showTerrainLabels ? 'bg-white/[0.16] text-[#f0d095]' : 'text-[#a1a1a6]'
-                }`}
-              >
-                <Mountain className="h-3.5 w-3.5" />
+                <Sparkles className="h-3 w-3 text-[#e5b869]" aria-hidden="true" />
+                <span>{primaryEventToggle.labelKo}</span>
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setShowControlsTip((v) => !v)}
-              aria-expanded={showControlsTip}
-              aria-label="고증 및 조작 안내"
-              className="hidden h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:text-white sm:flex"
-            >
-              <HelpCircle className="h-3.5 w-3.5" />
-            </button>
+            {fullscreenSupported && (
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                aria-label={isFullscreen ? '전체화면 종료' : '전체화면'}
+                title={isFullscreen ? '전체화면 종료' : '전체화면'}
+                className="touch-target-safe flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#d1d1d6] transition hover:bg-white/[0.1] hover:text-white"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={() => {
-                const eng = engineRef.current;
-                if (!eng) return;
-                void captureThreeSlidePng({
-                  renderAndGetCanvas: () => {
-                    eng.renderer.render(eng.scene, eng.camera);
-                    return eng.renderer.domElement;
-                  },
-                  title: caption.title,
-                  subtitle: `${eraLabel} · ${caption.subtitle}`,
-                  verseRef: caption.verseRef,
-                  verseText: caption.verseText,
-                });
-              }}
-              aria-label="슬라이드 저장 (16:9 PNG)"
-              title="16:9 슬라이드 PNG 저장"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#e5e5ea] transition hover:bg-white/[0.12]"
-            >
-              <Camera className="h-3.5 w-3.5 text-[#e5b869]" />
-            </button>
+            <div ref={settingsRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsOpen((v) => !v);
+                  setEraMenuOpen(false);
+                }}
+                aria-expanded={settingsOpen}
+                aria-label="설정"
+                title="분위기 · 화질 · 표시 · 도구"
+                className={`touch-target-safe inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2 text-[11.5px] font-medium transition ${
+                  settingsOpen
+                    ? 'bg-white/[0.18] text-[#f0d095]'
+                    : 'text-[#d1d1d6] hover:bg-white/[0.1] hover:text-white'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">설정</span>
+              </button>
+
+              {/* Desktop popover */}
+              {settingsOpen && (
+                <>
+                  <div className="glass-popover apple-enter absolute top-full right-0 z-50 mt-2 hidden w-64 rounded-2xl bg-[#101016]/[0.95] p-3.5 md:block">
+                    {renderSettingsContent(false)}
+                  </div>
+                </>
+              )}
+            </div>
 
             <button
               type="button"
               onClick={() => setHudHidden(true)}
-              aria-label="모든 UI 숨기기"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:text-white"
+              aria-label="UI 숨기기"
+              title="UI 숨기기 (H)"
+              className="touch-target-safe flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:bg-white/[0.1] hover:text-white"
             >
-              <EyeOff className="h-3.5 w-3.5" />
+              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-
-            {showControlsTip && (
-              <div className="glass-popover apple-enter absolute top-full right-0 mt-2 w-64 rounded-2xl p-3 text-[11.5px] leading-relaxed text-[#d1d1d6]">
-                <p className="font-semibold text-[#f5f5f7]">카메라 조작</p>
-                <ul className="mt-1 space-y-0.5 text-[#a1a1a6]">
-                  <li>• 드래그: 회전 · 휠: 줌</li>
-                  <li>• WASD/화살표: 수평 이동</li>
-                  <li>• 숫자 1–{viewpoints.length}: 시점 · H: UI 숨김</li>
-                </ul>
-                <p className="mt-2 border-t border-white/[0.08] pt-1.5 text-[10.5px] leading-snug text-[#8e8e93]">
-                  {disclaimerNote}
-                </p>
-              </div>
-            )}
           </div>
         </div>
       )}
 
-      {/* Optional Era Timeline Bar & Sermon Event Toggles */}
-      {!hudHidden && !loadError && (eraTimeline || eventToggles.length > 0) && (
-        <div className="pointer-events-none absolute top-[62px] right-3 left-3 z-25 flex flex-wrap items-center justify-center gap-2 sm:top-[68px]">
-          {eraTimeline && (
-            <div
-              role="group"
-              aria-label="시대 타임라인 전환"
-              className="glass-island pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full p-1"
-            >
-              {eraTimeline.options.map((opt) => {
-                const active = opt.id === eraTimeline.activeId;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => eraTimeline.onSelect(opt.id)}
-                    className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-[11px] font-medium whitespace-nowrap transition ${
-                      active
-                        ? 'btn-primary-apple'
-                        : 'text-[#d1d1d6] hover:bg-white/[0.08] hover:text-white'
-                    }`}
-                  >
-                    <span>{opt.labelKo}</span>
-                    <span className="text-[9.5px] opacity-75">{opt.yearLabel}</span>
-                  </button>
-                );
-              })}
-              {eraTimeline.onJumpToRepView && (
-                <button
-                  type="button"
-                  onClick={eraTimeline.onJumpToRepView}
-                  className="ml-1 inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full bg-white/[0.08] px-2.5 text-[10.5px] font-medium text-[#f0d095] hover:bg-white/[0.16]"
-                >
-                  대표 시점
-                </button>
-              )}
-            </div>
-          )}
-
-          {eventToggles.length > 0 && (
-            <div
-              role="group"
-              aria-label="설교 이벤트 토글"
-              className="glass-island pointer-events-auto flex items-center gap-1 rounded-full p-1"
-            >
-              {eventToggles.map((tg) => (
-                <button
-                  key={tg.id}
-                  type="button"
-                  aria-pressed={tg.isAction ? undefined : tg.active}
-                  onClick={tg.onToggle}
-                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-medium whitespace-nowrap transition ${
-                    tg.active
-                      ? 'bg-[#e5b869]/28 text-[#f0d095] ring-1 ring-[#e5b869]/55'
-                      : 'text-[#d1d1d6] hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <Sparkles className="h-3 w-3 text-[#e5b869]" aria-hidden="true" />
-                  <span>{tg.labelKo}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {showCertaintyLegend && (
-            <div
-              role="status"
-              aria-label="고증 확실성 범례"
-              className="glass-island pointer-events-auto flex items-center gap-2.5 rounded-full px-3 py-1 text-[10px] font-medium text-[#e4e4e7]"
-            >
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#10b981]" aria-hidden="true" />
-                확실
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#f59e0b]" aria-hidden="true" />
-                유력
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-[#8b5cf6]" aria-hidden="true" />
-                학계 논쟁
-              </span>
-            </div>
-          )}
+      {/* Mobile Settings Bottom Sheet */}
+      {!hudHidden && !loadError && settingsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-[2px] md:hidden"
+          onClick={() => setSettingsOpen(false)}
+        >
+          <div
+            className="glass-popover mobile-bottom-sheet apple-enter max-h-[82dvh] w-full overflow-y-auto rounded-t-3xl px-4 pt-3 pb-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-white/25" aria-hidden="true" />
+            {renderSettingsContent(true)}
+          </div>
         </div>
       )}
 
-      {/* Bottom Viewpoints + Scripture Card */}
+      {/* Subtle certainty legend pill ONLY when certainty overlay is active */}
+      {!hudHidden && !loadError && showCertaintyLegend && (
+        <div
+          role="status"
+          aria-label="고증 확실성 범례"
+          className={`chrome-fade-target glass-island pointer-events-auto absolute top-[58px] left-3 z-25 flex items-center gap-2 rounded-full px-2.5 py-1 text-[10px] font-medium text-[#e4e4e7] sm:left-4 ${
+            fadeActive ? 'chrome-fade-active' : ''
+          }`}
+        >
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" aria-hidden="true" />
+            확실
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#f59e0b]" aria-hidden="true" />
+            유력
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#8b5cf6]" aria-hidden="true" />
+            논쟁
+          </span>
+        </div>
+      )}
+
+      {/* Bottom Thumb-Zone: Compact Viewpoints + 1-Line Expandable Scripture Pill */}
       {!hudHidden && !loadError && (
-        <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-30 flex flex-col items-center gap-2 sm:right-4 sm:bottom-4 sm:left-4">
+        <div
+          className={`chrome-fade-target pb-safe pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 z-30 flex flex-col items-center gap-1.5 sm:right-4 sm:bottom-3.5 sm:left-4 ${
+            fadeActive ? 'chrome-fade-active' : ''
+          }`}
+        >
           <div
             role="group"
             aria-label="핵심 시점"
@@ -1286,7 +1558,7 @@ export function SceneViewerShell({
                     flyTo(vp.cameraPosition, vp.cameraTarget);
                     if (vp.recommendedAtmosphere) onChangeAtmosphere(vp.recommendedAtmosphere);
                   }}
-                  className={`inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3.5 text-[11.5px] font-medium whitespace-nowrap transition ${
+                  className={`inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-3 text-[11px] font-medium whitespace-nowrap transition [@media(pointer:coarse)]:min-h-9 ${
                     active ? 'btn-primary-apple' : 'text-[#d1d1d6] hover:bg-white/[0.08]'
                   }`}
                 >
@@ -1296,59 +1568,92 @@ export function SceneViewerShell({
             })}
           </div>
 
-          <div className="glass-panel apple-enter pointer-events-auto w-full max-w-2xl rounded-3xl px-5 py-4 sm:px-7">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  <h3 className="font-serif text-[16.5px] font-semibold text-[#f5f5f7] sm:text-[18px]">
-                    {caption.title}
-                  </h3>
-                  <span className="text-[11.5px] text-[#8e8e93]">{caption.subtitle}</span>
-                </div>
-                {caption.verseText && (
-                  <blockquote className="mt-2 font-serif text-[15px] leading-[1.68] text-[#f5f5f7] sm:text-[16px]">
-                    “{caption.verseText}”
-                  </blockquote>
-                )}
-                {caption.verseRef && (
-                  <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px]">
-                    <span className="font-medium text-[#f0d095]">{caption.verseRef}</span>
-                    <span className="text-[#6e6e73]">· {transMeta.labelKo}</span>
+          {!captionExpanded ? (
+            <button
+              type="button"
+              onClick={() => setCaptionExpanded(true)}
+              aria-expanded={false}
+              className="glass-island pointer-events-auto flex h-9 max-w-[min(520px,94vw)] cursor-pointer items-center gap-2 rounded-full px-3.5 text-left text-[12px] transition hover:bg-white/[0.12]"
+            >
+              <span className="shrink-0 font-serif font-semibold text-[#f5f5f7]">
+                {caption.title}
+              </span>
+              {(caption.verseText || caption.subtitle) && (
+                <>
+                  <span className="text-[#48484a]">·</span>
+                  <span className="min-w-0 truncate text-[11.5px] text-[#d1d1d6]">
+                    {caption.verseText ? caption.verseText : caption.subtitle}
+                  </span>
+                </>
+              )}
+              <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#e5b869]" aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="glass-panel apple-enter pointer-events-auto w-full max-w-lg rounded-2xl px-4 py-3 sm:px-5">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <h3 className="font-serif text-[15px] font-semibold text-[#f5f5f7]">
+                      {caption.title}
+                    </h3>
+                    <span className="text-[11px] text-[#8e8e93]">{caption.subtitle}</span>
                   </div>
-                )}
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1.5">
-                {activeHotspot && (
+                  {caption.verseText && (
+                    <blockquote className="mt-1.5 font-serif text-[14px] leading-[1.65] text-[#f5f5f7]">
+                      “{caption.verseText}”
+                    </blockquote>
+                  )}
+                  {caption.verseRef && (
+                    <div className="mt-1 flex items-center gap-1.5 text-[11px]">
+                      <span className="font-medium text-[#f0d095]">{caption.verseRef}</span>
+                      <span className="text-[#6e6e73]">· {transMeta.labelKo}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  {caption.youthInsight && (
+                    <button
+                      type="button"
+                      onClick={() => setShowInsight((v) => !v)}
+                      aria-expanded={showInsight}
+                      className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium transition ${
+                        showInsight ? 'bg-white/[0.16] text-[#f0d095]' : 'bg-white/[0.06] text-[#d1d1d6]'
+                      }`}
+                    >
+                      <Sparkles className="h-3 w-3 text-[#e5b869]" />
+                      <span className="hidden sm:inline">왜 이곳?</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setActiveHotspotId(null)}
-                    aria-label="핫스팟 닫기"
+                    onClick={() => setCaptionExpanded(false)}
+                    aria-label="성경구절 접기"
                     className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-[#a1a1a6] hover:text-white"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <ChevronDown className="h-3.5 w-3.5" />
                   </button>
-                )}
-                {caption.youthInsight && (
-                  <button
-                    type="button"
-                    onClick={() => setShowInsight((v) => !v)}
-                    aria-expanded={showInsight}
-                    className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition ${
-                      showInsight ? 'bg-white/[0.16] text-[#f0d095]' : 'bg-white/[0.06] text-[#d1d1d6]'
-                    }`}
-                  >
-                    <Sparkles className="h-3 w-3 text-[#e5b869]" />
-                    <span>왜 이곳?</span>
-                  </button>
-                )}
+                  {activeHotspot && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveHotspotId(null);
+                        setCaptionExpanded(false);
+                      }}
+                      aria-label="핫스팟 닫기"
+                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-[#a1a1a6] hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
+              {showInsight && caption.youthInsight && (
+                <p className="apple-enter mt-2 border-l-2 border-[#e5b869]/55 pl-3 text-[11.5px] leading-relaxed text-[#d1d1d6]">
+                  {caption.youthInsight}
+                </p>
+              )}
             </div>
-            {showInsight && caption.youthInsight && (
-              <p className="apple-enter mt-2.5 border-l-2 border-[#e5b869]/55 pl-3 text-[12px] leading-relaxed text-[#d1d1d6]">
-                {caption.youthInsight}
-              </p>
-            )}
-          </div>
+          )}
         </div>
       )}
     </section>

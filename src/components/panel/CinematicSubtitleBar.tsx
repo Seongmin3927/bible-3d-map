@@ -66,16 +66,16 @@ export function CinematicSubtitleBar({
   return (
     <section
       aria-label={`${place.nameKo} 시네마틱 자막`}
-      className="glass-panel apple-enter pointer-events-auto w-full rounded-3xl px-5 py-4 text-[#f5f5f7] sm:px-7 sm:py-5"
+      className="glass-panel apple-enter pb-safe pointer-events-auto mx-auto w-full max-w-[680px] rounded-2xl px-4 py-3 text-[#f5f5f7] sm:px-5"
     >
       {/* Quiet 1-line meta header */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="shrink-0 font-serif text-[17px] font-semibold tracking-tight text-[#f5f5f7] sm:text-[19px]">
+          <h2 className="shrink-0 font-serif text-[15.5px] font-semibold tracking-tight text-[#f5f5f7] sm:text-[17px]">
             {place.nameKo}
           </h2>
-          <span className="truncate text-[11.5px] text-[#a1a1a6] tabular-nums">
-            {formatElevationLabel(place.elevationMeters)} · {place.scaleCompare}
+          <span className="truncate text-[11px] text-[#a1a1a6] tabular-nums">
+            {formatElevationLabel(place.elevationMeters)}
           </span>
         </div>
 
@@ -90,15 +90,15 @@ export function CinematicSubtitleBar({
         </button>
       </div>
 
-      {/* Main Scripture quote — Keynote / Apple TV elegance */}
+      {/* Main Scripture quote — compact Keynote style */}
       {featuredVerse && (
-        <div className="mt-3">
+        <div className="mt-2">
           <blockquote
             className={`font-serif font-normal text-[#f5f5f7] ${VERSE_CLASS[fontScale]}`}
           >
             “{featuredVerse.text}”
           </blockquote>
-          <div className="mt-2 flex items-center justify-between gap-2 text-[11.5px]">
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
             <span className="text-[#a1a1a6]">
               <span className="font-medium text-[#f0d095]">
                 {featuredVerse.reference}
@@ -133,7 +133,7 @@ export function CinematicSubtitleBar({
       )}
 
       {/* Quiet minimal action row */}
-      <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-white/[0.08] pt-3">
+      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/[0.08] pt-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {hasEyeLevel && (
             <button

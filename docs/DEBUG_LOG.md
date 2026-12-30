@@ -363,3 +363,17 @@
   - **종결 확인 (`FIXED`)**: 테라스 패드 역쐐기 & 매몰 문턱(`FIXED`), 기혼 암석 텍스처(`FIXED`), 동굴 측면 패널 Z-offset(`FIXED`), 훌다 순례길 계단 측벽 연석(`FIXED`), 느헤미야 비계 4개소(`FIXED`), 실측 드로우콜 HUD & 그림자 포함 예산 테스트(`FIXED`), 히스기야·느헤미야 실로암 좌표 통일(`FIXED`).
   - **잔여 P1 1건**: 연속 도시 조직 미달(`qa_2`, `qa_4`–`qa_7`) — Layer B/C 지터 그리드·≈20m 저해상도 마스크·가옥 중심 간 담장(외곽선 내 숨김)·헤롯 `scatterHouses` 무작위 산포 → **골목망 선(先)생성 → 필지 분할 → 벽체 맞붙임 연속 가옥/담장(BC+헤롯 공용) + 점유율/최단 이웃 간격 테스트**.
   - **잔여 P2 12건**: (1) 소형/인스턴스 가옥 문턱 계단 누락, (2) 인스턴스 가옥 지붕 자갈 석재 노출, (3) 인스턴스 가옥 0–1 UV 늘어짐, (4) 도로 침범(패드/가옥/인스턴스 담장), (5) 기혼 수면 쐐기(`waterY + 0.18`), (6) 터널 지하 깊이감/S자 굴곡/솔리드 박스 칼라, (7) 성전 뜰 반복 풍화 격자(월드 좌표화 필요), (8) 동어반복 테스트(훌다/패드), (9) 헤롯 외성벽 단차·밝은 기드론 오솔길, (10) 헤롯 별도 밝은 나무 블롭, (11) 훌다 필라스터 문 가림·계단 디딤판/도로 접합부, (12) 다윗 계단식 석조 구조물 타일형 느낌(불규칙 석재 켜/잡석 가장자리 필요).
+
+## [DBG-034] M28 통합 UI/UX 미니멀 개편 & 모바일 PWA `standalone` + 1탭 전체화면 (2026-12-30)
+- **배경/증상**: 지도 초기 진입 시 좌측 `300px` 사이드바·장소 클릭 시 우측 `356~380px` 패널·레이어 8개 섹션/괄호 안내 문구·3D 현장 상단 2줄(`~115px`, `tris · dc` 상시 노출)·하단 성경 카드(`~220px`)가 화면의 40~50%를 가림. 모바일(`< 768px`) 고정 `56vh` 시트·팝오버 잘림·주소창 대응(`100dvh`/`safe-area`/`manifest`) 미비.
+- **조치 (Waves 1–3)**:
+  - **PWA `standalone` + 1탭 전체화면**: `public/manifest.webmanifest`(`"display": "standalone"`), `public/icons/{icon-192,icon-512,icon-maskable-512}.png`(유효 PNG 매직바이트 검증), `index.html`(`viewport-fit=cover`, `theme-color: #0c0c0f`, `manifest`, Apple 메타태그 — 정적 SEO 68페이지 자동 상속), `src/hooks/useInstallPrompt.ts`(강제 배너 없이 메뉴 내 조용한 설치 버튼), `src/hooks/useFullscreen.ts`(`requestFullscreen({ navigationUI: 'hide' })` 1탭 토글).
+  - **전역 토큰 (`src/index.css`)**: `100dvh`, `.pt-safe`/`.pb-safe`, `.chrome-fade-active`(Fade-on-Move), `.touch-target-safe`(`pointer: coarse` → `>= 44px`).
+  - **3D 현장 뷰어 (`SceneViewerShell.tsx`)**: `tris · dc`를 **`?debug=1`**로 격리, 상단 2줄→1줄(`h-10`, 시대 드롭다운·`설정` 팝오버/모바일 바텀시트·1탭 전체화면), 하단 대형 카드→가로 스크롤 시점 칩(`h-8`)+1줄 확장형 성경 필(`h-9`), OrbitControls Fade-on-Move.
+  - **3D 지도 (`App.tsx`, `SearchSidebar.tsx`, `RegionSwitcher.tsx`, `PlaceDetailPanel.tsx`, `MapControls.tsx`, `AttributionModal.tsx`, `SermonToolbar.tsx`, `TourPlayerBar.tsx`, `CinematicSubtitleBar.tsx`, `ElevationProfileDrawer.tsx`)**: 사이드바 기본 접힘(`getInitialSidebarOpen() => false`), 슬림 검색 필, MapLibre Fade-on-Move, `PlaceDetailPanel` Peek→Expand 2단계 + 모바일 3단 스와이프 바텀시트(`26dvh`/`58dvh`/닫기), `MapControls` 2탭(`지형`|`성경`) 팝오버 + 모바일 바텀시트, 괄호 설명/위경도/안내 문구 전수 제거, 단축키를 `AttributionModal`로 이동.
+- **검수 중 발견·수정 (4건)**:
+  1. `SearchSidebar.tsx`: 미사용 `Route` import(TS6133) 제거.
+  2. `App.tsx`: 모바일(`390×844`) 하단 시트 오픈 시 인라인 `translateX(-336px)`로 `설교` 버튼이 검색 필과 겹치던 버그 → `md:-translate-x-[328px] lg:-translate-x-[344px]` 반응형 클래스로 교정.
+  3. `MapControls.tsx`: 열린 레이어 팝오버 뒤로 `해발 +738m` 뱃지가 비치던 문제 → `!layersOpen` 시 숨김 + 팝오버 `z-40 bg-[#101016]/[0.95]`.
+  4. `SceneViewerShell.tsx` · `RegionSwitcher.tsx`: `설정`/시대 드롭다운 오픈 시 핫스팟 핀 비침(`opacity-0` + 팝오버 `bg-[#101016]/[0.95]`) 및 `272px` 드로어에서 `출애굽 8` 우측 잘림(`grid-cols-4` 단일행 압축) 교정.
+- **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **17/17 파일 · 77/77 테스트**, `tsc --noEmit` 0오류, Vite 빌드 + 정적 SEO 68페이지 + `dist/manifest.webmanifest` `"display": "standalone"`), 3개 뷰포트(`1280×800` · `768×1024` · `390×844`) 콘솔/WebGL/GLSL/404 오류 **0건**(`read_file` 직접 검수 완료).

@@ -8,9 +8,8 @@ import {
   Eye,
   Globe2,
   Link2,
-  MapPin,
-  PanelLeftOpen,
   Presentation,
+  Search,
   X,
 } from 'lucide-react';
 import { AttributionModal } from './components/common/AttributionModal';
@@ -61,6 +60,8 @@ import { getManifestEntry, hasManifest3DScene } from './components/scene/sceneMa
 import { getSceneLoader } from './components/scene/registry';
 import { STORY_TOURS, getTourById } from './data/tours';
 import { useFilteredPlaces } from './hooks/useFilteredPlaces';
+import { useFullscreen } from './hooks/useFullscreen';
+import { useInstallPrompt } from './hooks/useInstallPrompt';
 import type {
   AtmospherePreset,
   BasemapId,
@@ -130,10 +131,8 @@ function getInitialDeepLink(): {
   return { place, tour: null };
 }
 
-function getInitialSidebarOpen(hasDeepLink: boolean): boolean {
-  if (typeof window === 'undefined') return true;
-  if (hasDeepLink && window.innerWidth < 768) return false;
-  return window.innerWidth >= 768;
+function getInitialSidebarOpen(_hasDeepLink: boolean): boolean {
+  return false;
 }
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -162,8 +161,6 @@ type ActiveOverlayState =
   | { kind: 'journey'; tour: StoryTour; stepIndex: number }
   | { kind: 'elevation'; fromId: string; toId: string }
   | { kind: 'builder' };
-
-const SHORTCUT_TOAST_KEY = 'bible-3d-map:hide-shortcut-toast';
 
 function BibleMapApp() {
   const initialStateRef = useRef<{
@@ -219,8 +216,12 @@ function BibleMapApp() {
   const [hudHidden, setHudHidden] = useState(false);
   const [fontScale, setFontScale] = useState<FontScale>('md');
   const [autoRotate, setAutoRotate] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [attributionOpen, setAttributionOpen] = useState(false);
+  const { fullscreenSupported, isFullscreen, toggleFullscreen: handleToggleFullscreen } =
+    useFullscreen();
+  const { canInstall, isStandalone, promptInstall } = useInstallPrompt();
+  const [isMapInteracting, setIsMapInteracting] = useState(false);
+  const mapMoveEndTimerRef = useRef<number | null>(null);
   const [tileError, setTileError] = useState<string | null>(null);
   const [dismissedTileError, setDismissedTileError] = useState<string | null>(
     null,
@@ -266,14 +267,12 @@ function BibleMapApp() {
   const [showAncientRoads, setShowAncientRoads] = useState(false);
   const [roadEraFilter, setRoadEraFilter] = useState<'all' | 'old-testament' | 'new-testament'>('all');
   const [selectedFeature, setSelectedFeature] = useState<GeographyFeatureInfo | null>(null);
-  const [showShortcutToast, setShowShortcutToast] = useState(false);
   const hoverMarkerRef = useRef<maplibregl.Marker | null>(null);
 
   const preTourStateRef = useRef<{
     atmosphere: AtmospherePreset;
     exaggeration: number;
   } | null>(null);
-  const shortcutToastTimerRef = useRef<number | null>(null);
 
   // Live terrain elevation HUD readout
   const [liveElevation, setLiveElevation] = useState<ElevationSample | null>(null);
@@ -308,21 +307,38 @@ function BibleMapApp() {
   const linkCopyTimerRef = useRef<number | null>(null);
   const sidebarBeforeSermonRef = useRef<boolean>(sidebarOpen);
 
-  const fullscreenSupported = useMemo(() => {
-    if (typeof document === 'undefined') return false;
-    return typeof document.documentElement.requestFullscreen === 'function';
-  }, []);
-
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const handleFullscreenChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+    if (!mapInstance) {
+      setIsMapInteracting(false);
+      return;
+    }
+    const handleMoveStart = () => {
+      if (mapMoveEndTimerRef.current !== null) {
+        window.clearTimeout(mapMoveEndTimerRef.current);
+        mapMoveEndTimerRef.current = null;
+      }
+      setIsMapInteracting(true);
     };
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    const handleMoveEnd = () => {
+      if (mapMoveEndTimerRef.current !== null) {
+        window.clearTimeout(mapMoveEndTimerRef.current);
+      }
+      mapMoveEndTimerRef.current = window.setTimeout(() => {
+        mapMoveEndTimerRef.current = null;
+        setIsMapInteracting(false);
+      }, 180);
+    };
+    mapInstance.on('movestart', handleMoveStart);
+    mapInstance.on('moveend', handleMoveEnd);
     return () => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      mapInstance.off('movestart', handleMoveStart);
+      mapInstance.off('moveend', handleMoveEnd);
+      if (mapMoveEndTimerRef.current !== null) {
+        window.clearTimeout(mapMoveEndTimerRef.current);
+        mapMoveEndTimerRef.current = null;
+      }
     };
-  }, []);
+  }, [mapInstance]);
 
   useEffect(() => {
     return () => {
@@ -419,8 +435,6 @@ function BibleMapApp() {
     () => getPlaceById(selectedPlaceId) ?? null,
     [selectedPlaceId],
   );
-
-  const jerusalemPlace = useMemo(() => getPlaceById('jerusalem') ?? null, []);
 
   const compareFromPlace = useMemo(
     () => getPlaceById(compareFromId) ?? null,
@@ -961,20 +975,6 @@ function BibleMapApp() {
     setSubtitleMode(true);
     setSidebarOpen(false);
     setFontScale('lg');
-    try {
-      if (window.localStorage.getItem(SHORTCUT_TOAST_KEY) !== '1') {
-        setShowShortcutToast(true);
-        if (shortcutToastTimerRef.current !== null) {
-          window.clearTimeout(shortcutToastTimerRef.current);
-        }
-        shortcutToastTimerRef.current = window.setTimeout(() => {
-          setShowShortcutToast(false);
-          shortcutToastTimerRef.current = null;
-        }, 3200);
-      }
-    } catch {
-      // Ignore storage errors
-    }
   }, [sidebarOpen]);
 
   const handleExitSermonMode = useCallback(() => {
@@ -1014,22 +1014,6 @@ function BibleMapApp() {
   const handleOpenDetailFromSubtitle = useCallback(() => {
     setSubtitleMode(false);
     setDetailOpen(true);
-  }, []);
-
-  const handleToggleFullscreen = useCallback(() => {
-    if (typeof document === 'undefined') return;
-    if (document.fullscreenElement) {
-      void document.exitFullscreen?.().catch(() => {
-        // Ignore fullscreen exit rejection
-      });
-      return;
-    }
-    const requestFn = document.documentElement.requestFullscreen;
-    if (typeof requestFn === 'function') {
-      void requestFn.call(document.documentElement).catch(() => {
-        // Ignore fullscreen rejection (e.g., restricted iframe or browser policy)
-      });
-    }
   }, []);
 
   const handleCopyPlaceLink = useCallback(async () => {
@@ -1110,17 +1094,13 @@ function BibleMapApp() {
     !showBuilderDrawer &&
     !showSubtitleBar &&
     Boolean(selectedPlace && detailOpen);
-  const showJerusalemCta =
-    !hudHidden &&
-    !showTourPlayer &&
-    !showCompareDrawer &&
-    !showBuilderDrawer &&
-    !showSubtitleBar &&
-    !showDetailPanel &&
-    !selectedFeature &&
-    !isPlannedRegion &&
-    Boolean(jerusalemPlace);
   const hasBottomOverlay = showTourPlayer || showCompareDrawer || showBuilderDrawer || showSubtitleBar;
+  const fadeMapChrome =
+    isMapInteracting &&
+    !sidebarOpen &&
+    !showDetailPanel &&
+    !hasBottomOverlay &&
+    !attributionOpen;
 
   // Global keyboard shortcuts (skipped when inside Three.js 3D diorama)
   useEffect(() => {
@@ -1503,104 +1483,96 @@ function BibleMapApp() {
               </div>
             )}
 
-            {/* Left search sidebar / collapsed toggle pill (+ mobile sermon mode button) */}
+            {/* Left search sidebar (desktop floating card / mobile bottom sheet) OR compact Apple Maps search pill */}
             {sidebarOpen ? (
-              <div className="pointer-events-auto absolute top-3 bottom-3 left-3 z-20 w-[min(300px,calc(100vw-1.5rem))] sm:top-4 sm:bottom-4 sm:left-4">
-                <SearchSidebar
-                  places={filteredPlaces}
-                  totalCount={regionPlaces.length}
-                  filter={filter}
-                  selectedPlaceId={selectedPlaceId}
-                  regionStatus={activeRegion?.status ?? 'active'}
-                  regionPreviewNote={activeRegion?.previewNote}
-                  activeTab={sidebarTab}
-                  onChangeTab={setSidebarTab}
-                  tours={STORY_TOURS}
-                  activeTourId={activeTour?.id ?? null}
-                  onStartTour={handleStartTour}
-                  savedCustomJourneys={savedCustomJourneys}
-                  onOpenBuilder={handleOpenBuilder}
-                  onPlayCustomJourney={handlePlayCustomDraft}
-                  onDeleteCustomJourney={handleDeleteCustomDraft}
-                  compareOpen={compareOpen}
-                  onOpenComparePair={handleOpenComparePair}
-                  onChangeFilter={setFilter}
-                  onResetFilters={handleResetFilters}
-                  onSelectPlace={handleSelectPlace}
-                  onCollapse={() => setSidebarOpen(false)}
-                  onReturnToActiveRegion={handleReturnToActiveRegion}
-                  searchInputRef={searchInputRef}
-                  headerSlot={
-                    <RegionSwitcher
-                      regions={REGIONS}
-                      activeRegionId={filter.region}
-                      regionCounts={regionCounts}
-                      onSelectRegion={handleSelectRegion}
-                    />
-                  }
+              <>
+                <div
+                  className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px] md:hidden"
+                  onClick={() => setSidebarOpen(false)}
+                  aria-hidden="true"
                 />
-              </div>
+                <div className="pointer-events-auto fixed inset-x-0 bottom-0 z-35 max-h-[78dvh] md:absolute md:inset-x-auto md:top-4 md:bottom-auto md:left-4 md:z-20 md:h-[calc(100dvh-5rem)] md:max-h-[680px] md:w-[272px]">
+                  <SearchSidebar
+                    places={filteredPlaces}
+                    totalCount={regionPlaces.length}
+                    filter={filter}
+                    selectedPlaceId={selectedPlaceId}
+                    regionStatus={activeRegion?.status ?? 'active'}
+                    regionPreviewNote={activeRegion?.previewNote}
+                    activeTab={sidebarTab}
+                    onChangeTab={setSidebarTab}
+                    tours={STORY_TOURS}
+                    activeTourId={activeTour?.id ?? null}
+                    onStartTour={handleStartTour}
+                    savedCustomJourneys={savedCustomJourneys}
+                    onOpenBuilder={handleOpenBuilder}
+                    onPlayCustomJourney={handlePlayCustomDraft}
+                    onDeleteCustomJourney={handleDeleteCustomDraft}
+                    compareOpen={compareOpen}
+                    onOpenComparePair={handleOpenComparePair}
+                    onChangeFilter={setFilter}
+                    onResetFilters={handleResetFilters}
+                    onSelectPlace={handleSelectPlace}
+                    onCollapse={() => setSidebarOpen(false)}
+                    onReturnToActiveRegion={handleReturnToActiveRegion}
+                    searchInputRef={searchInputRef}
+                    headerSlot={
+                      <RegionSwitcher
+                        regions={REGIONS}
+                        activeRegionId={filter.region}
+                        regionCounts={regionCounts}
+                        onSelectRegion={handleSelectRegion}
+                      />
+                    }
+                  />
+                </div>
+              </>
             ) : (
               <div
-                className={`pointer-events-auto absolute left-3 z-20 flex items-center gap-2 sm:left-4 ${
+                className={`chrome-fade-target pt-safe pointer-events-auto absolute left-3 z-20 flex items-center gap-2 sm:left-4 ${
+                  fadeMapChrome ? 'chrome-fade-active' : ''
+                } ${
                   sermonMode || isPlannedRegion || visibleTileError
-                    ? 'top-[62px] md:top-4'
+                    ? 'top-[58px] md:top-4'
                     : 'top-3 sm:top-4'
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  aria-label="지명 검색 사이드바 열기"
-                  className="glass-island flex h-10 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[12.5px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.12]"
+                  aria-label="성경 지명 및 여정 검색 열기"
+                  className="glass-island touch-target-safe flex h-9 w-[204px] cursor-pointer items-center justify-between gap-2 rounded-full px-3.5 text-[12.5px] font-medium text-[#d1d1d6] transition hover:bg-white/[0.12] hover:text-white sm:w-[238px]"
                 >
-                  <PanelLeftOpen className="h-4 w-4 text-[#e5b869]" />
-                  <span>성경 지명</span>
-                  <span className="text-[11px] text-[#8e8e93] tabular-nums">
-                    {filteredPlaces.length}
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <Search className="h-3.5 w-3.5 shrink-0 text-[#e5b869]" />
+                    <span className="truncate">성경 지명 · 여정</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5 text-[10.5px] text-[#8e8e93] tabular-nums">
+                    <span>{filteredPlaces.length}</span>
+                    <kbd className="hidden rounded bg-white/[0.08] px-1 text-[9.5px] text-[#8e8e93] sm:inline">
+                      /
+                    </kbd>
                   </span>
                 </button>
               </div>
             )}
 
-            {/* Single top-right Sermon Mode trigger (slides smoothly via transform when detail panel opens) */}
+            {/* Single top-right Sermon Mode trigger */}
             {!sermonMode && (
               <div
-                style={{
-                  transform: showDetailPanel ? 'translateX(-372px)' : 'translateX(0)',
-                }}
-                className="pointer-events-auto absolute top-3 right-3 z-25 transition-transform duration-300 ease-out sm:top-4 sm:right-4"
+                className={`chrome-fade-target pt-safe pointer-events-auto absolute top-3 right-3 z-25 transition-transform duration-300 ease-out sm:top-4 sm:right-4 ${
+                  showDetailPanel ? 'md:-translate-x-[328px] lg:-translate-x-[344px]' : 'translate-x-0'
+                } ${fadeMapChrome ? 'chrome-fade-active' : ''}`}
               >
                 <button
                   type="button"
                   onClick={handleToggleSermonMode}
-                  aria-label="설교 프레젠테이션 모드 켜기"
-                  title="강대상 프로젝터용 설교 모드 (큰 글씨 · 5종 분위기 · 자막 모드 · 전체화면)"
-                  className="glass-island flex h-10 cursor-pointer items-center gap-2 rounded-full px-3 text-[12.5px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.12] sm:px-4"
+                  aria-label="설교 모드 켜기"
+                  title="설교 모드"
+                  className="glass-island touch-target-safe flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-[#f5f5f7] transition hover:bg-white/[0.12]"
                 >
-                  <Presentation className="h-4 w-4 text-[#e5b869]" />
-                  <span className="hidden sm:inline">설교 모드</span>
-                </button>
-              </div>
-            )}
-
-            {/* One-time dismissible shortcut hint toast on sermon mode entry */}
-            {showShortcutToast && sermonMode && (
-              <div className="glass-popover apple-enter pointer-events-auto absolute right-16 bottom-6 z-40 flex items-center gap-3 rounded-2xl px-4 py-2.5 text-[11px] text-[#e5e5ea]">
-                <span>단축키: ←/→·Space 이동 · 1–5 조명 · C 자막 · F 전체화면 · H UI 숨김</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowShortcutToast(false);
-                    try {
-                      window.localStorage.setItem(SHORTCUT_TOAST_KEY, '1');
-                    } catch {
-                      // Ignore storage errors
-                    }
-                  }}
-                  className="shrink-0 cursor-pointer rounded-full bg-white/[0.1] px-2 py-0.5 text-[10px] text-[#f0d095] hover:bg-white/[0.18]"
-                >
-                  다시 보지 않기
+                  <Presentation className="h-3.5 w-3.5 text-[#e5b869]" />
+                  <span className="hidden sm:inline">설교</span>
                 </button>
               </div>
             )}
@@ -1766,23 +1738,9 @@ function BibleMapApp() {
                 </div>
               )}
 
-            {/* Priority 5a: Subtle quick-start pill on unobstructed view */}
-            {showJerusalemCta && jerusalemPlace && (
-              <div className="pointer-events-auto absolute bottom-10 left-1/2 z-10 -translate-x-1/2 md:bottom-11">
-                <button
-                  type="button"
-                  onClick={() => handleSelectPlace(jerusalemPlace)}
-                  className="glass-island flex h-9 cursor-pointer items-center gap-2 rounded-full px-4 text-[12px] font-medium text-[#f5f5f7] transition hover:scale-[1.02] hover:bg-white/[0.14]"
-                >
-                  <MapPin className="h-3.5 w-3.5 text-[#e5b869]" />
-                  <span>예루살렘 살펴보기</span>
-                </button>
-              </div>
-            )}
-
-            {/* Priority 5b: Right place detail panel (bottom sheet on mobile) */}
+            {/* Priority 5: Compact Peek->Expand Place Card (desktop) / 3-Detent Bottom Sheet (mobile) */}
             {showDetailPanel && selectedPlace && (
-              <div className="pointer-events-auto absolute right-0 bottom-0 left-0 z-20 h-[56vh] max-h-[520px] sm:right-3 sm:bottom-3 sm:left-3 md:top-4 md:right-4 md:bottom-4 md:left-auto md:h-auto md:max-h-none md:w-[356px] lg:w-[380px]">
+              <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 md:absolute md:inset-x-auto md:top-4 md:right-4 md:bottom-auto md:z-25 md:w-[312px] lg:w-[328px]">
                 <PlaceDetailPanel
                   place={selectedPlace}
                   fontScale={effectiveFontScale}
@@ -1803,8 +1761,8 @@ function BibleMapApp() {
                       type="button"
                       onClick={() => void handleCopyPlaceLink()}
                       aria-label={linkCopied ? '링크 복사됨' : '장소 공유 링크 복사'}
-                      title={linkCopied ? '링크가 복사되었습니다' : '장소 링크 복사 (?place=...)'}
-                      className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-[#e5b869] ${
+                      title={linkCopied ? '링크가 복사되었습니다' : '링크 복사'}
+                      className={`touch-target-safe inline-flex h-7.5 w-7.5 cursor-pointer items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-[#e5b869] ${
                         linkCopied
                           ? 'bg-white/[0.16] text-[#bfe4d4]'
                           : 'bg-white/[0.06] text-[#a1a1a6] hover:bg-white/[0.14] hover:text-[#f5f5f7]'
@@ -1821,7 +1779,7 @@ function BibleMapApp() {
               </div>
             )}
 
-            {/* Floating map controls (pinned to right edge normally; shifted left only when desktop detail panel is open; dimmed during sermon mode) */}
+            {/* Floating map controls */}
             <div
               key={
                 showDetailPanel
@@ -1830,18 +1788,20 @@ function BibleMapApp() {
                     ? 'controls-overlay'
                     : 'controls-edge'
               }
-              className={`pointer-events-auto absolute z-20 transition-opacity duration-200 ${
+              className={`chrome-fade-target pb-safe pointer-events-auto absolute z-20 transition-opacity duration-200 ${
+                fadeMapChrome ? 'chrome-fade-active' : ''
+              } ${
                 showDetailPanel
                   ? `${
                       sermonMode || isPlannedRegion || visibleTileError
-                        ? 'top-[62px] right-3 md:top-auto'
-                        : 'top-3 right-3 md:top-auto'
-                    } md:right-[384px] md:bottom-4 lg:right-[408px]`
+                        ? 'top-[58px] right-3 md:top-auto'
+                        : 'top-14 right-3 md:top-auto'
+                    } md:right-[340px] md:bottom-4 lg:right-[356px]`
                   : hasBottomOverlay
                     ? `${
                         sermonMode || isPlannedRegion || visibleTileError
-                          ? 'top-[62px] right-3 md:top-auto'
-                          : 'top-3 right-3 md:top-auto'
+                          ? 'top-[58px] right-3 md:top-auto'
+                          : 'top-14 right-3 md:top-auto'
                       } md:right-4 md:bottom-4`
                     : 'right-3 bottom-4 sm:right-4'
               }`}
@@ -1859,6 +1819,12 @@ function BibleMapApp() {
                 showWaterways={showWaterways}
                 showAncientRoads={showAncientRoads}
                 dimmed={sermonMode}
+                isFullscreen={isFullscreen}
+                fullscreenSupported={fullscreenSupported}
+                onToggleFullscreen={handleToggleFullscreen}
+                canInstall={canInstall}
+                isStandalone={isStandalone}
+                onPromptInstall={() => void promptInstall()}
                 onToggleHillshade={() => setHillshadeEnabled((prev) => !prev)}
                 onChangeLabelMode={setLabelMode}
                 onToggleModernBorders={() => setShowModernBorders((prev) => !prev)}
@@ -1883,17 +1849,19 @@ function BibleMapApp() {
               />
             </div>
 
-            {/* Compact bottom attribution pill */}
+            {/* Quiet bottom attribution pill */}
             {!hasBottomOverlay && !selectedFeature && (
               <button
                 type="button"
                 onClick={() => setAttributionOpen(true)}
-                className={`glass-island pointer-events-auto absolute bottom-3 z-10 hidden cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-[10px] whitespace-nowrap text-[#a1a1a6] transition hover:text-[#f5f5f7] ${
-                  sidebarOpen ? 'left-[332px] lg:inline-flex' : 'left-4 sm:inline-flex'
+                className={`chrome-fade-target glass-island pointer-events-auto absolute bottom-3 z-10 hidden cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[9.5px] whitespace-nowrap text-[#a1a1a6]/80 transition hover:text-[#f5f5f7] ${
+                  fadeMapChrome ? 'chrome-fade-active' : ''
+                } ${
+                  sidebarOpen ? 'left-[304px] lg:inline-flex' : 'left-4 md:inline-flex'
                 }`}
               >
-                <Compass className="h-3 w-3 text-[#e5b869]/80" />
-                <span>Esri · EOX · AWS Terrarium · OpenBible.info</span>
+                <Compass className="h-3 w-3 text-[#e5b869]/75" />
+                <span>Esri · EOX · AWS · OpenBible</span>
               </button>
             )}
           </>

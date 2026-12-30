@@ -6,7 +6,6 @@ import {
   PanelLeftClose,
   Play,
   Plus,
-  Route,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -114,32 +113,32 @@ export function SearchSidebar({
   return (
     <aside
       aria-label="성경 지명 검색 및 필터"
-      className="glass-panel apple-enter flex h-full w-full flex-col overflow-hidden rounded-3xl text-[#f5f5f7]"
+      className="glass-panel mobile-bottom-sheet apple-enter flex h-full w-full flex-col overflow-hidden rounded-t-3xl text-[#f5f5f7] md:rounded-3xl"
     >
-      {/* Minimal 3-row Apple Maps header */}
-      <div className="border-b border-white/[0.08] px-4 pt-4 pb-3">
+      {/* Mobile drag grab indicator */}
+      <div className="flex justify-center pt-2 pb-0.5 md:hidden" aria-hidden="true">
+        <span className="h-1 w-9 rounded-full bg-white/25" />
+      </div>
+
+      {/* Minimal compact header */}
+      <div className="border-b border-white/[0.08] px-3.5 pt-2.5 pb-2.5 md:pt-3.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h1 className="truncate text-[16px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
-              성경 3D 아틀라스
-            </h1>
-            <p className="mt-0.5 text-[11px] text-[#8e8e93]">
-              이스라엘 · 로마 · 고대 근동 지형
-            </p>
-          </div>
+          <h1 className="truncate text-[14.5px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
+            성경 3D 아틀라스
+          </h1>
           <button
             type="button"
             onClick={onCollapse}
             aria-label="검색 사이드바 접기"
-            title="사이드바 접기"
-            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:bg-white/[0.09] hover:text-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-[#e5b869]"
+            title="닫기"
+            className="touch-target-safe flex h-7.5 w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:bg-white/[0.09] hover:text-[#f5f5f7] focus-visible:outline-2 focus-visible:outline-[#e5b869]"
           >
             <PanelLeftClose className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Region segmented capsule */}
-        {headerSlot && <div className="mt-3">{headerSlot}</div>}
+        {/* Region single-row capsule */}
+        {headerSlot && <div className="mt-2">{headerSlot}</div>}
 
         {/* 3-tab Apple segmented control */}
         {showTabSwitcher && (
@@ -490,37 +489,28 @@ export function SearchSidebar({
             })}
           </div>
         ) : effectiveTab === 'profile' ? (
-          <div className="space-y-3 p-1">
-            <div className="glass-well rounded-2xl p-3.5">
-              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#f5f5f7]">
-                <Route className="h-3.5 w-3.5 shrink-0 text-[#74b9e8]" aria-hidden="true" />
-                <span>실제 지형 고도·도보 비교</span>
-              </div>
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#a1a1a6]">
-                두 성경 지명 사이의 실제 DEM 해발고도 낙차와 고대 산길 도보 시간을 그래프로 비교합니다.
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  onOpenComparePair?.(
-                    POPULAR_COMPARE_PAIRS[0].fromId,
-                    POPULAR_COMPARE_PAIRS[0].toId,
-                  )
-                }
-                className={`mt-3 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-                  compareOpen
-                    ? 'bg-white/[0.12] text-[#f5f5f7]'
-                    : 'btn-primary-apple'
-                }`}
-              >
-                <Mountain className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{compareOpen ? '단면도 열림' : '단면도 열기'}</span>
-              </button>
-            </div>
+          <div className="space-y-2.5 p-1">
+            <button
+              type="button"
+              onClick={() =>
+                onOpenComparePair?.(
+                  POPULAR_COMPARE_PAIRS[0].fromId,
+                  POPULAR_COMPARE_PAIRS[0].toId,
+                )
+              }
+              className={`inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
+                compareOpen
+                  ? 'bg-white/[0.12] text-[#f5f5f7]'
+                  : 'btn-primary-apple'
+              }`}
+            >
+              <Mountain className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{compareOpen ? '단면도 열림' : '단면도 열기'}</span>
+            </button>
 
             <div>
-              <h3 className="mb-1.5 px-2 text-[11px] font-medium text-[#8e8e93]">
-                추천 비교 구간
+              <h3 className="mb-1 px-2 text-[10.5px] font-medium text-[#8e8e93]">
+                추천 구간
               </h3>
               <div className="divide-y divide-white/[0.06]">
                 {POPULAR_COMPARE_PAIRS.map((pair) => (
@@ -528,19 +518,16 @@ export function SearchSidebar({
                     key={pair.id}
                     type="button"
                     onClick={() => onOpenComparePair?.(pair.fromId, pair.toId)}
-                    className="group w-full cursor-pointer rounded-xl px-2.5 py-2.5 text-left transition hover:bg-white/[0.06]"
+                    className="group w-full cursor-pointer rounded-xl px-2.5 py-2 text-left transition hover:bg-white/[0.06]"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-medium text-[#f5f5f7] group-hover:text-[#e5b869]">
+                      <span className="text-[12.5px] font-medium text-[#f5f5f7] group-hover:text-[#e5b869]">
                         {pair.labelKo}
                       </span>
                       <span className="shrink-0 text-[10.5px] text-[#74b9e8]">
                         비교
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-snug text-[#8e8e93]">
-                      {pair.subtitle}
-                    </p>
                   </button>
                 ))}
               </div>
@@ -574,7 +561,7 @@ export function SearchSidebar({
                     type="button"
                     onClick={() => onSelectPlace(place)}
                     aria-current={isSelected ? 'true' : undefined}
-                    className={`group relative flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-[#e5b869] ${
+                    className={`group relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition focus-visible:outline-2 focus-visible:outline-[#e5b869] ${
                       isSelected
                         ? 'bg-white/[0.1]'
                         : 'hover:bg-white/[0.055]'

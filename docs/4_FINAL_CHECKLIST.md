@@ -172,4 +172,10 @@
   - 히스기야 BC 701 (OFF / ON): `131,010 tris · 50 dc` / `132,290 tris · 51 dc`
   - 느헤미야 BC 445: `104,910 tris · 36 dc`
   - 헤롯 AD 30: `415,788 tris · 78 dc`
-- [ ] **Opus 5.6 멀티모달 Game-QA 게이트 (Loop #5 완료, 잔여 P1 1건)**: Loop #1 `5.95` → Loop #2 `6.56` → Loop #3 `6.98` → Loop #4 `7.27` → Loop #5 **`7.60 / 10 (FAIL · 0 P0 · 1 P1 · 12 P2)`** (`docs/handoffs/M27_5_opus_game_qa_report.md`). Loop #5에서 테라스 패드 역쐐기/매몰 문턱, 기혼 전용 암석 텍스처, 동굴 측면 패널, 훌다 계단 측벽 연석, 느헤미야 비계 4개소, 그림자 포함 드로우콜 예산 테스트, 실로암 좌표 통일(`-42, 782`)이 종결됨(`FIXED`). 남은 **P1 1건**(골목망 기반 필지 분할·연속 도시 조직[BC+헤롯])과 P2 12건은 사용자 결정 대기(`docs/handoffs/M27_5_next_steps_plan.md`). *(로컬 커밋 체인 `67cb774` → `ea1faaa` → `5257589` → `9b628c2` → `f3f7fee`, **`git push` 미실행**; `origin/main`은 `e0d260b`)*
+- [ ] **Opus 5.6 멀티모달 Game-QA 게이트 (Loop #5 완료, 잔여 P1 1건)**: Loop #1 `5.95` → Loop #2 `6.56` → Loop #3 `6.98` → Loop #4 `7.27` → Loop #5 **`7.60 / 10 (FAIL · 0 P0 · 1 P1 · 12 P2)`** (`docs/handoffs/M27_5_opus_game_qa_report.md`). Loop #5 원격 푸시·Cloudflare 운영 배포 완료(`e21c6c0`). Loop #6 대기 저장(`docs/handoffs/M27_5_next_steps_plan.md`).
+
+## 4.17 M28 — 통합 미니멀 UI/UX 개편 & 모바일 PWA `standalone` *(로컬 체크포인트 — 푸시 승인 대기)*
+- [x] **PWA `standalone` + 1탭 전체화면**: `public/manifest.webmanifest` (`"display": "standalone"`), `public/icons/{icon-192,icon-512,icon-maskable-512}.png`, `index.html` (`viewport-fit=cover`, `theme-color: #0c0c0f`, Apple 메타태그, SEO 68페이지 자동 상속), `useInstallPrompt.ts` (조용한 설치 메뉴), `useFullscreen.ts` (`requestFullscreen({ navigationUI: 'hide' })`).
+- [x] **3D 현장 뷰어 미니멀 HUD (`SceneViewerShell.tsx`)**: `?debug=1`으로 `tris · dc` 격리, 상단 2줄 → 1줄(`h-10`, 시대 드롭다운 + `설정` 팝오버/모바일 바텀시트 + 1탭 전체화면), 하단 `220px` 카드 → 시점 칩(`h-8`) + 1줄 확장형 성경 필(`h-9`), OrbitControls Fade-on-Move.
+- [x] **3D 지도 & 모바일 네이티브 UX**: 사이드바 기본 접힘(85%+ 개방), 슬림 검색 필, MapLibre Fade-on-Move, `PlaceDetailPanel` Peek→Expand + 모바일 3단 스와이프 바텀시트, `MapControls` 2탭(`지형`|`성경`) 팝오버/모바일 바텀시트, `RegionSwitcher` `grid-cols-4` 단일행, 안내 문구/위경도 전수 제거.
+- [x] **검증 & 4건 폴리싱 완료**: `npm run check` 통과(17/17 파일 · 77/77 테스트, `tsc --noEmit` 0오류, Vite 빌드 + SEO 68페이지 + `dist/manifest.webmanifest` 검증), `1280×800` · `768×1024` · `390×844` 시각 검증 및 콘솔/WebGL/GLSL/404 오류 **0건**.

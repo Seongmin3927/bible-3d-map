@@ -122,15 +122,21 @@ export function AttributionModal({ open, onClose }: AttributionModalProps) {
           })}
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/[0.08] px-6 py-3.5 text-[11px] text-[#6e6e73]">
-          <span>지도 엔진: MapLibre GL JS (BSD-3-Clause)</span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-primary-apple cursor-pointer rounded-full px-4 py-1.5 text-xs focus-visible:outline-2 focus-visible:outline-[#e5b869]"
-          >
-            확인
-          </button>
+        <div className="space-y-2 border-t border-white/[0.08] px-6 py-3">
+          <p className="text-[10.5px] text-[#a1a1a6]">
+            <strong className="mr-1.5 text-[#f0d095]">단축키</strong>
+            ←/→·Space 이동 · 1–5 조명 · V 눈높이 · C 자막 · F 전체화면 · H UI 숨김 · / 검색 · R 리셋
+          </p>
+          <div className="flex items-center justify-between text-[11px] text-[#6e6e73]">
+            <span>지도 엔진: MapLibre GL JS (BSD-3-Clause)</span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-primary-apple cursor-pointer rounded-full px-4 py-1.5 text-xs focus-visible:outline-2 focus-visible:outline-[#e5b869]"
+            >
+              확인
+            </button>
+          </div>
         </div>
       </div>
     </div>

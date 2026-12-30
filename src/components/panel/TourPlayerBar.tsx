@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Eye,
   Footprints,
   Orbit,
@@ -48,6 +50,7 @@ export function TourPlayerBar({
   onNext,
   onExit,
 }: TourPlayerBarProps) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const totalSteps = tour.steps.length;
   const clampedIndex = Math.max(0, Math.min(stepIndex, totalSteps - 1));
   const step = tour.steps[clampedIndex];
@@ -104,10 +107,10 @@ export function TourPlayerBar({
         />
       </div>
 
-      <div className={compact ? 'px-4 py-2.5 sm:px-5' : 'px-5 py-4 sm:px-6'}>
+      <div className={compact || !detailsOpen ? 'px-3.5 py-2 sm:px-4' : 'px-4 py-3 sm:px-5'}>
         {/* Quiet top row */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px]">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px]">
             <span
               className="h-2 w-2 shrink-0 rounded-full"
               style={{ backgroundColor: tour.accentColor }}
@@ -117,12 +120,12 @@ export function TourPlayerBar({
               {tour.titleKo}
             </span>
             <span className="text-[#a1a1a6] tabular-nums">
-              {clampedIndex + 1} / {totalSteps}
+              {clampedIndex + 1}/{totalSteps}
             </span>
-            {compact && (
+            {(compact || !detailsOpen) && (
               <span className="truncate text-[#f0d095]">· {step.titleKo}</span>
             )}
-            {!compact && (legSummary ? (
+            {!compact && detailsOpen && (legSummary ? (
               <span className="inline-flex items-center gap-1 text-[#a1a1a6] tabular-nums">
                 <span className="text-[#48484a]">·</span>
                 {isSeaLeg ? (
@@ -141,8 +144,19 @@ export function TourPlayerBar({
             ) : null)}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            {compact && (
+          <div className="flex shrink-0 items-center gap-1">
+            {!compact && (
+              <button
+                type="button"
+                onClick={() => setDetailsOpen((v) => !v)}
+                aria-expanded={detailsOpen}
+                aria-label={detailsOpen ? '여정 해설 접기' : '여정 해설 펼치기'}
+                className="glass-well inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[#d1d1d6] transition hover:bg-white/[0.12]"
+              >
+                {detailsOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+              </button>
+            )}
+            {(compact || !detailsOpen) && (
               <>
                 <button
                   type="button"
@@ -176,8 +190,8 @@ export function TourPlayerBar({
           </div>
         </div>
 
-        {/* Narrative & Scripture (hidden in compact subtitle mode to avoid overlap) */}
-        {!compact && (
+        {/* Narrative & Scripture (shown only when expanded & not compact) */}
+        {!compact && detailsOpen && (
           <div className="mt-2.5 space-y-2">
             <h2 className="font-serif text-[17px] font-semibold tracking-tight text-[#f5f5f7] sm:text-[19px]">
               {step.titleKo}
@@ -231,7 +245,7 @@ export function TourPlayerBar({
         )}
 
         {/* Clean footer controls */}
-        {!compact && <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-white/[0.08] pt-3">
+        {!compact && detailsOpen && <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.08] pt-2.5">
           <div>
             {hasEyeLevel && (
               <button

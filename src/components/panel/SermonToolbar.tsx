@@ -99,7 +99,7 @@ export function SermonToolbar({
     <div
       role="toolbar"
       aria-label="설교 프레젠테이션 도구"
-      className="glass-island apple-enter pointer-events-auto relative flex h-11 max-w-full flex-nowrap items-center gap-1.5 rounded-full px-2 text-[#f5f5f7] sm:gap-2 sm:px-2.5"
+      className="glass-island apple-enter pointer-events-auto relative flex h-9 max-w-full flex-nowrap items-center gap-1 rounded-full px-1.5 text-[#f5f5f7] sm:gap-1.5 sm:px-2"
     >
       {/* Active dot + label */}
       <div className="hidden shrink-0 items-center gap-1.5 pl-1 pr-0.5 sm:flex">
@@ -180,7 +180,7 @@ export function SermonToolbar({
             ? '시네마틱 자막 모드 끄기 (상세 패널 보기)'
             : '시네마틱 자막 모드 켜기 (3D 지형 최대화)'
         }
-        className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap transition ${
+        className={`inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-medium whitespace-nowrap transition ${
           subtitleMode
             ? 'bg-white/[0.2] text-[#f5f5f7]'
             : 'text-[#a1a1a6] hover:bg-white/[0.1] hover:text-white'
@@ -197,8 +197,8 @@ export function SermonToolbar({
           onClick={() => setMoreOpen((prev) => !prev)}
           aria-expanded={moreOpen}
           aria-label="추가 설교 옵션"
-          title="음영기복 · 자동 회전 · 전체화면"
-          className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full transition ${
+          title="옵션"
+          className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition ${
             moreOpen || autoRotate
               ? 'bg-white/[0.18] text-[#e5b869]'
               : 'text-[#a1a1a6] hover:bg-white/[0.1] hover:text-white'
@@ -282,9 +282,9 @@ export function SermonToolbar({
         <button
           type="button"
           onClick={onCaptureSlide}
-          aria-label="슬라이드 저장 (16:9 PNG)"
-          title="슬라이드 저장 (16:9 PNG · 1920×1080)"
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[11px] font-medium whitespace-nowrap text-[#e5e5ea] transition hover:bg-white/[0.12] hover:text-white"
+          aria-label="슬라이드 저장 (PNG)"
+          title="슬라이드 저장 (PNG)"
+          className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-medium whitespace-nowrap text-[#e5e5ea] transition hover:bg-white/[0.12] hover:text-white"
         >
           <Camera className="h-3.5 w-3.5 text-[#e5b869]" aria-hidden="true" />
           <span className="hidden lg:inline">PNG</span>
@@ -295,8 +295,8 @@ export function SermonToolbar({
         type="button"
         onClick={onHideHud}
         aria-label="UI 숨기기"
-        title="모든 UI 숨기기 (단축키 H)"
-        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:bg-white/[0.1] hover:text-white"
+        title="UI 숨김 (H)"
+        className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#a1a1a6] transition hover:bg-white/[0.1] hover:text-white"
       >
         <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -306,8 +306,8 @@ export function SermonToolbar({
         type="button"
         onClick={onExit}
         aria-label="설교 모드 종료"
-        title="설교 모드 종료 (Esc)"
-        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/[0.08] text-[#e5e5ea] transition hover:bg-white/[0.18] hover:text-white"
+        title="종료 (Esc)"
+        className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/[0.08] text-[#e5e5ea] transition hover:bg-white/[0.18] hover:text-white"
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

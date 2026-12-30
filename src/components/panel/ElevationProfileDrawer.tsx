@@ -30,7 +30,7 @@ export interface ElevationProfileDrawerProps {
 }
 
 const SVG_WIDTH = 620;
-const SVG_HEIGHT = 148;
+const SVG_HEIGHT = 128;
 const PAD_LEFT = 46;
 const PAD_RIGHT = 44;
 const PAD_TOP = 24;
@@ -184,7 +184,7 @@ function ElevationSvgChart({
           ) : (
             <>
               최고 {formatSignedMeters(maxElevationMeters)} · 최저{' '}
-              {formatSignedMeters(minElevationMeters)} · 그래프 위에 마우스를 올려 위치 확인
+              {formatSignedMeters(minElevationMeters)}
             </>
           )}
         </span>
@@ -195,9 +195,7 @@ function ElevationSvgChart({
               : 'text-[#e5b869]'
           }`}
         >
-          {profile.usedLiveTerrainCount > 0
-            ? `DEM 실시간 (${profile.usedLiveTerrainCount}/${points.length})`
-            : '기준 고도 보간'}
+          {profile.usedLiveTerrainCount > 0 ? '● 실시간 DEM' : '● 기준 고도'}
         </span>
       </div>
 
@@ -414,10 +412,10 @@ export function ElevationProfileDrawer({
   return (
     <section
       aria-label="지형 단면도 및 도보 거리 계산기"
-      className="glass-panel apple-enter flex w-full flex-col overflow-hidden rounded-t-3xl text-[#f5f5f7] md:rounded-3xl"
+      className="glass-panel mobile-bottom-sheet apple-enter flex w-full flex-col overflow-hidden rounded-t-3xl text-[#f5f5f7] md:rounded-3xl"
     >
       {/* Compact Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-3">
+      <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <Mountain className="h-4 w-4 shrink-0 text-[#e5b869]" aria-hidden="true" />
           <h2 className="truncate font-serif text-[16px] font-semibold text-[#f5f5f7]">
@@ -582,8 +580,8 @@ export function ElevationProfileDrawer({
             </div>
           </>
         ) : (
-          <div className="glass-well rounded-2xl px-4 py-6 text-center text-xs text-[#8e8e93]">
-            출발·도착 지명을 선택하면 지형 단면도와 도보 시간이 표시됩니다.
+          <div className="glass-well rounded-2xl px-4 py-5 text-center text-xs text-[#8e8e93]">
+            출발·도착 지명을 선택하세요.
           </div>
         )}
       </div>

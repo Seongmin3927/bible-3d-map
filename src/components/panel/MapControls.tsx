@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Compass,
+  Download,
   Info,
   Layers,
+  Maximize2,
+  Minimize2,
   Minus,
   Plus,
   RotateCcw,
+  X,
 } from 'lucide-react';
 import type { BasemapId } from '../../types/bibleMap';
 import type { BorderEra } from '../map/BordersOverlayLayer';
@@ -30,6 +34,12 @@ export interface MapControlsProps {
   showWaterways?: boolean;
   showAncientRoads?: boolean;
   dimmed?: boolean;
+  isFullscreen?: boolean;
+  fullscreenSupported?: boolean;
+  onToggleFullscreen?: () => void;
+  canInstall?: boolean;
+  isStandalone?: boolean;
+  onPromptInstall?: () => void;
   onToggleHillshade?: () => void;
   onChangeLabelMode?: (mode: LabelMode) => void;
   onToggleModernBorders?: () => void;
@@ -61,6 +71,12 @@ export function MapControls({
   showWaterways = false,
   showAncientRoads = false,
   dimmed = false,
+  isFullscreen = false,
+  fullscreenSupported = false,
+  onToggleFullscreen,
+  canInstall = false,
+  isStandalone = false,
+  onPromptInstall,
   onToggleHillshade,
   onChangeLabelMode,
   onToggleModernBorders,
@@ -79,6 +95,7 @@ export function MapControls({
   extraControls,
 }: MapControlsProps) {
   const [layersOpen, setLayersOpen] = useState(false);
+  const [layersTab, setLayersTab] = useState<'terrain' | 'bible'>('terrain');
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -107,22 +124,277 @@ export function MapControls({
   }, [layersOpen]);
 
   const iconBtnClass =
-    'flex h-8 w-8 cursor-pointer items-center justify-center text-[#d1d1d6] transition hover:bg-white/[0.1] hover:text-white focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#e5b869] md:h-9 md:w-9';
+    'touch-target-safe flex h-8 w-8 cursor-pointer items-center justify-center text-[#d1d1d6] transition hover:bg-white/[0.1] hover:text-white focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#e5b869]';
 
   const isBelowSea = liveElevation ? liveElevation.elevationMeters < 0 : false;
 
+  const renderToggleRow = (
+    label: string,
+    checked: boolean,
+    onToggle: () => void,
+    ariaLabel: string,
+  ) => (
+    <div className="flex items-center justify-between py-0.5">
+      <span className="text-[11.5px] text-[#d1d1d6]">{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={ariaLabel}
+        onClick={onToggle}
+        className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
+          checked ? 'bg-[#e5b869]' : 'bg-white/15'
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+            checked ? 'translate-x-4' : 'translate-x-0'
+          }`}
+        />
+      </button>
+    </div>
+  );
+
+  const renderLayersContent = (isMobileSheet: boolean) => (
+    <div className="space-y-3 text-[#f5f5f7]">
+      {isMobileSheet && (
+        <div className="flex items-center justify-between pb-1">
+          <span className="text-[13px] font-semibold">지도 레이어</span>
+          <button
+            type="button"
+            onClick={() => setLayersOpen(false)}
+            aria-label="레이어 닫기"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/[0.08] text-[#a1a1a6]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* 2-Tab Segmented Switch */}
+      <div className="seg-track grid grid-cols-2 gap-0.5" role="tablist" aria-label="레이어 분류">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={layersTab === 'terrain'}
+          onClick={() => setLayersTab('terrain')}
+          className={`h-7.5 cursor-pointer rounded-[9px] text-[11.5px] font-medium transition ${
+            layersTab === 'terrain' ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
+          }`}
+        >
+          지형
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={layersTab === 'bible'}
+          onClick={() => setLayersTab('bible')}
+          className={`h-7.5 cursor-pointer rounded-[9px] text-[11.5px] font-medium transition ${
+            layersTab === 'bible' ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
+          }`}
+        >
+          성경
+        </button>
+      </div>
+
+      {layersTab === 'terrain' ? (
+        <div className="space-y-2.5">
+          <div>
+            <p className="mb-1 text-[10.5px] font-medium text-[#8e8e93]">베이스맵</p>
+            <div className="seg-track grid grid-cols-2 gap-0.5" role="group" aria-label="위성 베이스맵 선택">
+              <button
+                type="button"
+                onClick={() => onChangeBasemap('esri-satellite')}
+                aria-pressed={basemap === 'esri-satellite'}
+                className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
+                  basemap === 'esri-satellite' ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
+                }`}
+              >
+                위성
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeBasemap('eox-sentinel2')}
+                aria-pressed={basemap === 'eox-sentinel2'}
+                className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
+                  basemap === 'eox-sentinel2' ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
+                }`}
+              >
+                구름없음
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1 flex items-center justify-between text-[10.5px]">
+              <span className="font-medium text-[#8e8e93]">입체 과장</span>
+              <span className="font-semibold text-[#e5b869] tabular-nums">
+                {exaggeration.toFixed(1)}x
+              </span>
+            </div>
+            <input
+              type="range"
+              min={MIN_TERRAIN_EXAGGERATION}
+              max={MAX_TERRAIN_EXAGGERATION}
+              step={0.1}
+              value={exaggeration}
+              onChange={(event) => onChangeExaggeration(Number(event.target.value))}
+              aria-label="지형 과장 배율"
+              className="h-1 w-full cursor-pointer touch-none appearance-none rounded-full bg-white/15 accent-[#e5b869]"
+            />
+            <div className="mt-0.5 flex justify-between text-[9.5px] text-[#6e6e73] tabular-nums">
+              <span>{MIN_TERRAIN_EXAGGERATION.toFixed(1)}x</span>
+              <span>{MAX_TERRAIN_EXAGGERATION.toFixed(1)}x</span>
+            </div>
+          </div>
+
+          {onToggleHillshade &&
+            renderToggleRow(
+              '음영기복',
+              hillshadeEnabled,
+              onToggleHillshade,
+              hillshadeEnabled ? '음영기복 끄기' : '음영기복 켜기',
+            )}
+
+          {onChangeLabelMode && (
+            <div className="border-t border-white/[0.08] pt-2">
+              <p className="mb-1 text-[10.5px] font-medium text-[#8e8e93]">지명 라벨</p>
+              <div className="seg-track grid grid-cols-3 gap-0.5" role="group" aria-label="지명 라벨 표기 모드">
+                {(
+                  [
+                    ['ko-en', '한영'],
+                    ['ko', '한글'],
+                    ['hidden', '숨김'],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => onChangeLabelMode(mode)}
+                    aria-pressed={labelMode === mode}
+                    className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
+                      labelMode === mode ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {onApplyGeoPreset && (
+            <div>
+              <p className="mb-1 text-[10.5px] font-medium text-[#8e8e93]">테마 프리셋</p>
+              <div className="grid grid-cols-2 gap-1">
+                {(
+                  [
+                    ['ot-geo', '구약 지형'],
+                    ['tribes-water', '12지파·수계'],
+                    ['nt-roads', '로마 도로'],
+                    ['off', '모두 끄기'],
+                  ] as const
+                ).map(([presetId, label]) => (
+                  <button
+                    key={presetId}
+                    type="button"
+                    onClick={() => onApplyGeoPreset(presetId)}
+                    className="cursor-pointer rounded-xl bg-white/[0.06] px-2 py-1.5 text-[10.5px] font-medium text-[#d1d1d6] transition hover:bg-white/[0.16] hover:text-[#f0d095]"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(onToggleLandforms || onToggleWaterways || onToggleAncientRoads || onToggleModernBorders) && (
+            <div className="space-y-1.5 border-t border-white/[0.08] pt-2">
+              <p className="text-[10.5px] font-medium text-[#8e8e93]">성경 레이어</p>
+              {onToggleLandforms &&
+                renderToggleRow('자연 지형', showLandforms, onToggleLandforms, '자연 지형 권역 토글')}
+              {onToggleWaterways &&
+                renderToggleRow('강·골짜기·바다', showWaterways, onToggleWaterways, '강 골짜기 바다 토글')}
+              {onToggleAncientRoads &&
+                renderToggleRow('고대 도로', showAncientRoads, onToggleAncientRoads, '고대 도로망 토글')}
+              {onToggleModernBorders &&
+                renderToggleRow(
+                  '현대 국경선',
+                  showModernBorders,
+                  onToggleModernBorders,
+                  showModernBorders ? '현대 국경선 숨기기' : '현대 국경선 표시',
+                )}
+            </div>
+          )}
+
+          {onChangeBorderEra && (
+            <div className="border-t border-white/[0.08] pt-2">
+              <p className="mb-1 text-[10.5px] font-medium text-[#8e8e93]">시대 경계</p>
+              <div className="space-y-0.5" role="radiogroup" aria-label="시대별 성경 경계">
+                {(
+                  [
+                    ['none', '꺼짐'],
+                    ['twelve-tribes', '12지파'],
+                    ['divided-kingdom', '분열왕국'],
+                    ['jesus-era', '예수님 시대'],
+                    ['roman-provinces', '로마 속주'],
+                  ] as const
+                ).map(([era, label]) => (
+                  <button
+                    key={era}
+                    type="button"
+                    role="radio"
+                    aria-checked={borderEra === era}
+                    onClick={() => onChangeBorderEra(era)}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition ${
+                      borderEra === era
+                        ? 'bg-white/[0.16] text-[#f0d095]'
+                        : 'text-[#a1a1a6] hover:bg-white/[0.08] hover:text-white'
+                    }`}
+                  >
+                    <span>{label}</span>
+                    <span
+                      className={`h-2 w-2 rounded-full border ${
+                        borderEra === era ? 'border-[#e5b869] bg-[#e5b869]' : 'border-white/30'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {canInstall && !isStandalone && onPromptInstall && (
+        <button
+          type="button"
+          onClick={() => {
+            onPromptInstall();
+            setLayersOpen(false);
+          }}
+          className="flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border-t border-white/[0.08] bg-[#e5b869]/14 px-2.5 text-[11.5px] font-medium text-[#f0d095] transition hover:bg-[#e5b869]/24"
+        >
+          <Download className="h-3.5 w-3.5" />
+          앱으로 설치 (주소창 숨김)
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div
-      className={`flex flex-col items-end gap-2 transition-opacity duration-300 ${
+      className={`flex flex-col items-end gap-1.5 transition-opacity duration-300 ${
         dimmed ? 'opacity-50 hover:opacity-100 focus-within:opacity-100' : ''
       }`}
     >
-      {/* Quiet monochrome elevation readout */}
-      {liveElevation && (
+      {liveElevation && !layersOpen && (
         <div
           aria-live="polite"
-          title="마우스 커서 또는 화면 중심의 실시간 해발고도"
-          className={`glass-island rounded-full px-2.5 py-1 text-[10.5px] font-medium tabular-nums ${
+          title="실시간 해발고도"
+          className={`glass-island flex h-7 items-center rounded-full px-2.5 text-[10px] font-medium tabular-nums ${
             isBelowSea ? 'text-[#b7dbf4]' : 'text-[#d1d1d6]'
           }`}
         >
@@ -130,11 +402,7 @@ export function MapControls({
         </div>
       )}
 
-      {/* Unified vertical Apple Maps control capsule */}
-      <div
-        ref={popoverRef}
-        className="relative flex flex-col items-end"
-      >
+      <div ref={popoverRef} className="relative flex flex-col items-end">
         <div className="glass-island flex flex-col divide-y divide-white/[0.08] overflow-hidden rounded-2xl">
           <button
             type="button"
@@ -158,7 +426,7 @@ export function MapControls({
             type="button"
             onClick={onResetNorth}
             aria-label="정북 방향으로 정렬"
-            title={`나침반 (정북 리셋 · 현재 ${Math.round(bearing)}°)`}
+            title={`정북 리셋 (${Math.round(bearing)}°)`}
             className={iconBtnClass}
           >
             <Compass
@@ -170,7 +438,7 @@ export function MapControls({
             type="button"
             onClick={onResetOverview}
             aria-label="3D 전경으로 리셋"
-            title="3D 전경 리셋 (R)"
+            title="전경 리셋 (R)"
             className={iconBtnClass}
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -179,9 +447,9 @@ export function MapControls({
             type="button"
             onClick={() => setLayersOpen((prev) => !prev)}
             aria-expanded={layersOpen}
-            aria-label="지도 레이어 및 지형 설정"
-            title={`지도 레이어 · 과장 ${exaggeration.toFixed(1)}x`}
-            className={`flex h-8 w-8 cursor-pointer items-center justify-center transition focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#e5b869] md:h-9 md:w-9 ${
+            aria-label="지도 레이어"
+            title="지도 레이어"
+            className={`touch-target-safe flex h-8 w-8 cursor-pointer items-center justify-center transition focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#e5b869] ${
               layersOpen
                 ? 'bg-white/[0.16] text-[#e5b869]'
                 : 'text-[#d1d1d6] hover:bg-white/[0.1] hover:text-white'
@@ -189,304 +457,56 @@ export function MapControls({
           >
             <Layers className="h-4 w-4" aria-hidden="true" />
           </button>
+          {fullscreenSupported && onToggleFullscreen && (
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              aria-label={isFullscreen ? '전체화면 종료' : '전체화면'}
+              title={isFullscreen ? '전체화면 종료' : '전체화면'}
+              className={iconBtnClass}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          )}
           {extraControls}
           <button
             type="button"
             onClick={onOpenAttribution}
-            aria-label="데이터 출처 및 저작권 안내"
-            title="출처 및 저작권 안내"
+            aria-label="출처 및 단축키"
+            title="출처 및 단축키"
             className={iconBtnClass}
           >
             <Info className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        {/* Consolidated Layers & Terrain popover */}
+        {/* Desktop compact 2-tab popover */}
         {layersOpen && (
-          <div className="glass-popover apple-enter absolute right-full bottom-0 mr-2.5 w-60 space-y-3 rounded-2xl p-3.5 text-[#f5f5f7]">
-            <div>
-              <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">
-                위성 베이스맵
-              </p>
-              <div
-                className="seg-track grid grid-cols-2 gap-0.5"
-                role="group"
-                aria-label="위성 베이스맵 선택"
-              >
-                <button
-                  type="button"
-                  onClick={() => onChangeBasemap('esri-satellite')}
-                  aria-pressed={basemap === 'esri-satellite'}
-                  className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
-                    basemap === 'esri-satellite'
-                      ? 'seg-active'
-                      : 'text-[#a1a1a6] hover:text-white'
-                  }`}
-                >
-                  위성
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeBasemap('eox-sentinel2')}
-                  aria-pressed={basemap === 'eox-sentinel2'}
-                  className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
-                    basemap === 'eox-sentinel2'
-                      ? 'seg-active'
-                      : 'text-[#a1a1a6] hover:text-white'
-                  }`}
-                >
-                  구름없음
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
-                <span className="font-medium text-[#8e8e93]">지형 입체 과장</span>
-                <span className="font-semibold text-[#e5b869] tabular-nums">
-                  {exaggeration.toFixed(1)}x
-                </span>
-              </div>
-              <input
-                type="range"
-                min={MIN_TERRAIN_EXAGGERATION}
-                max={MAX_TERRAIN_EXAGGERATION}
-                step={0.1}
-                value={exaggeration}
-                onChange={(event) => onChangeExaggeration(Number(event.target.value))}
-                aria-label="지형 과장 배율"
-                className="h-1 w-full cursor-pointer appearance-none rounded-full bg-white/15 accent-[#e5b869]"
-              />
-              <div className="mt-1 flex justify-between text-[10px] text-[#6e6e73] tabular-nums">
-                <span>{MIN_TERRAIN_EXAGGERATION.toFixed(1)}x 실제</span>
-                <span>{MAX_TERRAIN_EXAGGERATION.toFixed(1)}x 강조</span>
-              </div>
-            </div>
-
-            {onToggleHillshade && (
-              <div className="flex items-center justify-between border-t border-white/[0.08] pt-2.5">
-                <span className="text-[11.5px] font-medium text-[#d1d1d6]">
-                  지형 음영기복
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={hillshadeEnabled}
-                  aria-label={hillshadeEnabled ? '음영기복 끄기' : '음영기복 켜기'}
-                  onClick={onToggleHillshade}
-                  className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
-                    hillshadeEnabled ? 'bg-[#e5b869]' : 'bg-white/15'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                      hillshadeEnabled ? 'translate-x-4' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-            )}
-
-            {onChangeLabelMode && (
-              <div className="border-t border-white/[0.08] pt-2.5">
-                <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">
-                  지명 라벨 표기
-                </p>
-                <div
-                  className="seg-track grid grid-cols-3 gap-0.5"
-                  role="group"
-                  aria-label="지명 라벨 표기 모드"
-                >
-                  {(
-                    [
-                      ['ko-en', '한영'],
-                      ['ko', '한글만'],
-                      ['hidden', '숨김'],
-                    ] as const
-                  ).map(([mode, label]) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      onClick={() => onChangeLabelMode(mode)}
-                      aria-pressed={labelMode === mode}
-                      className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
-                        labelMode === mode
-                          ? 'seg-active'
-                          : 'text-[#a1a1a6] hover:text-white'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {onToggleModernBorders && (
-              <div className="flex items-center justify-between border-t border-white/[0.08] pt-2.5">
-                <span className="text-[11.5px] font-medium text-[#d1d1d6]">
-                  현대 국경선
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={showModernBorders}
-                  aria-label={showModernBorders ? '현대 국경선 숨기기' : '현대 국경선 표시'}
-                  onClick={onToggleModernBorders}
-                  className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
-                    showModernBorders ? 'bg-[#e5b869]' : 'bg-white/15'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                      showModernBorders ? 'translate-x-4' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </div>
-            )}
-
-            {onApplyGeoPreset && (
-              <div className="border-t border-white/[0.08] pt-2.5">
-                <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">
-                  성경 지형 테마 프리셋 <span className="text-[#6e6e73]">(1클릭)</span>
-                </p>
-                <div className="grid grid-cols-2 gap-1">
-                  {(
-                    [
-                      ['ot-geo', '구약 지형·도로'],
-                      ['tribes-water', '12지파·수계'],
-                      ['nt-roads', '신약 로마 도로'],
-                      ['off', '모두 끄기'],
-                    ] as const
-                  ).map(([presetId, label]) => (
-                    <button
-                      key={presetId}
-                      type="button"
-                      onClick={() => onApplyGeoPreset(presetId)}
-                      className="cursor-pointer rounded-xl bg-white/[0.06] px-2 py-1.5 text-[10.5px] font-medium text-[#d1d1d6] transition hover:bg-white/[0.16] hover:text-[#f0d095]"
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {(onToggleLandforms || onToggleWaterways || onToggleAncientRoads) && (
-              <div className="space-y-2 border-t border-white/[0.08] pt-2.5">
-                <p className="text-[10.5px] font-medium text-[#8e8e93]">
-                  성경 지형 레이어 <span className="text-[#6e6e73]">(줌 자동 조절)</span>
-                </p>
-                {onToggleLandforms && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-[#d1d1d6]">자연 지형 권역</span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={showLandforms}
-                      aria-label="자연 지형 권역 토글"
-                      onClick={onToggleLandforms}
-                      className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
-                        showLandforms ? 'bg-[#e5b869]' : 'bg-white/15'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                          showLandforms ? 'translate-x-4' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                )}
-                {onToggleWaterways && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-[#d1d1d6]">강 · 골짜기 · 바다</span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={showWaterways}
-                      aria-label="강 골짜기 바다 토글"
-                      onClick={onToggleWaterways}
-                      className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
-                        showWaterways ? 'bg-[#e5b869]' : 'bg-white/15'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                          showWaterways ? 'translate-x-4' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                )}
-                {onToggleAncientRoads && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-[#d1d1d6]">고대 도로망</span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={showAncientRoads}
-                      aria-label="고대 도로망 토글"
-                      onClick={onToggleAncientRoads}
-                      className={`relative h-5 w-9 cursor-pointer rounded-full transition-colors ${
-                        showAncientRoads ? 'bg-[#e5b869]' : 'bg-white/15'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                          showAncientRoads ? 'translate-x-4' : 'translate-x-0'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {onChangeBorderEra && (
-              <div className="border-t border-white/[0.08] pt-2.5">
-                <p className="mb-1.5 text-[10.5px] font-medium text-[#8e8e93]">
-                  시대별 성경 경계 <span className="text-[#6e6e73]">(개략)</span>
-                </p>
-                <div className="space-y-1" role="radiogroup" aria-label="시대별 성경 경계">
-                  {(
-                    [
-                      ['none', '꺼짐'],
-                      ['twelve-tribes', '이스라엘 12지파 (구약)'],
-                      ['divided-kingdom', '남북 분열왕국 (BC 930~)'],
-                      ['jesus-era', '예수님 시대 (AD 30년경)'],
-                      ['roman-provinces', '바울 시대 (로마 속주)'],
-                    ] as const
-                  ).map(([era, label]) => (
-                    <button
-                      key={era}
-                      type="button"
-                      role="radio"
-                      aria-checked={borderEra === era}
-                      onClick={() => onChangeBorderEra(era)}
-                      className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition ${
-                        borderEra === era
-                          ? 'bg-white/[0.16] text-[#f0d095]'
-                          : 'text-[#a1a1a6] hover:bg-white/[0.08] hover:text-white'
-                      }`}
-                    >
-                      <span>{label}</span>
-                      <span
-                        className={`h-2 w-2 rounded-full border ${
-                          borderEra === era
-                            ? 'border-[#e5b869] bg-[#e5b869]'
-                            : 'border-white/30'
-                        }`}
-                      />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+          <div className="glass-popover apple-enter absolute right-full bottom-0 z-40 mr-2.5 hidden w-56 rounded-2xl bg-[#101016]/[0.95] p-3 md:block">
+            {renderLayersContent(false)}
           </div>
         )}
       </div>
+
+      {/* Mobile full-width bottom sheet */}
+      {layersOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-[2px] md:hidden"
+          onClick={() => setLayersOpen(false)}
+        >
+          <div
+            className="glass-popover mobile-bottom-sheet apple-enter max-h-[82dvh] w-full overflow-y-auto rounded-t-3xl px-4 pt-3 pb-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-2 h-1 w-9 rounded-full bg-white/25" aria-hidden="true" />
+            {renderLayersContent(true)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

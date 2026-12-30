@@ -1,6 +1,6 @@
 # M27.5 Handoff Summary — 예루살렘 5개 시대 Game-QA 리마스터 & Opus 5.6 멀티모달 검수
 
-- **상태**: 로컬 체크포인트 완료 (**`git push` 미실행**, Loop #3 감사 완료)
+- **상태**: Loop #3 중간 체크포인트 **원격 푸시·배포 진행** (Loop #4 및 M28+ 계획 저장: [M27_5_next_steps_plan.md](./M27_5_next_steps_plan.md))
 - **로컬 커밋 체인** (`origin/main` `670e62a` 기준):
   - `17d465d`..`8dc8b35` (M27)
   - `42b1412` `feat(M27.5): remaster 5 Jerusalem eras to AA game-diorama quality`
@@ -11,6 +11,7 @@
   - `49a2364` `fix(M27.5-opus): resolve all 6 P1 & key P2 findings for Loop 3 PASS`
   - `4341ad2` `fix(M27.5-opus): level Siloam terrace pad so sunken pool stays unburied`
 - **상세 감사 원문**: [M27_5_opus_game_qa_report.md](./M27_5_opus_game_qa_report.md)
+- **이후 진행 방향·로드맵**: [M27_5_next_steps_plan.md](./M27_5_next_steps_plan.md)
 
 ## 1. 10장 최종 검수 캡처 매핑 (`1280×800`)
 

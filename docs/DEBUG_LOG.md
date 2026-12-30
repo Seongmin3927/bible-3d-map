@@ -284,3 +284,36 @@
 - **발견 (Symptom & Context)**: `m27_v2_nehemiah_cert.png`·`m27_v2_hezekiah_cert.png` 직접 검수 결과 상단 범례만 표시되고 3D 고증 리본·링이 미표시. 계획 검수에서 헤롯 `tmRect`가 비균일 스케일 `RingGeometry`로 마름모가 되던 문제 확인.
 - **원인 진단 (Root Cause)**: `worldKey`에 `:calm`/`:siege` 접미사를 추가하면서 `JerusalemSceneEntry.tsx`의 `eraKey.endsWith(':cert')`가 항상 `false` 반환.
 - **해결 (Resolution & Verification)**: `parts[1] === 'cert'`로 파싱 교정, 헤롯 `tmRect`를 `tmGroup` 직속 4-quad 직사각형 프레임 `BufferGeometry`로 교체(`c695911`). `m27_v3_herod_cert.png`(직사각형 초록 성전산 프레임 + 주황 골고다 링)·`m27_v3_hezekiah_cert.png`(초록 넓은 성벽 + 주황 연장 성벽 리본) 직접 검수 완료.
+
+
+## [DBG-029] M27.5 예루살렘 5개 시대 AA 디오라마 리마스터 & 사전 육안 검수 교정 (2026-12-30)
+- **배경/증상 (Symptoms)**: M27(`8dc8b35`) 이후 사용자가 직접 촬영한 근접 스크린샷 6장에서 6건의 구체적 모델링 결함이 확인됨:
+  1. 다윗 백향목 궁(`media_1798598075704_da3cb146.jpg`): 4개 백향목 기둥 허공 부유, 박스형 본관, 망대 UV 세로 늘어짐.
+  2. 헤롯 AD 30 남동 외성벽/주택(`media_1798598075903_e4468a8f.png`): 급경사 성벽 단차 파단, 순례의 길 종료부, 삼각 흙쐐기 가옥.
+  3. 다윗성 경사면(`media_1798598076188_edb024a5.jpg`): 만화 얼굴(`· ▭ ·`) 박스 주택, 텅 빈 경사면.
+  4. 솔로몬·기혼 샘(`media_1798598076199_821cb977.jpg`): 파란 팬케이크 원반 샘, 외성벽 발치 흰 잡석.
+  5. 히스기야 실로암·터널(`media_1798598076208_e9f90328.jpg`): 부유한 하늘색 매트리스 수면, 성벽 밖으로 나간 시안 큐브 터널, 성벽 침범 주택.
+  6. 느헤미야 경사면·기혼 샘(`media_1798598076253_58a1f9d1.jpg`): 성긴 경사면과 만화 박스 주택, 원반 기혼 샘.
+- **조치 (`42b1412`, `7caff22`)**:
+  - `sharedFortification.ts`: 망대·버팀벽·여장의 `InstancedMesh(unitBox)` UV 늘어짐을 `StaticBoxBatcher` + `createWorldScaledBoxGeometry`로 전면 교체(드로우콜 증가 없음). `isPointInsidePolygon`/`minDistToPolyline` exported.
+  - `sharedHouseKit.ts`·`sharedWaterFeatures.ts` 신규 생성: 2단 석조 기단+코니스 띠+비대칭 창호 6종 복합 주택 키트, 계단식 도로, 암굴 기혼 샘, 계단형 실로암 수조 구축.
+  - `jerusalemArchitecture.ts`: AD 30 외성벽 `<= 14m` 세분화+5점 높이 샘플링+남동 코너 보루 신설, 가옥 2단 기단 분리(`mWall`+`mAshlar`+`mHouseStone`).
+  - 사전 육안 검수(`qa_1`~`qa_5`)에서 발견된 훌다 광장 174m 수직 댐 벽을 12분할 계단식 광장으로 교정(`7caff22`), 기혼 샘 바위 톤(`#8d7e68`)·성벽 이격, 다윗 궁전 버팀벽 필라스터·하부 스커트, 히스기야 우물구 2개소 내부 도로 노출 완료.
+- **검증**: `npm run check` 통과(17/17 파일, 76/76 테스트, TS 오류 0건).
+
+## [DBG-030] M27.5 Opus 5.6 멀티모달 Game-QA 검수 Loop #1 → Loop #2 (2026-12-30)
+- **Loop #1 (`7caff22`) 결과**: `VERDICT: FAIL`, **5.95 / 10**, **0 P0 · 13 P1 · 14 P2**. 8장 PNG(`qa_1`~`qa_8`) 직접 열람 검수 완료.
+- **Loop #1→#2 개선 조치 (`d2d0feb`, `f331c1d`)**:
+  - `sharedMasonry.ts`: `flagstone` 판석 재질 신설, `patched` 명암 대비 ~40% 완화·대형 패치화.
+  - `sharedEffects.ts`: 올리브나무를 갈라진 줄기(주간+2가지)+5개 불규칙 세이지그린 엽군(`instanceColor` 변주)으로 교체.
+  - `sharedFortification.ts`: 성문 가로 청동 바 제거 및 문틀 경첩 회전 교정, `accentMat`에 `wallMat.color.clone()` 전달.
+  - `solomonTemple.ts`: 판석 성전 뜰, 이중 금빛 문짝 몰딩·백향목 문틀, 2단 기단·청동 패널·화로·격자·장작·4뿔·14단 경사 램프 번제단, `LatheGeometry` 놋바다+수면+12마리 놋소(4×3), 실제 바퀴 40개·축 20개·물수반 10개의 바퀴 달린 물두멍 구현.
+  - `davidWorld.ts`: 필라스터 `±9.5/±18.5` 이동(동일 석재), 오를 수 있는 궁전 계단(`<= 0.30m` 단차)·측벽·중간 참.
+  - `nehemiahWorld.ts`: 스룹바벨 성전 도리스 기둥→사각 석조 기둥(페르시아기 추정 고증), 서쪽 언덕 폐허 4코너 접지 L자 벽체화, 판석 뜰 적용.
+  - `hezekiahWorld.ts`: 터널 투시 `ShaderMaterial`(반투명 프레넬 발광) 및 석조 우물구 앞치마 패드·두레박·밧줄 강화.
+  - `jerusalemMath.ts`·`sharedWaterFeatures.ts`·`sharedHouseKit.ts`: 히스기야·느헤미야 실로암 국소 지형 굴착, **실로암 4면 중공 스커트 교체로 수면 복구**, **`cliffBack` 이격으로 기혼 5개 아치 석재·동굴 입구 완전 개방**, 연두 큐브→둥근 세이지 관목, `Stage A` 62% 상한 배분으로 내부 블록 주거지 채움.
+  - `jerusalemArchitecture.ts`: 훌다 3단 레벨 테라스+계단 2개, 기드론 오솔길 `3.8m` 축소, 헤롯 테라코타 지붕 `26% → 4%`.
+  - `jerusalemEras.test.ts`·`scenes.test.ts`: 전 5시대 `standard`/`cinematic` 삼각형 상한 및 `dispose()` 스파이 카운트 검증 추가.
+- **검증 (`f331c1d`)**: `npm run check` 통과(17/17 파일, 76/76 테스트, TS 오류 0건), `1280×800` 8장 전 샷 콘솔/WebGL/GLSL/404 오류 **0건**.
+- **Loop #2 (`d2d0feb` + `f331c1d`) 결과**: `VERDICT: FAIL`, **6.56 / 10** (+0.61), **0 P0 · 6 P1 · 14 P2** *(7/13 P1 종결, 6/9 P2 종결; 최대 2루프 정책 도달)*.
+- **남은 P1 6건 (Loop #3 사용자 승인 대기)**: (1) 다윗 궁전 계단 중간 참 전방 0.6m 틈 보정(`davidWorld.ts:204-222`), (2) 도로 길이 비례 쿼터 배분·반대편 주택 π 회전·히스기야 밀도 확대(`sharedHouseKit.ts:365-406`), (3) 주택 공용 앞치마 4코너 접지·경사 분할 바닥(`sharedHouseKit.ts:97-108,389-401`), (4) 훌다 테라스 분할 및 연결 계단 정합(`jerusalemArchitecture.ts:1457-1491`), (5) 기혼 샘 18m 둔덕 보정(헤롯 골든 스냅샷 의도적 갱신 필요, `jerusalemMath.ts:196-201`) + 절벽 암석화, (6) 실로암 `terraceY + 0.8`(22.8m) 최소 높이 제거 및 무굴착 지반 기준 테두리 산정(`sharedWaterFeatures.ts:148`).

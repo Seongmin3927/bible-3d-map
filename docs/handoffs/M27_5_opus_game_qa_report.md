@@ -135,3 +135,124 @@ None. I saw no corrupt geometry or fully detached building, and found no confirm
 ## 4. Verdict
 
 **VERDICT: FAIL**
+
+
+---
+
+## Loop #2 — Build `d2d0feb` + `f331c1d` (VERDICT: FAIL · 6.56 / 10 · 0 P0 · 6 P1 · 14 P2)
+
+`SESSION_ID: d689d8c8-4a10-4305-a41d-48da2db8fbc5`
+
+# M27.5 Loop #2 audit: `d2d0feb` + `f331c1d`
+
+**Result: FAIL, 6.56 / 10 (up from 5.95), with 0 P0, 6 P1 and 14 P2.** Seven of the 13 Loop #1 P1s are closed. The Temple precinct is much better. The other six P1s are only partly fixed: two of those fixes don't do what their comments claim, and the palace stair has a new gap.
+
+**Limits of this audit**
+- It is read-only. I did not run `npm run check`, so the test and telemetry figures are yours.
+- My viewer downscaled the PNGs to 1024×640.
+- `qa_1` and `qa_3` are from `d2d0feb`, but `f331c1d` changed the Gihon arch and house clusters that David uses. They don't show David's final build.
+- Terrain heights marked "≈" are my hand calculations from `jerusalemMath.ts`, excluding noise.
+
+## 1. Per-screenshot visual inspection log
+
+- **`qa_1` David palace**
+  - **Improved:** The white pilaster stripes are gone, and the podium is one stone family with a clear stair axis. The spine street is continuous. Olives now have separate lobes.
+  - **Defects:** The stair still reads as a steep brick ramp, with no legible treads or landing. Houses are still near-white boxes on tall, dark brown crates. Pale terrace slabs jut out with thick exposed edges (left of centre). The trees are minty green.
+- **`qa_2` Herod SE**
+  - **Improved:** The sawtooth barrier is gone. The Kidron trail is much narrower, and few terracotta roofs remain.
+  - **Defects:** Two large blank trapezoids hang below the gates, and the right one tapers to a wedge. Small loose-looking blocks sit between them. Below is a pale "bow-tie" of paving slivers. The outer wall still drops in blocks, and the trail is still cream rather than earth-toned.
+- **`qa_3` David slope**
+  - **Improved:** Houses now line the spine, and the ridge-city shape is strong.
+  - **Defects:** Large areas inside the wall are bare sand, and the cross-lane is mostly empty. Gihon is a pale dome beside a blue rectangle.
+- **`qa_4` Solomon Gihon**
+  - **Improved:** The arch is now readable, with a dark opening, visible water and a deck. This is the best Gihon so far.
+  - **Defects:** The "cliff" is a pair of smooth, igloo-like mounds. The spring sits **on top of a dirt knoll**, not on a valley floor. The cross-lane has no houses along it, and the southern spine is almost empty.
+- **`qa_5` Hezekiah, tunnel off**
+  - **Improved:** Water is clearly visible, the black rim box is gone, and the spine has a real street frontage.
+  - **Defects:** The pool is still a raised masonry box with tall outer faces. Its steps blend into the deck, so the water looks like a jigsaw piece. More than half the frame is empty ground.
+- **`qa_6` Hezekiah, tunnel on**
+  - **Improved:** The tunnel is translucent with bright rims, and its route is clear of the wall after crossing it.
+  - **Defects:** It still looks like a tube lying on the surface. The western quarter shows only a few houses.
+- **`qa_7` Nehemiah**
+  - **Improved:** Camouflage shimmer is reduced. The Temple court has a faint paving grid. Ruins are now L-shaped.
+  - **Defects:** Siloam is still a tall block. The southern half of the spine has almost no houses. Ruins read as dark chevrons, scaffolding is not identifiable, and the court is still nearly white at this distance.
+- **`qa_8` Solomon Temple**
+  - **Improved:** This is the biggest gain. The paving, panelled doors, horned altar with grate, footed Sea and ten lavers all read.
+  - **Defects:** The outer court is over-bright and looks like a regular brick grid. The hearth is blown out to cream. Water is flat cyan plastic. The porch steps read as a ramp.
+
+## 2. Loop #1 P1 closure table
+
+| # | Finding | Status | Evidence |
+|---|---|---|---|
+| 1 | Blank white courts | **FIXED** | Flagstone at `solomonTemple.ts:71-88` and `nehemiahWorld.ts:148`; brightness is now P2 |
+| 2 | Plain box altar | **FIXED** | Tiers, ribs, grate and horns at `solomonTemple.ts:198-252`; hearth and ramp details are P2 |
+| 3 | Sea and lavers | **FIXED** | Lathed bowl, water, 12 oxen, 40 wheels at `:254-366`; bowl support is P2 |
+| 4 | Palace stair | **PARTIAL** | Pilasters are clear and rises are about 0.30 m, but there is a gap after the landing |
+| 5 | Street treads sink | **FIXED** | Multi-point sampling at `sharedHouseKit.ts:233-284`; continuous in `qa_4` |
+| 6 | Cities not urban | **PARTIAL** | Spine frontage works, but the house cap starves the other streets |
+| 7 | Boxes on crates, grounding | **PARTIAL** | Forecourt and side stairs are grounded (`:163-196`); the crate look remains, and new aprons use one height sample |
+| 8 | Hulda barrier | **PARTIAL** | Sawtooth is gone; blank masses and broken paving remain |
+| 9 | Gihon cliff and vault | **PARTIAL** | The arch works; the cliff and setting do not |
+| 10 | Siloam pools | **PARTIAL** | Buried water and outlet box are fixed; **the pools still stand proud** |
+| 11 | Western ruins | **FIXED** | Both arms are corner-sampled at `nehemiahWorld.ts:206-248` |
+| 12 | Doric columns | **FIXED** | Square piers at `nehemiahWorld.ts:156-161`; code only, too small to confirm in `qa_7` |
+| 13 | Triangle budgets | **FIXED** | Upper limits for all five eras at both qualities, `jerusalemEras.test.ts:46-83` |
+
+**Loop #1 P2 items:**
+- Patched wall shimmer: **PARTIAL** (softer, still speckled at distance)
+- Olive foliage: **FIXED** (hue still slightly minty)
+- Tunnel Fresnel and route: **FIXED**
+- Gate hinge and bar: **FIXED** in code
+- Kidron trail: **PARTIAL** (3.8 m wide, still pale)
+- Terracotta roofs <=4%: **FIXED** (`jerusalemArchitecture.ts:1804`)
+- Wellheads: **FIXED** in code; tiny on screen
+- `dispose()` spy test: **PARTIAL** (real spies, loose threshold)
+- `accentMat` tint: **FIXED** (`sharedFortification.ts:456`)
+
+## 3. Scorecard
+
+| Category | Weight | Loop #1 | Loop #2 | Key justification |
+|---|---:|---:|---:|---|
+| 1. Grounding and terrain | 15% | 6.0 | **6.3** | Ruins, streets and annexes fixed; pools, Gihon and aprons are not |
+| 2. Silhouette and massing | 15% | 5.8 | **6.8** | Strong Temple props; Hulda and house crates remain weak |
+| 3. UV and materials | 15% | 6.0 | **6.9** | Good paving; bright court and harsh plaster/basement contrast |
+| 4. Urban fabric and props | 15% | 5.0 | **5.6** | One good street per city, then empty ground |
+| 5. Water and rock | 10% | 5.0 | **5.7** | Real arch and visible water; igloo cliff and raised pools |
+| 6. Historical fidelity | 10% | 7.0 | **7.3** | Doric removed; spring on a knoll, Siloam still moves |
+| 7. Polish and readability | 10% | 5.8 | **6.5** | Better tunnel and Temple; illegible stairs, empty areas |
+| 8. Code, performance and tests | 10% | 7.5 | **7.7** | Budgets guarded; new geometry has no useful grounding tests |
+
+**Weighted Overall Score: 6.56 / 10**
+
+## 4. Remaining findings
+
+### P0
+None.
+
+### P1
+1. **The palace stair has a full-width gap** (`davidWorld.ts:204-222`): Shift landing forward by `landingExtra / 2`, add contrasting tread edges so steps read.
+2. **Cities still don't read as urban** (`qa_3`–`qa_7`; `sharedHouseKit.ts:365-406`): Share quota by street length, rotate one side by π so both sides face the street, add party walls/courtyards, raise Hezekiah count well above 108.
+3. **Houses still look like boxes on crates** (`qa_1`; `sharedHouseKit.ts:97-108, 389-401`): Sample 4 corners on shared terrace aprons, split floors along the slope, bring plaster and basement tones closer.
+4. **The Hulda approach is still unresolved** (`qa_2`; `jerusalemArchitecture.ts:1457-1491`, `:513-551`): Sample terrain across each terrace, split the 82m span, fit flights exactly between terrace edges, give main stairs visible treads & side walls.
+5. **Gihon sits on a knoll with no real cliff** (`qa_4`; `jerusalemMath.ts:196-201`, `sharedWaterFeatures.ts:55-76`): Grade Kidron floor through the spring (update Herod golden snapshot deliberately if natural height changes), replace ellipsoids with angular cut rock cliff.
+6. **The Siloam pools still stand proud** (`qa_5`, `qa_7`; `sharedWaterFeatures.ts:148`, `jerusalemMath.ts:286-292`): Remove `terraceY + 0.8` (22.8) floor, derive rim from uncarved local grade, carve only inside basin, terrace downhill side.
+
+### P2
+1. Sea bowl floats ~0.2m above oxen (`solomonTemple.ts:271-303`) -> lower or add central pedestal.
+2. Altar hearth above coping & ramp 0.9m low/stepped (`:221-252`) -> recess hearth & extend sloped ramp flush to ledge.
+3. Temple court paving bright/regular -> darken 15–20%.
+4. Flat cyan water on Sea/lavers -> subtle radial ripple/specular variation.
+5. Sealed archetype-3 forecourts (`sharedHouseKit.ts:163-182`).
+6. Street subdivision depth limit (`:237`).
+7. Terrain grid resolution vs localized carve (`jerusalemHeightfield.ts:14-36`).
+8. Siloam era location/datum (`Y=23.96`).
+9. Herodian outer wall abrupt drops (`jerusalemArchitecture.ts:991-1052`).
+10. Kidron trail pale / ruins dark / patched wall speckling.
+11. Nehemiah scaffolding grouping (`nehemiahWorld.ts:122`).
+12. Non-tautological grounding tests (`fortification.test.ts:228-231`).
+13. Tighter disposal test counting created vs disposed + textures (`jerusalemEras.test.ts:103-104`).
+14. Duplicate fieldstone textures & mesh-count draw-call estimate.
+
+## 5. Verdict
+
+**VERDICT: FAIL**

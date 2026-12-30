@@ -160,3 +160,16 @@
 - [x] **Opus 5.6 독립 읽기 전용 감사** (`M27_opus_audit_report.md`, `claude-opus-5-6`): 초기 `FAIL` (**P0 0 / P1 9 / P2 14**) → **P1 9건 전체 + 핵심 P2 10건 수정** (`1e4656f`, `c695911`)
 - [x] **자동 기하 회귀 테스트 & 전체 검증** (`npm run check`): `validate:content` (**60 places (60 verified), 8 tours, 55 geo features, 0 warnings**), `vitest` (**17/17 파일, 74/74 테스트 통과** — 5m 성벽 상한·실제 성문 투영 거리 `<= 1.0m`·히스기야 넓은 성벽 통합·세로홈/엔타시스 반지름·계단식 석조 `+X` 법선·10회 순환 해제), `tsc --noEmit` **0 errors**, `vite build` + SEO 68페이지 통과
 - [x] **브라우저 시각 검증** (`1280×800`, 콘솔/WebGL/GLSL/404 오류 **0건**): 전 5시대 + `[고증 보기 ON]` + `고화질` 직접 `read_file` 검수 완료 *(체크포인트 정책에 따라 로컬 `main`에만 커밋 — 푸시·M28 진행은 사용자 확인 후)*
+
+
+## 4.16 M27.5 — 예루살렘 5개 시대 Game-QA 리마스터 & Opus 5.6 멀티모달 검수 (Loop 1~2 로컬 체크포인트)
+- [x] 로컬 커밋 체인(`origin/main` `670e62a` 대비 **미푸시** 유지): `42b1412` → `7caff22` → `d2d0feb` → `f331c1d`
+- [x] **공유 엔진 & 5개 시대 AA 리마스터**: `sharedFortification.ts`(세계 좌표 UV 망대·버팀벽·여장, 성문 경첩·청동 바 제거), `sharedHouseKit.ts`(6종 2단 복합 주택, 재귀 세분화 계단식 거리, Stage A/B 클러스터), `sharedWaterFeatures.ts`(5개 아치 석재 기혼 동굴, 4면 중공 실로암 수조·출수 아치), `solomonTemple.ts`(판석 뜰, 이중 금빛 문짝, 화로·격자·4뿔·경사 램프 번제단, `LatheGeometry` 놋바다+12놋소, 실제 바퀴 달린 물두멍 10개), `jerusalemArchitecture.ts`(남동 외성벽 단차 봉합+보루, 훌다 3단 테라스, `3.8m` 기드론 오솔길, 헤롯 테라코타 지붕 `4%`).
+- [x] **테스트·빌드 게이트 (`npm run check` @ `f331c1d`)**: `validate:content` 60장소(0경고), **17/17 파일 · 76/76 테스트 통과**(5개 시대 `standard`/`cinematic` 삼각형·`< 80 dc` 상한 + GPU `dispose()` 스파이 검증), `tsc --noEmit` 0오류, Vite 빌드 + SEO 60페이지 정상.
+- [x] **`1280×800` 근접 QA 8장 전수 검증(콘솔/WebGL/GLSL/404 오류 0건)**:
+  - 다윗 BC 1000: `99,432 tris · 36 dc`
+  - 솔로몬 BC 950: `116,468 tris · 49 dc`
+  - 히스기야 BC 701 (OFF / ON): `131,010 tris · 50 dc` / `132,290 tris · 51 dc`
+  - 느헤미야 BC 445: `104,910 tris · 36 dc`
+  - 헤롯 AD 30: `415,788 tris · 78 dc`
+- [ ] **Opus 5.6 멀티모달 Game-QA 게이트 (2루프 상한 도달)**: Loop #1 `5.95 / 10 (FAIL · 0 P0 · 13 P1 · 14 P2)` → Loop #2 **`6.56 / 10 (FAIL · 0 P0 · 6 P1 · 14 P2)`** (`docs/handoffs/M27_5_opus_game_qa_report.md`). 남은 P1 6건(계단 참 틈, 도로 쿼터/회전, 주택 앞치마 4코너, 훌다 정합, 기혼 둔덕[헤롯 골든 갱신 필요], 실로암 최소 림 22.8m)은 사용자 결정 후 **Loop #3** 진행 여부 확정 *(원격 푸시 및 M28 착수 보류)*.

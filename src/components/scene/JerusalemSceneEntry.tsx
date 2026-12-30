@@ -53,8 +53,9 @@ export default function JerusalemSceneEntry({
       atmo: Parameters<typeof buildJerusalemWorld>[1],
       eraKey: string,
     ): BuiltSceneWorld => {
-      const baseEra = eraKey.split(':')[0];
-      const cert = eraKey.endsWith(':cert');
+      const parts = eraKey.split(':');
+      const baseEra = parts[0];
+      const cert = parts[1] === 'cert';
       if (baseEra === 'david') return buildDavidWorld(quality, shared, cert);
       if (baseEra === 'solomon') return buildSolomonWorld(quality, shared, cert);
       if (baseEra === 'hezekiah') {

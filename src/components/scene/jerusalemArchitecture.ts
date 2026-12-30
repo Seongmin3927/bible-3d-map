@@ -1065,23 +1065,43 @@ export function buildJerusalemWorld(
     group.add(makeInstanced(unitBoxGeo, mDarkInterior, gateOpenMatrices, false, false));
   }
 
-  // Optional [고증 보기] certainty outlines for Herod AD 30 key landmarks (rectangular Temple Mount!)
+  // Optional [고증 보기] certainty outlines for Herod AD 30 key landmarks (exact Temple Mount rectangular frame!)
   if (showCertainty) {
-    const tmRect = new THREE.Mesh(
-      new THREE.RingGeometry(1, 1.03, 4),
-      new THREE.MeshBasicMaterial({
-        color: '#10b981',
-        transparent: true,
-        opacity: 0.72,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      }),
+    const ox = tmW * 0.5 + 3.0;
+    const oz = tmL * 0.5 + 3.0;
+    const ix = tmW * 0.5 - 2.0;
+    const iz = tmL * 0.5 - 2.0;
+    const fy = tmTop + 1.2;
+    const fPos: number[] = [
+      // North
+      -ox, fy, -oz, ox, fy, -oz, ox, fy, -iz, -ox, fy, -iz,
+      // South
+      -ox, fy, iz, ox, fy, iz, ox, fy, oz, -ox, fy, oz,
+      // West
+      -ox, fy, -iz, -ix, fy, -iz, -ix, fy, iz, -ox, fy, iz,
+      // East
+      ix, fy, -iz, ox, fy, -iz, ox, fy, iz, ix, fy, iz,
+    ];
+    const fIdx: number[] = [];
+    for (let q = 0; q < 4; q += 1) {
+      const b = q * 4;
+      fIdx.push(b, b + 2, b + 1, b, b + 3, b + 2);
+    }
+    const fGeo = new THREE.BufferGeometry();
+    fGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
+    fGeo.setIndex(fIdx);
+    tmGroup.add(
+      new THREE.Mesh(
+        fGeo,
+        new THREE.MeshBasicMaterial({
+          color: '#10b981',
+          transparent: true,
+          opacity: 0.78,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      ),
     );
-    tmRect.rotation.x = -Math.PI / 2;
-    tmRect.rotation.z = Math.PI / 4 + TEMPLE_MOUNT_SKEW_RAD;
-    tmRect.scale.set(tmW * 0.73, tmL * 0.73, 1);
-    tmRect.position.set(0, tmTop + 1.2, 0);
-    group.add(tmRect);
 
     const gSegs = 32;
     const gPos: number[] = [];

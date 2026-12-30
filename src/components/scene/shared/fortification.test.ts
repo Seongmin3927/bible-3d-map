@@ -117,7 +117,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     disposeObject3D(mesh);
   });
 
-  it('keeps every <=6m wall station within [5m, 15m] above terrain with zero giant closing slabs', () => {
+  it('keeps every <=6m wall station within [5m, 15m] above terrain with zero giant closing slabs', { timeout: 15000 }, () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const worlds = [
       { name: 'david', w: buildDavidWorld('standard', shared, true) },

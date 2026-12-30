@@ -164,9 +164,9 @@ export function addSiloamBasinFeature(
     if (cy > outerMaxY) outerMaxY = cy;
   }
   const baseBot = Math.min(outerMinY, getH(x, z)) - 5.5;
-  // NO forced 22.8m floor! Rim hugs uncarved local downhill grade (+0.85m above outerMinY)
-  const rimTop = outerMinY + 0.85;
-  const waterY = rimTop - 1.35;
+  // Rim hugs flattened local terrace (+0.35m above outerMaxY so uphill dirt NEVER buries the pool!)
+  const rimTop = outerMaxY + 0.35;
+  const waterY = rimTop - 1.25;
   const wallH = Math.max(5.5, rimTop - baseBot);
   const midY = baseBot + wallH * 0.5;
 

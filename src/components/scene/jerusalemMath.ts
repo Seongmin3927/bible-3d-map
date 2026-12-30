@@ -296,12 +296,16 @@ export function createJerusalemHeightfield(era: JerusalemEraId) {
         const sBlend = 1 - smoothstep(38, 86, sDist);
         h = h * (1 - sBlend * 0.92) + SILOAM_TERRACE_Y * (sBlend * 0.92);
 
-        // Tight inner-only basin carve for Hezekiah/Nehemiah Siloam Pools so outer rim ground stays uncarved!
-        const [px, pz] = era === 'hezekiah' ? [-42, 782] : [-2, 648];
+        // Level rim terrace pad + deep inner cavity for Hezekiah/Nehemiah Siloam Pools (sunken, NEVER buried!)
+        const [px, pz, pTarget] = era === 'hezekiah' ? [-42, 782, 22.0] : [-2, 648, 22.0];
         const pDist = Math.hypot(x - px, z - pz);
-        if (pDist < 20) {
-          const carve = 1 - smoothstep(11, 19, pDist);
-          h -= carve * 3.0;
+        if (pDist < 52) {
+          const padBlend = 1 - smoothstep(24, 52, pDist);
+          h = h * (1 - padBlend * 0.94) + pTarget * (padBlend * 0.94);
+          if (pDist < 20) {
+            const carve = 1 - smoothstep(12, 20, pDist);
+            h -= carve * 4.2;
+          }
         }
       }
     }

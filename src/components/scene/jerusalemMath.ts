@@ -282,6 +282,14 @@ export function createJerusalemHeightfield(era: JerusalemEraId) {
         const sDist = Math.sqrt(sx * sx + sz * sz);
         const sBlend = 1 - smoothstep(38, 86, sDist);
         h = h * (1 - sBlend * 0.92) + SILOAM_TERRACE_Y * (sBlend * 0.92);
+
+        // Localized sunken basin carve for Hezekiah/Nehemiah Siloam Pools so rims sit near grade!
+        const [px, pz] = era === 'hezekiah' ? [-42, 782] : [-2, 648];
+        const pDist = Math.hypot(x - px, z - pz);
+        if (pDist < 32) {
+          const carve = 1 - smoothstep(13, 30, pDist);
+          h -= carve * 3.4;
+        }
       }
     }
     // 'david': pure natural Mt. Moriah hilltop (no artificial Temple Mount, Golgotha, Siloam, or Bethesda)

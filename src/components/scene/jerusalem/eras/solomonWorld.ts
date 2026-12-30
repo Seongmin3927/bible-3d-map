@@ -77,11 +77,12 @@ export function buildSolomonWorld(
     cedar: new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.82, metalness: 0.04 }),
     gold: new THREE.MeshStandardMaterial({ color: '#d8aa43', roughness: 0.3, metalness: 0.86 }),
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
-    plaster: new THREE.MeshStandardMaterial({ color: '#dfd3bc', roughness: 0.9 }),
+    plaster: new THREE.MeshStandardMaterial({ color: '#dfd3bd', roughness: 0.9 }),
+    flagstone: createMasonryMaterial('flagstone', quality),
   };
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#b7a78d' });
-  const mPave = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#d5c6ac' });
-  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#cfc0a2', roughness: 0.92 });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#c3b499' });
+  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#cfc0a6' });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d3c4a9', roughness: 0.92 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#c2ad8e', roughness: 0.94 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
@@ -135,10 +136,10 @@ export function buildSolomonWorld(
       { x: 0, z: 101, radiusM: 62 }, // Solomon Palace & Forest of Lebanon wing!
       { x: 0, z: -25, radiusM: 92 }, // Temple platform!
     ],
-    targetHouses: 46,
-    treeCount: 28,
+    targetHouses: 56,
+    treeCount: 32,
     clearanceM: 11.0,
-    houseSpacingM: 13.5,
+    houseSpacingM: 10.2,
     seed: 950,
     getH,
     mats: {

@@ -9,7 +9,6 @@ import {
 import {
   StaticBoxBatcher,
   computeMeshStats,
-  createClassicalColumnGeometry,
   createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
 import {
@@ -129,37 +128,36 @@ export function buildNehemiahWorld(
 
   const mStone = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#dfd3bc' });
   const mStonePatch = createMasonryMaterial('patched', quality);
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#b7a78d' });
-  const mPave = createMasonryMaterial('patched', quality, { tintHex: '#cebfa4' });
+  const mFlagstone = createMasonryMaterial('flagstone', quality);
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#c3b499' });
+  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#cfc0a6' });
   const mRuin = createMasonryMaterial('fieldstone', quality, { tintHex: '#8d8272' });
   const mCedar = new THREE.MeshStandardMaterial({ color: '#704d30', roughness: 0.88 });
-  const mPlaster = new THREE.MeshStandardMaterial({ color: '#dfd3bc', roughness: 0.9 });
-  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#cfc0a2', roughness: 0.92 });
+  const mPlaster = new THREE.MeshStandardMaterial({ color: '#dfd3bd', roughness: 0.9 });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d3c4a9', roughness: 0.92 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#bda889', roughness: 0.94 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
   const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
 
-  // Modest Second Temple platform + smooth stone courtyard cap + 1.8m sanctuary plinth
+  // Modest Second Temple platform + textured limestone flagstone court cap + 1.8m sanctuary plinth
   const cx = 0;
   const cz = -25;
   const courtY = Math.max(getH(cx, cz), 144.2);
   batcher.add(group, createWorldScaledBoxGeometry(156, 18, 178, 12), cx, courtY - 9, cz, mStonePatch);
-  batcher.add(group, createWorldScaledBoxGeometry(154, 0.35, 176, 12), cx, courtY + 0.12, cz, mPlaster);
-  batcher.add(group, createWorldScaledBoxGeometry(92, 1.8, 66, 10), cx + 2, courtY + 0.9, cz, mStone);
+  batcher.add(group, createWorldScaledBoxGeometry(154, 0.35, 176, 7.5), cx, courtY + 0.12, cz, mFlagstone);
+  batcher.add(group, createWorldScaledBoxGeometry(92, 1.8, 66, 7.5), cx + 2, courtY + 0.9, cz, mStone);
   const tx = cx - 16;
   const floorY = courtY + 1.8;
   batcher.add(group, createWorldScaledBoxGeometry(27, 13.5, 11.5, 6), tx, floorY + 6.75, cz, mStone);
   batcher.add(group, createWorldScaledBoxGeometry(28.2, 1.1, 12.6, 6), tx, floorY + 14.0, cz, mCedar);
   batcher.add(group, createWorldScaledBoxGeometry(0.8, 7.6, 4.4, 2), tx + 13.4, floorY + 3.8, cz, mDark);
   batcher.add(group, createWorldScaledBoxGeometry(1.4, 0.9, 5.4, 2), tx + 13.7, floorY + 7.9, cz, mCedar);
-  const colGeo = createClassicalColumnGeometry('doric', 0.72, 8.6, quality);
+  // Plain square dressed-stone porch piers (Persian-period Judean style, conjectural — NO anachronistic Doric!)
   for (const pz of [cz - 3.3, cz + 3.3]) {
-    const col = new THREE.Mesh(colGeo, mStone);
-    col.position.set(tx + 15.2, floorY + 4.3, pz);
-    col.castShadow = true;
-    col.receiveShadow = true;
-    group.add(col);
+    batcher.add(group, createWorldScaledBoxGeometry(1.25, 8.6, 1.25, 4), tx + 15.2, floorY + 4.3, pz, mStone);
+    batcher.add(group, createWorldScaledBoxGeometry(1.65, 0.45, 1.65, 3), tx + 15.2, floorY + 8.65, pz, mCedar);
+    batcher.add(group, createWorldScaledBoxGeometry(1.55, 0.35, 1.55, 3), tx + 15.2, floorY + 0.18, pz, mStonePatch);
   }
   const altarX = tx + 32;
   batcher.add(group, createWorldScaledBoxGeometry(8.8, 3.8, 8.8, 4), altarX, floorY + 1.9, cz, mStonePatch);
@@ -178,10 +176,10 @@ export function buildNehemiahWorld(
       { x: 0, z: -25, radiusM: 96 },
       { x: -2, z: 650, radiusM: 28 }, // Siloam terrace!
     ],
-    targetHouses: 40,
-    treeCount: 24,
+    targetHouses: 48,
+    treeCount: 28,
     clearanceM: 11.0,
-    houseSpacingM: 14.0,
+    houseSpacingM: 10.6,
     seed: 445,
     getH,
     mats: {
@@ -205,24 +203,49 @@ export function buildNehemiahWorld(
   }
   addTreeGroves(group, oliveCoords, getH, 'olive');
 
-  // Sparse ruins & rubble piles on the Western Hill (`disputed` minimalist vs maximalist debate!)
+  // 4-corner grounded broken L-shaped wall stubs & rubble on Western Hill (`disputed` debate!)
   const westRubble: Array<[number, number]> = [];
-  for (let i = 0; i < 26; i += 1) {
+  for (let i = 0; i < 20; i += 1) {
     const hx = -410 + rng() * 260;
     const hz = 240 + rng() * 390;
-    const hy = getH(hx, hz);
-    batcher.add(
-      group,
-      createWorldScaledBoxGeometry(6 + rng() * 8, 2.2 + rng() * 2.2, 5 + rng() * 6, 4),
-      hx,
-      hy + 0.5,
-      hz,
-      mRuin,
-      rng() * 0.8,
-    );
-    westRubble.push([hx + 3, hz + 2], [hx - 2, hz - 3]);
+    const rot = rng() * Math.PI * 2;
+    const cs = Math.cos(rot);
+    const sn = Math.sin(rot);
+    const l1 = 5.5 + rng() * 5.0;
+    const l2 = 4.0 + rng() * 4.2;
+    const tW = 1.15;
+    const stubH = 1.6 + rng() * 1.4;
+    // Arm A: 4-corner ground sample
+    let minA = getH(hx, hz);
+    let maxA = minA;
+    for (const sx of [-l1 * 0.5, l1 * 0.5]) {
+      for (const sz of [-tW * 0.5, tW * 0.5]) {
+        const cy = getH(hx + sx * cs + sz * sn, hz - sx * sn + sz * cs);
+        if (cy < minA) minA = cy;
+        if (cy > maxA) maxA = cy;
+      }
+    }
+    const baseA = minA - 2.6;
+    const hA = Math.max(3.2, maxA + stubH - baseA);
+    batcher.add(group, createWorldScaledBoxGeometry(l1, hA, tW, 4), hx, baseA + hA * 0.5, hz, mRuin, rot);
+    // Arm B perpendicular L-return: 4-corner ground sample
+    const bx = hx + (-l1 * 0.5 + tW * 0.5) * cs + (l2 * 0.5) * sn;
+    const bz = hz - (-l1 * 0.5 + tW * 0.5) * sn + (l2 * 0.5) * cs;
+    let minB = getH(bx, bz);
+    let maxB = minB;
+    for (const sx of [-tW * 0.5, tW * 0.5]) {
+      for (const sz of [-l2 * 0.5, l2 * 0.5]) {
+        const cy = getH(bx + sx * cs + sz * sn, bz - sx * sn + sz * cs);
+        if (cy < minB) minB = cy;
+        if (cy > maxB) maxB = cy;
+      }
+    }
+    const baseB = minB - 2.6;
+    const hB = Math.max(2.8, maxB + stubH * 0.72 - baseB);
+    batcher.add(group, createWorldScaledBoxGeometry(tW, hB, l2, 4), bx, baseB + hB * 0.5, bz, mRuin, rot);
+    westRubble.push([hx + 2.5, hz + 1.8], [bx - 1.5, bz - 1.5]);
   }
-  group.add(createRubbleSkirtInstanced(westRubble, (rx, rz) => getH(rx, rz) - 0.3, mRuin, 44509, [0.9, 2.0]));
+  group.add(createRubbleSkirtInstanced(westRubble, (rx, rz) => getH(rx, rz) - 0.35, mRuin, 44509, [0.75, 1.55]));
   if (showCertainty) {
     addCertaintyBeacon(group, -280, getH(-280, 420), 420, 145, 'disputed', getH);
   }

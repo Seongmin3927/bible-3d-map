@@ -282,5 +282,7 @@ describe('M23 shaders, shadows, and static box batching', () => {
     expect(stdWorld.stats.drawCalls).toBeLessThan(80);
     expect(cinWorld.stats.drawCalls).toBeLessThan(80);
     expect(stdWorld.stats.triangles).toBeGreaterThan(100000);
+    expect(stdWorld.stats.triangles).toBeLessThanOrEqual(450000);
+    expect(cinWorld.stats.triangles).toBeLessThanOrEqual(560000);
   });
 });

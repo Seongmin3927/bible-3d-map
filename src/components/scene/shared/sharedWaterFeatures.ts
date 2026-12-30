@@ -52,36 +52,46 @@ export function addGihonSpringFeature(
     batcher.add(group, createWorldScaledBoxGeometry(6.4, sh, 1.15, 3), x + 1.2, waterY - 1.2 + sh * 0.5, z + halfD - 0.6 - s * 1.05, stoneMat);
   }
 
-  // Weathered Judean limestone cliff alcove strictly clear of the east city wall (west edge >= x - halfW - 1.4)
+  // Single slope-blended limestone escarpment strictly clear of the east city wall + unobstructed vaulted arch!
   const grottoRockMat = new THREE.MeshStandardMaterial({
-    color: '#8d7e68',
+    color: '#918068',
     roughness: 0.95,
     metalness: 0.02,
   });
-  // Silence unused caller rockMat warning while honoring darker stratified cliff tones
   void rockMat;
   const detail = quality === 'cinematic' ? 3 : 2;
-  const alcoveX = x - halfW + 1.2;
-  const grottoSpecs: Array<[number, number, number, number, number, number, number]> = [
-    // [dx, dy, dz, rx, ry, rz, seed]
-    [0.0, 3.6, 0.0, 3.6, 2.5, 4.4, 5.1],   // overhanging cliff brow
-    [0.6, 1.6, -4.1, 2.8, 3.2, 2.8, 7.3],  // north rock flank
-    [0.6, 1.6, 4.1, 2.8, 3.2, 2.8, 9.7],   // south rock flank
-    [-0.9, 2.3, -2.0, 2.6, 2.8, 3.0, 11.4], // rear bank mass
-  ];
-  for (const [dx, dy, dz, rx, ry, rz, seed] of grottoSpecs) {
-    const bMesh = new THREE.Mesh(createQuarryRockGeometry(rx, ry, rz, seed, detail, false), grottoRockMat);
-    bMesh.position.set(alcoveX + dx, waterY + dy, z + dz);
-    bMesh.castShadow = true;
-    bMesh.receiveShadow = true;
-    group.add(bMesh);
+  const alcoveX = x - halfW + 1.0;
+  // Low broad cliff backing & flanking shoulder masses blended deep into the western bank (never covering the arch!)
+  const cliffBack = new THREE.Mesh(createQuarryRockGeometry(5.0, 5.4, 8.8, 5.1, detail, false), grottoRockMat);
+  cliffBack.position.set(alcoveX - 1.0, waterY + 2.6, z);
+  cliffBack.castShadow = true;
+  cliffBack.receiveShadow = true;
+  group.add(cliffBack);
+  for (const dz of [-5.8, 5.8]) {
+    const flank = new THREE.Mesh(createQuarryRockGeometry(4.0, 3.8, 4.2, 7.3 + dz, 2, false), grottoRockMat);
+    flank.position.set(alcoveX + 0.6, waterY + 1.4, z + dz);
+    flank.castShadow = true;
+    flank.receiveShadow = true;
+    group.add(flank);
   }
-  // Stone lintel & side jambs framing a clearly visible dark vaulted cave mouth facing +X into basin
-  batcher.add(group, createWorldScaledBoxGeometry(1.4, 4.6, 1.1, 3), alcoveX + 1.4, waterY + 1.9, z - 2.35, stoneMat);
-  batcher.add(group, createWorldScaledBoxGeometry(1.4, 4.6, 1.1, 3), alcoveX + 1.4, waterY + 1.9, z + 2.35, stoneMat);
-  batcher.add(group, createWorldScaledBoxGeometry(1.8, 1.1, 6.2, 3), alcoveX + 1.4, waterY + 4.45, z, stoneMat);
-  const mDark = new THREE.MeshStandardMaterial({ color: '#14191b', roughness: 0.98 });
-  batcher.add(group, createWorldScaledBoxGeometry(2.2, 3.8, 3.8, 2), alcoveX + 0.9, waterY + 1.6, z, mDark);
+  // True unobstructed vaulted stone arch (>= 3.4m wide × 3.8m tall) facing +X across the wave-water basin
+  const archX = alcoveX + 2.6;
+  batcher.add(group, createWorldScaledBoxGeometry(1.8, 3.8, 1.3, 3), archX, waterY + 1.9, z - 2.35, stoneMat);
+  batcher.add(group, createWorldScaledBoxGeometry(1.8, 3.8, 1.3, 3), archX, waterY + 1.9, z + 2.35, stoneMat);
+  // 5 angled voussoir blocks forming an open semicircular vault crown
+  const vaultR = 2.35;
+  for (let vi = 0; vi < 5; vi += 1) {
+    const theta = ((vi + 0.5) / 5) * Math.PI - Math.PI * 0.5;
+    const vy = waterY + 3.6 + Math.cos(theta) * vaultR;
+    const vz = z + Math.sin(theta) * vaultR;
+    const vGeo = createWorldScaledBoxGeometry(2.0, 0.95, 1.55, 2.5);
+    vGeo.rotateX(theta);
+    batcher.add(group, vGeo, archX, vy, vz, stoneMat);
+  }
+  // Deep recessed cavern shadow set neatly inside the open stone arch
+  const mDark = new THREE.MeshStandardMaterial({ color: '#111618', roughness: 0.99 });
+  batcher.add(group, createWorldScaledBoxGeometry(1.2, 3.8, 3.5, 2), archX - 0.85, waterY + 1.9, z, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(1.2, 1.9, 2.6, 2), archX - 0.85, waterY + 4.45, z, mDark);
 
   // Animated wave water sheet cleanly recessed inside stone curbing
   const wGeo = new THREE.PlaneGeometry(halfW * 2 - 0.2, halfD * 2 - 0.2, 12, 12);
@@ -125,20 +135,19 @@ export function addSiloamBasinFeature(
   const halfW = 13.5;
   const halfD = 12.5;
   let minY = getH(x, z);
-  let maxY = minY;
   for (const sx of [-halfW - 4.0, halfW + 4.0]) {
     for (const sz of [-halfD - 4.0, halfD + 4.0]) {
       const cy = getH(x + sx, z + sz);
       if (cy < minY) minY = cy;
-      if (cy > maxY) maxY = cy;
     }
   }
   const baseBot = minY - 6.0;
-  const rimTop = Math.max(terraceY + 2.4, maxY + 0.6);
+  // Set rim near local carved terrain grade so the pool reads genuinely SUNKEN (never a tall proud box!)
+  const rimTop = Math.max(terraceY + 0.8, Math.max(getH(x, z) + 1.5, minY + 2.6));
   const waterY = rimTop - 1.55;
-  const wallH = Math.max(8.0, rimTop - baseBot);
+  const wallH = Math.max(7.2, rimTop - baseBot);
   const midY = baseBot + wallH * 0.5;
-  const deckW = 3.2;
+  const deckW = 3.4;
 
   // Deep grounded pool floor slab + 4 enclosing terrace retaining walls
   batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + 6, 4.0, halfD * 2 + 6, 6), x, waterY - 2.4, z, stoneMat);
@@ -146,11 +155,25 @@ export function addSiloamBasinFeature(
   batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + deckW * 2, wallH, deckW, 6), x, midY, z + halfD + deckW * 0.5, stoneMat);
   batcher.add(group, createWorldScaledBoxGeometry(deckW, wallH, halfD * 2, 6), x - halfW - deckW * 0.5, midY, z, stoneMat);
   batcher.add(group, createWorldScaledBoxGeometry(deckW, wallH, halfD * 2, 6), x + halfW + deckW * 0.5, midY, z, stoneMat);
+  // 2-step terraced stone embankment skirt softening the downhill transition
+  for (let t = 0; t < 2; t += 1) {
+    const pad = deckW * 2 + 2.8 + t * 3.0;
+    const tTop = rimTop - 1.2 - t * 1.1;
+    const tH = Math.max(2.0, tTop - baseBot);
+    batcher.add(
+      group,
+      createWorldScaledBoxGeometry(halfW * 2 + pad, tH, halfD * 2 + pad, 6),
+      x,
+      baseBot + tH * 0.5,
+      z,
+      stoneMat,
+    );
+  }
   // Crisp coping rim framing the sunken pool
-  batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + deckW * 2 + 0.5, 0.48, deckW + 0.4, 4), x, rimTop + 0.24, z - halfD - deckW * 0.5, trimMat);
-  batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + deckW * 2 + 0.5, 0.48, deckW + 0.4, 4), x, rimTop + 0.24, z + halfD + deckW * 0.5, trimMat);
-  batcher.add(group, createWorldScaledBoxGeometry(deckW + 0.4, 0.48, halfD * 2 + 0.5, 4), x - halfW - deckW * 0.5, rimTop + 0.24, z, trimMat);
-  batcher.add(group, createWorldScaledBoxGeometry(deckW + 0.4, 0.48, halfD * 2 + 0.5, 4), x + halfW + deckW * 0.5, rimTop + 0.24, z, trimMat);
+  batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + deckW * 2 + 0.5, 0.45, deckW + 0.4, 4), x, rimTop + 0.22, z - halfD - deckW * 0.5, trimMat);
+  batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + deckW * 2 + 0.5, 0.45, deckW + 0.4, 4), x, rimTop + 0.22, z + halfD + deckW * 0.5, trimMat);
+  batcher.add(group, createWorldScaledBoxGeometry(deckW + 0.4, 0.45, halfD * 2 + 0.5, 4), x - halfW - deckW * 0.5, rimTop + 0.22, z, trimMat);
+  batcher.add(group, createWorldScaledBoxGeometry(deckW + 0.4, 0.45, halfD * 2 + 0.5, 4), x + halfW + deckW * 0.5, rimTop + 0.22, z, trimMat);
 
   // 4-step descending stone flights on North & East edges into the water
   for (let s = 0; s < 4; s += 1) {
@@ -160,9 +183,14 @@ export function addSiloamBasinFeature(
     batcher.add(group, createWorldScaledBoxGeometry(1.3, sh, halfD * 1.5, 4), x + halfW - 0.7 - s * 1.2, waterY - 1.2 + sh * 0.5, z, trimMat);
   }
 
-  // NE stone tunnel outlet arch
+  // Recessed stone-framed vaulted outflow arch strictly BELOW coping rim (top <= rimTop - 0.15!)
+  const outX = x + halfW - 3.6;
+  const outZ = z - halfD + 0.15;
   const mDark = new THREE.MeshStandardMaterial({ color: '#14191b', roughness: 0.98 });
-  batcher.add(group, createWorldScaledBoxGeometry(3.2, 2.8, 1.2, 2), x + halfW - 3.6, waterY + 1.0, z - halfD - 0.1, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(2.8, 1.2, 0.85, 2), outX, waterY + 0.55, outZ, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(0.65, 1.25, 1.0, 2), outX - 1.55, waterY + 0.58, outZ, trimMat);
+  batcher.add(group, createWorldScaledBoxGeometry(0.65, 1.25, 1.0, 2), outX + 1.55, waterY + 0.58, outZ, trimMat);
+  batcher.add(group, createWorldScaledBoxGeometry(3.8, 0.35, 1.1, 2), outX, waterY + 1.28, outZ, trimMat);
 
   // Animated wave water surface cleanly nested inside stone coping
   const wGeo = new THREE.PlaneGeometry(halfW * 2 - 0.3, halfD * 2 - 0.3, 14, 14);

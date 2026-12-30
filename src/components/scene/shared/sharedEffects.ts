@@ -914,35 +914,79 @@ export function addTreeGroves(
     return;
   }
 
-  // Olive / Oak multi-lobe cluster
-  const trunkGeo = new THREE.CylinderGeometry(0.32, 0.48, 4.2, 6);
-  const canopyGeo = new THREE.DodecahedronGeometry(2.6, 1);
-  const trunks = new THREE.InstancedMesh(trunkGeo, mTrunk, coords.length);
-  const canopies = new THREE.InstancedMesh(canopyGeo, mLeaf, coords.length * 2);
+  // Olive / Oak gnarled forked trunk + 5 irregular muted sage-green foliage lobes
+  const mOliveLeaf = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    roughness: 0.9,
+    metalness: 0.01,
+  });
+  const trunkGeo = new THREE.CylinderGeometry(0.28, 0.5, 4.0, 6);
+  const canopyGeo = new THREE.DodecahedronGeometry(1.9, 0);
+  const cPos = canopyGeo.attributes.position as THREE.BufferAttribute;
+  for (let vi = 0; vi < cPos.count; vi += 1) {
+    const px = cPos.getX(vi);
+    const py = cPos.getY(vi);
+    const pz = cPos.getZ(vi);
+    const jitter = 0.86 + 0.24 * Math.sin(px * 3.1 + pz * 2.3) * Math.cos(py * 2.7);
+    cPos.setXYZ(vi, px * jitter, py * jitter * 0.68, pz * jitter);
+  }
+  canopyGeo.computeVertexNormals();
+
+  const limbsPer = 3; // main trunk + 2 forked limbs
+  const lobesPer = 5;
+  const trunks = new THREE.InstancedMesh(trunkGeo, mTrunk, coords.length * limbsPer);
+  const canopies = new THREE.InstancedMesh(canopyGeo, mOliveLeaf, coords.length * lobesPer);
   trunks.castShadow = true;
   canopies.castShadow = true;
   canopies.receiveShadow = true;
+  const palette = ['#556846', '#637552', '#4d5f41', '#6d7d5c'].map((hex) => new THREE.Color(hex));
+  const tmpCol = new THREE.Color();
+  const lobeSpecs: Array<[number, number, number, number, number, number]> = [
+    [0.0, 4.8, 0.0, 1.35, 0.86, 1.2],
+    [1.45, 4.4, 0.75, 0.92, 0.72, 0.88],
+    [-1.35, 4.3, -0.65, 0.95, 0.68, 0.86],
+    [0.45, 5.5, -1.05, 0.82, 0.64, 0.82],
+    [-0.55, 5.2, 1.1, 0.78, 0.62, 0.78],
+  ];
+  let ti = 0;
   let ci = 0;
   coords.forEach(([x, z, sc], i) => {
     const y = getH(x, z);
-    dummy.position.set(x, y + 1.8 * sc, z);
-    dummy.rotation.set(0, i * 1.1, 0);
-    dummy.scale.set(sc, sc, sc);
+    const yaw = i * 1.37;
+    const cs = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    // Main trunk
+    dummy.position.set(x, y + 1.65 * sc, z);
+    dummy.rotation.set(0.08 * Math.sin(i), yaw, 0.08 * Math.cos(i));
+    dummy.scale.set(sc, sc * 0.95, sc);
     dummy.updateMatrix();
-    trunks.setMatrixAt(i, dummy.matrix);
-
-    dummy.position.set(x, y + 4.5 * sc, z);
-    dummy.scale.set(sc * 1.25, sc * 0.72, sc * 1.1);
-    dummy.updateMatrix();
-    canopies.setMatrixAt(ci++, dummy.matrix);
-
-    dummy.position.set(x + 1.3 * sc, y + 5.1 * sc, z - 0.7 * sc);
-    dummy.scale.set(sc * 0.82, sc * 0.65, sc * 0.88);
-    dummy.updateMatrix();
-    canopies.setMatrixAt(ci++, dummy.matrix);
+    trunks.setMatrixAt(ti++, dummy.matrix);
+    // 2 forked upper limbs
+    for (const side of [-1, 1]) {
+      dummy.position.set(x + side * 0.62 * sc * cs, y + 3.4 * sc, z - side * 0.62 * sc * sn);
+      dummy.rotation.set(0.16 * side, yaw, -0.52 * side);
+      dummy.scale.set(sc * 0.56, sc * 0.58, sc * 0.56);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(ti++, dummy.matrix);
+    }
+    // 5 irregular muted olive lobes
+    for (let li = 0; li < lobesPer; li += 1) {
+      const [lx, ly, lz, sx, sy, sz] = lobeSpecs[li];
+      const wx = x + (lx * cs + lz * sn) * sc;
+      const wz = z + (-lx * sn + lz * cs) * sc;
+      dummy.position.set(wx, y + ly * sc, wz);
+      dummy.rotation.set(0.15 * li, yaw + li * 0.9, -0.1 * li);
+      dummy.scale.set(sc * sx, sc * sy, sc * sz);
+      dummy.updateMatrix();
+      canopies.setMatrixAt(ci, dummy.matrix);
+      tmpCol.copy(palette[(i + li) % palette.length]);
+      canopies.setColorAt(ci, tmpCol);
+      ci += 1;
+    }
   });
   trunks.instanceMatrix.needsUpdate = true;
   canopies.instanceMatrix.needsUpdate = true;
+  if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
   group.add(trunks, canopies);
 }
 

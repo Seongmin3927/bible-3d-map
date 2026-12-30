@@ -1454,35 +1454,69 @@ export function buildJerusalemWorld(
       roadCurbMatrices.push(dummy.matrix.clone());
     }
   }
-  // Subdivided stepped Hulda Forecourt Landing (<= 15m per slab so it hugs the steep slope with ZERO dam wall!)
-  const [dblFx, , dblFz] = templeMountToWorld(-36, 0, 256);
-  const [trpFx, , trpFz] = templeMountToWorld(70, 0, 256);
-  const fcX0 = dblFx - 40;
-  const fcZ0 = dblFz + 1;
-  const fcX1 = trpFx + 28;
-  const fcZ1 = trpFz + 1;
-  const fcSegs = 12;
-  for (let i = 0; i < fcSegs; i += 1) {
-    const t0 = i / fcSegs;
-    const t1 = (i + 1) / fcSegs;
-    const ax = fcX0 + (fcX1 - fcX0) * t0;
-    const az = fcZ0 + (fcZ1 - fcZ0) * t0;
-    const bx = fcX0 + (fcX1 - fcX0) * t1;
-    const bz = fcZ0 + (fcZ1 - fcZ0) * t1;
-    pushRoadSlab(ax, az, bx, bz, 12.0, 1.4, 0.55);
+  // 3 Level Ashlar-Retained Hulda Forecourt Terraces + 2 Stepped Stair Flights (NO sawtooth barrier!)
+  const pushTerrace = (cx: number, cz: number, w: number, d: number, yaw: number, topY: number) => {
+    const botY = topY - 18;
+    const h = topY - botY;
+    addBoxMesh(group, w, h, d, cx, botY + h * 0.5, cz, mAshlar, yaw, true, true);
+    addBoxMesh(group, w - 0.6, 0.32, d - 0.6, cx, topY + 0.16, cz, mCourtyard, yaw, false, true);
+    // Low south retaining parapet curb
+    const sx = cx + Math.sin(yaw) * (d * 0.5 - 0.35);
+    const sz = cz + Math.cos(yaw) * (d * 0.5 - 0.35);
+    addBoxMesh(group, w, 0.72, 0.65, sx, topY + 0.4, sz, mAshlar, yaw, true, true);
+  };
+  const [dblFx, , dblFz] = templeMountToWorld(-36, 0, 261);
+  const [midFx, , midFz] = templeMountToWorld(18, 0, 261);
+  const [trpFx, , trpFz] = templeMountToWorld(70, 0, 261);
+  const dblTopY = getTerrainHeight(dblFx, dblFz) + 0.45;
+  const trpTopY = getTerrainHeight(trpFx, trpFz) + 0.45;
+  const midTopY = (dblTopY + trpTopY) * 0.5;
+  pushTerrace(dblFx, dblFz, 82, 11.5, TEMPLE_MOUNT_SKEW_RAD, dblTopY);
+  pushTerrace(midFx, midFz, 28, 11.5, TEMPLE_MOUNT_SKEW_RAD, midTopY);
+  pushTerrace(trpFx, trpFz, 58, 12.5, TEMPLE_MOUNT_SKEW_RAD, trpTopY);
+  // 2 clean stair flights connecting Double Gate Terrace -> Mid Terrace -> Triple Gate Terrace
+  for (const [lx0, lx1, y0, y1] of [
+    [-2, 8, dblTopY, midTopY],
+    [32, 44, midTopY, trpTopY],
+  ]) {
+    const steps = Math.max(4, Math.ceil(Math.abs(y1 - y0) / 0.38));
+    for (let s = 0; s < steps; s += 1) {
+      const t = (s + 0.5) / steps;
+      const lx = lx0 + (lx1 - lx0) * t;
+      const [wx, , wz] = templeMountToWorld(lx, 0, 261);
+      const top = y0 + (y1 - y0) * t;
+      const h = Math.max(2.0, top - (Math.min(y0, y1) - 10));
+      addBoxMesh(group, (lx1 - lx0) / steps + 0.35, h, 9.6, wx, top - h * 0.5, wz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
+    }
   }
 
-  // Multi-Switchback Kidron Valley Path: Eastern Gate stair foot -> Kidron floor -> Gethsemane west entrance
+  // Multi-Switchback Kidron Valley Trail: narrow 3.8m earth-toned hillside trail (mWall, NOT bright white highway!)
+  const kidronTrailMatrices: THREE.Matrix4[] = [];
   const kidronPts = sampleKidronPathPoints();
   for (let i = 0; i < kidronPts.length - 1; i += 1) {
     const a = kidronPts[i];
     const b = kidronPts[i + 1];
-    pushRoadSlab(a.x, a.z, b.x, b.z, 7.5, 1.4, 0.45);
+    const mx = (a.x + b.x) * 0.5;
+    const mz = (a.z + b.z) * 0.5;
+    const segLen = Math.hypot(b.x - a.x, b.z - a.z) + 1.2;
+    const yaw = -Math.atan2(b.z - a.z, b.x - a.x);
+    const minY = Math.min(getTerrainHeight(a.x, a.z), getTerrainHeight(b.x, b.z));
+    const maxY = Math.max(getTerrainHeight(a.x, a.z), getTerrainHeight(b.x, b.z));
+    const baseY = minY - 2.6;
+    const slabH = maxY + 0.28 - baseY;
+    dummy.position.set(mx, baseY + slabH * 0.5, mz);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.set(segLen, slabH, 3.8);
+    dummy.updateMatrix();
+    kidronTrailMatrices.push(dummy.matrix.clone());
   }
-  // Finalize both Pilgrimage Road & Kidron Causeway + Pilgrimage low stone curbs
+  // Finalize Pilgrimage Road, low stone curbs, and earth-toned Kidron Trail
   group.add(makeInstanced(unitBoxGeo, mCourtyard, roadSlabMatrices, false, true));
   if (roadCurbMatrices.length > 0) {
     group.add(makeInstanced(unitBoxGeo, mAshlar, roadCurbMatrices, true, true));
+  }
+  if (kidronTrailMatrices.length > 0) {
+    group.add(makeInstanced(unitBoxGeo, mWall, kidronTrailMatrices, false, true));
   }
 
   // =========================================================================
@@ -1767,12 +1801,12 @@ export function buildJerusalemWorld(
         dummy.scale.set(rad, rad * 0.64, rad);
         dummy.updateMatrix();
         houseDomeMats.push(dummy.matrix.clone());
-      } else if (rPick < domeChance + 0.26) {
+      } else if (rPick < domeChance + 0.04) {
         dummy.position.set(hx, roofY + 1.4, hz);
         dummy.scale.set(w * 0.94, 1.4, d * 0.94);
         dummy.updateMatrix();
         houseRoofMats.push(dummy.matrix.clone());
-      } else if (rPick < domeChance + 0.54) {
+      } else if (rPick < domeChance + 0.42) {
         // Woven linen rooftop awning + 4 slender support posts anchored onto roof deck
         const awW = w * 0.72;
         const awD = d * 0.68;

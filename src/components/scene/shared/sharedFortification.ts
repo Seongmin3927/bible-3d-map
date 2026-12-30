@@ -453,7 +453,7 @@ export function buildFortification(config: FortificationConfig): FortificationRe
   });
   wallMat.side = THREE.DoubleSide;
   const accentMat = new THREE.MeshStandardMaterial({
-    color: wallMat.map ? 0xffffff : wallMat.color.clone(),
+    color: wallMat.color.clone(),
     roughness: wallMat.roughness,
     metalness: wallMat.metalness,
     ...(wallMat.map ? { map: wallMat.map } : {}),
@@ -658,28 +658,36 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     );
     if (gIn.timberDoors !== false) {
       const leafW = openW * 0.44;
+      const leafH = openH - 0.5;
+      // Hinge each timber door leaf cleanly at its jamb pivot, swung INWARD (0.78 rad) so the doorway stays genuinely open!
       for (const side of [-1, 1]) {
-        const dx = rg.x + tx * side * (openW * 0.44) + rg.normalX * (thicknessM * 0.45 + 0.4);
-        const dz = rg.z + tz * side * (openW * 0.44) + rg.normalZ * (thicknessM * 0.45 + 0.4);
+        const jx = rg.x + tx * side * (openW * 0.5 - 0.28) - rg.normalX * (thicknessM * 0.36);
+        const jz = rg.z + tz * side * (openW * 0.5 - 0.28) - rg.normalZ * (thicknessM * 0.36);
+        const doorYaw = rg.tangentAngle - side * 0.78;
+        const dcx = Math.cos(doorYaw);
+        const dcz = -Math.sin(doorYaw);
+        const cx = jx - dcx * side * (leafW * 0.5);
+        const cz = jz - dcz * side * (leafW * 0.5);
         batcher.add(
           group,
-          createWorldScaledBoxGeometry(leafW, openH - 0.5, 0.42, 3),
-          dx,
-          rg.y + (openH - 0.5) * 0.5,
-          dz,
+          createWorldScaledBoxGeometry(leafW, leafH, 0.38, 3),
+          cx,
+          rg.y + leafH * 0.5,
+          cz,
           mTimber,
-          rg.tangentAngle + side * 0.42,
+          doorYaw,
+        );
+        // Subtle bronze boss strip mounted flush on each door leaf (never blocking the passage!)
+        batcher.add(
+          group,
+          createWorldScaledBoxGeometry(leafW * 0.86, 0.22, 0.44, 2),
+          cx,
+          rg.y + leafH * 0.68,
+          cz,
+          mBronze,
+          doorYaw,
         );
       }
-      batcher.add(
-        group,
-        createWorldScaledBoxGeometry(openW + 1.0, 0.35, 0.35, 2),
-        rg.x + rg.normalX * (thicknessM * 0.45 + 0.7),
-        rg.y + openH * 0.55,
-        rg.z + rg.normalZ * (thicknessM * 0.45 + 0.7),
-        mBronze,
-        rg.tangentAngle,
-      );
     }
   }
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
 import { disposeObject3D } from '../../shared/sharedGeometry';
 import { createSharedUniforms } from '../../shared/sharedShaders';
 import type { SceneAtmosphereParams } from '../../shared/sharedShaders';
@@ -42,27 +43,35 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     expect(gateNames).toContain('함밉갓 문');
   });
 
-  it('builds all 5 Jerusalem eras strictly under 80 draw calls with Gihon Y=24.3', { timeout: 15000 }, () => {
+  it('builds all 5 Jerusalem eras strictly under 80 draw calls & explicit triangle budgets at both quality levels', { timeout: 25000 }, () => {
     const shared = createSharedUniforms(DAY_ATMO);
-    const worlds = [
+    const bcStd = [
       buildDavidWorld('standard', shared),
       buildSolomonWorld('standard', shared),
       buildHezekiahWorld('standard', shared, () => true),
       buildNehemiahWorld('standard', shared),
-      buildJerusalemWorld('standard', DAY_ATMO, shared, true),
     ];
-    for (const w of worlds) {
+    for (const w of bcStd) {
       expect(w.stats.drawCalls).toBeLessThan(80);
+      expect(w.stats.triangles).toBeLessThanOrEqual(250000);
       disposeObject3D(w.group);
     }
+    const herodStd = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
+    expect(herodStd.stats.drawCalls).toBeLessThan(80);
+    expect(herodStd.stats.triangles).toBeLessThanOrEqual(450000);
+    disposeObject3D(herodStd.group);
+
     const davidCin = buildDavidWorld('cinematic', shared);
     const solCin = buildSolomonWorld('cinematic', shared);
     const hezCin = buildHezekiahWorld('cinematic', shared, () => true);
     const nehCin = buildNehemiahWorld('cinematic', shared);
-    expect(davidCin.stats.drawCalls).toBeLessThan(80);
-    expect(solCin.stats.drawCalls).toBeLessThan(80);
-    expect(hezCin.stats.drawCalls).toBeLessThan(80);
-    expect(nehCin.stats.drawCalls).toBeLessThan(80);
+    for (const w of [davidCin, solCin, hezCin, nehCin]) {
+      expect(w.stats.drawCalls).toBeLessThan(80);
+      expect(w.stats.triangles).toBeLessThanOrEqual(380000);
+    }
+    const herodCin = buildJerusalemWorld('cinematic', DAY_ATMO, shared, true);
+    expect(herodCin.stats.drawCalls).toBeLessThan(80);
+    expect(herodCin.stats.triangles).toBeLessThanOrEqual(560000);
     expect(davidCin.getTerrainHeight(GIHON_SPRING_X, GIHON_SPRING_Z)).toBeCloseTo(GIHON_WATER_Y, 1);
     expect(hezCin.getTerrainHeight(GIHON_SPRING_X, GIHON_SPRING_Z)).toBeCloseTo(GIHON_WATER_Y, 1);
     expect(hezCin.eventLight).not.toBeNull();
@@ -70,10 +79,13 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     disposeObject3D(solCin.group);
     disposeObject3D(hezCin.group);
     disposeObject3D(nehCin.group);
+    disposeObject3D(herodCin.group);
   });
 
-  it('disposes cleanly across 10 consecutive full 5-era swap cycles (zero retained children)', { timeout: 25000 }, () => {
+  it('disposes real GPU resources across 10 consecutive full 5-era swap cycles (verified via dispose spies)', { timeout: 30000 }, () => {
     const shared = createSharedUniforms(DAY_ATMO);
+    const geoSpy = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
+    const matSpy = vi.spyOn(THREE.Material.prototype, 'dispose');
     const builders = [
       () => buildDavidWorld('standard', shared).group,
       () => buildSolomonWorld('standard', shared).group,
@@ -88,5 +100,9 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
         disposeObject3D(g);
       }
     }
+    expect(geoSpy.mock.calls.length).toBeGreaterThan(200);
+    expect(matSpy.mock.calls.length).toBeGreaterThan(200);
+    geoSpy.mockRestore();
+    matSpy.mockRestore();
   });
 });

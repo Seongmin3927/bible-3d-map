@@ -100,11 +100,12 @@ export function buildHezekiahWorld(
     cedar: new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.84, metalness: 0.04 }),
     gold: new THREE.MeshStandardMaterial({ color: '#d8aa43', roughness: 0.3, metalness: 0.86 }),
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
-    plaster: new THREE.MeshStandardMaterial({ color: '#dfd3bc', roughness: 0.9 }),
+    plaster: new THREE.MeshStandardMaterial({ color: '#dfd3bd', roughness: 0.9 }),
+    flagstone: createMasonryMaterial('flagstone', quality),
   };
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#b7a78d' });
-  const mPave = createMasonryMaterial('iron-age', quality, { tintHex: '#d1c2a8' });
-  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#cec0a4', roughness: 0.92 });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#c3b499' });
+  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#cfc0a6' });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d3c4a9', roughness: 0.92 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#bfaa8b', roughness: 0.94 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
@@ -188,35 +189,71 @@ export function buildHezekiahWorld(
     mats.limestone,
   );
 
-  // Two clearly visible grounded stone wellheads along the interior tunnel corridor (ZERO floating cyan cubes!)
+  // Two enriched grounded stone wellheads along the tunnel corridor (apron pad, coping, windlass, rope & bucket!)
+  const mRope = new THREE.MeshStandardMaterial({ color: '#b59c72', roughness: 0.96 });
   for (const [wx, wz] of [[38, 616], [-10, 732]]) {
     const wy = getH(wx, wz);
-    const baseY = wy - 2.5;
-    const curbH = 4.9;
-    batcher.add(group, createWorldScaledBoxGeometry(3.6, curbH, 3.6, 3), wx, baseY + curbH * 0.5, wz, mats.limestoneDark);
-    batcher.add(group, createWorldScaledBoxGeometry(4.1, 0.45, 4.1, 3), wx, wy + 2.6, wz, mats.limestone);
-    batcher.add(group, createWorldScaledBoxGeometry(2.1, 0.5, 2.1, 2), wx, wy + 2.72, wz, mDark);
-    // Twin timber uprights + horizontal cedar windlass beam
-    for (const dx of [-1.45, 1.45]) {
-      batcher.add(group, createWorldScaledBoxGeometry(0.32, 2.8, 0.32, 2), wx + dx, wy + 3.9, wz, mats.cedar);
+    let minA = wy;
+    for (const ax of [-3.1, 3.1]) {
+      for (const az of [-3.1, 3.1]) {
+        const cy = getH(wx + ax, wz + az);
+        if (cy < minA) minA = cy;
+      }
     }
-    batcher.add(group, createWorldScaledBoxGeometry(3.6, 0.34, 0.34, 3), wx, wy + 5.15, wz, mats.cedar);
+    const baseY = minA - 2.6;
+    const apronH = Math.max(2.6, wy + 0.35 - baseY);
+    batcher.add(group, createWorldScaledBoxGeometry(6.2, apronH, 6.2, 4), wx, baseY + apronH * 0.5, wz, mats.flagstone);
+    const curbH = 2.4;
+    batcher.add(group, createWorldScaledBoxGeometry(3.6, curbH, 3.6, 3), wx, wy + 0.35 + curbH * 0.5, wz, mats.limestoneDark);
+    batcher.add(group, createWorldScaledBoxGeometry(4.1, 0.45, 4.1, 3), wx, wy + 2.85, wz, mats.limestone);
+    batcher.add(group, createWorldScaledBoxGeometry(2.1, 0.5, 2.1, 2), wx, wy + 2.95, wz, mDark);
+    // Twin timber uprights + horizontal cedar windlass beam + hanging rope & wooden bucket
+    for (const dx of [-1.45, 1.45]) {
+      batcher.add(group, createWorldScaledBoxGeometry(0.32, 2.8, 0.32, 2), wx + dx, wy + 4.15, wz, mats.cedar);
+    }
+    batcher.add(group, createWorldScaledBoxGeometry(3.6, 0.34, 0.34, 3), wx, wy + 5.4, wz, mats.cedar);
+    batcher.add(group, createWorldScaledBoxGeometry(0.08, 1.85, 0.08, 1), wx + 0.15, wy + 4.35, wz, mRope);
+    batcher.add(group, createWorldScaledBoxGeometry(0.62, 0.68, 0.62, 1), wx + 0.15, wy + 3.42, wz, mats.cedar);
   }
-  // Optional [터널 투시] smooth glowing spline strictly INSIDE the eastern ridge!
+  // Optional [터널 투시] translucent Fresnel-glow cutaway spline routed from Gihon (through wall) clear inside ridge!
   if (showTunnel) {
     const pts = [
-      [GIHON_SPRING_X - 6, GIHON_SPRING_Z + 4],
-      [42, 618],
-      [22, 678],
+      [GIHON_SPRING_X - 2, GIHON_SPRING_Z + 1],
+      [52, 586],
+      [38, 616],
+      [16, 676],
       [-10, 732],
-      [HEZEKIAH_SILOAM_X + 10, HEZEKIAH_SILOAM_Z - 12],
+      [HEZEKIAH_SILOAM_X + 8, HEZEKIAH_SILOAM_Z - 8],
     ].map(([px, pz]) => new THREE.Vector3(px, getH(px, pz) + 1.4, pz));
     const curve = new THREE.CatmullRomCurve3(pts);
-    const tubeGeo = new THREE.TubeGeometry(curve, 48, 1.65, 8, false);
-    const tubeMat = new THREE.MeshBasicMaterial({
-      color: '#38bdf8',
+    const tubeGeo = new THREE.TubeGeometry(curve, 64, 1.45, 10, false);
+    const tubeMat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.88,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uColor: { value: new THREE.Color('#38bdf8') },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          float rim = pow(1.0 - abs(dot(vNormal, vViewDir)), 1.6);
+          float alpha = mix(0.28, 0.9, rim);
+          gl_FragColor = vec4(mix(uColor, vec3(0.82, 0.96, 1.0), rim * 0.65), alpha);
+        }
+      `,
     });
     group.add(new THREE.Mesh(tubeGeo, tubeMat));
   }
@@ -237,10 +274,10 @@ export function buildHezekiahWorld(
       { x: HEZEKIAH_SILOAM_X, z: HEZEKIAH_SILOAM_Z, radiusM: 28 },
       { x: BROAD_WALL_POS.x + 25, z: BROAD_WALL_POS.z + 36, radiusM: 46 }, // keep demolished foundations clear!
     ],
-    targetHouses: 82,
-    treeCount: 34,
+    targetHouses: 108,
+    treeCount: 42,
     clearanceM: 12.0,
-    houseSpacingM: 16.5,
+    houseSpacingM: 10.2,
     seed: 701,
     getH,
     mats: {

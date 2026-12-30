@@ -4,7 +4,8 @@ export type MasonryPreset =
   | 'fieldstone'
   | 'ashlar-quoin'
   | 'iron-age'
-  | 'patched';
+  | 'patched'
+  | 'flagstone';
 
 export interface MasonryTextureSet {
   map?: THREE.CanvasTexture;
@@ -111,19 +112,32 @@ const MASONRY_PRESETS: Record<MasonryPreset, PresetConfig> = {
     roughBase: 222,
     bumpStrength: 4.2,
   },
-  // Nehemiah (BC 445): visibly patched 52-day repair mixing weathered dark rubble & fresh pale limestone!
+  // Nehemiah (BC 445): visibly patched 52-day repair mixing weathered rubble & fresh limestone (softened contrast!)
   patched: {
     seed: 4451,
     rows: 8,
     cols: 6,
-    mortarGap: 0.068,
-    irregularity: 0.24,
-    baseRgb: [198, 182, 152],
-    altRgb: [122, 108, 88],
-    mortarRgb: [82, 72, 58],
+    mortarGap: 0.064,
+    irregularity: 0.22,
+    baseRgb: [192, 178, 152],
+    altRgb: [148, 134, 112],
+    mortarRgb: [96, 86, 70],
     roughBase: 226,
-    bumpStrength: 4.6,
+    bumpStrength: 4.0,
     patchedMix: true,
+  },
+  // Temple & plaza dressed limestone flagstones (1-2m paving slabs, warm tone variation)
+  flagstone: {
+    seed: 3311,
+    rows: 4,
+    cols: 4,
+    mortarGap: 0.032,
+    irregularity: 0.05,
+    baseRgb: [220, 208, 184],
+    altRgb: [194, 180, 154],
+    mortarRgb: [128, 115, 96],
+    roughBase: 214,
+    bumpStrength: 2.6,
   },
 };
 
@@ -246,17 +260,17 @@ export function createMasonryTextureSet(
         sb += 7;
       }
       if (cfg.patchedMix) {
-        // Distinct patchwork bands: older soot-darkened lower patches vs pale fresh limestone!
-        const patchZone = tileableNoise(u, v, 4, cfg.seed + 503);
-        const fresh = patchZone > 0.52 ? stoneIsFresh[sIdx] === 1 || patchZone > 0.66 : false;
+        // Larger, softer repair zones (reduced contrast ~40% to avoid B&W camouflage shimmer!)
+        const patchZone = tileableNoise(u, v, 2, cfg.seed + 503);
+        const fresh = patchZone > 0.54 ? stoneIsFresh[sIdx] === 1 || patchZone > 0.68 : false;
         if (fresh) {
-          sr = 214 + (tone - 0.5) * 18;
-          sg = 200 + (tone - 0.5) * 16;
-          sb = 172 + (tone - 0.5) * 14;
+          sr = 198 + (tone - 0.5) * 12;
+          sg = 186 + (tone - 0.5) * 12;
+          sb = 162 + (tone - 0.5) * 10;
         } else {
-          sr = 132 + (tone - 0.5) * 28;
-          sg = 118 + (tone - 0.5) * 24;
-          sb = 98 + (tone - 0.5) * 20;
+          sr = 154 + (tone - 0.5) * 14;
+          sg = 142 + (tone - 0.5) * 14;
+          sb = 122 + (tone - 0.5) * 12;
         }
       }
 

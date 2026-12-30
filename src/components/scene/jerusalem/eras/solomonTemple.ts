@@ -27,6 +27,7 @@ export interface FirstTempleMaterials {
   gold: THREE.Material;
   bronze: THREE.Material;
   plaster: THREE.Material;
+  flagstone?: THREE.Material;
 }
 
 export interface FirstTempleOptions {
@@ -66,14 +67,24 @@ export function addFirstTempleComplex(
     cz,
     mats.limestoneDark,
   );
-  // Inner court pavement slab
+  // Textured limestone flagstone inner court pavement (replaces blank white plaster sheet!)
+  const courtMat = mats.flagstone ?? mats.limestone;
   batcher.add(
     group,
-    createWorldScaledBoxGeometry(92, 1.2, 86, 10),
-    cx + 4,
+    createWorldScaledBoxGeometry(platW - 6, 1.2, platL - 6, 7.5),
+    cx,
     courtY + 0.6,
     cz,
-    mats.plaster,
+    courtMat,
+  );
+  // Subtle worn stone apron border framing the sanctuary + altar precinct
+  batcher.add(
+    group,
+    createWorldScaledBoxGeometry(84, 0.14, 58, 7.0),
+    cx + 4,
+    courtY + 1.23,
+    cz,
+    mats.limestoneDark,
   );
 
   // Inner courtyard wall: 1 Kgs 6:36 ("three courses of hewn stone and a course of cedar beams")!
@@ -140,10 +151,25 @@ export function addFirstTempleComplex(
   batcher.add(group, createWorldScaledBoxGeometry(len + 0.5, 1.2, wid + 0.5, 6), tx, floorY + hgt + 0.6, tz, mats.cedar);
   batcher.add(group, createWorldScaledBoxGeometry(len - 1.2, 0.7, wid - 1.2, 6), tx, floorY + hgt + 1.35, tz, mats.gold);
 
-  // Eastern porch (Ulam, 10 cubits deep = ~4.8m)
+  // Eastern porch (Ulam, 10 cubits deep = ~4.8m) with articulated double golden doors (NOT a flat gold slab!)
   const porchX = tx + len * 0.5 + 2.4;
   batcher.add(group, createWorldScaledBoxGeometry(4.8, hgt * 0.92, wid + 1.2, 5), porchX, floorY + hgt * 0.46, tz, mats.limestone);
-  batcher.add(group, createWorldScaledBoxGeometry(0.4, hgt * 0.58, 5.0, 4), porchX + 2.5, floorY + hgt * 0.29, tz, mats.gold);
+  const doorH = hgt * 0.58;
+  const doorW = 4.9;
+  const mDoorReveal = new THREE.MeshStandardMaterial({ color: '#1b1410', roughness: 0.96 });
+  batcher.add(group, createWorldScaledBoxGeometry(0.45, doorH + 0.4, doorW + 0.8, 3), porchX + 2.38, floorY + doorH * 0.5 + 0.2, tz, mDoorReveal);
+  // Left & right golden door leaves with center dark shadow seam + raised rails
+  for (const side of [-1, 1]) {
+    const leafZ = tz + side * 1.18;
+    batcher.add(group, createWorldScaledBoxGeometry(0.28, doorH - 0.15, 2.22, 3), porchX + 2.52, floorY + doorH * 0.5, leafZ, mats.gold);
+    for (const ry of [0.2, 0.52, 0.82]) {
+      batcher.add(group, createWorldScaledBoxGeometry(0.36, 0.28, 2.08, 2), porchX + 2.56, floorY + doorH * ry, leafZ, mats.bronze);
+    }
+  }
+  // Carved cedar doorframe jambs & lintel cornice
+  batcher.add(group, createWorldScaledBoxGeometry(0.75, doorH + 0.6, 0.55, 3), porchX + 2.55, floorY + doorH * 0.5 + 0.2, tz - doorW * 0.5 - 0.25, mats.cedar);
+  batcher.add(group, createWorldScaledBoxGeometry(0.75, doorH + 0.6, 0.55, 3), porchX + 2.55, floorY + doorH * 0.5 + 0.2, tz + doorW * 0.5 + 0.25, mats.cedar);
+  batcher.add(group, createWorldScaledBoxGeometry(0.95, 0.65, doorW + 1.6, 3), porchX + 2.58, floorY + doorH + 0.52, tz, mats.cedar);
 
   // Three-story side chambers (yatsia, 1 Kgs 6:5-6): FLUSH vertical exterior wall!
   // Horizontal cedar string-course bands separate the 3 stories on the exterior facade.
@@ -169,48 +195,175 @@ export function addFirstTempleComplex(
     group.add(p);
   }
 
-  // Great Bronze Altar (20x20x10 cubits ~= 9.6x9.6x4.8m, 2 Chr 4:1)
+  // Great Bronze Altar (20x20x10 cubits ~= 9.6x9.6x4.8m, 2 Chr 4:1) — multi-tier paneled craft + hearth + sloped ramp!
   const altarX = tx + len * 0.5 + 24;
   const altarY = courtY + 1.2;
-  batcher.add(group, createWorldScaledBoxGeometry(10.6, 1.0, 10.6, 4), altarX, altarY + 0.5, tz, mats.limestoneDark);
-  batcher.add(group, createWorldScaledBoxGeometry(9.6, 4.2, 9.6, 4), altarX, altarY + 3.1, tz, mats.bronze);
-  batcher.add(group, createWorldScaledBoxGeometry(10.0, 0.65, 10.0, 4), altarX, altarY + 5.2, tz, mats.bronze);
-  for (const hx of [-4.5, 4.5]) {
-    for (const hz of [-4.5, 4.5]) {
-      batcher.add(group, createWorldScaledBoxGeometry(0.75, 1.1, 0.75, 2), altarX + hx, altarY + 5.9, tz + hz, mats.bronze);
+  const mAsh = new THREE.MeshStandardMaterial({ color: '#261a12', roughness: 0.98 });
+  const mEmberBed = new THREE.MeshStandardMaterial({ color: '#ff6e1a', emissive: '#e0480a', emissiveIntensity: 1.8, roughness: 0.6 });
+  // 2-tier stepped ashlar stone podium
+  batcher.add(group, createWorldScaledBoxGeometry(11.6, 0.55, 11.6, 4.5), altarX, altarY + 0.275, tz, mats.limestoneDark);
+  batcher.add(group, createWorldScaledBoxGeometry(10.6, 0.55, 10.6, 4.5), altarX, altarY + 0.825, tz, mats.limestone);
+  // Paneled bronze body with corner pilasters, mid-band ledge & vertical frame ribs
+  batcher.add(group, createWorldScaledBoxGeometry(9.4, 3.8, 9.4, 4), altarX, altarY + 3.0, tz, mats.bronze);
+  batcher.add(group, createWorldScaledBoxGeometry(9.9, 0.45, 9.9, 4), altarX, altarY + 2.85, tz, mats.gold); // mid-ledge molding
+  batcher.add(group, createWorldScaledBoxGeometry(10.1, 0.55, 10.1, 4), altarX, altarY + 4.95, tz, mats.bronze); // top coping ledge
+  for (const cxOff of [-4.65, 4.65]) {
+    for (const czOff of [-4.65, 4.65]) {
+      batcher.add(group, createWorldScaledBoxGeometry(0.68, 4.1, 0.68, 2), altarX + cxOff, altarY + 3.1, tz + czOff, mats.gold);
     }
   }
-  batcher.add(group, createWorldScaledBoxGeometry(6.8, 1.6, 4.2, 3), altarX + 7.2, altarY + 1.1, tz, mats.limestone);
-
-  // Brazen Sea (Yam) supported by 12 stylized bronze oxen (1 Kgs 7:23-26)
-  const seaX = tx + len * 0.5 + 13;
-  const seaZ = tz + 14;
-  const seaBowl = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.0, 2.3, 20), mats.bronze);
-  seaBowl.position.set(seaX, altarY + 2.55, seaZ);
-  seaBowl.castShadow = true;
-  group.add(seaBowl);
-  for (let i = 0; i < 12; i += 1) {
-    const ang = (i / 12) * Math.PI * 2;
-    batcher.add(
-      group,
-      createWorldScaledBoxGeometry(0.7, 1.4, 1.2, 1),
-      seaX + Math.cos(ang) * 1.9,
-      altarY + 0.7,
-      seaZ + Math.sin(ang) * 1.9,
-      mats.bronze,
-      -ang,
-    );
+  for (const side of [-1, 1]) {
+    for (const rib of [-2.2, 0, 2.2]) {
+      batcher.add(group, createWorldScaledBoxGeometry(0.28, 3.6, 0.22, 2), altarX + rib, altarY + 3.0, tz + side * 4.78, mats.gold);
+      batcher.add(group, createWorldScaledBoxGeometry(0.22, 3.6, 0.28, 2), altarX + side * 4.78, altarY + 3.0, tz + rib, mats.gold);
+    }
+  }
+  // Recessed top hearth basin: dark ash bed + glowing coals + 4x4 bronze grate + stacked cedar logs
+  batcher.add(group, createWorldScaledBoxGeometry(7.6, 0.28, 7.6, 3), altarX, altarY + 5.28, tz, mAsh);
+  batcher.add(group, createWorldScaledBoxGeometry(5.2, 0.24, 5.2, 2), altarX, altarY + 5.38, tz, mEmberBed);
+  for (const gi of [-2.4, -0.8, 0.8, 2.4]) {
+    batcher.add(group, createWorldScaledBoxGeometry(7.2, 0.14, 0.16, 2), altarX, altarY + 5.5, tz + gi, mats.bronze);
+    batcher.add(group, createWorldScaledBoxGeometry(0.16, 0.14, 7.2, 2), altarX + gi, altarY + 5.5, tz, mats.bronze);
+  }
+  for (let li = -1; li <= 1; li += 1) {
+    batcher.add(group, createWorldScaledBoxGeometry(3.8, 0.36, 0.38, 2), altarX, altarY + 5.72, tz + li * 0.65, mats.cedar, 0.22 * li);
+  }
+  // 4 tapered 2-stage corner horns
+  for (const hx of [-4.55, 4.55]) {
+    for (const hz of [-4.55, 4.55]) {
+      batcher.add(group, createWorldScaledBoxGeometry(0.82, 0.65, 0.82, 2), altarX + hx, altarY + 5.52, tz + hz, mats.bronze);
+      batcher.add(group, createWorldScaledBoxGeometry(0.46, 0.68, 0.46, 2), altarX + hx * 0.96, altarY + 6.12, tz + hz * 0.96, mats.gold);
+    }
+  }
+  // True sloped masonry ramp (14 treads + flanking cheek curbs rising cleanly to altar top ledge!)
+  const rampSteps = 14;
+  const rampStartX = altarX + 13.8;
+  const rampEndX = altarX + 5.0;
+  const rampTopY = altarY + 4.45;
+  for (let s = 0; s < rampSteps; s += 1) {
+    const t = (s + 0.5) / rampSteps;
+    const rx = rampStartX + (rampEndX - rampStartX) * t;
+    const ryTop = altarY + 0.3 + (rampTopY - (altarY + 0.3)) * t;
+    const rh = Math.max(0.4, ryTop - altarY);
+    batcher.add(group, createWorldScaledBoxGeometry(0.76, rh, 3.8, 3), rx, altarY + rh * 0.5, tz, mats.limestone);
+    for (const cs of [-1, 1]) {
+      batcher.add(group, createWorldScaledBoxGeometry(0.78, rh + 0.42, 0.42, 3), rx, altarY + (rh + 0.42) * 0.5, tz + cs * 2.08, mats.limestoneDark);
+    }
   }
 
-  // 10 Wheeled Bronze Lavers (5 North, 5 South, 1 Kgs 7:27-39)
+  // Brazen Sea (Yam): Lathed flared bowl + shimmering water disc + 12 stylized bronze oxen in 4×3 groups (1 Kgs 7:23-26)
+  const seaX = tx + len * 0.5 + 13;
+  const seaZ = tz + 14;
+  const seaProfile = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(1.15, 0.08),
+    new THREE.Vector2(1.85, 0.45),
+    new THREE.Vector2(2.35, 1.1),
+    new THREE.Vector2(2.58, 1.85),
+    new THREE.Vector2(2.86, 2.25), // flared lily lip rim
+    new THREE.Vector2(2.68, 2.38),
+    new THREE.Vector2(2.42, 2.08),
+    new THREE.Vector2(2.05, 1.25),
+    new THREE.Vector2(0.0, 0.92),
+  ];
+  const seaGeo = new THREE.LatheGeometry(seaProfile, 24);
+  const seaBowl = new THREE.Mesh(seaGeo, mats.bronze);
+  seaBowl.position.set(seaX, altarY + 1.35, seaZ);
+  seaBowl.castShadow = true;
+  seaBowl.receiveShadow = true;
+  group.add(seaBowl);
+  const mSeaWater = new THREE.MeshStandardMaterial({ color: '#247f96', roughness: 0.16, metalness: 0.22 });
+  const seaWater = new THREE.Mesh(new THREE.CircleGeometry(2.38, 24), mSeaWater);
+  seaWater.rotation.x = -Math.PI / 2;
+  seaWater.position.set(seaX, altarY + 3.45, seaZ);
+  group.add(seaWater);
+  // Circular bronze plinth pad + 12 bronze oxen in 4 cardinal clusters of 3 (facing N, E, S, W!)
+  const seaBase = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.85, 0.35, 20), mats.limestoneDark);
+  seaBase.position.set(seaX, altarY + 0.175, seaZ);
+  seaBase.receiveShadow = true;
+  group.add(seaBase);
+  for (let card = 0; card < 4; card += 1) {
+    const baseAng = card * (Math.PI * 0.5);
+    for (const spread of [-0.34, 0, 0.34]) {
+      const ang = baseAng + spread;
+      const ox = seaX + Math.cos(ang) * 1.85;
+      const oz = seaZ + Math.sin(ang) * 1.85;
+      const rot = -ang;
+      // Ox body, raised chest/neck, horned head facing outward, 4 legs
+      batcher.add(group, createWorldScaledBoxGeometry(1.15, 0.62, 0.56, 1), ox, altarY + 1.0, oz, mats.bronze, rot);
+      batcher.add(group, createWorldScaledBoxGeometry(0.42, 0.55, 0.44, 1), ox + Math.cos(ang) * 0.5, altarY + 1.25, oz + Math.sin(ang) * 0.5, mats.bronze, rot);
+      batcher.add(group, createWorldScaledBoxGeometry(0.38, 0.32, 0.36, 1), ox + Math.cos(ang) * 0.78, altarY + 1.38, oz + Math.sin(ang) * 0.78, mats.gold, rot);
+      for (const lx of [-0.38, 0.36]) {
+        for (const lz of [-0.18, 0.18]) {
+          const wx = ox + lx * Math.cos(rot) + lz * Math.sin(rot);
+          const wz = oz - lx * Math.sin(rot) + lz * Math.cos(rot);
+          batcher.add(group, createWorldScaledBoxGeometry(0.14, 0.68, 0.14, 1), wx, altarY + 0.65, wz, mats.bronze, rot);
+        }
+      }
+    }
+  }
+
+  // 10 Wheeled Bronze Lavers (5 North, 5 South, 1 Kgs 7:27-39): REAL wheels, axles, framed stands & water basins!
+  const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.16, 12);
+  wheelGeo.rotateX(Math.PI / 2);
+  const axleGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.95, 6);
+  axleGeo.rotateX(Math.PI / 2);
+  const basinProfile = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.55, 0.08),
+    new THREE.Vector2(0.92, 0.55),
+    new THREE.Vector2(1.06, 0.85),
+    new THREE.Vector2(0.94, 0.88),
+    new THREE.Vector2(0.76, 0.48),
+    new THREE.Vector2(0.0, 0.25),
+  ];
+  const basinGeo = new THREE.LatheGeometry(basinProfile, 14);
+  const laverWaterGeo = new THREE.CircleGeometry(0.86, 14);
+  laverWaterGeo.rotateX(-Math.PI / 2);
+
+  const wheelsIm = new THREE.InstancedMesh(wheelGeo, mats.bronze, 40);
+  const axlesIm = new THREE.InstancedMesh(axleGeo, mats.gold, 20);
+  const basinsIm = new THREE.InstancedMesh(basinGeo, mats.bronze, 10);
+  const lWatersIm = new THREE.InstancedMesh(laverWaterGeo, mSeaWater, 10);
+  wheelsIm.castShadow = true;
+  basinsIm.castShadow = true;
+  const ld = new THREE.Object3D();
+  let wi = 0;
+  let ai = 0;
+  let bi = 0;
   for (const side of [-1, 1]) {
     for (let i = 0; i < 5; i += 1) {
       const lx = tx - 8 + i * 6.4;
       const lz = tz + side * 14.5;
-      batcher.add(group, createWorldScaledBoxGeometry(1.9, 1.8, 1.9, 2), lx, altarY + 1.1, lz, mats.bronze);
-      batcher.add(group, createWorldScaledBoxGeometry(2.1, 0.35, 2.1, 2), lx, altarY + 2.2, lz, mats.gold);
+      // Framed paneled bronze carriage box seated above axles
+      batcher.add(group, createWorldScaledBoxGeometry(1.72, 1.32, 1.56, 2), lx, altarY + 1.15, lz, mats.bronze);
+      batcher.add(group, createWorldScaledBoxGeometry(1.88, 0.16, 1.72, 2), lx, altarY + 1.82, lz, mats.gold);
+      for (const ax of [-0.68, 0.68]) {
+        ld.position.set(lx + ax, altarY + 0.42, lz);
+        ld.rotation.set(0, 0, 0);
+        ld.scale.set(1, 1, 1);
+        ld.updateMatrix();
+        axlesIm.setMatrixAt(ai++, ld.matrix);
+        for (const wz of [-0.94, 0.94]) {
+          ld.position.set(lx + ax, altarY + 0.42, lz + wz);
+          ld.updateMatrix();
+          wheelsIm.setMatrixAt(wi++, ld.matrix);
+        }
+      }
+      ld.position.set(lx, altarY + 1.86, lz);
+      ld.updateMatrix();
+      basinsIm.setMatrixAt(bi, ld.matrix);
+      ld.position.set(lx, altarY + 2.58, lz);
+      ld.updateMatrix();
+      lWatersIm.setMatrixAt(bi, ld.matrix);
+      bi += 1;
     }
   }
+  wheelsIm.instanceMatrix.needsUpdate = true;
+  axlesIm.instanceMatrix.needsUpdate = true;
+  basinsIm.instanceMatrix.needsUpdate = true;
+  lWatersIm.instanceMatrix.needsUpdate = true;
+  group.add(wheelsIm, axlesIm, basinsIm, lWatersIm);
 
   // Solomon's Palace complex & House of the Forest of Lebanon (south of Temple platform)
   if (opts.includeSolomonPalace) {

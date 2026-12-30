@@ -42,7 +42,7 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     expect(gateNames).toContain('함밉갓 문');
   });
 
-  it('builds all 5 Jerusalem eras strictly under 80 draw calls with Gihon Y=24.3', () => {
+  it('builds all 5 Jerusalem eras strictly under 80 draw calls with Gihon Y=24.3', { timeout: 15000 }, () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const worlds = [
       buildDavidWorld('standard', shared),

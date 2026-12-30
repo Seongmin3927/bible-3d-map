@@ -79,13 +79,13 @@ export function buildSolomonWorld(
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
     plaster: new THREE.MeshStandardMaterial({ color: '#dfd3bc', roughness: 0.9 }),
   };
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#9e8f76' });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#b7a78d' });
   const mPave = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#d5c6ac' });
   const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#cfc0a2', roughness: 0.92 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#c2ad8e', roughness: 0.94 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
-  const mRock = new THREE.MeshStandardMaterial({ color: '#a69984', roughness: 0.95 });
+  const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
 
   const { altarPos } = addFirstTempleComplex(group, batcher, getH, mats, {
     includeSolomonPalace: true,

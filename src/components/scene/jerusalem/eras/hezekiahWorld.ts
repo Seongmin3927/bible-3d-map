@@ -102,13 +102,13 @@ export function buildHezekiahWorld(
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
     plaster: new THREE.MeshStandardMaterial({ color: '#dfd3bc', roughness: 0.9 }),
   };
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#9c8d74' });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#b7a78d' });
   const mPave = createMasonryMaterial('iron-age', quality, { tintHex: '#d1c2a8' });
   const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#cec0a4', roughness: 0.92 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#bfaa8b', roughness: 0.94 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
-  const mRock = new THREE.MeshStandardMaterial({ color: '#a69984', roughness: 0.95 });
+  const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
 
   const { altarPos } = addFirstTempleComplex(group, batcher, getH, mats, {
     includeSolomonPalace: true,
@@ -188,11 +188,19 @@ export function buildHezekiahWorld(
     mats.limestone,
   );
 
-  // Subtle grounded stone wellheads for Hezekiah's Tunnel (ZERO floating cyan cubes!)
-  for (const [wx, wz] of [[GIHON_SPRING_X - 10, GIHON_SPRING_Z + 6], [HEZEKIAH_SILOAM_X + 12, HEZEKIAH_SILOAM_Z - 14]]) {
+  // Two clearly visible grounded stone wellheads along the interior tunnel corridor (ZERO floating cyan cubes!)
+  for (const [wx, wz] of [[38, 616], [-10, 732]]) {
     const wy = getH(wx, wz);
-    batcher.add(group, createWorldScaledBoxGeometry(3.2, 2.2, 3.2, 3), wx, wy + 0.3, wz, mats.limestoneDark);
-    batcher.add(group, createWorldScaledBoxGeometry(1.8, 0.4, 1.8, 2), wx, wy + 1.55, wz, mDark);
+    const baseY = wy - 2.5;
+    const curbH = 4.9;
+    batcher.add(group, createWorldScaledBoxGeometry(3.6, curbH, 3.6, 3), wx, baseY + curbH * 0.5, wz, mats.limestoneDark);
+    batcher.add(group, createWorldScaledBoxGeometry(4.1, 0.45, 4.1, 3), wx, wy + 2.6, wz, mats.limestone);
+    batcher.add(group, createWorldScaledBoxGeometry(2.1, 0.5, 2.1, 2), wx, wy + 2.72, wz, mDark);
+    // Twin timber uprights + horizontal cedar windlass beam
+    for (const dx of [-1.45, 1.45]) {
+      batcher.add(group, createWorldScaledBoxGeometry(0.32, 2.8, 0.32, 2), wx + dx, wy + 3.9, wz, mats.cedar);
+    }
+    batcher.add(group, createWorldScaledBoxGeometry(3.6, 0.34, 0.34, 3), wx, wy + 5.15, wz, mats.cedar);
   }
   // Optional [터널 투시] smooth glowing spline strictly INSIDE the eastern ridge!
   if (showTunnel) {

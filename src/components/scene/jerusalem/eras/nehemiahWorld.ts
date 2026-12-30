@@ -129,7 +129,7 @@ export function buildNehemiahWorld(
 
   const mStone = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#dfd3bc' });
   const mStonePatch = createMasonryMaterial('patched', quality);
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#9c8d74' });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#b7a78d' });
   const mPave = createMasonryMaterial('patched', quality, { tintHex: '#cebfa4' });
   const mRuin = createMasonryMaterial('fieldstone', quality, { tintHex: '#8d8272' });
   const mCedar = new THREE.MeshStandardMaterial({ color: '#704d30', roughness: 0.88 });
@@ -138,7 +138,7 @@ export function buildNehemiahWorld(
   const mRoof = new THREE.MeshStandardMaterial({ color: '#bda889', roughness: 0.94 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
-  const mRock = new THREE.MeshStandardMaterial({ color: '#a69984', roughness: 0.95 });
+  const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
 
   // Modest Second Temple platform + smooth stone courtyard cap + 1.8m sanctuary plinth
   const cx = 0;

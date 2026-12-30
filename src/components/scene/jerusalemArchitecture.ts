@@ -1454,10 +1454,23 @@ export function buildJerusalemWorld(
       roadCurbMatrices.push(dummy.matrix.clone());
     }
   }
-  // Hulda Forecourt Landing tying Pilgrimage Road cleanly across Double & Triple Gate stair feet
+  // Subdivided stepped Hulda Forecourt Landing (<= 15m per slab so it hugs the steep slope with ZERO dam wall!)
   const [dblFx, , dblFz] = templeMountToWorld(-36, 0, 256);
   const [trpFx, , trpFz] = templeMountToWorld(70, 0, 256);
-  pushRoadSlab(dblFx - 40, dblFz + 1, trpFx + 28, trpFz + 1, 16.0, 2.0, 0.65);
+  const fcX0 = dblFx - 40;
+  const fcZ0 = dblFz + 1;
+  const fcX1 = trpFx + 28;
+  const fcZ1 = trpFz + 1;
+  const fcSegs = 12;
+  for (let i = 0; i < fcSegs; i += 1) {
+    const t0 = i / fcSegs;
+    const t1 = (i + 1) / fcSegs;
+    const ax = fcX0 + (fcX1 - fcX0) * t0;
+    const az = fcZ0 + (fcZ1 - fcZ0) * t0;
+    const bx = fcX0 + (fcX1 - fcX0) * t1;
+    const bz = fcZ0 + (fcZ1 - fcZ0) * t1;
+    pushRoadSlab(ax, az, bx, bz, 12.0, 1.4, 0.55);
+  }
 
   // Multi-Switchback Kidron Valley Path: Eastern Gate stair foot -> Kidron floor -> Gethsemane west entrance
   const kidronPts = sampleKidronPathPoints();

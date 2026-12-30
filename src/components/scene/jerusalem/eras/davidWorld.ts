@@ -83,7 +83,7 @@ export function buildDavidWorld(
   const mFieldstone = createMasonryMaterial('fieldstone', quality);
   const mFieldstoneAO = createMasonryMaterial('fieldstone', quality, { vertexColors: true });
   const mStoneLight = createMasonryMaterial('fieldstone', quality, { tintHex: '#dfd0b4' });
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#9e8f76' });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#b7a78d' });
   const mPave = createMasonryMaterial('fieldstone', quality, { tintHex: '#cbbba0' });
   const mCedar = new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.85, metalness: 0.02 });
   const mPlaster = new THREE.MeshStandardMaterial({ color: '#dfd3bc', roughness: 0.9 });
@@ -91,7 +91,7 @@ export function buildDavidWorld(
   const mRoof = new THREE.MeshStandardMaterial({ color: '#bfa989', roughness: 0.95 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
-  const mRock = new THREE.MeshStandardMaterial({ color: '#a69984', roughness: 0.95 });
+  const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
 
   // Rugged cyclopean fieldstone defensive circuit around the 4-5ha ridge
   const fortification = buildFortification({
@@ -144,8 +144,20 @@ export function buildDavidWorld(
   const palBottomY = palMinY - 5.5;
   const podiumY = palMaxY + 1.0;
   const podH = Math.max(6.0, podiumY - palBottomY);
-  // Massive battered fieldstone retaining podium + projecting cornice stylobate
+  // Stepped battered fieldstone retaining podium + lower terrace skirt + buttress pilasters + cornice stylobate
+  const lowerSkirtH = Math.max(4.0, podH * 0.45);
+  batcher.add(group, createWorldScaledBoxGeometry(pW + 6.5, lowerSkirtH, pD + 6.5, 6.5), palX, palBottomY + lowerSkirtH * 0.5, palZ, mBasement);
+  batcher.add(group, createWorldScaledBoxGeometry(pW + 7.2, 0.75, pD + 7.2, 5), palX, palBottomY + lowerSkirtH + 0.15, palZ, mStoneLight);
   batcher.add(group, createWorldScaledBoxGeometry(pW + 2.5, podH, pD + 2.5, 6.5), palX, palBottomY + podH * 0.5, palZ, mBasement);
+  // Warm stone stringcourse band at mid-height breaking up the sheer masonry elevation
+  batcher.add(group, createWorldScaledBoxGeometry(pW + 3.2, 0.75, pD + 3.2, 5), palX, palBottomY + podH * 0.68, palZ, mStoneLight);
+  // Vertical stone buttress pilasters along south & east faces
+  for (const bxOff of [-16, -6, 6, 16]) {
+    batcher.add(group, createWorldScaledBoxGeometry(2.6, podH * 0.92, 2.2, 5), palX + bxOff, palBottomY + podH * 0.46, palZ + pD * 0.5 + 1.4, mFieldstone);
+  }
+  for (const bzOff of [-12, 0, 12]) {
+    batcher.add(group, createWorldScaledBoxGeometry(2.2, podH * 0.92, 2.6, 5), palX + pW * 0.5 + 1.4, palBottomY + podH * 0.46, palZ + bzOff, mFieldstone);
+  }
   batcher.add(group, createWorldScaledBoxGeometry(pW + 3.4, 0.85, pD + 3.4, 5), palX, podiumY + 0.15, palZ, mStoneLight);
 
   // Main cedar-trimmed audience hall + flanking guard wings + upper clerestory chamber

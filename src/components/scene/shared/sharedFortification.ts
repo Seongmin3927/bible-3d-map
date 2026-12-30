@@ -562,7 +562,7 @@ export function buildFortification(config: FortificationConfig): FortificationRe
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mTimber = new THREE.MeshStandardMaterial({ color: '#6b4728', roughness: 0.88 });
   const mBronze = new THREE.MeshStandardMaterial({ color: '#5c4630', roughness: 0.45, metalness: 0.65 });
-  const mRubble = new THREE.MeshStandardMaterial({ color: '#8f7d63', roughness: 0.96, metalness: 0 });
+  const mRubble = new THREE.MeshStandardMaterial({ color: '#82725b', roughness: 0.96, metalness: 0 });
   const batcher = new StaticBoxBatcher();
 
   // 5. Real PASS-THROUGH Gatehouses (world-scaled UVs + thin dark jamb/soffit liners!)
@@ -803,11 +803,11 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     for (let i = 0; i < n; i += stride) {
       const st = stations[i];
       if (isInGateSpan(st.s, 5)) continue;
-      const dist = st.thicknessM * 0.5 + 1.8 + rng() * 2.2;
+      const dist = st.thicknessM * 0.5 + 0.6 + rng() * 1.1;
       anchors.push([st.x + st.nx * dist, st.z + st.nz * dist]);
     }
     if (anchors.length > 0) {
-      const rubbleIm = createRubbleSkirtInstanced(anchors, (rx, rz) => getH(rx, rz) - 0.38, mRubble, seed + 77, [0.75, 1.65]);
+      const rubbleIm = createRubbleSkirtInstanced(anchors, (rx, rz) => getH(rx, rz) - 0.45, mRubble, seed + 77, [0.7, 1.45]);
       group.add(rubbleIm);
     }
   }

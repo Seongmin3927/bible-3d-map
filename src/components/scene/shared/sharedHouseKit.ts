@@ -362,7 +362,8 @@ export function populateWalledCityFabric(
     return true;
   };
 
-  // Stage A: Cluster 2-4 party-wall-like houses directly flanking every street segment
+  // Stage A: Cluster street-lining houses up to 62% of budget so Stage B always fills inner neighborhood blocks!
+  const stageACap = Math.floor(targetHouses * 0.62);
   for (const sp of streetPaths) {
     for (let i = 0; i < sp.length - 1; i += 1) {
       const [x0, z0] = sp[i];
@@ -374,11 +375,11 @@ export function populateWalledCityFabric(
       const nx = -dz;
       const nz = dx;
       const streetYaw = -Math.atan2(dz, dx);
-      for (let dist = 10; dist < segLen - 8 && placed.length < targetHouses; dist += 13) {
+      for (let dist = 10; dist < segLen - 8 && placed.length < stageACap; dist += 13) {
         const bx = x0 + dx * dist;
         const bz = z0 + dz * dist;
         for (const side of [-1, 1]) {
-          if (placed.length >= targetHouses || rng() < 0.25) continue;
+          if (placed.length >= stageACap || rng() < 0.25) continue;
           const off = 10.2 + rng() * 2.4;
           const cx = bx + nx * side * off;
           const cz = bz + nz * side * off;

@@ -61,37 +61,37 @@ export function addGihonSpringFeature(
   void rockMat;
   const detail = quality === 'cinematic' ? 3 : 2;
   const alcoveX = x - halfW + 1.0;
-  // Low broad cliff backing & flanking shoulder masses blended deep into the western bank (never covering the arch!)
-  const cliffBack = new THREE.Mesh(createQuarryRockGeometry(5.0, 5.4, 8.8, 5.1, detail, false), grottoRockMat);
-  cliffBack.position.set(alcoveX - 1.0, waterY + 2.6, z);
+  // Low broad cliff backing strictly BEHIND the stone vault (west edge >= wall clearance, east face clear of arch mouth!)
+  const cliffBack = new THREE.Mesh(createQuarryRockGeometry(3.2, 5.0, 8.6, 5.1, detail, false), grottoRockMat);
+  cliffBack.position.set(alcoveX - 2.2, waterY + 2.6, z);
   cliffBack.castShadow = true;
   cliffBack.receiveShadow = true;
   group.add(cliffBack);
   for (const dz of [-5.8, 5.8]) {
-    const flank = new THREE.Mesh(createQuarryRockGeometry(4.0, 3.8, 4.2, 7.3 + dz, 2, false), grottoRockMat);
-    flank.position.set(alcoveX + 0.6, waterY + 1.4, z + dz);
+    const flank = new THREE.Mesh(createQuarryRockGeometry(3.6, 3.6, 3.8, 7.3 + dz, 2, false), grottoRockMat);
+    flank.position.set(alcoveX + 0.5, waterY + 1.4, z + dz);
     flank.castShadow = true;
     flank.receiveShadow = true;
     group.add(flank);
   }
   // True unobstructed vaulted stone arch (>= 3.4m wide × 3.8m tall) facing +X across the wave-water basin
-  const archX = alcoveX + 2.6;
-  batcher.add(group, createWorldScaledBoxGeometry(1.8, 3.8, 1.3, 3), archX, waterY + 1.9, z - 2.35, stoneMat);
-  batcher.add(group, createWorldScaledBoxGeometry(1.8, 3.8, 1.3, 3), archX, waterY + 1.9, z + 2.35, stoneMat);
+  const archX = alcoveX + 2.8;
+  batcher.add(group, createWorldScaledBoxGeometry(2.0, 3.8, 1.3, 3), archX, waterY + 1.9, z - 2.35, stoneMat);
+  batcher.add(group, createWorldScaledBoxGeometry(2.0, 3.8, 1.3, 3), archX, waterY + 1.9, z + 2.35, stoneMat);
   // 5 angled voussoir blocks forming an open semicircular vault crown
   const vaultR = 2.35;
   for (let vi = 0; vi < 5; vi += 1) {
     const theta = ((vi + 0.5) / 5) * Math.PI - Math.PI * 0.5;
     const vy = waterY + 3.6 + Math.cos(theta) * vaultR;
     const vz = z + Math.sin(theta) * vaultR;
-    const vGeo = createWorldScaledBoxGeometry(2.0, 0.95, 1.55, 2.5);
+    const vGeo = createWorldScaledBoxGeometry(2.2, 0.95, 1.55, 2.5);
     vGeo.rotateX(theta);
     batcher.add(group, vGeo, archX, vy, vz, stoneMat);
   }
-  // Deep recessed cavern shadow set neatly inside the open stone arch
+  // Deep recessed cavern shadow cleanly IN FRONT of cliffBack inside the open stone arch!
   const mDark = new THREE.MeshStandardMaterial({ color: '#111618', roughness: 0.99 });
-  batcher.add(group, createWorldScaledBoxGeometry(1.2, 3.8, 3.5, 2), archX - 0.85, waterY + 1.9, z, mDark);
-  batcher.add(group, createWorldScaledBoxGeometry(1.2, 1.9, 2.6, 2), archX - 0.85, waterY + 4.45, z, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(0.9, 4.0, 3.8, 2), archX - 0.15, waterY + 2.0, z, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(0.9, 2.0, 3.0, 2), archX - 0.15, waterY + 4.35, z, mDark);
 
   // Animated wave water sheet cleanly recessed inside stone curbing
   const wGeo = new THREE.PlaneGeometry(halfW * 2 - 0.2, halfD * 2 - 0.2, 12, 12);
@@ -101,11 +101,13 @@ export function addGihonSpringFeature(
   waterMesh.position.set(x, waterY + 0.18, z);
   group.add(waterMesh);
 
-  // Lush spring-side greenery (reeds/shrubs + olive trees!)
-  const mReed = new THREE.MeshStandardMaterial({ color: '#456831', roughness: 0.92 });
+  // Spring-side muted sage shrub clusters (replaces bright lime cubes!)
+  const mReed = new THREE.MeshStandardMaterial({ color: '#4c613f', roughness: 0.94 });
   for (const [rx, rz] of [[halfW + 2.4, -4.5], [halfW + 2.6, 3.8], [3.5, -halfD - 2.6], [-2.5, halfD + 2.6]]) {
     const gy = getH(x + rx, z + rz);
-    batcher.add(group, createWorldScaledBoxGeometry(2.1, 1.8, 2.1, 2), x + rx, gy + 0.45, z + rz, mReed, 0.35);
+    const bushGeo = new THREE.IcosahedronGeometry(1.05, 0);
+    bushGeo.scale(1.2, 0.72, 1.05);
+    batcher.add(group, bushGeo, x + rx, gy + 0.35, z + rz, mReed, rx * 0.3);
   }
   addTreeGroves(
     group,
@@ -155,19 +157,20 @@ export function addSiloamBasinFeature(
   batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + deckW * 2, wallH, deckW, 6), x, midY, z + halfD + deckW * 0.5, stoneMat);
   batcher.add(group, createWorldScaledBoxGeometry(deckW, wallH, halfD * 2, 6), x - halfW - deckW * 0.5, midY, z, stoneMat);
   batcher.add(group, createWorldScaledBoxGeometry(deckW, wallH, halfD * 2, 6), x + halfW + deckW * 0.5, midY, z, stoneMat);
-  // 2-step terraced stone embankment skirt softening the downhill transition
+  // 2-step HOLLOW perimeter stone embankment skirt (keeps inner basin open so turquoise water shines clearly!)
   for (let t = 0; t < 2; t += 1) {
-    const pad = deckW * 2 + 2.8 + t * 3.0;
-    const tTop = rimTop - 1.2 - t * 1.1;
+    const innerEdgeW = halfW + deckW + t * 1.6;
+    const innerEdgeD = halfD + deckW + t * 1.6;
+    const stripT = 1.65;
+    const tTop = rimTop - 1.1 - t * 1.15;
     const tH = Math.max(2.0, tTop - baseBot);
-    batcher.add(
-      group,
-      createWorldScaledBoxGeometry(halfW * 2 + pad, tH, halfD * 2 + pad, 6),
-      x,
-      baseBot + tH * 0.5,
-      z,
-      stoneMat,
-    );
+    const tMidY = baseBot + tH * 0.5;
+    const spanW = (innerEdgeW + stripT) * 2;
+    const spanD = innerEdgeD * 2;
+    batcher.add(group, createWorldScaledBoxGeometry(spanW, tH, stripT, 6), x, tMidY, z - innerEdgeD - stripT * 0.5, stoneMat);
+    batcher.add(group, createWorldScaledBoxGeometry(spanW, tH, stripT, 6), x, tMidY, z + innerEdgeD + stripT * 0.5, stoneMat);
+    batcher.add(group, createWorldScaledBoxGeometry(stripT, tH, spanD, 6), x - innerEdgeW - stripT * 0.5, tMidY, z, stoneMat);
+    batcher.add(group, createWorldScaledBoxGeometry(stripT, tH, spanD, 6), x + innerEdgeW + stripT * 0.5, tMidY, z, stoneMat);
   }
   // Crisp coping rim framing the sunken pool
   batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + deckW * 2 + 0.5, 0.45, deckW + 0.4, 4), x, rimTop + 0.22, z - halfD - deckW * 0.5, trimMat);

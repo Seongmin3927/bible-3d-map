@@ -2,16 +2,20 @@ import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
 import { addDetailedHouse, addTreeGroves } from '../../shared/sharedEffects';
 import {
+  buildFortification,
+  type FortificationResult,
+} from '../../shared/sharedFortification';
+import {
   StaticBoxBatcher,
   computeMeshStats,
   createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
+import { createMasonryMaterial } from '../../shared/sharedMasonry';
 import {
   createAltarSmokeAndEmbers,
   createLimestoneTerrainMaterial,
   type ShaderLightingUniforms,
 } from '../../shared/sharedShaders';
-import { createMarbleTextureSet } from '../../shared/sharedTextures';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
 import {
   GIHON_SPRING_X,
@@ -20,6 +24,11 @@ import {
   createJerusalemHeightfield,
 } from '../../jerusalemMath';
 import { addFirstTempleComplex } from './solomonTemple';
+
+export const SOLOMON_WALL_PATH: ReadonlyArray<[number, number]> = [
+  [-76, 62], [-66, 210], [-72, 390], [-56, 560], [-14, 670],
+  [48, 635], [64, 520], [72, 360], [76, 200], [76, 62],
+];
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -32,10 +41,15 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+export interface SolomonWorldResult extends BuiltSceneWorld {
+  fortification: FortificationResult;
+}
+
 export function buildSolomonWorld(
   quality: ShellQuality,
   sharedUniforms: ShaderLightingUniforms,
-): BuiltSceneWorld {
+  showCertainty = false,
+): SolomonWorldResult {
   const heightfield = createJerusalemHeightfield('solomon');
   const getH = heightfield.getHeight;
   const group = new THREE.Group();
@@ -47,49 +61,50 @@ export function buildSolomonWorld(
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
-  const ashlarTex = createMarbleTextureSet(2, 2);
   const mats = {
-    limestone: new THREE.MeshStandardMaterial({ color: '#dfd2b8', roughness: 0.85, metalness: 0.02, ...ashlarTex }),
-    limestoneDark: new THREE.MeshStandardMaterial({ color: '#b7a688', roughness: 0.9, metalness: 0.01 }),
+    limestone: createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#f0e7d5' }),
+    limestoneDark: createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#cab898' }),
     cedar: new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.82, metalness: 0.04 }),
     gold: new THREE.MeshStandardMaterial({ color: '#d8aa43', roughness: 0.3, metalness: 0.86 }),
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
-    plaster: new THREE.MeshStandardMaterial({ color: '#e6dcc6', roughness: 0.88, metalness: 0.01 }),
+    plaster: new THREE.MeshStandardMaterial({ color: '#e6dcc6', roughness: 0.88 }),
   };
 
   const { altarPos } = addFirstTempleComplex(group, batcher, getH, mats, {
     includeSolomonPalace: true,
     includeCourtWall: true,
+    quality,
   });
 
-  // Solomonic Ophel & City of David ridge wall (no Western Hill expansion yet!)
-  const wallPts: ReadonlyArray<[number, number]> = [
-    [-76, 62], [-66, 210], [-72, 390], [-56, 560], [-14, 670],
-    [48, 635], [64, 520], [72, 360], [76, 200], [76, 62],
-  ];
-  for (let i = 0; i < wallPts.length - 1; i += 1) {
-    const [x0, z0] = wallPts[i];
-    const [x1, z1] = wallPts[i + 1];
-    const dx = x1 - x0;
-    const dz = z1 - z0;
-    const len = Math.hypot(dx, dz);
-    const mx = (x0 + x1) * 0.5;
-    const mz = (z0 + z1) * 0.5;
-    const my = Math.min(getH(x0, z0), getH(x1, z1));
-    const topY = Math.max(getH(x0, z0), getH(x1, z1)) + 12;
-    const h = topY - my + 12;
-    batcher.add(
-      group,
-      createWorldScaledBoxGeometry(len + 4, h, 4.6, 10),
-      mx,
-      my + h * 0.5 - 8,
-      mz,
-      mats.limestoneDark,
-      -Math.atan2(dz, dx),
-    );
-  }
+  // Terrain-following ashlar-quoin Solomonic ridge wall (casemate/chamber gate analogy marked `disputed`)
+  const fortification = buildFortification({
+    path: SOLOMON_WALL_PATH,
+    closed: false,
+    getH,
+    masonry: 'ashlar-quoin',
+    quality,
+    wallHeightM: 9.8,
+    thicknessM: 4.6,
+    batterRatio: 0.18,
+    skirtDepthM: 10.0,
+    sampleStepM: 5.0,
+    tileM: 7.4,
+    parapetHeightM: 1.45,
+    crenellations: { style: 'merlon', spacingM: 4.2 },
+    towerEveryM: 84,
+    buttressEveryM: 24,
+    gates: [
+      { id: 'sol-east', labelKo: '동편 성문', nearX: 70, nearZ: 340, openingWidthM: 6.4, timberDoors: true, certainty: 'disputed' },
+      { id: 'sol-south', labelKo: '남편 샘문', nearX: -14, nearZ: 670, openingWidthM: 6.2, timberDoors: true, certainty: 'disputed' },
+    ],
+    rubbleSkirt: true,
+    certainty: 'disputed',
+    showCertainty,
+    seed: 950,
+  });
+  group.add(fortification.group);
 
-  // City of David terraced houses (compact ridge settlement w/ doorways, windows & pergolas!)
+  // City of David terraced houses
   const mDark = new THREE.MeshStandardMaterial({ color: '#1f1914', roughness: 0.96 });
   const rng = mulberry32(950);
   for (let i = 0; i < 65; i += 1) {
@@ -148,6 +163,7 @@ export function buildSolomonWorld(
     getTerrainHeight: getH,
     altarLightPos: altarPos,
     altarParticleMat,
+    fortification,
     onFrame: (elapsedSec) => {
       altarParticleMat.uniforms.uTime.value = elapsedSec;
     },

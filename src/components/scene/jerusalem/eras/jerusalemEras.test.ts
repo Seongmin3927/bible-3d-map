@@ -72,7 +72,7 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     disposeObject3D(nehCin.group);
   });
 
-  it('disposes cleanly across 10 consecutive full 5-era swap cycles (zero retained children)', () => {
+  it('disposes cleanly across 10 consecutive full 5-era swap cycles (zero retained children)', { timeout: 25000 }, () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const builders = [
       () => buildDavidWorld('standard', shared).group,

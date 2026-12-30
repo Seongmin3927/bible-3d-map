@@ -30,6 +30,7 @@ export default function JerusalemSceneEntry({
 }: GenericSceneViewerProps) {
   const [activeEra, setActiveEra] = useState<JerusalemEraId>('herod');
   const [siegeFocus, setSiegeFocus] = useState(false);
+  const [showCertainty, setShowCertainty] = useState(false);
   const siegeFocusRef = useRef(siegeFocus);
   siegeFocusRef.current = siegeFocus;
 
@@ -52,13 +53,15 @@ export default function JerusalemSceneEntry({
       atmo: Parameters<typeof buildJerusalemWorld>[1],
       eraKey: string,
     ): BuiltSceneWorld => {
-      if (eraKey === 'david') return buildDavidWorld(quality, shared);
-      if (eraKey === 'solomon') return buildSolomonWorld(quality, shared);
-      if (eraKey === 'hezekiah') {
-        return buildHezekiahWorld(quality, shared, () => siegeFocusRef.current);
+      const baseEra = eraKey.split(':')[0];
+      const cert = eraKey.endsWith(':cert');
+      if (baseEra === 'david') return buildDavidWorld(quality, shared, cert);
+      if (baseEra === 'solomon') return buildSolomonWorld(quality, shared, cert);
+      if (baseEra === 'hezekiah') {
+        return buildHezekiahWorld(quality, shared, () => siegeFocusRef.current, cert);
       }
-      if (eraKey === 'nehemiah') return buildNehemiahWorld(quality, shared);
-      const herod = buildJerusalemWorld(quality, atmo, shared, true);
+      if (baseEra === 'nehemiah') return buildNehemiahWorld(quality, shared, cert);
+      const herod = buildJerusalemWorld(quality, atmo, shared, true, cert);
       return {
         group: herod.group,
         stats: herod.stats,
@@ -85,20 +88,25 @@ export default function JerusalemSceneEntry({
     [activeEra],
   );
 
-  const eventToggles = useMemo(
-    () =>
-      activeEra === 'hezekiah'
-        ? [
-            {
-              id: 'hez-siege',
-              labelKo: siegeFocus ? '앗수르 진영 강조 ON' : '앗수르 진영 강조',
-              active: siegeFocus,
-              onToggle: () => setSiegeFocus((v) => !v),
-            },
-          ]
-        : [],
-    [activeEra, siegeFocus],
-  );
+  const eventToggles = useMemo(() => {
+    const items = [
+      {
+        id: 'jer-certainty',
+        labelKo: showCertainty ? '고증 보기 ON' : '고증 보기',
+        active: showCertainty,
+        onToggle: () => setShowCertainty((v) => !v),
+      },
+    ];
+    if (activeEra === 'hezekiah') {
+      items.unshift({
+        id: 'hez-siege',
+        labelKo: siegeFocus ? '앗수르 진영 강조 ON' : '앗수르 진영 강조',
+        active: siegeFocus,
+        onToggle: () => setSiegeFocus((v) => !v),
+      });
+    }
+    return items;
+  }, [activeEra, siegeFocus, showCertainty]);
 
   return (
     <SceneViewerShell
@@ -113,9 +121,10 @@ export default function JerusalemSceneEntry({
       onChangeAtmosphere={onChangeAtmosphere}
       onExit={onExit}
       buildWorld={buildWorld}
-      worldKey={activeEra}
+      worldKey={`${activeEra}:${showCertainty ? 'cert' : 'clean'}`}
       eraTimeline={eraTimeline}
       eventToggles={eventToggles}
+      showCertaintyLegend={showCertainty}
       cameraBoundsHalf={1240}
       shadowConfig={{ sunDistance: 1550, near: 600, far: 2500, extents: [280, 540, 1120] }}
       minDistance={12}

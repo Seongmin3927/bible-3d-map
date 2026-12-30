@@ -177,19 +177,27 @@ class StaticBoxBatcher {
   }
 }
 
-/** Builds a detailed fluted column geometry (shaft + base plinth + Corinthian flared capital). */
-function createFlutedColumnGeometry(radius = 1.15, height = 16): THREE.BufferGeometry {
-  const geo = new THREE.CylinderGeometry(radius * 0.88, radius, height, 14, 1);
-  // Subtle classical entasis bulge
+/** Builds a detailed fluted column geometry (real entasis & concave flutes, heightSegments >= 8). */
+function createFlutedColumnGeometry(
+  radius = 1.15,
+  height = 16,
+  radialSegments = 32,
+  heightSegments = 8,
+): THREE.BufferGeometry {
+  const geo = new THREE.CylinderGeometry(radius * 0.87, radius, height, radialSegments, heightSegments);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i += 1) {
+    const px = pos.getX(i);
     const py = pos.getY(i);
-    const t = (py + height / 2) / height;
-    const entasis = 1 + Math.sin(t * Math.PI) * 0.045;
-    const ang = Math.atan2(pos.getZ(i), pos.getX(i));
-    const flute = 1 - Math.abs(Math.sin(ang * 7)) * 0.055 * Math.sin(t * Math.PI);
-    pos.setX(i, pos.getX(i) * entasis * flute);
-    pos.setZ(i, pos.getZ(i) * entasis * flute);
+    const pz = pos.getZ(i);
+    const r = Math.hypot(px, pz);
+    if (r < 1e-4) continue;
+    const t = Math.min(1, Math.max(0, (py + height * 0.5) / height));
+    const entasis = 1 + Math.sin(t * Math.PI) * 0.048;
+    const ang = Math.atan2(pz, px);
+    const flute = 1 - Math.pow(Math.abs(Math.sin(ang * 7)), 0.72) * 0.068 * Math.sin(t * Math.PI);
+    pos.setX(i, px * entasis * flute);
+    pos.setZ(i, pz * entasis * flute);
   }
   geo.computeVertexNormals();
   return geo;
@@ -299,6 +307,7 @@ export function buildJerusalemWorld(
   initialAtmosphere: SceneAtmosphereParams,
   externalShared?: ShaderLightingUniforms,
   skipSkyDome = false,
+  showCertainty = false,
 ): JerusalemWorld {
   const rng = mulberry32(70);
   const group = new THREE.Group();
@@ -321,12 +330,12 @@ export function buildJerusalemWorld(
   terrainMesh.castShadow = false;
   group.add(terrainMesh);
 
-  // 3. Shared Procedural Masonry & Architecture Materials
-  const mAshlar = createHerodianAshlarMaterial('#cbb694', '#86745b', 10.5, 4.4, shared, 115, 0.56);
-  const mWhitewash = createHerodianAshlarMaterial('#ebe4d6', '#c8bfa8', 4.5, 2.8, shared, 175, 0.2);
-  const mWall = createHerodianAshlarMaterial('#ab9679', '#6e5e49', 9.5, 4.2, shared, 65, 0.54);
-  const mHouseStone = createHerodianAshlarMaterial('#cab89c', '#9c8b72', 7.5, 3.8, shared, 50, 0.24);
-  const mCourtyard = createHerodianAshlarMaterial('#d5c7af', '#ab9b82', 6.5, 6.5, shared, 165, 0.28);
+  // 3. Shared Procedural Masonry & Architecture Materials (realistic Herodian block scale!)
+  const mAshlar = createHerodianAshlarMaterial('#cbb694', '#86745b', 4.2, 1.65, shared, 115, 0.56);
+  const mWhitewash = createHerodianAshlarMaterial('#ebe4d6', '#c8bfa8', 3.2, 1.6, shared, 175, 0.2);
+  const mWall = createHerodianAshlarMaterial('#ab9679', '#6e5e49', 3.6, 1.45, shared, 65, 0.54);
+  const mHouseStone = createHerodianAshlarMaterial('#cab89c', '#9c8b72', 3.0, 1.35, shared, 50, 0.24);
+  const mCourtyard = createHerodianAshlarMaterial('#d5c7af', '#ab9b82', 3.2, 3.2, shared, 165, 0.28);
   const marbleTex = createMarbleTextureSet(1, 1);
   const mMarble = new THREE.MeshStandardMaterial({
     color: '#f3ede0',
@@ -1017,9 +1026,65 @@ export function buildJerusalemWorld(
       }
     }
   }
+  // Articulated AD 30 Exterior City-Wall Gatehouses (Gennath/West, Siloam/Fountain, North)
+  const gateOpenMatrices: THREE.Matrix4[] = [];
+  const ad30Gates: ReadonlyArray<[number, number, number]> = [
+    [-416, 8, -Math.atan2(205, -45)], // West Gate facing Golgotha exit road
+    [-55, 898, -Math.atan2(-20, 170)], // Fountain / Siloam Gate south
+    [-335, -155, -Math.atan2(100, -100)], // Northern Second-Wall Gate
+  ];
+  for (const [ggx, ggz, gAng] of ad30Gates) {
+    const ggy = getTerrainHeight(ggx, ggz);
+    const tx = Math.cos(gAng);
+    const tz = -Math.sin(gAng);
+    for (const side of [-1, 1]) {
+      dummy.position.set(ggx + tx * side * 9.5, ggy + 7.5, ggz + tz * side * 9.5);
+      dummy.rotation.set(0, gAng, 0);
+      dummy.scale.set(9.5, 38, 12.5);
+      dummy.updateMatrix();
+      towerMatrices.push(dummy.matrix.clone());
+    }
+    // Dark recessed arch opening shadow on outer & inner faces
+    dummy.position.set(ggx, ggy + 5.2, ggz);
+    dummy.rotation.set(0, gAng, 0);
+    dummy.scale.set(9.2, 13.5, 8.6);
+    dummy.updateMatrix();
+    gateOpenMatrices.push(dummy.matrix.clone());
+    // Overhead gate lintel / coping bridge
+    dummy.position.set(ggx, ggy + 16.5, ggz);
+    dummy.rotation.set(0, gAng, 0);
+    dummy.scale.set(16.0, 4.2, 9.8);
+    dummy.updateMatrix();
+    merlonMatrices.push(dummy.matrix.clone());
+  }
+
   // wallMatrices is finalized after Gethsemane adds its slope-hugging segments (0 extra draw calls)
   group.add(makeInstanced(unitBoxGeo, mWall, towerMatrices, true, true));
   group.add(makeInstanced(unitBoxGeo, mAshlar, merlonMatrices, false, true));
+  if (gateOpenMatrices.length > 0) {
+    group.add(makeInstanced(unitBoxGeo, mDarkInterior, gateOpenMatrices, false, false));
+  }
+
+  // Optional [고증 보기] certainty beacons for Herod AD 30 key landmarks
+  if (showCertainty) {
+    const addRing = (x: number, y: number, z: number, r: number, colorHex: string) => {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(Math.max(2, r - 3.5), r, 36),
+        new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, y + 1.1, z);
+      group.add(m);
+    };
+    addRing(0, tmTop, 0, 165, '#10b981'); // Temple Mount platform (certain)
+    addRing(-545, getTerrainHeight(-545, -55), -55, 58, '#f59e0b'); // Golgotha (probable)
+  }
 
   // =========================================================================
   // D. GOLGOTHA (Calvary — Sculpted Quarry Cliff + 3 Crosses + Garden Tomb)

@@ -2,17 +2,23 @@ import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
 import { addDetailedHouse, addTreeGroves } from '../../shared/sharedEffects';
 import {
+  addCertaintyBeacon,
+  buildFortification,
+  type FortificationResult,
+} from '../../shared/sharedFortification';
+import {
   StaticBoxBatcher,
   computeMeshStats,
-  createFlutedColumnGeometry,
+  createClassicalColumnGeometry,
   createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
+import { createMasonryMaterial } from '../../shared/sharedMasonry';
+import { createRubbleSkirtInstanced } from '../../shared/sharedRocks';
 import {
   createAltarSmokeAndEmbers,
   createLimestoneTerrainMaterial,
   type ShaderLightingUniforms,
 } from '../../shared/sharedShaders';
-import { createMarbleTextureSet } from '../../shared/sharedTextures';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
 import {
   GIHON_SPRING_X,
@@ -37,26 +43,37 @@ function mulberry32(seed: number): () => number {
 
 /**
  * Nehemiah's 52-day rebuilt Jerusalem (~BC 445):
- *  - Zerubbabel's modest Second Temple (Ezra 6:3 vs Ezra 3:12 / Hag 2:3)
- *  - Rebuilt eastern ridge wall with Nehemiah 3 gates (incl. Horse, East, Inspection gates!)
- *  - Sparse western-hill ruins annotated `disputed` (minimalist vs maximalist wall debate)
+ *  - Terrain-following patched-masonry eastern ridge wall (eliminating the 120m slab bug!)
+ *  - ALL 9 Nehemiah 3 gates projected directly onto the wall circuit with real open passages,
+ *    flanking towers, timber doors, and bronze crossbar bolts!
+ *  - Timber repair scaffolding, leaning ladders, rubble skirts, & Western Hill ruins (`disputed`).
  */
+export const NEHEMIAH_WALL_PATH: ReadonlyArray<[number, number]> = [
+  [-76, -135], [88, -135], [94, 40], [84, 240], [74, 540], [42, 645],
+  [-12, 745], [-56, 610], [-78, 340], [-82, 40], [-76, -135],
+];
+
 export const NEHEMIAH_GATES: ReadonlyArray<{ id: string; labelKo: string; x: number; z: number }> = [
   { id: 'sheep', labelKo: '양문', x: 18, z: -135 },
-  { id: 'fish', labelKo: '어문', x: -72, z: -120 },
-  { id: 'valley', labelKo: '골짜기 문', x: -78, z: 315 },
-  { id: 'dung', labelKo: '분문', x: -24, z: 655 },
-  { id: 'fountain', labelKo: '샘문', x: -2, z: 755 },
-  { id: 'water', labelKo: '수문', x: 74, z: 535 },
-  { id: 'horse', labelKo: '마문', x: 82, z: 185 },
+  { id: 'fish', labelKo: '어문', x: -72, z: -135 },
+  { id: 'valley', labelKo: '골짜기 문', x: -78, z: 340 },
+  { id: 'dung', labelKo: '분문', x: -45, z: 644 },
+  { id: 'fountain', labelKo: '샘문', x: -12, z: 745 },
+  { id: 'water', labelKo: '수문', x: 74, z: 540 },
+  { id: 'horse', labelKo: '마문', x: 87, z: 185 },
   { id: 'east', labelKo: '동문', x: 92, z: -18 },
-  { id: 'inspection', labelKo: '함밉갓 문', x: 86, z: -102 },
+  { id: 'inspection', labelKo: '함밉갓 문', x: 90, z: -102 },
 ];
+
+export interface FortifiedJerusalemWorld extends BuiltSceneWorld {
+  fortification: FortificationResult;
+}
 
 export function buildNehemiahWorld(
   quality: ShellQuality,
   sharedUniforms: ShaderLightingUniforms,
-): BuiltSceneWorld {
+  showCertainty = false,
+): FortifiedJerusalemWorld {
   const heightfield = createJerusalemHeightfield('nehemiah');
   const getH = heightfield.getHeight;
   const group = new THREE.Group();
@@ -68,66 +85,79 @@ export function buildNehemiahWorld(
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
-  const stoneTex = createMarbleTextureSet(2, 2);
-  const mStone = new THREE.MeshStandardMaterial({ color: '#d4c8b0', roughness: 0.88, metalness: 0.01, ...stoneTex });
-  const mStonePatch = new THREE.MeshStandardMaterial({ color: '#a1937c', roughness: 0.94, metalness: 0.01 });
-  const mRuin = new THREE.MeshStandardMaterial({ color: '#837867', roughness: 0.97, metalness: 0 });
-  const mCedar = new THREE.MeshStandardMaterial({ color: '#755336', roughness: 0.86, metalness: 0.02 });
-  const mBronze = new THREE.MeshStandardMaterial({ color: '#8c6538', roughness: 0.45, metalness: 0.65 });
-  const mPlaster = new THREE.MeshStandardMaterial({ color: '#ddd2bc', roughness: 0.9, metalness: 0.01 });
-  const mGateAccent = new THREE.MeshStandardMaterial({ color: '#b47842', roughness: 0.72, metalness: 0.1 });
+  // Terrain-following 52-day patched fortification wall with ALL 9 real gate openings & scaffolding!
+  const fortification = buildFortification({
+    path: NEHEMIAH_WALL_PATH,
+    closed: true,
+    getH,
+    masonry: 'patched',
+    quality,
+    wallHeightM: 9.2,
+    thicknessM: 4.4,
+    batterRatio: 0.22,
+    skirtDepthM: 10.0,
+    sampleStepM: 5.0,
+    tileM: 7.2,
+    parapetHeightM: 1.45,
+    crenellations: { style: 'jagged-repair', spacingM: 4.4 },
+    towerEveryM: 98,
+    buttressEveryM: 28,
+    gates: NEHEMIAH_GATES.map((g) => ({
+      id: g.id,
+      labelKo: g.labelKo,
+      nearX: g.x,
+      nearZ: g.z,
+      openingWidthM: 6.2,
+      openingHeightM: 5.0,
+      towerWidthM: 5.4,
+      towerHeightM: 13.4,
+      timberDoors: true,
+      certainty: 'probable',
+    })),
+    rubbleSkirt: true,
+    scaffolding: { enabled: true, count: 10 },
+    certainty: 'probable',
+    showCertainty,
+    seed: 445,
+  });
+  group.add(fortification.group);
 
-  // Modest Second Temple platform + 1.8m inner court foundation slab (zero floating!)
+  const mStone = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#dfd3bc' });
+  const mStonePatch = createMasonryMaterial('patched', quality);
+  const mRuin = createMasonryMaterial('fieldstone', quality, { tintHex: '#8d8272' });
+  const mCedar = new THREE.MeshStandardMaterial({ color: '#704d30', roughness: 0.88 });
+  const mPlaster = new THREE.MeshStandardMaterial({ color: '#ddd2bc', roughness: 0.9 });
+  const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
+
+  // Modest Second Temple platform + 1.8m court foundation slab (Zerubbabel's Temple — Ezra 6:3)
   const cx = 0;
   const cz = -25;
   const courtY = Math.max(getH(cx, cz), 144.2);
-  batcher.add(group, createWorldScaledBoxGeometry(156, 18, 178, 14), cx, courtY - 9, cz, mStonePatch);
-  batcher.add(group, createWorldScaledBoxGeometry(88, 1.8, 62, 12), cx + 2, courtY + 0.9, cz, mStone);
-  // Zerubbabel temple building (modest dressed limestone + timber roof)
+  batcher.add(group, createWorldScaledBoxGeometry(156, 18, 178, 12), cx, courtY - 9, cz, mStonePatch);
+  batcher.add(group, createWorldScaledBoxGeometry(92, 1.8, 66, 10), cx + 2, courtY + 0.9, cz, mStone);
   const tx = cx - 16;
   const floorY = courtY + 1.8;
+  // Main sanctuary (simpler than Solomon's gold!)
   batcher.add(group, createWorldScaledBoxGeometry(27, 13.5, 11.5, 6), tx, floorY + 6.75, cz, mStone);
-  batcher.add(group, createWorldScaledBoxGeometry(28, 1.1, 12.2, 6), tx, floorY + 14.0, cz, mCedar);
-  // Simpler porch pillars (stone/light bronze)
-  const colGeo = createFlutedColumnGeometry(0.75, 8.2, 8);
-  for (const pz of [cz - 3.2, cz + 3.2]) {
+  batcher.add(group, createWorldScaledBoxGeometry(28.2, 1.1, 12.6, 6), tx, floorY + 14.0, cz, mCedar);
+  // Recessed entrance portal frame
+  batcher.add(group, createWorldScaledBoxGeometry(0.8, 7.6, 4.4, 2), tx + 13.4, floorY + 3.8, cz, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(1.4, 0.9, 5.4, 2), tx + 13.7, floorY + 7.9, cz, mCedar);
+  // Fluted stone porch columns (fixed heightSegments >= 8!)
+  const colGeo = createClassicalColumnGeometry('doric', 0.72, 8.6, quality);
+  for (const pz of [cz - 3.3, cz + 3.3]) {
     const col = new THREE.Mesh(colGeo, mStone);
-    col.position.set(tx + 15.2, floorY + 4.1, pz);
+    col.position.set(tx + 15.2, floorY + 4.3, pz);
     col.castShadow = true;
+    col.receiveShadow = true;
     group.add(col);
   }
-  // Rebuilt stone altar (Ezra 3:2-3)
+  // Rebuilt stone altar + approach ramp (Ezra 3:2-3)
   const altarX = tx + 32;
-  batcher.add(group, createWorldScaledBoxGeometry(8.6, 3.8, 8.6, 4), altarX, floorY + 1.9, cz, mStonePatch);
+  batcher.add(group, createWorldScaledBoxGeometry(8.8, 3.8, 8.8, 4), altarX, floorY + 1.9, cz, mStonePatch);
+  batcher.add(group, createWorldScaledBoxGeometry(6.2, 1.5, 3.4, 3), altarX + 6.8, floorY + 0.75, cz, mStonePatch);
 
-  // 52-day rebuilt eastern ridge wall circuit
-  const wallPts: ReadonlyArray<[number, number]> = [
-    [-76, -135], [88, -135], [94, 40], [74, 540], [42, 645],
-    [-12, 745], [-56, 610], [-78, 340], [-82, 40], [-76, -135],
-  ];
-  for (let i = 0; i < wallPts.length - 1; i += 1) {
-    const [x0, z0] = wallPts[i];
-    const [x1, z1] = wallPts[i + 1];
-    const dx = x1 - x0;
-    const dz = z1 - z0;
-    const len = Math.hypot(dx, dz);
-    const mx = (x0 + x1) * 0.5;
-    const mz = (z0 + z1) * 0.5;
-    const minY = Math.min(getH(x0, z0), getH(x1, z1));
-    const maxY = Math.max(getH(x0, z0), getH(x1, z1));
-    const h = maxY - minY + 15;
-    batcher.add(group, createWorldScaledBoxGeometry(len + 4, h, 4.4, 10), mx, minY + h * 0.5 - 6, mz, mStonePatch, -Math.atan2(dz, dx));
-  }
-
-  // Gate towers for ALL key Nehemiah 3 gates (incl. Horse, East, Inspection!)
-  for (const g of NEHEMIAH_GATES) {
-    const gy = getH(g.x, g.z);
-    batcher.add(group, createWorldScaledBoxGeometry(9.5, 16, 9.5, 5), g.x, gy + 5.5, g.z, mStone);
-    batcher.add(group, createWorldScaledBoxGeometry(5.6, 2.0, 10.2, 3), g.x, gy + 13.8, g.z, mGateAccent);
-  }
-
-  // Modest repopulated houses inside rebuilt eastern ridge wall (Neh 7:4) + wooden repair scaffolding
-  const mDark = new THREE.MeshStandardMaterial({ color: '#1f1914', roughness: 0.96 });
+  // Repopulated houses inside the rebuilt eastern ridge wall (Neh 7:4)
   const rng = mulberry32(445);
   for (let i = 0; i < 42; i += 1) {
     const hz = 165 + rng() * 440;
@@ -150,6 +180,7 @@ export function buildNehemiahWorld(
       { pergola: i % 4 === 0, woodMat: mCedar, skirtDepth: 10 },
     );
   }
+
   // Olive groves along Mt. of Olives opposite the 52-day rebuilt wall
   const oliveCoords: Array<[number, number, number]> = [];
   for (let i = 0; i < 58; i += 1) {
@@ -157,12 +188,26 @@ export function buildNehemiahWorld(
   }
   addTreeGroves(group, oliveCoords, getH, 'olive');
 
-  // Sparse ruins on the Western Hill (`disputed` minimalist vs maximalist Nehemiah wall!)
-  for (let i = 0; i < 24; i += 1) {
+  // Sparse ruins & rubble piles on the Western Hill (`disputed` minimalist vs maximalist debate!)
+  const westRubble: Array<[number, number]> = [];
+  for (let i = 0; i < 26; i += 1) {
     const hx = -410 + rng() * 260;
     const hz = 240 + rng() * 390;
     const hy = getH(hx, hz);
-    batcher.add(group, createWorldScaledBoxGeometry(6 + rng() * 8, 2.4 + rng() * 2.2, 5 + rng() * 6, 4), hx, hy + 0.6, hz, mRuin, rng() * 0.8);
+    batcher.add(
+      group,
+      createWorldScaledBoxGeometry(6 + rng() * 8, 2.2 + rng() * 2.2, 5 + rng() * 6, 4),
+      hx,
+      hy + 0.5,
+      hz,
+      mRuin,
+      rng() * 0.8,
+    );
+    westRubble.push([hx + 3, hz + 2], [hx - 2, hz - 3]);
+  }
+  group.add(createRubbleSkirtInstanced(westRubble, getH, mRuin, 44509, [0.9, 2.0]));
+  if (showCertainty) {
+    addCertaintyBeacon(group, -280, getH(-280, 420), 420, 145, 'disputed');
   }
 
   // Gihon & Siloam waters
@@ -174,7 +219,7 @@ export function buildNehemiahWorld(
   siloamWater.position.set(SILOAM_CENTER_X, SILOAM_TERRACE_Y + 1.4, SILOAM_CENTER_Z);
   group.add(siloamWater);
 
-  // Bronze altar smoke
+  // Altar smoke & embers
   const altarPos: [number, number, number] = [altarX, floorY + 4.4, cz];
   const { points: smokePoints, material: altarParticleMat } = createAltarSmokeAndEmbers(
     new THREE.Vector3(...altarPos),
@@ -189,9 +234,9 @@ export function buildNehemiahWorld(
     getTerrainHeight: getH,
     altarLightPos: altarPos,
     altarParticleMat,
+    fortification,
     onFrame: (elapsedSec) => {
       altarParticleMat.uniforms.uTime.value = elapsedSec;
-      void mBronze;
     },
   };
 }

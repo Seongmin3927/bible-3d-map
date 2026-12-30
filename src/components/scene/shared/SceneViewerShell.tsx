@@ -100,6 +100,7 @@ export interface SceneViewerShellProps {
     onJumpToRepView?: () => void;
   };
   eventToggles?: readonly SceneEventToggle[];
+  showCertaintyLegend?: boolean;
   cameraBoundsHalf?: number;
   shadowConfig?: {
     sunDistance?: number;
@@ -225,6 +226,7 @@ export function SceneViewerShell({
   worldKey = 'default',
   eraTimeline,
   eventToggles = [],
+  showCertaintyLegend = false,
   cameraBoundsHalf = 1240,
   shadowConfig,
   minDistance = 12,
@@ -1219,6 +1221,27 @@ export function SceneViewerShell({
                   <span>{tg.labelKo}</span>
                 </button>
               ))}
+            </div>
+          )}
+
+          {showCertaintyLegend && (
+            <div
+              role="status"
+              aria-label="고증 확실성 범례"
+              className="glass-island pointer-events-auto flex items-center gap-2.5 rounded-full px-3 py-1 text-[10px] font-medium text-[#e4e4e7]"
+            >
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#10b981]" aria-hidden="true" />
+                확실
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#f59e0b]" aria-hidden="true" />
+                유력
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#8b5cf6]" aria-hidden="true" />
+                학계 논쟁
+              </span>
             </div>
           )}
         </div>

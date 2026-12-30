@@ -256,9 +256,9 @@ export function buildHezekiahWorld(
       transparent: true,
       depthWrite: false,
       depthTest: false,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       uniforms: {
-        uColor: { value: new THREE.Color('#2ca8dc') },
+        uColor: { value: new THREE.Color('#0284c7') },
         uTime: sharedUniforms.uTime,
       },
       vertexShader: /* glsl */ `
@@ -280,12 +280,13 @@ export function buildHezekiahWorld(
         varying vec3 vViewDir;
         varying vec2 vUv;
         void main() {
-          float rim = pow(1.0 - abs(dot(vNormal, vViewDir)), 1.65);
-          // Portal glow at Gihon (0) & Siloam (1), dimmed X-ray cutaway with animated flow bands underground!
-          float portal = max(1.0 - smoothstep(0.0, 0.14, vUv.x), smoothstep(0.86, 1.0, vUv.x));
-          float flow = 0.55 + 0.45 * sin(vUv.x * 78.0 - uTime * 2.8);
-          float alpha = mix(0.18, 0.58, rim) * mix(0.65, 1.25, portal) * (0.68 + 0.32 * flow);
-          gl_FragColor = vec4(mix(uColor * 0.72, vec3(0.75, 0.94, 1.0), rim * 0.55 + portal * 0.25), clamp(alpha, 0.0, 0.9));
+          float rim = pow(1.0 - abs(dot(vNormal, vViewDir)), 1.35);
+          // Vivid X-ray cutaway over bright sand/stone: crisp deep cyan core + bright rim + animated flow bands!
+          float portal = max(1.0 - smoothstep(0.0, 0.12, vUv.x), smoothstep(0.88, 1.0, vUv.x));
+          float flow = 0.5 + 0.5 * sin(vUv.x * 78.0 - uTime * 2.8);
+          vec3 col = mix(uColor, vec3(0.45, 0.88, 1.0), rim * 0.72 + flow * 0.25 + portal * 0.22);
+          float alpha = mix(0.62, 0.94, rim) * (0.76 + 0.24 * flow);
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.96));
         }
       `,
     });

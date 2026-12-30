@@ -95,7 +95,7 @@ export function buildDavidWorld(
   const mPlaster = createMasonryMaterial('plaster', quality, { tintHex: '#cfc0a6' });
   const mPlasterWarm = mPlaster.clone();
   mPlasterWarm.color.set('#c2b196');
-  const mPlainTread = new THREE.MeshStandardMaterial({ color: '#cbbba0', roughness: 0.92, metalness: 0.01 });
+  const mPlainTread = new THREE.MeshStandardMaterial({ color: '#b29f82', roughness: 0.94, metalness: 0.01, envMapIntensity: 0.35 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#9e886c', roughness: 0.96 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#a86942', roughness: 0.86 });

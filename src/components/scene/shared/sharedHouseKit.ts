@@ -390,7 +390,10 @@ export function populateWalledCityFabric(
     const aBot = aMin - 2.6;
     const aTop = Math.min(aMax + 0.04, (aMin + aMax) * 0.5 + 0.14);
     const aH = Math.max(2.4, aTop - aBot);
-    batcher.add(group, createWorldScaledBoxGeometry(padW, aH, padD, 6.0), cx, aBot + aH * 0.5, cz, mat, rot);
+    // Textured fieldstone retaining wall base (kills smooth untextured pale wedges on steep slopes!)
+    batcher.add(group, createWorldScaledBoxGeometry(padW, aH, padD, 5.5), cx, aBot + aH * 0.5, cz, mats.basement, rot);
+    // Thin worn-earth courtyard surface cap seated cleanly on the retaining terrace
+    batcher.add(group, createWorldScaledBoxGeometry(padW - 0.3, 0.18, padD - 0.3, 5.5), cx, aTop + 0.04, cz, mat, rot);
   };
 
   const tryPlace = (

@@ -269,3 +269,18 @@
 - **발견 (Symptom & Context)**: 공용 셰이더의 가버나움 해안 거품(`z≈86`)이 갈멜산·에베소 바다에 가로줄로 노출, 갈멜산 불 OFF 상태에서 `지중해 폭풍 구름` 시점에 구름 미표시 및 투명 구름이 투명 바다와 깊이 정렬 겹침(`m26_opus_carmel_clouds_calm.png`), 연기/먼지 프러스텀 컬링·완료 후 미숨김, 모닥불 텐트 회전 미반영, 재생 버튼 `aria-pressed=true`, 충격 섬광 모션 민감도 미반영.
 - **원인 진단 (Root Cause)**: 공용 워터 셰이더 하드코딩, 투명 객체 간 정렬 충돌, `SceneEventToggle`의 액션 버튼 구분 부재.
 - **해결 (Resolution & Verification)**: `sharedShaders.ts`에 `uShoreFoam` 유니폼 도입(가버나움만 `true`), 갈멜산 폭풍 구름 상시 생성 + 불투명 재질 및 고도 상향(`y=112..146`)·카메라 틸트 조정(`m26_opus_carmel_clouds_v2.png` 검증 완료), 텐트 모닥불 회전 반영, `frustumCulled = false`·먼지 `4.3s` 후 숨김·`prefers-reduced-motion` 섬광 감쇠, `SceneViewerShell.tsx` `isAction` prop으로 재생 버튼 `aria-pressed` 제거.
+
+## [DBG-026] 2026-12-30 | M27 | BC 4시대 성벽 120m 절벽 판벽 · 기둥 세로홈 소실 · `unitBox` 조기 해제 수정
+- **발견 (Symptom & Context)**: Opus 5.6 비교 평가에서 느헤미야 동벽(500m 단일 박스) 낮은 끝이 ~120m 판벽으로 변형되고, `createFlutedColumnGeometry`가 `heightSegments=1`로 세로홈·배흘림이 완전히 소실된 문제 확인. 초기 M27 작성 중 `sharedFortification.ts` 끝에서 `InstancedMesh`가 참조 중인 `unitBox.dispose()`를 호출하던 버그와 `jerusalemArchitecture.ts`에서 AD 30 성문 타워를 `makeInstanced` 이후에 push하던 순서 버그 발견.
+- **원인 진단 (Root Cause)**: 장경간 단일 박스 성벽, `sin(t*PI)=0` 양 끝점 전용 실린더 분할, 비동기 렌더 전 공유 지오메트리 해제.
+- **해결 (Resolution & Verification)**: `sharedFortification.ts`(<=5m 리샘플링, `topY - groundY <= 14.5m` 클램프, 9-정점 경사 batter+보행로+흉벽 스윕 메시), `sharedMasonry.ts`(4종 시대별 PBR 아틀라스), `sharedRocks.ts`, `createFlutedColumnGeometry`(`heightSegments>=8`, `flutes*4`) 도입. `unitBox.dispose()` 제거 및 `jerusalemArchitecture.ts` 성문 배열 순서 교정.
+
+## [DBG-027] 2026-12-30 | M27-opus | 성문 막힘·비정합·히스기야 닫힘 간극·Sobel 노멀 반전·계단식 석조 와인딩 전량 해소 (Opus P1-1~9 · P2 10건)
+- **발견 (Symptom & Context)**: `M27_opus_audit_report.md`에서 P1 9건(성문 중앙 검은 `mDark` 막힘 박스, 성문 경계 미삽입으로 양문/동문/분문 1.7~2.8m 가림, 급코너 성문, 히스기야 `closed: true` 152m 닫힘 간극, 다윗 계단식 석조 `-X` 뒷면 와인딩, `sharedMasonry.ts` Sobel G 채널 `-dy` 반전, 비계·문턱 오프센터 높이 미샘플링, 히스기야 `앗수르 진영 강조` 미반영, 하드코딩된 테스트 값) 지적.
+- **원인 진단 (Root Cause)**: 중심선 기반 단순화, `CanvasTexture` 기본 `flipY=true`와 Sobel 부호 불일치, 열린 경로에 대한 `closed: true` 지정.
+- **해결 (Resolution & Verification)**: 얇은 문틀/상인방 라이너로 개구부 확보, `[s0, s1]` 정확 정점 삽입, 모든 성문을 직선 구간(`<=0.87m`)으로 이동(실제 투영 테스트가 솔로몬 `동편 성문` 2.5m·히스기야 `샘문` 1.62m 오프셋을 검출해 정밀 교정), 히스기야 `closed: false` 및 불일치 예외 추가, `+dy` 노멀맵, `+X` 라이저 와인딩, 텍스처 공유, 솔로몬 왕상 6:36 돌 3켜+백향목 1켜, `fortification.test.ts` 6개 회귀 게이트 신설. `npm run check` **17/17 파일 · 74/74 테스트** 통과.
+
+## [DBG-028] 2026-12-30 | M27 | `[고증 보기 ON]` 키 파싱 버그 및 헤롯 성전산 마름모 윤곽선 교정
+- **발견 (Symptom & Context)**: `m27_v2_nehemiah_cert.png`·`m27_v2_hezekiah_cert.png` 직접 검수 결과 상단 범례만 표시되고 3D 고증 리본·링이 미표시. 계획 검수에서 헤롯 `tmRect`가 비균일 스케일 `RingGeometry`로 마름모가 되던 문제 확인.
+- **원인 진단 (Root Cause)**: `worldKey`에 `:calm`/`:siege` 접미사를 추가하면서 `JerusalemSceneEntry.tsx`의 `eraKey.endsWith(':cert')`가 항상 `false` 반환.
+- **해결 (Resolution & Verification)**: `parts[1] === 'cert'`로 파싱 교정, 헤롯 `tmRect`를 `tmGroup` 직속 4-quad 직사각형 프레임 `BufferGeometry`로 교체(`c695911`). `m27_v3_herod_cert.png`(직사각형 초록 성전산 프레임 + 주황 골고다 링)·`m27_v3_hezekiah_cert.png`(초록 넓은 성벽 + 주황 연장 성벽 리본) 직접 검수 완료.

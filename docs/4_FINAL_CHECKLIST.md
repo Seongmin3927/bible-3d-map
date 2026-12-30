@@ -147,3 +147,16 @@
 - [x] 최종 자동 검증 (`npm run check`): `validate:content` (**60 places (60 verified), 8 tours, 55 geo features, 0 warnings**), `vitest` (**16/16 파일, 68/68 테스트 통과**), `tsc --noEmit` **0 errors**, `vite build && generate-seo.mjs` (`index-DMyiBoTE.js`, lazy 청크 `8.91~70.28 kB`, SEO 68페이지)
 - [x] 브라우저 시각 재검증 (`1280×800`, `1024×768` iPad, `390×844` 모바일): 모든 씬 콘솔/WebGL/GLSL/404 오류 **0건**, 전량 `read_file` 직접 검수 완료
 - [x] 디버깅 로그 기록: `docs/DEBUG_LOG.md` `[DBG-021]`~`[DBG-025]` 및 `docs/handoffs/M26_summary.md` 정리 완료
+
+---
+
+## 4.15 M27 공용 건축 엔진 · 예루살렘 5대 시대 완전 재구축 *(로컬 체크포인트 — 푸시·M28 착수 승인 대기)*
+- [x] **공용 건축 엔진 신설·교정** (`17d465d`):
+  - `shared/sharedMasonry.ts`: 4종 시대별 PBR 아틀라스(`fieldstone`·`ashlar-quoin`·`iron-age`·`patched`), 3×3 Sobel `+dy` 노멀맵 + crevice AO + roughnessMap (헤롯식 테두리 다듬기 BC 미사용)
+  - `shared/sharedRocks.ts`: 공용 `createQuarryRockGeometry`, `createRubbleSkirtInstanced`, `createSteppedStoneTerraceMesh`(`+X` 외측 라이저 와인딩)
+  - `shared/sharedGeometry.ts`: `createFlutedColumnGeometry`(`heightSegments >= 8`, `flutes * 4`, 배흘림·세로홈 복구) + `createClassicalColumnGeometry`(4종 오더, 부드러운 법선 유지)
+  - `shared/sharedFortification.ts`: `<= 5.0m` 지형 추종 스윕 성벽(`topY - groundY <= 14.5m`), 9-정점 단면(batter·보행로·흉벽), `[s0, s1]` 정확 성문 개구부·양쪽 탑·목재 문짝·빗장, 지면 샘플링 비계/문턱, 지형 추종 `[고증 보기]` 리본·링
+- [x] **예루살렘 5대 시대 재구축**: 느헤미야(`BC 445`, 120m 판벽 제거·9개 성문·비계·매끄러운 성전산 포장), 히스기야(`BC 701`, 7m 넓은 성벽 외곽선 통합·헐린 집 기초 사 22:10·라기스 흉벽·앗수르 진영 강조), 솔로몬(`BC 950`, 왕상 6:36 돌 3켜+백향목 1켜·평탄 3층 골방 왕상 6:6·세로홈 야긴/보아스), 다윗(`BC 1000`, 막돌 성벽·계단식 석조·기혼 망대), 헤롯(`AD 30`, 현실화된 석재 비율·세로홈 열주·외곽 3대 성문·직사각형 성전산 고증 프레임)
+- [x] **Opus 5.6 독립 읽기 전용 감사** (`M27_opus_audit_report.md`, `claude-opus-5-6`): 초기 `FAIL` (**P0 0 / P1 9 / P2 14**) → **P1 9건 전체 + 핵심 P2 10건 수정** (`1e4656f`, `c695911`)
+- [x] **자동 기하 회귀 테스트 & 전체 검증** (`npm run check`): `validate:content` (**60 places (60 verified), 8 tours, 55 geo features, 0 warnings**), `vitest` (**17/17 파일, 74/74 테스트 통과** — 5m 성벽 상한·실제 성문 투영 거리 `<= 1.0m`·히스기야 넓은 성벽 통합·세로홈/엔타시스 반지름·계단식 석조 `+X` 법선·10회 순환 해제), `tsc --noEmit` **0 errors**, `vite build` + SEO 68페이지 통과
+- [x] **브라우저 시각 검증** (`1280×800`, 콘솔/WebGL/GLSL/404 오류 **0건**): 전 5시대 + `[고증 보기 ON]` + `고화질` 직접 `read_file` 검수 완료 *(체크포인트 정책에 따라 로컬 `main`에만 커밋 — 푸시·M28 진행은 사용자 확인 후)*

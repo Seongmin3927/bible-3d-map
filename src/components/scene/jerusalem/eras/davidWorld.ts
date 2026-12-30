@@ -13,6 +13,7 @@ import {
   createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
 import {
+  createUrbanGroundMaskTexture,
   populateWalledCityFabric,
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
@@ -75,8 +76,18 @@ export function buildDavidWorld(
   const group = new THREE.Group();
   const batcher = new StaticBoxBatcher();
 
+  const davidStreets: ReadonlyArray<ReadonlyArray<[number, number]>> = [
+    [[4, 376], [0, 465], [6, 545], [12, 608]],
+    [[-32, 470], [4, 465], [48, 468]],
+  ];
+  const davidExclusions = [
+    { x: 4, z: 310, radiusM: 34 },
+    { x: 4, z: 356, radiusM: 18 },
+    { x: 64, z: 315, radiusM: 22 },
+  ];
   const segs = quality === 'cinematic' ? 176 : 128;
-  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0);
+  const urbanMaskTex = createUrbanGroundMaskTexture(DAVID_WALL_PATH, davidStreets, davidExclusions, 128);
+  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
   const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
@@ -95,7 +106,8 @@ export function buildDavidWorld(
   const mPlaster = createMasonryMaterial('plaster', quality, { tintHex: '#cfc0a6' });
   const mPlasterWarm = mPlaster.clone();
   mPlasterWarm.color.set('#c2b196');
-  const mPlainTread = new THREE.MeshStandardMaterial({ color: '#b29f82', roughness: 0.94, metalness: 0.01, envMapIntensity: 0.35 });
+  const mPlainTread = new THREE.MeshStandardMaterial({ color: '#a8967a', roughness: 0.94, metalness: 0.01, envMapIntensity: 0.3 });
+  const mRiserStrip = new THREE.MeshStandardMaterial({ color: '#5e4f3d', roughness: 0.97, metalness: 0.01, envMapIntensity: 0.2 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#9e886c', roughness: 0.96 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#a86942', roughness: 0.86 });
@@ -226,10 +238,10 @@ export function buildDavidWorld(
     const g = Math.min(getH(palX, zCenter), gL, gR);
     const stBase = g - 2.6;
     const stH = Math.max(1.2, topY - stBase);
-    // Darker vertical riser body
+    // Darker vertical riser body + crisp shadow riser strip beneath overhanging tread nosing!
     batcher.add(group, createWorldScaledBoxGeometry(9.6, stH, depth, 4), palX, stBase + stH * 0.5, zCenter, mBasement);
-    // Crisp plain warm-stone overhanging tread cap (zero masonry noise blur!)
-    batcher.add(group, createWorldScaledBoxGeometry(9.8, 0.16, depth + 0.14, 4), palX, topY - 0.05, zCenter + 0.05, mPlainTread);
+    batcher.add(group, createWorldScaledBoxGeometry(9.8, 0.14, depth + 0.14, 4), palX, topY - 0.05, zCenter + 0.05, mPlainTread);
+    batcher.add(group, createWorldScaledBoxGeometry(9.75, 0.14, 0.12, 2), palX, topY - 0.18, zCenter + depth * 0.5 + 0.04, mRiserStrip);
     for (const side of [-1, 1]) {
       const chH = stH + 1.15;
       batcher.add(group, createWorldScaledBoxGeometry(0.95, chH, depth + 0.2, 4), palX + side * 5.25, stBase + chH * 0.5, zCenter, mBasement);
@@ -261,16 +273,10 @@ export function buildDavidWorld(
     wallPoly: DAVID_WALL_PATH,
     wallPath: DAVID_WALL_PATH,
     bounds: { minX: -56, maxX: 56, minZ: 332, maxZ: 625 },
-    streetPaths: [
-      [[4, 376], [0, 465], [6, 545], [12, 608]],
-      [[-32, 470], [4, 465], [48, 468]],
-    ],
-    exclusions: [
-      { x: palX, z: palZ, radiusM: 34 },
-      { x: palX, z: 356, radiusM: 18 },
-      { x: 64, z: 315, radiusM: 22 },
-    ],
+    streetPaths: davidStreets,
+    exclusions: davidExclusions,
     targetHouses: 115,
+    instancedInteriorCap: 95,
     treeCount: 34,
     clearanceM: 10.5,
     houseSpacingM: 10.5,

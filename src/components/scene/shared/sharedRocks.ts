@@ -150,7 +150,7 @@ export function createSteppedStoneTerraceMesh(
     const halfZ = zSpan * 0.5 * (1 - f0 * 0.16);
     rows.push(t);
     const jitterAt = (ti: number, zi: number) =>
-      zi === 0 || zi === zSegs ? 0 : (hash2(ti * 17 + 3, zi * 31 + 7) - 0.5) * 0.84;
+      zi === 0 || zi === zSegs ? 0 : (hash2(ti * 17 + 3, zi * 31 + 7) - 0.5) * 1.24;
     for (let iz = 0; iz < zSegs; iz += 1) {
       const z0 = centerZ - halfZ + (iz / zSegs) * halfZ * 2;
       const z1 = centerZ - halfZ + ((iz + 1) / zSegs) * halfZ * 2;
@@ -166,7 +166,7 @@ export function createSteppedStoneTerraceMesh(
       const top1 = Math.max(gBack1, gFront1) + 2.8 - t * 0.12;
       const bot0 = Math.min(gFront0, top0 - 2.4) - 2.6;
       const bot1 = Math.min(gFront1, top1 - 2.4) - 2.6;
-      // Top terrace tread: 1:1 meter UV on both Z and X axes
+      // Top terrace tread: 1:1 meter UV + crisp step AO (0.66 inner back vs 0.98 outer lip!)
       emitQuad(
         [x0a, top0, z0],
         [x0b, top1, z1],
@@ -176,7 +176,7 @@ export function createSteppedStoneTerraceMesh(
         [z1 / uvTile, x0b / uvTile],
         [z1 / uvTile, x1b / uvTile],
         [z0 / uvTile, x1a / uvTile],
-        0.92,
+        0.66,
         0.98,
       );
       // Battered stone riser facing +X outward toward Kidron (CCW winding -> normal.x > 0!)

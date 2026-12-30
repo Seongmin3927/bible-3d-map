@@ -159,7 +159,12 @@ export function createSharedUniforms(p: SceneAtmosphereParams): ShaderLightingUn
 export function createLimestoneTerrainMaterial(
   shared: ShaderLightingUniforms,
   golgothaMaskStrength = 1.0,
+  urbanMaskTex?: THREE.DataTexture,
 ): THREE.ShaderMaterial {
+  const maskTex =
+    urbanMaskTex ??
+    new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
+  if (!urbanMaskTex) maskTex.needsUpdate = true;
   return new THREE.ShaderMaterial({
     lights: true,
     uniforms: {
@@ -177,6 +182,7 @@ export function createLimestoneTerrainMaterial(
       uEventLightRadius: shared.uEventLightRadius,
       uEventLightIntensity: shared.uEventLightIntensity,
       uGolgothaMaskStrength: { value: golgothaMaskStrength },
+      uUrbanMaskTex: { value: maskTex },
     },
     vertexShader: /* glsl */ `
       #include <common>
@@ -213,6 +219,7 @@ export function createLimestoneTerrainMaterial(
       uniform float uFogDensity;
       uniform float uSepiaFactor;
       uniform float uGolgothaMaskStrength;
+      uniform sampler2D uUrbanMaskTex;
 
       varying vec3 vWorldPos;
       varying vec3 vWorldNormal;
@@ -271,6 +278,21 @@ export function createLimestoneTerrainMaterial(
         float kd = (vWorldPos.x - kidronX) / 56.0;
         float kidronMask = exp(-(kd * kd));
         albedo = mix(albedo, wadiBed, kidronMask * 0.58);
+
+        // Trodden-earth urban neighborhood ground & worn alley cobble mask (0 extra draw calls!)
+        vec2 urbanUv = clamp((vWorldPos.xz + 1300.0) / 2600.0, 0.0, 1.0);
+        vec2 urbanMask = texture2D(uUrbanMaskTex, urbanUv).rg;
+        if (urbanMask.r > 0.01 || urbanMask.g > 0.01) {
+          float cobble = fbm3(vWorldPos.xz * 0.34) * 0.6 + micro * 0.4;
+          vec3 urbanDirt = mix(
+            srgbToLin(vec3(0.42, 0.35, 0.25)),
+            srgbToLin(vec3(0.54, 0.45, 0.33)),
+            cobble
+          );
+          vec3 alleyStone = srgbToLin(vec3(0.37, 0.31, 0.23)) * (0.86 + 0.28 * cobble);
+          albedo = mix(albedo, urbanDirt, clamp(urbanMask.r * (1.0 - rockMask * 0.4) * 0.72, 0.0, 0.78));
+          albedo = mix(albedo, alleyStone, clamp(urbanMask.g * 0.58, 0.0, 0.65));
+        }
 
         // Micro pebble & soil darkening (stays razor-sharp when zoomed in!)
         float nearFade = 1.0 - smoothstep(140.0, 750.0, vViewDist);

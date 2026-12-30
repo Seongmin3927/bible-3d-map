@@ -855,13 +855,33 @@ export function addTreeGroves(
     roughness: 0.94,
   });
   const mLeaf = new THREE.MeshStandardMaterial({
-    color: kind === 'cypress' ? '#263d20' : kind === 'palm' ? '#3b662c' : '#4a6035',
-    roughness: 0.86,
+    color: kind === 'cypress' ? '#24331a' : kind === 'palm' ? '#3b662c' : '#4a6035',
+    roughness: 0.92,
+    envMapIntensity: 0.25,
   });
 
   if (kind === 'cypress') {
     const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 3.0, 5);
-    const leafGeo = new THREE.ConeGeometry(1.5, 11.5, 7);
+    // Sculpted irregular multi-tiered Mediterranean cypress spindle (replaces plain faceted cone!)
+    const leafGeo = new THREE.CylinderGeometry(0.18, 1.45, 11.5, 9, 8);
+    const lPos = leafGeo.attributes.position as THREE.BufferAttribute;
+    for (let vi = 0; vi < lPos.count; vi += 1) {
+      const px = lPos.getX(vi);
+      const py = lPos.getY(vi); // -5.75..+5.75
+      const pz = lPos.getZ(vi);
+      const t = (py + 5.75) / 11.5; // 0 bottom .. 1 tip
+      const baseEnv = Math.sin(Math.pow(Math.max(0.0, t), 0.72) * Math.PI * 0.94 + 0.12);
+      const tier = 0.84 + 0.2 * Math.sin(t * Math.PI * 6.0);
+      const ang = Math.atan2(pz, px);
+      const ruffle = 0.88 + 0.2 * Math.sin(ang * 3.0 + t * 9.0);
+      const rTarget = 1.42 * baseEnv * tier * ruffle;
+      const curR = Math.hypot(px, pz);
+      if (curR > 1e-3) {
+        const s = rTarget / curR;
+        lPos.setXYZ(vi, px * s, py, pz * s);
+      }
+    }
+    leafGeo.computeVertexNormals();
     const trunks = new THREE.InstancedMesh(trunkGeo, mTrunk, coords.length);
     const leaves = new THREE.InstancedMesh(leafGeo, mLeaf, coords.length);
     leaves.castShadow = true;
@@ -917,9 +937,9 @@ export function addTreeGroves(
   // Olive / Oak gnarled forked trunk + 5 irregular muted sage-green foliage lobes
   const mOliveLeaf = new THREE.MeshStandardMaterial({
     color: '#ffffff',
-    roughness: 0.94,
+    roughness: 0.96,
     metalness: 0.01,
-    envMapIntensity: 0.3,
+    envMapIntensity: 0.22,
   });
   const trunkGeo = new THREE.CylinderGeometry(0.28, 0.5, 4.0, 6);
   const canopyGeo = new THREE.DodecahedronGeometry(1.9, 0);
@@ -940,7 +960,7 @@ export function addTreeGroves(
   trunks.castShadow = true;
   canopies.castShadow = true;
   canopies.receiveShadow = true;
-  const palette = ['#4e5436', '#5c603f', '#444b30', '#666748'].map((hex) => new THREE.Color(hex));
+  const palette = ['#4a4c2d', '#585735', '#3f4226', '#615e3c'].map((hex) => new THREE.Color(hex));
   const tmpCol = new THREE.Color();
   const lobeSpecs: Array<[number, number, number, number, number, number]> = [
     [0.0, 4.8, 0.0, 1.35, 0.86, 1.2],

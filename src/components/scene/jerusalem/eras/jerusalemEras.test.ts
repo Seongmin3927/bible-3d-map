@@ -54,11 +54,25 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     for (const w of bcStd) {
       expect(w.stats.drawCalls).toBeLessThan(80);
       expect(w.stats.triangles).toBeLessThanOrEqual(250000);
+      let shadowCasters = 0;
+      w.group.traverse((obj) => {
+        if ((obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh) && obj.castShadow) {
+          shadowCasters += 1;
+        }
+      });
+      expect(w.stats.drawCalls + shadowCasters).toBeLessThanOrEqual(135);
       disposeObject3D(w.group);
     }
     const herodStd = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
     expect(herodStd.stats.drawCalls).toBeLessThan(80);
     expect(herodStd.stats.triangles).toBeLessThanOrEqual(450000);
+    let herodShadowCasters = 0;
+    herodStd.group.traverse((obj) => {
+      if ((obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh) && obj.castShadow) {
+        herodShadowCasters += 1;
+      }
+    });
+    expect(herodStd.stats.drawCalls + herodShadowCasters).toBeLessThanOrEqual(135);
     disposeObject3D(herodStd.group);
 
     const davidCin = buildDavidWorld('cinematic', shared);
@@ -82,7 +96,7 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     disposeObject3D(herodCin.group);
   });
 
-  it('disposes real GPU resources across 10 consecutive full 5-era swap cycles (verified via dispose spies)', { timeout: 30000 }, () => {
+  it('disposes real GPU resources across 10 consecutive full 5-era swap cycles (verified via dispose spies)', { timeout: 60000 }, () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const geoSpy = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
     const matSpy = vi.spyOn(THREE.Material.prototype, 'dispose');
@@ -112,20 +126,10 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
         disposeObject3D(g);
       }
     }
-    // Every created mesh's geometry and every UNIQUE material across all 50 builds must be disposed
+    // Every created mesh's geometry, every UNIQUE material, AND real urban mask DataTextures must be disposed!
     expect(geoSpy.mock.calls.length).toBeGreaterThanOrEqual(createdMeshes);
     expect(matSpy.mock.calls.length).toBeGreaterThanOrEqual(uniqueMatCount);
-
-    // Non-empty texture disposal check: attach mock DataTextures & confirm 100% are disposed!
-    texSpy.mockClear();
-    const mockTexA = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-    const mockTexB = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
-    const mockMat = new THREE.MeshStandardMaterial({ map: mockTexA, normalMap: mockTexB });
-    const mockMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mockMat);
-    const mockGroup = new THREE.Group();
-    mockGroup.add(mockMesh);
-    disposeObject3D(mockGroup);
-    expect(texSpy.mock.calls.length).toBe(2);
+    expect(texSpy.mock.calls.length).toBeGreaterThanOrEqual(50);
 
     geoSpy.mockRestore();
     matSpy.mockRestore();

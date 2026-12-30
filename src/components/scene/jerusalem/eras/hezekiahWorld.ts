@@ -12,6 +12,7 @@ import {
   createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
 import {
+  createUrbanGroundMaskTexture,
   populateWalledCityFabric,
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
@@ -90,8 +91,22 @@ export function buildHezekiahWorld(
   const group = new THREE.Group();
   const batcher = new StaticBoxBatcher();
 
+  const hezStreets: ReadonlyArray<ReadonlyArray<[number, number]>> = [
+    [[0, 175], [-6, 420], [-20, 620], [HEZEKIAH_SILOAM_X + 4, HEZEKIAH_SILOAM_Z - 18]],
+    [[-395, 610], [-245, 510], [-115, 420], [-6, 420]],
+    [[-340, 320], [-245, 420], [-225, 635]],
+    [[-390, 440], [-255, 420], [-140, 450]],
+    [[-330, 650], [-210, 600], [-95, 620]],
+  ];
+  const hezExclusions = [
+    { x: 0, z: 101, radiusM: 64 },
+    { x: 0, z: -25, radiusM: 94 },
+    { x: HEZEKIAH_SILOAM_X, z: HEZEKIAH_SILOAM_Z, radiusM: 36 },
+    { x: BROAD_WALL_POS.x + 25, z: BROAD_WALL_POS.z + 36, radiusM: 46 },
+  ];
   const segs = quality === 'cinematic' ? 176 : 128;
-  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0);
+  const urbanMaskTex = createUrbanGroundMaskTexture(HEZEKIAH_WALL_POLY, hezStreets, hezExclusions, 128);
+  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
   const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
@@ -100,6 +115,7 @@ export function buildHezekiahWorld(
   const mPlasterWarm = mPlaster.clone();
   mPlasterWarm.color.set('#c2b196');
   const mFlagstone = createMasonryMaterial('flagstone', quality);
+  mFlagstone.envMapIntensity = 0.32;
   const mats = {
     limestone: createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#e2d7c2' }),
     limestoneDark: createMasonryMaterial('iron-age', quality),
@@ -113,6 +129,7 @@ export function buildHezekiahWorld(
   // Share ONE flagstone CanvasTexture set between court & street paving (zero duplicate baking!)
   const mPave = mFlagstone.clone();
   mPave.color.set('#c4b69c');
+  mPave.envMapIntensity = 0.32;
   const mRoof = new THREE.MeshStandardMaterial({ color: '#9e886c', roughness: 0.96 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#a86942', roughness: 0.86 });
@@ -223,14 +240,14 @@ export function buildHezekiahWorld(
     batcher.add(group, createWorldScaledBoxGeometry(0.08, 1.85, 0.08, 1), wx + 0.15, wy + 4.35, wz, mRope);
     batcher.add(group, createWorldScaledBoxGeometry(0.62, 0.68, 0.62, 1), wx + 0.15, wy + 3.42, wz, mats.cedar);
   }
-  // Optional [터널 투시] true underground X-ray cutaway spline + vertical glowing shafts from both wellheads!
+  // Optional [터널 투시] underground banded X-ray cutaway spline + depth-faded flow rings & portal frames!
   if (showTunnel) {
     const pts = [
       new THREE.Vector3(GIHON_SPRING_X - 5.0, GIHON_WATER_Y + 0.3, GIHON_SPRING_Z),
-      new THREE.Vector3(52, getH(52, 586) - 1.8, 586),
-      new THREE.Vector3(38, getH(38, 616) - 2.0, 616),
-      new THREE.Vector3(16, getH(16, 676) - 2.2, 676),
-      new THREE.Vector3(-10, getH(-10, 732) - 2.0, 732),
+      new THREE.Vector3(52, getH(52, 586) - 2.6, 586),
+      new THREE.Vector3(38, getH(38, 616) - 3.2, 616),
+      new THREE.Vector3(16, getH(16, 676) - 3.4, 676),
+      new THREE.Vector3(-10, getH(-10, 732) - 3.0, 732),
       new THREE.Vector3(HEZEKIAH_SILOAM_X + 9.5, siloamMetrics.waterY + 0.3, HEZEKIAH_SILOAM_Z - 12.2),
     ];
     const curve = new THREE.CatmullRomCurve3(pts);
@@ -241,12 +258,15 @@ export function buildHezekiahWorld(
       depthTest: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
-        uColor: { value: new THREE.Color('#38bdf8') },
+        uColor: { value: new THREE.Color('#2ca8dc') },
+        uTime: sharedUniforms.uTime,
       },
       vertexShader: /* glsl */ `
         varying vec3 vNormal;
         varying vec3 vViewDir;
+        varying vec2 vUv;
         void main() {
+          vUv = uv;
           vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
           vNormal = normalize(normalMatrix * normal);
           vViewDir = normalize(-mvPos.xyz);
@@ -255,24 +275,35 @@ export function buildHezekiahWorld(
       `,
       fragmentShader: /* glsl */ `
         uniform vec3 uColor;
+        uniform float uTime;
         varying vec3 vNormal;
         varying vec3 vViewDir;
+        varying vec2 vUv;
         void main() {
-          float rim = pow(1.0 - abs(dot(vNormal, vViewDir)), 1.5);
-          float alpha = mix(0.24, 0.88, rim);
-          gl_FragColor = vec4(mix(uColor, vec3(0.84, 0.97, 1.0), rim * 0.7), alpha);
+          float rim = pow(1.0 - abs(dot(vNormal, vViewDir)), 1.65);
+          // Portal glow at Gihon (0) & Siloam (1), dimmed X-ray cutaway with animated flow bands underground!
+          float portal = max(1.0 - smoothstep(0.0, 0.14, vUv.x), smoothstep(0.86, 1.0, vUv.x));
+          float flow = 0.55 + 0.45 * sin(vUv.x * 78.0 - uTime * 2.8);
+          float alpha = mix(0.18, 0.58, rim) * mix(0.65, 1.25, portal) * (0.68 + 0.32 * flow);
+          gl_FragColor = vec4(mix(uColor * 0.72, vec3(0.75, 0.94, 1.0), rim * 0.55 + portal * 0.25), clamp(alpha, 0.0, 0.9));
         }
       `,
     });
     const tunnelMesh = new THREE.Mesh(tubeGeo, tubeMat);
     tunnelMesh.renderOrder = 20;
     group.add(tunnelMesh);
+    // Dark rock-cut cutaway portal collars framing both tunnel mouths underground
+    for (const end of [pts[0], pts[pts.length - 1]]) {
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.0, 1.4), mDark);
+      collar.position.set(end.x, end.y + 0.2, end.z);
+      group.add(collar);
+    }
     // Vertical glowing cutaway shafts connecting wellheads down into the underground spline
     for (const [sx, sz] of [[38, 616], [-10, 732]]) {
       const topY = getH(sx, sz) + 2.6;
-      const botY = getH(sx, sz) - 2.0;
+      const botY = getH(sx, sz) - 3.2;
       const shH = Math.max(2.0, topY - botY);
-      const shaftMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, shH, 8), tubeMat);
+      const shaftMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, shH, 8), tubeMat);
       shaftMesh.position.set(sx, botY + shH * 0.5, sz);
       shaftMesh.renderOrder = 20;
       group.add(shaftMesh);
@@ -284,21 +315,11 @@ export function buildHezekiahWorld(
     wallPoly: HEZEKIAH_WALL_POLY,
     wallPath: HEZEKIAH_WALL_PATH,
     bounds: { minX: -455, maxX: 65, minZ: 185, maxZ: 825 },
-    streetPaths: [
-      [[0, 175], [-6, 420], [-20, 620], [HEZEKIAH_SILOAM_X + 4, HEZEKIAH_SILOAM_Z - 18]], // City of David spine
-      [[-395, 610], [-245, 510], [-115, 420], [-6, 420]], // Western Hill cross-avenue
-      [[-340, 320], [-245, 420], [-225, 635]], // Mishneh north-south street
-      [[-390, 440], [-255, 420], [-140, 450]], // Western Hill mid lane
-      [[-330, 650], [-210, 600], [-95, 620]], // Southern quarter lane
-    ],
-    exclusions: [
-      { x: 0, z: 101, radiusM: 64 },
-      { x: 0, z: -25, radiusM: 94 },
-      { x: HEZEKIAH_SILOAM_X, z: HEZEKIAH_SILOAM_Z, radiusM: 36 },
-      { x: BROAD_WALL_POS.x + 25, z: BROAD_WALL_POS.z + 36, radiusM: 46 }, // keep demolished foundations clear!
-    ],
-    targetHouses: 360,
-    treeCount: 64,
+    streetPaths: hezStreets,
+    exclusions: hezExclusions,
+    targetHouses: 280,
+    instancedInteriorCap: 460,
+    treeCount: 72,
     clearanceM: 12.0,
     houseSpacingM: 11.5,
     seed: 701,

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { addTreeGroves } from './sharedEffects';
 import { StaticBoxBatcher, createWorldScaledBoxGeometry } from './sharedGeometry';
+import { createMasonryMaterial } from './sharedMasonry';
 import { createQuarryRockGeometry } from './sharedRocks';
 import { createWaveWaterMaterial, type ShaderLightingUniforms } from './sharedShaders';
 
@@ -53,13 +54,8 @@ export function addGihonSpringFeature(
     batcher.add(group, createWorldScaledBoxGeometry(6.4, sh, 1.15, 3), x + 1.2, waterY - 1.2 + sh * 0.5, z + halfD - 0.6 - s * 1.05, stoneMat);
   }
 
-  // Textured fractured limestone escarpment (clones stoneMat Sobel normal/roughness — NO flat boxes!)
-  const cliffMat = stoneMat.clone();
-  if (cliffMat instanceof THREE.MeshStandardMaterial) {
-    cliffMat.color.set('#96866f');
-    cliffMat.roughness = 0.96;
-    cliffMat.metalness = 0.02;
-  }
+  // Dedicated organic stratified limestone rock material (ZERO masonry brick pattern on boulders!)
+  const cliffMat = createMasonryMaterial('limestone-rock', quality, { normalScale: 1.25 });
   void rockMat;
   const rockDetail = quality === 'cinematic' ? 2 : 1;
   const alcoveX = x - halfW + 1.0;
@@ -99,12 +95,12 @@ export function addGihonSpringFeature(
     vGeo.rotateX(theta);
     batcher.add(group, vGeo, archX - 0.4, vy, vz, stoneMat);
   }
-  // Deep recessed cavern interior walls & dark back face (~2.4m deep behind arch opening!)
+  // Deep recessed cavern interior walls offset strictly INSIDE jamb planes (±1.675 -> ±1.56, zero Z-fighting!)
   const mDark = new THREE.MeshStandardMaterial({ color: '#0d1214', roughness: 0.99 });
-  batcher.add(group, createWorldScaledBoxGeometry(0.6, 4.4, 3.8, 2), archX - 1.65, waterY + 2.2, z, mDark);
-  batcher.add(group, createWorldScaledBoxGeometry(2.6, 4.4, 0.35, 2), archX - 0.4, waterY + 2.2, z - 1.85, mDark);
-  batcher.add(group, createWorldScaledBoxGeometry(2.6, 4.4, 0.35, 2), archX - 0.4, waterY + 2.2, z + 1.85, mDark);
-  batcher.add(group, createWorldScaledBoxGeometry(2.6, 0.5, 3.8, 2), archX - 0.4, waterY + 4.35, z, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(0.6, 4.2, 3.15, 2), archX - 1.65, waterY + 2.1, z, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(2.5, 4.2, 0.22, 2), archX - 0.42, waterY + 2.1, z - 1.56, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(2.5, 4.2, 0.22, 2), archX - 0.42, waterY + 2.1, z + 1.56, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(2.5, 0.42, 3.15, 2), archX - 0.42, waterY + 4.22, z, mDark);
 
   // Animated wave water sheet cleanly recessed inside stone curbing
   const wGeo = new THREE.PlaneGeometry(halfW * 2 - 0.2, halfD * 2 - 0.2, 12, 12);

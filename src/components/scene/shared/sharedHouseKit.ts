@@ -26,6 +26,8 @@ export interface PlacedHouseRecord {
   doorWZ: number;
   doorSillY: number;
   doorGroundY: number;
+  padTopY: number;
+  padExposedM: number;
 }
 
 export interface HillsideHouseMaterials {
@@ -49,15 +51,96 @@ export interface HillsideHouseOpts {
   rot: number;
   archetype: number; // 0..5
   detail?: 'hero' | 'compact';
+  padTopY?: number;
+  padExposedM?: number;
   getH: (x: number, z: number) => number;
   mats: HillsideHouseMaterials;
 }
 
 /**
- * AA Hillside Compound House Kit v3 (M27.5 Loop #4):
- *  - Door-front grade anchoring guarantees `doorSillY >= doorGroundY + 0.22m` even on >30% slopes!
- *  - Continues warm textured plaster/stone lower wall cleanly down to sampled terrain (NO box-on-crate look!).
- *  - Supports `'hero'` (full compound details) and `'compact'` (~6 boxes / ~72 tris for dense insula blocks).
+ * Generates a 128×128 RGBA trodden-earth urban ground & worn alley cobble mask
+ * matching the exact world extent `[-1300..+1300]` (`jerusalemShaders.ts`).
+ * - Channel R: compacted courtyard soil inside city walls (excluding temples/pools)
+ * - Channel G: worn stone alleyways & streets
+ */
+export function createUrbanGroundMaskTexture(
+  wallPoly: ReadonlyArray<[number, number]>,
+  streetPaths: ReadonlyArray<ReadonlyArray<[number, number]>>,
+  exclusions: ReadonlyArray<{ x: number; z: number; radiusM: number }> = [],
+  size = 96,
+): THREE.DataTexture {
+  const halfExtent = 1300;
+  const rBuf = new Float32Array(size * size);
+  const gBuf = new Float32Array(size * size);
+
+  for (let iz = 0; iz < size; iz += 1) {
+    const wz = -halfExtent + ((iz + 0.5) / size) * (halfExtent * 2);
+    for (let ix = 0; ix < size; ix += 1) {
+      const wx = -halfExtent + ((ix + 0.5) / size) * (halfExtent * 2);
+      const idx = iz * size + ix;
+      if (isPointInsidePolygon(wx, wz, wallPoly)) {
+        const excluded = exclusions.some((ex) => Math.hypot(wx - ex.x, wz - ex.z) < ex.radiusM * 0.72);
+        if (!excluded) {
+          rBuf[idx] = 1.0;
+        }
+      }
+      if (rBuf[idx] > 0) {
+        let minS = Infinity;
+        for (const sp of streetPaths) {
+          const d = minDistToPolyline(wx, wz, sp);
+          if (d < minS) minS = d;
+        }
+        if (minS < 26) {
+          gBuf[idx] = Math.max(0, 1 - minS / 26);
+        }
+      }
+    }
+  }
+
+  // 2 fast 3×3 box-blur passes to feather wall edges smoothly
+  const tmp = new Float32Array(size * size);
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let iz = 0; iz < size; iz += 1) {
+      for (let ix = 0; ix < size; ix += 1) {
+        let sr = 0;
+        let cnt = 0;
+        for (let dz = -1; dz <= 1; dz += 1) {
+          const nz = iz + dz;
+          if (nz < 0 || nz >= size) continue;
+          for (let dx = -1; dx <= 1; dx += 1) {
+            const nx = ix + dx;
+            if (nx < 0 || nx >= size) continue;
+            sr += rBuf[nz * size + nx];
+            cnt += 1;
+          }
+        }
+        tmp[iz * size + ix] = sr / cnt;
+      }
+    }
+    rBuf.set(tmp);
+  }
+
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i += 1) {
+    data[i * 4] = Math.max(0, Math.min(255, Math.round(rBuf[i] * 255)));
+    data[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(gBuf[i] * 255)));
+    data[i * 4 + 2] = 0;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * AA Hillside Compound House Kit v4 (M27.5 Loop #5):
+ *  - Computes door-front grade AND optional contour-following pad height FIRST (`padExposedM <= 1.35m`!)
+ *  - Guarantees `doorSillY >= Math.max(doorGroundY, padTopY) + 0.22m` (ZERO buried doors on ANY slope!)
+ *  - ZERO rigid inverted-wedge terrace boxes!
  */
 export function addHillsideCompoundHouse(
   group: THREE.Group,
@@ -86,7 +169,6 @@ export function addHillsideCompoundHouse(
     batcher.add(group, createWorldScaledBoxGeometry(bw, bh, bd, tileM), wx, y, wz, mat, rot + localRot);
   };
 
-  // Sample ALL 4 rotated footprint corners + center + exact doorway front grade!
   let minY = getH(x, z);
   let maxY = minY;
   for (const sx of [-w * 0.56, w * 0.56]) {
@@ -100,63 +182,55 @@ export function addHillsideCompoundHouse(
   const doorX = -w * 0.18;
   const [doorWX, doorWZ] = toWorld(doorX, d * 0.5 + 0.35);
   const doorGroundY = getH(doorWX, doorWZ);
+  const padTopY = opts.padTopY ?? minY;
+  const padExposedM = opts.padExposedM ?? Math.max(0, padTopY - minY);
 
   const baseBottomY = minY - 3.6;
-  // Door-front grade anchoring: NEVER buries uphill doorways on steep City of David slopes!
-  const floorY = Math.max(doorGroundY + 0.22, (minY + maxY) * 0.5 + 0.35);
+  // Door-front & pad-aware anchoring: NEVER buries uphill OR downhill doorways!
+  const effectiveDoorGround = Math.max(doorGroundY, padTopY);
+  const floorY = Math.max(effectiveDoorGround + 0.22, (minY + maxY) * 0.5 + 0.25);
   const doorSillY = floorY + 0.22;
   const kind = ((archetype % 6) + 6) % 6;
   const bodyMat = kind % 2 === 0 ? mats.wall : mats.wallAlt;
   const roofY = doorSillY + h;
 
   if (detail === 'compact') {
-    // Low-poly dense insula unit (~6 boxes = ~72 tris, shared walls, zero crate silhouette!)
     const totalH = Math.max(4.0, roofY - baseBottomY);
     addBox(w, totalH, d, 0, baseBottomY + totalH * 0.5, 0, bodyMat, 0, 5.2);
-    // Subtle lower stone foundation skirt ONLY if slope drops steeply (>1.4m)
-    if (floorY - minY > 1.4) {
-      const skH = Math.max(2.0, floorY - 0.15 - baseBottomY);
-      addBox(w + 0.36, skH, d + 0.36, 0, baseBottomY + skH * 0.5, 0, mats.basement, 0, 5.5);
+    if (floorY - minY > 1.5) {
+      const skH = Math.max(1.8, Math.min(floorY - 0.15 - baseBottomY, totalH * 0.45));
+      addBox(w + 0.34, skH, d + 0.34, 0, baseBottomY + skH * 0.5, 0, mats.basement, 0, 5.5);
     }
-    // Roof earth cap + trim rim cornice
-    addBox(w + 0.24, 0.52, d + 0.24, 0, roofY + 0.16, 0, mats.trim, 0, 4.5);
-    addBox(w - 0.45, 0.26, d - 0.45, 0, roofY + 0.38, 0, mats.roof, 0, 5);
-    // Grounded doorway recess + timber lintel
+    addBox(w + 0.22, 0.48, d + 0.22, 0, roofY + 0.14, 0, mats.trim, 0, 4.5);
+    addBox(w - 0.45, 0.24, d - 0.45, 0, roofY + 0.35, 0, mats.roof, 0, 5);
     const doorH = Math.min(2.15, h * 0.6);
     addBox(1.12, doorH, 0.22, doorX, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2);
-    // Single asymmetric window OR upper roof chamber (aliyah) for rich skyline silhouette!
     if (kind === 2 || kind === 5) {
-      const tw = w * 0.54;
-      const td = d * 0.56;
-      const th = Math.max(2.0, h * 0.56);
+      const tw = w * 0.52;
+      const td = d * 0.54;
+      const th = Math.max(1.9, h * 0.54);
       addBox(tw, th, td, -w * 0.16, roofY + 0.25 + th * 0.5, -d * 0.16, mats.wallAlt, 0, 5);
     } else {
-      addBox(0.8, 0.78, 0.2, w * 0.24, floorY + h * 0.65, d * 0.5 + 0.04, mats.dark, 0, 2);
+      addBox(0.8, 0.78, 0.2, w * 0.24, doorSillY + h * 0.62, d * 0.5 + 0.04, mats.dark, 0, 2);
     }
-    return { x, z, w, d, rot, minCornerY: minY, baseBottomY, doorWX, doorWZ, doorSillY, doorGroundY };
+    return { x, z, w, d, rot, minCornerY: minY, baseBottomY, doorWX, doorWZ, doorSillY, doorGroundY, padTopY, padExposedM };
   }
 
-  // HERO compound: continuous warm wall down to ground + optional stepped hillside skirt
+  // HERO compound: continuous warm wall down to ground + low stepped stone skirt only on steep slopes
   const continuousH = Math.max(4.5, roofY - baseBottomY);
   addBox(w, continuousH, d, 0, baseBottomY + continuousH * 0.5, 0, bodyMat, 0, 5.2);
-  if (floorY - minY > 1.4) {
-    const skH = Math.max(2.2, floorY - 0.2 - baseBottomY);
-    addBox(w + 0.48, skH, d + 0.48, 0, baseBottomY + skH * 0.5, 0, mats.basement, 0, 5.5);
-    if (maxY - minY > 2.6) {
-      const benchH = Math.max(1.8, skH * 0.48);
-      addBox(w + 1.15, benchH, d + 1.15, 0, baseBottomY + benchH * 0.5, 0, mats.basement, 0, 5.5);
-    }
-    addBox(w + 0.72, 0.28, d + 0.72, 0, floorY + 0.04, 0, mats.trim, 0, 4);
+  if (floorY - minY > 1.5) {
+    const skH = Math.max(2.0, floorY - 0.2 - baseBottomY);
+    addBox(w + 0.44, skH, d + 0.44, 0, baseBottomY + skH * 0.5, 0, mats.basement, 0, 5.5);
+    addBox(w + 0.64, 0.26, d + 0.64, 0, floorY + 0.04, 0, mats.trim, 0, 4);
   }
 
-  // 2. Packed-earth roof + raised parapet rim (creates crisp shadow recess!)
   addBox(w - 0.45, 0.32, d - 0.45, 0, roofY + 0.1, 0, mats.roof, 0, 5);
   addBox(w + 0.25, 0.72, 0.45, 0, roofY + 0.36, d * 0.5 - 0.15, mats.trim, 0, 4);
   addBox(w + 0.25, 0.72, 0.45, 0, roofY + 0.36, -d * 0.5 + 0.15, mats.trim, 0, 4);
   addBox(0.45, 0.72, d + 0.25, w * 0.5 - 0.15, roofY + 0.36, 0, mats.trim, 0, 4);
   addBox(0.45, 0.72, d + 0.25, -w * 0.5 + 0.15, roofY + 0.36, 0, mats.trim, 0, 4);
 
-  // 3. Framed recessed doorway (strictly above `doorGroundY`!) + lintel + threshold step
   const doorH = Math.min(2.35, h * 0.62);
   const doorW = 1.2;
   addBox(doorW, doorH, 0.22, doorX, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2);
@@ -167,7 +241,6 @@ export function addHillsideCompoundHouse(
   const stepH = Math.max(0.4, doorSillY - stepBot);
   addBox(doorW + 0.7, stepH, 0.82, doorX, stepBot + stepH * 0.5, d * 0.5 + 0.38, mats.trim, 0, 2);
 
-  // 4. Asymmetric framed shuttered window + side slit window
   const winW = 0.85;
   const winH = 0.82;
   addBox(winW, winH, 0.2, w * 0.24, doorSillY + h * 0.62, d * 0.5 + 0.04, mats.dark, 0, 2);
@@ -175,7 +248,6 @@ export function addHillsideCompoundHouse(
   addBox(winW + 0.3, 0.2, 0.3, w * 0.24, doorSillY + h * 0.62 + winH * 0.52, d * 0.5 + 0.08, mats.wood, 0, 2);
   addBox(0.2, 0.78, 0.68, w * 0.5 + 0.04, doorSillY + h * 0.66, -d * 0.16, mats.dark, 0, 2);
 
-  // 5. Archetype-specific secondary volumes — EVERY annex & forecourt independently 4-corner grounded!
   if (kind === 1 || kind === 4) {
     const aw = w * 0.52;
     const ad = d * 0.56;
@@ -202,7 +274,7 @@ export function addHillsideCompoundHouse(
     addBox(0.68, 1.45, 0.2, -w * 0.18, roofY + 0.92, -d * 0.18 + td * 0.5 + 0.04, mats.dark, 0, 2);
   } else if (kind === 3) {
     const cw = w * 0.92;
-    const cd = Math.min(d * 0.36, 3.0);
+    const cd = Math.min(d * 0.34, 2.8);
     const cz = d * 0.5 + cd * 0.5 + 0.15;
     let cMin = getH(...toWorld(0, cz));
     for (const sx of [-cw * 0.52, cw * 0.52]) {
@@ -212,9 +284,9 @@ export function addHillsideCompoundHouse(
       }
     }
     const cBot = cMin - 2.8;
-    const cPadH = Math.max(2.8, floorY + 0.05 - cBot);
+    const cPadH = Math.max(2.4, Math.min(floorY - 0.15 - cBot, 4.2));
     addBox(cw, cPadH, cd, 0, cBot + cPadH * 0.5, cz, mats.roof, 0, 4.5);
-    const wTop = floorY + 1.25;
+    const wTop = floorY + 1.2;
     const wH = Math.max(1.8, wTop - cBot);
     const segW = Math.max(0.8, (cw - 1.8) * 0.5);
     addBox(segW, wH, 0.48, -(cw - segW) * 0.5, cBot + wH * 0.5, cz + cd * 0.5 - 0.24, mats.basement, 0, 4);
@@ -223,7 +295,6 @@ export function addHillsideCompoundHouse(
     addBox(0.48, wH, cd, cw * 0.5 - 0.24, cBot + wH * 0.5, cz, mats.basement, 0, 4);
   }
 
-  // Wooden roof pergola beam frame (~40% of hero compounds)
   if (kind === 0 || kind === 3 || kind === 4) {
     const pw = w * 0.56;
     const pd = d * 0.44;
@@ -241,7 +312,7 @@ export function addHillsideCompoundHouse(
     addBox(0.45, 0.85, 0.45, doorX + 1.45, doorSillY + 0.42, d * 0.5 + 0.52, mats.jar, 0.2, 2);
   }
 
-  return { x, z, w, d, rot, minCornerY: minY, baseBottomY, doorWX, doorWZ, doorSillY, doorGroundY };
+  return { x, z, w, d, rot, minCornerY: minY, baseBottomY, doorWX, doorWZ, doorSillY, doorGroundY, padTopY, padExposedM };
 }
 
 /**
@@ -317,6 +388,7 @@ export interface WalledCityFabricConfig {
   streetPaths?: ReadonlyArray<ReadonlyArray<[number, number]>>;
   exclusions?: ReadonlyArray<{ x: number; z: number; radiusM: number }>;
   targetHouses: number;
+  instancedInteriorCap?: number;
   treeCount: number;
   clearanceM?: number;
   houseSpacingM?: number;
@@ -327,10 +399,11 @@ export interface WalledCityFabricConfig {
 }
 
 /**
- * Populates a walled ancient city with:
- *  - Stage A: Contiguous street-lining party-wall row blocks (3–5 houses sharing walls & worn-earth aprons!)
- *  - Stage B: Dense interior merged courtyard insulae (4–7 compact houses around central earth courts!)
- *  - Strictly inside `wallPoly` & `>= clearanceM` from `wallPath` with zero street encroachment.
+ * Populates a walled ancient city with TRUE continuous urban fabric:
+ *  - Layer A: Contiguous street-lining party-wall rows (3–5 houses + low stone yard walls)
+ *  - Layer B: Organic contour-aligned alley grid blocks (3–4 compact houses + yard walls)
+ *  - Layer C: Instanced low-detail interior courtyard houses (`InstancedMesh`, 3 draw calls total!)
+ *  - Shallow per-unit contour step pads (`padExposedM <= 1.35m`) computed BEFORE placing houses!
  */
 export function populateWalledCityFabric(
   group: THREE.Group,
@@ -344,23 +417,15 @@ export function populateWalledCityFabric(
     streetPaths = [],
     exclusions = [],
     targetHouses,
+    instancedInteriorCap = 120,
     treeCount,
     clearanceM = 10.5,
-    houseSpacingM = 12.0,
     seed,
     getH,
     mats,
     paveMat,
   } = cfg;
   const rng = mulberry32(seed);
-  const earthMat =
-    mats.earth ??
-    new THREE.MeshStandardMaterial({
-      color: '#8e7b60',
-      roughness: 0.98,
-      metalness: 0.0,
-      envMapIntensity: 0.25,
-    });
 
   // 1. Lay continuous stepped stone streets & alleys first
   for (const sp of streetPaths) {
@@ -375,28 +440,58 @@ export function populateWalledCityFabric(
     exclusions.every((ex) => Math.hypot(px - ex.x, pz - ex.z) >= ex.radiusM);
 
   const placed: PlacedHouseRecord[] = [];
-  const addTerracePad = (cx: number, cz: number, padW: number, padD: number, rot: number, mat: THREE.Material) => {
-    const aCos = Math.cos(rot);
-    const aSin = Math.sin(rot);
-    let aMin = getH(cx, cz);
-    let aMax = aMin;
+
+  // Computes a contour-following shallow step pad BEFORE house placement (exposed wall <= 1.35m!)
+  const computeShallowStepPad = (
+    cx: number,
+    cz: number,
+    padW: number,
+    padD: number,
+    rot: number,
+    emitMesh: boolean,
+  ): { topY: number; exposedM: number } => {
+    const cs = Math.cos(rot);
+    const sn = Math.sin(rot);
+    let minY = getH(cx, cz);
+    let maxY = minY;
     for (const sx of [-padW * 0.5, padW * 0.5]) {
       for (const sz of [-padD * 0.5, padD * 0.5]) {
-        const cy = getH(cx + sx * aCos + sz * aSin, cz - sx * aSin + sz * aCos);
-        if (cy < aMin) aMin = cy;
-        if (cy > aMax) aMax = cy;
+        const cy = getH(cx + sx * cs + sz * sn, cz - sx * sn + sz * cs);
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
       }
     }
-    const aBot = aMin - 2.6;
-    const aTop = Math.min(aMax + 0.04, (aMin + aMax) * 0.5 + 0.14);
-    const aH = Math.max(2.4, aTop - aBot);
-    // Textured fieldstone retaining wall base (kills smooth untextured pale wedges on steep slopes!)
-    batcher.add(group, createWorldScaledBoxGeometry(padW, aH, padD, 5.5), cx, aBot + aH * 0.5, cz, mats.basement, rot);
-    // Thin worn-earth courtyard surface cap seated cleanly on the retaining terrace
-    batcher.add(group, createWorldScaledBoxGeometry(padW - 0.3, 0.18, padD - 0.3, 5.5), cx, aTop + 0.04, cz, mat, rot);
+    const exposedM = Math.min(1.35, Math.max(0.08, (maxY - minY) * 0.42 + 0.1));
+    const topY = minY + exposedM;
+    // Only emit a compact shallow fieldstone footing step when clear of walls/streets & sloped
+    if (
+      emitMesh &&
+      maxY - minY > 0.9 &&
+      insideOk(cx, cz, clearanceM + Math.hypot(padW, padD) * 0.35) &&
+      !nearStreet(cx, cz, 3.6)
+    ) {
+      const botY = minY - 2.4;
+      const h = Math.max(2.4, topY - botY);
+      batcher.add(group, createWorldScaledBoxGeometry(padW, h, padD, 5.0), cx, botY + h * 0.5, cz, mats.basement, rot);
+    }
+    return { topY, exposedM };
   };
 
-  const tryPlace = (
+  const addYardWall = (ax: number, az: number, bx: number, bz: number, h = 1.55) => {
+    const mx = (ax + bx) * 0.5;
+    const mz = (az + bz) * 0.5;
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 2.0 || len > 14.0) return;
+    if (!insideOk(mx, mz, clearanceM + 1.0) || nearStreet(mx, mz, 3.2)) return;
+    const ang = -Math.atan2(bz - az, bx - ax);
+    const minY = Math.min(getH(ax, az), getH(mx, mz), getH(bx, bz));
+    const maxY = Math.max(getH(ax, az), getH(mx, mz), getH(bx, bz));
+    const botY = minY - 1.8;
+    const totalH = Math.max(2.2, maxY + h - botY);
+    batcher.add(group, createWorldScaledBoxGeometry(len, totalH, 0.58, 4.0), mx, botY + totalH * 0.5, mz, mats.basement, ang);
+  };
+
+  const tryPlaceBatched = (
     x: number,
     z: number,
     w: number,
@@ -404,31 +499,33 @@ export function populateWalledCityFabric(
     rot: number,
     minSpace: number,
     detail: 'hero' | 'compact' = 'hero',
-  ): boolean => {
+  ): PlacedHouseRecord | null => {
     const rad = Math.hypot(w, d) * 0.52;
-    if (!insideOk(x, z, clearanceM + rad * 0.42)) return false;
-    if (nearStreet(x, z, 4.4)) return false;
-    if (placed.some((p) => Math.hypot(x - p.x, z - p.z) < minSpace)) return false;
-    const h = 3.4 + rng() * 3.2;
-    placed.push(
-      addHillsideCompoundHouse(group, batcher, {
-        x,
-        z,
-        w,
-        d,
-        h,
-        rot,
-        archetype: placed.length + Math.floor(rng() * 3),
-        detail,
-        getH,
-        mats,
-      }),
-    );
-    return true;
+    if (!insideOk(x, z, clearanceM + rad * 0.45)) return null;
+    if (nearStreet(x, z, 4.4)) return null;
+    if (placed.some((p) => Math.hypot(x - p.x, z - p.z) < minSpace)) return null;
+    const h = 3.4 + rng() * 3.1;
+    const pad = computeShallowStepPad(x, z, w + 1.4, d + 1.2, rot, detail === 'hero');
+    const rec = addHillsideCompoundHouse(group, batcher, {
+      x,
+      z,
+      w,
+      d,
+      h,
+      rot,
+      archetype: placed.length + Math.floor(rng() * 3),
+      detail,
+      padTopY: pad.topY,
+      padExposedM: pad.exposedM,
+      getH,
+      mats,
+    });
+    placed.push(rec);
+    return rec;
   };
 
-  // Stage A: Contiguous street-lining party-wall row blocks (3–5 houses per row!)
-  const stageACap = Math.floor(targetHouses * 0.46);
+  // Layer A: Contiguous street-lining party-wall rows (3–5 houses sharing walls + low yard walls!)
+  const stageACap = Math.floor(targetHouses * 0.48);
   const streetLengths = streetPaths.map((sp) => {
     let sum = 0;
     for (let i = 0; i < sp.length - 1; i += 1) {
@@ -445,18 +542,17 @@ export function populateWalledCityFabric(
       const [x0, z0] = sp[i];
       const [x1, z1] = sp[i + 1];
       const segLen = Math.hypot(x1 - x0, z1 - z0);
-      if (segLen < 18) continue;
+      if (segLen < 16) continue;
       const dx = (x1 - x0) / segLen;
       const dz = (z1 - z0) / segLen;
       const nx = -dz;
       const nz = dx;
-      for (let dist = 14; dist < segLen - 12; dist += 28) {
+      for (let dist = 12; dist < segLen - 10; dist += 25) {
         for (const side of [-1, 1]) {
           anchors.push({ bx: x0 + dx * dist, bz: z0 + dz * dist, dx, dz, nx, nz, side });
         }
       }
     }
-    // Fisher-Yates shuffle anchors so EVERY street gets contiguous row blocks end-to-end
     for (let k = anchors.length - 1; k > 0; k -= 1) {
       const j = Math.floor(rng() * (k + 1));
       const tmp = anchors[k];
@@ -467,77 +563,204 @@ export function populateWalledCityFabric(
     let builtHere = 0;
     for (const a of anchors) {
       if (builtHere >= quota || placed.length >= targetHouses) break;
-      const rowCount = 3 + Math.floor(rng() * 3); // 3..5 contiguous houses sharing party walls!
+      const rowCount = 3 + Math.floor(rng() * 3);
       const rot = Math.atan2(-a.nx * a.side, -a.nz * a.side);
-      const off = 8.4 + rng() * 1.4;
-      let rowPlaced = 0;
-      let cursor = -((rowCount - 1) * 0.5) * 6.9;
-      let sumX = 0;
-      let sumZ = 0;
+      const off = 8.2 + rng() * 1.1;
+      let cursor = -((rowCount - 1) * 0.5) * 6.5;
+      let prev: PlacedHouseRecord | null = null;
       for (let r = 0; r < rowCount && builtHere < quota && placed.length < targetHouses; r += 1) {
-        const w = 6.4 + rng() * 2.4;
-        const d = 6.0 + rng() * 2.6;
-        const step = w * 0.9; // shared party walls!
-        const cx = a.bx + a.nx * a.side * off + a.dx * (cursor + (rng() - 0.5) * 0.4);
-        const cz = a.bz + a.nz * a.side * off + a.dz * (cursor + (rng() - 0.5) * 0.4);
+        const w = 6.2 + rng() * 2.2;
+        const d = 5.8 + rng() * 2.4;
+        const step = w * 0.88;
+        const cx = a.bx + a.nx * a.side * off + a.dx * (cursor + (rng() - 0.5) * 0.35);
+        const cz = a.bz + a.nz * a.side * off + a.dz * (cursor + (rng() - 0.5) * 0.35);
         cursor += step;
-        if (tryPlace(cx, cz, w, d, rot + (rng() - 0.5) * 0.08, 5.2, r === 1 ? 'hero' : 'compact')) {
+        const rec = tryPlaceBatched(cx, cz, w, d, rot + (rng() - 0.5) * 0.06, 4.9, r === 1 ? 'hero' : 'compact');
+        if (rec) {
+          if (prev) addYardWall(prev.x, prev.z, rec.x, rec.z, 1.45);
+          prev = rec;
           builtHere += 1;
-          rowPlaced += 1;
-          sumX += cx;
-          sumZ += cz;
         }
-      }
-      if (rowPlaced >= 2) {
-        addTerracePad(sumX / rowPlaced, sumZ / rowPlaced, rowPlaced * 7.1 + 2.8, 11.4, rot, earthMat);
       }
     }
   });
 
-  // Stage B: Dense interior merged courtyard insulae (4–7 compact houses sharing walls around earth court!)
-  const insulaTemplates: ReadonlyArray<ReadonlyArray<[number, number]>> = [
-    // 6-unit courtyard ring
-    [[-7.2, -6.2], [0, -6.2], [7.2, -6.2], [-7.2, 6.2], [0, 6.2], [7.2, 6.2]],
-    // 5-unit U-shaped insula
-    [[-6.8, -5.8], [0, -5.8], [6.8, -5.8], [-6.8, 5.6], [6.8, 5.6]],
-    // 4-unit tight courtyard quad
-    [[-4.2, -4.6], [4.2, -4.6], [-4.2, 4.6], [4.2, 4.6]],
-  ];
-
-  for (let tries = 0; tries < targetHouses * 8 && placed.length < targetHouses; tries += 1) {
-    const x = bounds.minX + rng() * (bounds.maxX - bounds.minX);
-    const z = bounds.minZ + rng() * (bounds.maxZ - bounds.minZ);
-    if (!insideOk(x, z, clearanceM + 10)) continue;
-    if (nearStreet(x, z, 9.5)) continue;
-    if (placed.some((p) => Math.hypot(x - p.x, z - p.z) < Math.max(12.5, houseSpacingM * 1.25))) continue;
-
-    const rot = (rng() - 0.5) * 0.55;
-    const cs = Math.cos(rot);
-    const sn = Math.sin(rot);
-    const tpl = insulaTemplates[Math.floor(rng() * insulaTemplates.length)];
-    let blockPlaced = 0;
-    let sumX = 0;
-    let sumZ = 0;
-    for (let u = 0; u < tpl.length && placed.length < targetHouses; u += 1) {
-      const [lx, lz] = tpl[u];
-      const ux = x + lx * cs + lz * sn;
-      const uz = z - lx * sn + lz * cs;
-      const w = 6.2 + rng() * 2.2;
-      const d = 5.6 + rng() * 2.0;
-      const uRot = rot + (lz < 0 ? 0 : Math.PI); // inward facing toward central shared courtyard!
-      if (tryPlace(ux, uz, w, d, uRot, 5.2, u === 0 && rng() < 0.35 ? 'hero' : 'compact')) {
-        blockPlaced += 1;
-        sumX += ux;
-        sumZ += uz;
+  // Layer B: Organic contour-aligned neighborhood alley grid (3–4 house courtyard clusters + linking yard walls!)
+  const cellX = 22.0;
+  const cellZ = 20.5;
+  const gridCenters: Array<[number, number]> = [];
+  for (let gx = bounds.minX + 10; gx < bounds.maxX - 10; gx += cellX) {
+    for (let gz = bounds.minZ + 10; gz < bounds.maxZ - 10; gz += cellZ) {
+      const x = gx + (rng() - 0.5) * 5.0;
+      const z = gz + (rng() - 0.5) * 5.0;
+      if (insideOk(x, z, clearanceM + 7) && !nearStreet(x, z, 8.2)) {
+        gridCenters.push([x, z]);
       }
     }
-    if (blockPlaced >= 2) {
-      // Shared worn-earth neighborhood courtyard pad underneath the entire insula!
-      addTerracePad(sumX / blockPlaced, sumZ / blockPlaced, 22.0, 19.5, rot, earthMat);
+  }
+  for (let k = gridCenters.length - 1; k > 0; k -= 1) {
+    const j = Math.floor(rng() * (k + 1));
+    const tmp = gridCenters[k];
+    gridCenters[k] = gridCenters[j];
+    gridCenters[j] = tmp;
+  }
+
+  const blockTemplates: ReadonlyArray<ReadonlyArray<[number, number]>> = [
+    [[-3.6, -3.5], [3.6, -3.5], [-3.6, 3.5], [3.6, 3.5]],
+    [[-3.8, -3.2], [3.8, -3.2], [0.0, 3.8]],
+    [[-4.0, 0.0], [2.4, -3.4], [2.4, 3.4]],
+  ];
+  for (const [cx, cz] of gridCenters) {
+    if (placed.length >= targetHouses) break;
+    const rot = (rng() - 0.5) * 0.4;
+    const cs = Math.cos(rot);
+    const sn = Math.sin(rot);
+    const tpl = blockTemplates[Math.floor(rng() * blockTemplates.length)];
+    let prev: PlacedHouseRecord | null = null;
+    for (let u = 0; u < tpl.length && placed.length < targetHouses; u += 1) {
+      const [lx, lz] = tpl[u];
+      const ux = cx + lx * cs + lz * sn;
+      const uz = cz - lx * sn + lz * cs;
+      const w = 6.0 + rng() * 1.9;
+      const d = 5.5 + rng() * 1.8;
+      const uRot = rot + (lz < 0 ? 0 : Math.PI);
+      const rec = tryPlaceBatched(ux, uz, w, d, uRot, 4.9, u === 0 && rng() < 0.25 ? 'hero' : 'compact');
+      if (rec) {
+        if (prev) addYardWall(prev.x, prev.z, rec.x, rec.z, 1.5);
+        prev = rec;
+      }
     }
   }
 
-  // 3. Interior courtyard olive & cypress trees filling gaps between insula blocks
+  // Layer C: Instanced low-detail interior courtyard houses (3 draw calls total, 36 tris/unit!)
+  // Fills remaining open gaps between blocks into a cohesive ancient city fabric!
+  if (instancedInteriorCap > 0) {
+    const bodyMats: THREE.Matrix4[] = [];
+    const rimMats: THREE.Matrix4[] = [];
+    const doorMats: THREE.Matrix4[] = [];
+    const yardWallMats: THREE.Matrix4[] = [];
+    const dummy = new THREE.Object3D();
+
+    const stepX = 11.5;
+    const stepZ = 10.5;
+    const interiorCandidates: Array<[number, number]> = [];
+    for (let ix = bounds.minX + 6; ix < bounds.maxX - 6; ix += stepX) {
+      for (let iz = bounds.minZ + 6; iz < bounds.maxZ - 6; iz += stepZ) {
+        const px = ix + (rng() - 0.5) * 3.8;
+        const pz = iz + (rng() - 0.5) * 3.8;
+        interiorCandidates.push([px, pz]);
+      }
+    }
+    for (let k = interiorCandidates.length - 1; k > 0; k -= 1) {
+      const j = Math.floor(rng() * (k + 1));
+      const tmp = interiorCandidates[k];
+      interiorCandidates[k] = interiorCandidates[j];
+      interiorCandidates[j] = tmp;
+    }
+
+    for (const [px, pz] of interiorCandidates) {
+      if (bodyMats.length >= instancedInteriorCap) break;
+      const w = 5.8 + rng() * 2.4;
+      const d = 5.4 + rng() * 2.2;
+      const rad = Math.hypot(w, d) * 0.52;
+      if (!insideOk(px, pz, clearanceM + rad * 0.55)) continue;
+      if (nearStreet(px, pz, 4.4)) continue;
+      if (placed.some((p) => Math.hypot(px - p.x, pz - p.z) < Math.max(6.2, (w + p.w) * 0.48))) continue;
+
+      const rot = (rng() - 0.5) * 0.48;
+      const cs = Math.cos(rot);
+      const sn = Math.sin(rot);
+      const toW = (lx: number, lz: number): [number, number] => [px + lx * cs + lz * sn, pz - lx * sn + lz * cs];
+
+      let minY = getH(px, pz);
+      let maxY = minY;
+      for (const sx of [-w * 0.52, w * 0.52]) {
+        for (const sz of [-d * 0.52, d * 0.52]) {
+          const cy = getH(...toW(sx, sz));
+          if (cy < minY) minY = cy;
+          if (cy > maxY) maxY = cy;
+        }
+      }
+      const [doorWX, doorWZ] = toW(-w * 0.16, d * 0.5 + 0.35);
+      const doorGroundY = getH(doorWX, doorWZ);
+      const baseBottomY = minY - 3.6;
+      const padExposedM = Math.min(1.2, Math.max(0.0, (maxY - minY) * 0.35));
+      const padTopY = minY + padExposedM;
+      const effectiveDoorG = Math.max(doorGroundY, padTopY);
+      const floorY = Math.max(effectiveDoorG + 0.22, (minY + maxY) * 0.5 + 0.22);
+      const doorSillY = floorY + 0.22;
+      const h = 3.2 + rng() * 2.8;
+      const roofY = doorSillY + h;
+      const bodyH = Math.max(4.0, roofY - baseBottomY);
+
+      dummy.rotation.set(0, rot, 0);
+      dummy.position.set(px, baseBottomY + bodyH * 0.5, pz);
+      dummy.scale.set(w, bodyH, d);
+      dummy.updateMatrix();
+      bodyMats.push(dummy.matrix.clone());
+
+      dummy.position.set(px, roofY + 0.24, pz);
+      dummy.scale.set(w + 0.26, 0.52, d + 0.26);
+      dummy.updateMatrix();
+      rimMats.push(dummy.matrix.clone());
+
+      const doorH = Math.min(2.1, h * 0.58);
+      const [dx, dz] = toW(-w * 0.16, d * 0.5 + 0.05);
+      dummy.position.set(dx, doorSillY + doorH * 0.5, dz);
+      dummy.scale.set(1.1, doorH, 0.24);
+      dummy.updateMatrix();
+      doorMats.push(dummy.matrix.clone());
+
+      // Optional low stone yard wall jutting laterally to visually weave neighbor blocks together
+      if (rng() < 0.55) {
+        const [wx, wz] = toW(w * 0.5 + 1.8, 0);
+        const wy = getH(wx, wz);
+        const wBot = Math.min(minY, wy) - 1.6;
+        const wH = Math.max(2.0, wy + 1.45 - wBot);
+        dummy.position.set(wx, wBot + wH * 0.5, wz);
+        dummy.scale.set(3.6, wH, 0.52);
+        dummy.updateMatrix();
+        yardWallMats.push(dummy.matrix.clone());
+      }
+
+      placed.push({
+        x: px,
+        z: pz,
+        w,
+        d,
+        rot,
+        minCornerY: minY,
+        baseBottomY,
+        doorWX,
+        doorWZ,
+        doorSillY,
+        doorGroundY,
+        padTopY,
+        padExposedM,
+      });
+    }
+
+    if (bodyMats.length > 0) {
+      const box1 = new THREE.BoxGeometry(1, 1, 1);
+      const mkIm = (mat: THREE.Material, list: THREE.Matrix4[], cast: boolean) => {
+        const im = new THREE.InstancedMesh(box1.clone(), mat, list.length);
+        for (let i = 0; i < list.length; i += 1) im.setMatrixAt(i, list[i]);
+        im.instanceMatrix.needsUpdate = true;
+        im.castShadow = cast;
+        im.receiveShadow = true;
+        return im;
+      };
+      group.add(mkIm(mats.wall, bodyMats, true));
+      group.add(mkIm(mats.trim, rimMats, false));
+      group.add(mkIm(mats.dark, doorMats, false));
+      if (yardWallMats.length > 0) {
+        group.add(mkIm(mats.basement, yardWallMats, false));
+      }
+      box1.dispose();
+    }
+  }
+
+  // 3. Interior courtyard olive & cypress trees filling remaining breathing pockets
   const olives: Array<[number, number, number]> = [];
   const cypress: Array<[number, number, number]> = [];
   for (let tries = 0; tries < treeCount * 16 && olives.length + cypress.length < treeCount; tries += 1) {
@@ -545,7 +768,7 @@ export function populateWalledCityFabric(
     const tz = bounds.minZ + rng() * (bounds.maxZ - bounds.minZ);
     if (!insideOk(tx, tz, 6.5)) continue;
     if (nearStreet(tx, tz, 3.8)) continue;
-    if (placed.some((p) => Math.hypot(tx - p.x, tz - p.z) < 6.4)) continue;
+    if (placed.some((p) => Math.hypot(tx - p.x, tz - p.z) < 5.6)) continue;
     const sc = 0.68 + rng() * 0.52;
     if ((olives.length + cypress.length) % 4 === 0) cypress.push([tx, tz, sc]);
     else olives.push([tx, tz, sc]);

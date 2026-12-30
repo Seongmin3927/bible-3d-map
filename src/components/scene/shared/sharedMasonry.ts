@@ -6,7 +6,8 @@ export type MasonryPreset =
   | 'iron-age'
   | 'patched'
   | 'flagstone'
-  | 'plaster';
+  | 'plaster'
+  | 'limestone-rock';
 
 export interface MasonryTextureSet {
   map?: THREE.CanvasTexture;
@@ -70,6 +71,8 @@ interface PresetConfig {
   bumpStrength: number;
   quoinAccent?: boolean;
   patchedMix?: boolean;
+  rockStrata?: boolean;
+  weatherCloud?: boolean;
 }
 
 const MASONRY_PRESETS: Record<MasonryPreset, PresetConfig> = {
@@ -127,18 +130,33 @@ const MASONRY_PRESETS: Record<MasonryPreset, PresetConfig> = {
     bumpStrength: 4.0,
     patchedMix: true,
   },
-  // Temple & plaza dressed limestone flagstones (warm sunlit travertine so courts never blow out white!)
+  // Temple & plaza dressed limestone flagstones (deep warm weathered travertine, non-repeating cloud!)
   flagstone: {
     seed: 3311,
     rows: 5,
     cols: 5,
     mortarGap: 0.032,
-    irregularity: 0.22,
-    baseRgb: [160, 147, 126],
-    altRgb: [138, 126, 106],
-    mortarRgb: [104, 93, 76],
-    roughBase: 232,
+    irregularity: 0.24,
+    baseRgb: [146, 134, 114],
+    altRgb: [126, 115, 97],
+    mortarRgb: [108, 98, 82],
+    roughBase: 234,
     bumpStrength: 2.2,
+    weatherCloud: true,
+  },
+  // Pure organic stratified sedimentary limestone rock (ZERO brick/block grid!)
+  'limestone-rock': {
+    seed: 8821,
+    rows: 1,
+    cols: 1,
+    mortarGap: 0.0,
+    irregularity: 0.0,
+    baseRgb: [144, 130, 108],
+    altRgb: [108, 96, 78],
+    mortarRgb: [72, 63, 50],
+    roughBase: 242,
+    bumpStrength: 5.2,
+    rockStrata: true,
   },
   // Warm weathered Levantine mud/lime plaster (tactile grain, never blinding white cubes!)
   plaster: {
@@ -225,6 +243,31 @@ export function createMasonryTextureSet(
       const u = px / size;
       const macro = tileableFbm(u, v, cfg.seed + 101);
       const micro = tileableNoise(u, v, 32, cfg.seed + 211);
+      const idx4 = (py * size + px) * 4;
+
+      // Pure organic sedimentary limestone rock (bypasses rectangular masonry block math!)
+      if (cfg.rockStrata) {
+        const ledge = Math.sin(v * Math.PI * 6.0 + macro * 4.5) * 0.5 + 0.5;
+        const crackNoise = tileableNoise(u, v, 16, cfg.seed + 313);
+        const crack = crackNoise > 0.78 ? (crackNoise - 0.78) * 3.0 : 0;
+        const h = Math.max(0.05, Math.min(1.0, 0.28 + ledge * 0.36 + macro * 0.24 + micro * 0.14 - crack * 0.45));
+        heightBuf[py * size + px] = h;
+        const mixT = Math.max(0, Math.min(1, 0.2 + ledge * 0.55 + (macro - 0.5) * 0.35));
+        const cr = cfg.altRgb[0] * (1 - mixT) + cfg.baseRgb[0] * mixT;
+        const cg = cfg.altRgb[1] * (1 - mixT) + cfg.baseRgb[1] * mixT;
+        const cb = cfg.altRgb[2] * (1 - mixT) + cfg.baseRgb[2] * mixT;
+        const rockShade = (0.78 + h * 0.32) * (1 - crack * 0.42);
+        cImg.data[idx4] = clampByte(cr * rockShade);
+        cImg.data[idx4 + 1] = clampByte(cg * rockShade);
+        cImg.data[idx4 + 2] = clampByte(cb * rockShade);
+        cImg.data[idx4 + 3] = 255;
+        const rb = clampByte(cfg.roughBase + (micro - 0.5) * 20);
+        rImg.data[idx4] = rb;
+        rImg.data[idx4 + 1] = rb;
+        rImg.data[idx4 + 2] = rb;
+        rImg.data[idx4 + 3] = 255;
+        continue;
+      }
 
       // Subtle organic warp for hand-laid fieldstone & repaired walls
       const warpV = (macro - 0.5) * cfg.irregularity * 0.085;
@@ -288,14 +331,14 @@ export function createMasonryTextureSet(
         }
       }
 
-      // Bake crevice AO right into albedo near mortar joints
+      // Bake crevice AO right into albedo near mortar joints (+ organic weathering cloud on courts!)
       const ao = 0.68 + 0.32 * bevelCurve;
-      const grainMod = 0.88 + macro * 0.2 + (micro - 0.5) * 0.08;
+      const cloudMod = cfg.weatherCloud ? 0.84 + 0.28 * tileableNoise(u, v, 2, cfg.seed + 77) : 1.0;
+      const grainMod = (0.88 + macro * 0.2 + (micro - 0.5) * 0.08) * cloudMod;
       const mr = cfg.mortarRgb[0] * (0.85 + micro * 0.3);
       const mg = cfg.mortarRgb[1] * (0.85 + micro * 0.3);
       const mb = cfg.mortarRgb[2] * (0.85 + micro * 0.3);
 
-      const idx4 = (py * size + px) * 4;
       cImg.data[idx4] = clampByte((mr * (1 - bevelCurve) + sr * bevelCurve) * ao * grainMod);
       cImg.data[idx4 + 1] = clampByte((mg * (1 - bevelCurve) + sg * bevelCurve) * ao * grainMod);
       cImg.data[idx4 + 2] = clampByte((mb * (1 - bevelCurve) + sb * bevelCurve) * ao * grainMod);

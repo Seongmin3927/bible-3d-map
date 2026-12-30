@@ -820,62 +820,76 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     }
   }
 
-  // 9. Grouped timber repair scaffolding at 4 distinct multi-bay repair sites (legible at mid-distance!)
+  // 9. Grouped timber repair scaffolding at 4 legible camera-facing eastern & southern repair sites!
   if (scaffolding?.enabled) {
+    const mTimberWarm = new THREE.MeshStandardMaterial({ color: '#8a562c', roughness: 0.88, metalness: 0.02 });
+    const mStoneStack = new THREE.MeshStandardMaterial({ color: '#d4c8b0', roughness: 0.92 });
+    const preferred = [];
+    for (let i = 2; i < n - 2; i += 1) {
+      const st = stations[i];
+      if ((st.x > 15 || st.z > 480) && !isInGateSpan(st.s, 10)) preferred.push(i);
+    }
+    const pool = preferred.length >= 4 ? preferred : Array.from({ length: Math.max(0, n - 8) }, (_, k) => k + 4);
     const siteCount = Math.min(4, Math.max(2, Math.round((scaffolding.count ?? 12) / 3)));
-    const siteStep = Math.max(6, Math.floor((n - 8) / siteCount));
+    const siteCenters: number[] = [];
     for (let sIdx = 0; sIdx < siteCount; sIdx += 1) {
-      const centerI = 4 + sIdx * siteStep;
-      if (centerI >= n - 4) break;
+      const pIdx = Math.floor(((sIdx + 0.5) / siteCount) * pool.length);
+      siteCenters.push(pool[Math.min(pool.length - 1, pIdx)]);
+    }
+    for (const centerI of siteCenters) {
       for (const bayOff of [-1, 0, 1]) {
         const i = centerI + bayOff;
         if (i < 1 || i >= n - 1) continue;
         const st = stations[i];
         if (isInGateSpan(st.s, 7)) continue;
         const ang = -Math.atan2(st.tz, st.tx);
-        const sx = st.x + st.nx * (st.thicknessM * 0.5 + 1.65);
-        const sz = st.z + st.nz * (st.thicknessM * 0.5 + 1.65);
-        const topTarget = st.topY + 2.0;
+        const sx = st.x + st.nx * (st.thicknessM * 0.5 + 1.85);
+        const sz = st.z + st.nz * (st.thicknessM * 0.5 + 1.85);
+        const topTarget = st.topY + 2.4;
         for (const side of [-2.4, 2.4]) {
           const px = sx + st.tx * side;
           const pz = sz + st.tz * side;
           const pg = getH(px, pz) - 1.2;
-          const poleH = Math.max(6.8, topTarget - pg);
-          batcher.add(group, createWorldScaledBoxGeometry(0.42, poleH, 0.42, 2), px, pg + poleH * 0.5, pz, mTimber, ang);
+          const poleH = Math.max(7.2, topTarget - pg);
+          batcher.add(group, createWorldScaledBoxGeometry(0.46, poleH, 0.46, 2), px, pg + poleH * 0.5, pz, mTimberWarm, ang);
         }
         const deckBase = getH(sx, sz);
         const deckSpan = Math.max(5.5, topTarget - deckBase);
-        for (const hFrac of [0.38, 0.72, 0.96]) {
+        for (const hFrac of [0.36, 0.70, 0.96]) {
           batcher.add(
             group,
-            createWorldScaledBoxGeometry(6.2, 0.34, 1.65, 3),
+            createWorldScaledBoxGeometry(6.4, 0.36, 1.85, 3),
             sx - st.nx * 0.25,
             deckBase + deckSpan * hFrac,
             sz - st.nz * 0.25,
-            mTimber,
+            mTimberWarm,
             ang,
           );
         }
-        // Diagonal timber cross-brace across outer scaffolding bay for instant silhouette legibility
-        const braceGeo = createWorldScaledBoxGeometry(5.6, 0.24, 0.24, 2);
+        const braceGeo = createWorldScaledBoxGeometry(5.8, 0.26, 0.26, 2);
         braceGeo.rotateZ(bayOff % 2 === 0 ? 0.56 : -0.56);
         batcher.add(
           group,
           braceGeo,
-          sx + st.nx * 0.55,
+          sx + st.nx * 0.65,
           deckBase + deckSpan * 0.56,
-          sz + st.nz * 0.55,
-          mTimber,
+          sz + st.nz * 0.65,
+          mTimberWarm,
           ang,
         );
         if (bayOff === 0) {
           for (const lOff of [-0.45, 0.45]) {
-            const lx = sx + st.nx * 1.0 + st.tx * lOff;
-            const lz = sz + st.nz * 1.0 + st.tz * lOff;
+            const lx = sx + st.nx * 1.15 + st.tx * lOff;
+            const lz = sz + st.nz * 1.15 + st.tz * lOff;
             const lg = getH(lx, lz) - 1.0;
-            const lH = Math.max(6.0, topTarget - 0.5 - lg);
-            batcher.add(group, createWorldScaledBoxGeometry(0.28, lH, 0.28, 2), lx, lg + lH * 0.5, lz, mTimber, ang);
+            const lH = Math.max(6.2, topTarget - 0.4 - lg);
+            batcher.add(group, createWorldScaledBoxGeometry(0.3, lH, 0.3, 2), lx, lg + lH * 0.5, lz, mTimberWarm, ang);
           }
+          // Pale dressed repair-stone stack at foot of each scaffolding site
+          const rx = sx + st.nx * 2.4;
+          const rz = sz + st.nz * 2.4;
+          const ry = getH(rx, rz);
+          batcher.add(group, createWorldScaledBoxGeometry(3.2, 1.35, 1.8, 2), rx, ry + 0.45, rz, mStoneStack, ang);
         }
       }
     }

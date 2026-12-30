@@ -10,6 +10,7 @@ import {
   computeMeshStats,
 } from '../../shared/sharedGeometry';
 import {
+  createUrbanGroundMaskTexture,
   populateWalledCityFabric,
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
@@ -65,8 +66,18 @@ export function buildSolomonWorld(
   const group = new THREE.Group();
   const batcher = new StaticBoxBatcher();
 
+  const solStreets: ReadonlyArray<ReadonlyArray<[number, number]>> = [
+    [[0, 175], [2, 345], [8, 495], [14, 636]],
+    [[-45, 345], [2, 345], [62, 342]],
+    [[-36, 495], [8, 495], [46, 498]],
+  ];
+  const solExclusions = [
+    { x: 0, z: 101, radiusM: 62 },
+    { x: 0, z: -25, radiusM: 92 },
+  ];
   const segs = quality === 'cinematic' ? 176 : 128;
-  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0);
+  const urbanMaskTex = createUrbanGroundMaskTexture(SOLOMON_WALL_POLY, solStreets, solExclusions, 128);
+  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
   const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
@@ -75,6 +86,7 @@ export function buildSolomonWorld(
   const mPlasterWarm = mPlaster.clone();
   mPlasterWarm.color.set('#c2b196');
   const mFlagstone = createMasonryMaterial('flagstone', quality);
+  mFlagstone.envMapIntensity = 0.32;
   const mats = {
     limestone: createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#e4dac5' }),
     limestoneDark: createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#c2b091' }),
@@ -88,6 +100,7 @@ export function buildSolomonWorld(
   // Share ONE flagstone CanvasTexture set between court & street paving (zero duplicate baking!)
   const mPave = mFlagstone.clone();
   mPave.color.set('#c4b69c');
+  mPave.envMapIntensity = 0.32;
   const mRoof = new THREE.MeshStandardMaterial({ color: '#a08b6e', roughness: 0.96 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#a86942', roughness: 0.86 });
@@ -133,16 +146,10 @@ export function buildSolomonWorld(
     wallPoly: SOLOMON_WALL_POLY,
     wallPath: SOLOMON_WALL_PATH,
     bounds: { minX: -62, maxX: 62, minZ: 195, maxZ: 645 },
-    streetPaths: [
-      [[0, 175], [2, 345], [8, 495], [14, 636]],
-      [[-45, 345], [2, 345], [62, 342]],
-      [[-36, 495], [8, 495], [46, 498]],
-    ],
-    exclusions: [
-      { x: 0, z: 101, radiusM: 62 }, // Solomon Palace & Forest of Lebanon wing!
-      { x: 0, z: -25, radiusM: 92 }, // Temple platform!
-    ],
+    streetPaths: solStreets,
+    exclusions: solExclusions,
     targetHouses: 145,
+    instancedInteriorCap: 120,
     treeCount: 40,
     clearanceM: 11.0,
     houseSpacingM: 10.5,

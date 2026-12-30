@@ -39,6 +39,7 @@ import {
   createTempleVeilTexture,
   createTerracottaTextureSet,
 } from './jerusalemTextures';
+import { createUrbanGroundMaskTexture } from './shared/sharedHouseKit';
 import {
   createAltarSmokeAndEmbers,
   createAtmosphericSkyMaterial,
@@ -344,8 +345,8 @@ export function buildJerusalemWorld(
   // 3. Shared Procedural Masonry & Architecture Materials (realistic Herodian block scale!)
   const mAshlar = createHerodianAshlarMaterial('#cbb694', '#86745b', 4.2, 1.65, shared, 115, 0.56);
   const mWhitewash = createHerodianAshlarMaterial('#ebe4d6', '#c8bfa8', 3.2, 1.6, shared, 175, 0.2);
-  const mWall = createHerodianAshlarMaterial('#ab9679', '#6e5e49', 3.6, 1.45, shared, 65, 0.54);
-  const mHouseStone = createHerodianAshlarMaterial('#cab89c', '#9c8b72', 3.0, 1.35, shared, 50, 0.24);
+  const mWall = createHerodianAshlarMaterial('#a89578', '#6f604b', 3.6, 1.45, shared, 65, 0.48);
+  const mHouseStone = createHerodianAshlarMaterial('#c2ae8f', '#8b7a62', 3.0, 1.35, shared, 50, 0.28);
   const mCourtyard = createHerodianAshlarMaterial('#d5c7af', '#ab9b82', 3.2, 3.2, shared, 165, 0.28);
   const marbleTex = createMarbleTextureSet(1, 1);
   const mMarble = new THREE.MeshStandardMaterial({
@@ -553,6 +554,11 @@ export function buildJerusalemWorld(
   const tripleFootY = Math.max(terraceTops[3], tripleFootMaxTerrainY + 0.45);
   terraceTops[3] = tripleFootY;
   const roadPortalGapM = 11.0;
+  // Measured directly from emitted geometry (updated inside the emitting loops below!)
+  let measuredLeftParapetEndX = 0;
+  let measuredRightParapetStartX = 0;
+  let measuredT4DeckTopY = 0;
+  let measuredTripleBottomStepTopY = 0;
 
   // Southern Hulda Steps: upper landing aligned to gate sill (tmTop - 22.5) so all 5 portals stay open,
   // descending continuously (stepRise <= 0.45 m) directly onto the shared Hulda terraces at lz=256!
@@ -582,6 +588,7 @@ export function buildJerusalemWorld(
     const tread = (huldaRunEnd - huldaRunStart) / count;
     for (let s = 0; s < count; s += 1) {
       const topY = huldaSillY - (s + 1) * rise;
+      if (spec.cx === 70 && s === count - 1) measuredTripleBottomStepTopY = topY;
       const h = Math.max(0.5, topY - baseBot);
       const sz = huldaRunStart + (s + 0.5) * tread;
       dummy.position.set(spec.cx, baseBot + h * 0.5, sz);
@@ -1058,7 +1065,7 @@ export function buildJerusalemWorld(
     const [x1, z1] = wallPath[i];
     const [x2, z2] = wallPath[i + 1];
     const dist = Math.hypot(x2 - x1, z2 - z1);
-    const steps = Math.max(4, Math.ceil(dist / 10));
+    const steps = Math.max(5, Math.ceil(dist / 8));
     const ang = -Math.atan2(z2 - z1, x2 - x1);
     const segLen = dist / steps + 1.8;
     const nx = Math.sin(ang);
@@ -1085,7 +1092,7 @@ export function buildJerusalemWorld(
       wallSegs.push({ mx, mz, ang, segLen, minY, rawMaxY, wallTop: rawMaxY + 18, hasTower: s % 4 === 0 });
     }
   }
-  for (let pass = 0; pass < 5; pass += 1) {
+  for (let pass = 0; pass < 8; pass += 1) {
     const next = wallSegs.map((seg, i) => {
       const p = wallSegs[Math.max(0, i - 1)].wallTop;
       const q = wallSegs[Math.min(wallSegs.length - 1, i + 1)].wallTop;
@@ -1545,12 +1552,15 @@ export function buildJerusalemWorld(
     const [cx, , cz] = templeMountToWorld((lx0 + lx1) * 0.5, 0, terraceZ);
     addBoxMesh(group, w, h, terraceDepth, cx, botY + h * 0.5, cz, mAshlar, TEMPLE_MOUNT_SKEW_RAD, true, true);
     addBoxMesh(group, w - 0.5, 0.3, terraceDepth - 0.5, cx, topY + 0.15, cz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
+    if (ti === 3) measuredT4DeckTopY = topY + 0.15 + 0.15;
     // Split southern parapet on T4 around the 11.0m Pilgrimage Road portal centered at lx=70!
     if (ti === 3) {
       const pLeft0 = lx0;
       const pLeft1 = 70 - roadPortalGapM * 0.5;
       const pRight0 = 70 + roadPortalGapM * 0.5;
       const pRight1 = lx1;
+      measuredLeftParapetEndX = pLeft1;
+      measuredRightParapetStartX = pRight0;
       for (const [px0, px1] of [[pLeft0, pLeft1], [pRight0, pRight1]]) {
         const pw = px1 - px0;
         const [sx, , sz] = templeMountToWorld((px0 + px1) * 0.5, 0, terraceEndZ - 0.35);
@@ -1590,12 +1600,12 @@ export function buildJerusalemWorld(
       const sH = Math.max(2.0, stepTop - pBot);
       const [wx, , wz] = templeMountToWorld(70, 0, szLocal);
       addBoxMesh(group, pW, sH, pTread + 0.28, wx, pBot + sH * 0.5, wz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
-    }
-    // Flanking ashlar cheek curbs framing the Pilgrimage Road approach stairway
-    for (const side of [-1, 1]) {
-      const [cx, , cz] = templeMountToWorld(70 + side * (pW * 0.5 + 0.55), 0, (pStartZ + pEndZ) * 0.5);
-      const chH = Math.max(2.5, pTopY + 0.65 - pBot);
-      addBoxMesh(group, 1.1, chH, pLen + 0.4, cx, pBot + chH * 0.5, cz, mAshlar, TEMPLE_MOUNT_SKEW_RAD, true, true);
+      // Stepped ashlar cheek curbs descending per tread (eliminates tall dark slot!)
+      const cheekH = Math.max(2.5, stepTop + 0.72 - pBot);
+      for (const side of [-1, 1]) {
+        const [cx, , cz] = templeMountToWorld(70 + side * (pW * 0.5 + 0.55), 0, szLocal);
+        addBoxMesh(group, 1.1, cheekH, pTread + 0.32, cx, pBot + cheekH * 0.5, cz, mAshlar, TEMPLE_MOUNT_SKEW_RAD, true, true);
+      }
     }
     // 2-step masonry end-return flank at east edge of T4 (lx=98..105) so terrace never ends as a sheer wedge!
     for (let e = 0; e < 2; e += 1) {
@@ -1625,12 +1635,12 @@ export function buildJerusalemWorld(
     }
   }
 
-  // Multi-Switchback Kidron Valley Trail: narrow 3.2m dusty dark-earth footpath (never cream!)
+  // Multi-Switchback Kidron Valley Trail: embedded 3.6m dusty worn-earth footpath (never pale cream!)
   const mEarthTrail = new THREE.MeshStandardMaterial({
-    color: '#6c5740',
-    roughness: 0.98,
+    color: '#5c4a35',
+    roughness: 0.99,
     metalness: 0,
-    envMapIntensity: 0.25,
+    envMapIntensity: 0.18,
   });
   const kidronTrailMatrices: THREE.Matrix4[] = [];
   const kidronPts = sampleKidronPathPoints();
@@ -1644,10 +1654,10 @@ export function buildJerusalemWorld(
     const minY = Math.min(getTerrainHeight(a.x, a.z), getTerrainHeight(b.x, b.z));
     const maxY = Math.max(getTerrainHeight(a.x, a.z), getTerrainHeight(b.x, b.z));
     const baseY = minY - 2.6;
-    const slabH = maxY + 0.28 - baseY;
+    const slabH = maxY + 0.14 - baseY;
     dummy.position.set(mx, baseY + slabH * 0.5, mz);
     dummy.rotation.set(0, yaw, 0);
-    dummy.scale.set(segLen, slabH, 3.2);
+    dummy.scale.set(segLen, slabH, 3.6);
     dummy.updateMatrix();
     kidronTrailMatrices.push(dummy.matrix.clone());
   }
@@ -1794,6 +1804,7 @@ export function buildJerusalemWorld(
   const houseAwningMats: THREE.Matrix4[] = [];
   const houseAwningPostMats: THREE.Matrix4[] = [];
   const houseRoofMats: THREE.Matrix4[] = [];
+  const houseYardWallMats: THREE.Matrix4[] = [];
   const placedHouses: Array<{ x: number; z: number; r: number }> = [];
 
   const distToSegment = (px: number, pz: number, ax: number, az: number, bx: number, bz: number) => {
@@ -1845,6 +1856,9 @@ export function buildJerusalemWorld(
         hz < HEROD_PALACE_MAX_Z + 24
       ) continue;
       if (hz > HULDA_TRIPLE_FOOT_Z - 6 && hz < 780 && Math.abs(hx - getPilgrimageRoadX(hz)) < 14) continue;
+      // Exclude Hulda Pilgrimage Road approach stairway & flanking terraces so houses never crowd it!
+      const [hTmX, hTmZ] = worldToTempleMount(hx, hz);
+      if (hTmX > 50 && hTmX < 92 && hTmZ > 258 && hTmZ < 296) continue;
 
       const w = (8.5 + dRng() * 9.5) * scaleMult;
       const d = (8.5 + dRng() * 9.5) * scaleMult;
@@ -1854,13 +1868,29 @@ export function buildJerusalemWorld(
       let overlaps = false;
       for (let i = 0; i < placedHouses.length; i += 1) {
         const o = placedHouses[i];
-        if (Math.hypot(hx - o.x, hz - o.z) < radFoot + o.r + 1.0) {
+        // Allow tight courtyard cluster adjacency (party walls & narrow alleys!)
+        if (Math.hypot(hx - o.x, hz - o.z) < (radFoot + o.r) * 0.72) {
           overlaps = true;
           break;
         }
       }
       if (overlaps) continue;
+      const prevPlaced = placedHouses.length > 0 ? placedHouses[placedHouses.length - 1] : null;
       placedHouses.push({ x: hx, z: hz, r: radFoot });
+      if (prevPlaced) {
+        const pDist = Math.hypot(hx - prevPlaced.x, hz - prevPlaced.z);
+        if (pDist > 11 && pDist < 28) {
+          const ymx = (hx + prevPlaced.x) * 0.5;
+          const ymz = (hz + prevPlaced.z) * 0.5;
+          const yBot = Math.min(getTerrainHeight(hx, hz), getTerrainHeight(prevPlaced.x, prevPlaced.z)) - 2.0;
+          const yTop = Math.max(getTerrainHeight(hx, hz), getTerrainHeight(prevPlaced.x, prevPlaced.z)) + 2.4;
+          dummy.rotation.set(0, -Math.atan2(hz - prevPlaced.z, hx - prevPlaced.x), 0);
+          dummy.position.set(ymx, (yBot + yTop) * 0.5, ymz);
+          dummy.scale.set(pDist * 0.75, Math.max(2.6, yTop - yBot), 0.75);
+          dummy.updateMatrix();
+          houseYardWallMats.push(dummy.matrix.clone());
+        }
+      }
 
       const hy = getTerrainHeight(hx, hz);
       const rot = (dRng() - 0.5) * 0.42 + TEMPLE_MOUNT_SKEW_RAD;
@@ -1974,10 +2004,30 @@ export function buildJerusalemWorld(
   };
 
   const dense = quality === 'cinematic' ? 1.25 : 1.0;
-  scatterHouses(-95, 130, 265, 735, Math.round(185 * dense), 0.94, 0.18, 1001); // City of David
-  scatterHouses(-690, -145, -155, 650, Math.round(310 * dense), 1.08, 0.28, 2002); // Upper City / Zion (expanded west)
-  scatterHouses(-290, -25, -490, -260, Math.round(80 * dense), 0.98, 0.22, 3003); // North suburb
+  scatterHouses(-95, 130, 265, 735, Math.round(260 * dense), 0.94, 0.16, 1001); // City of David (contiguous!)
+  scatterHouses(-690, -145, -155, 650, Math.round(415 * dense), 1.08, 0.24, 2002); // Upper City / Zion
+  scatterHouses(-290, -25, -490, -260, Math.round(105 * dense), 0.98, 0.18, 3003); // North suburb
 
+  // Apply trodden-earth urban ground mask texture onto Herod terrain (0 extra draw calls!)
+  const oldMask = terrainMat.uniforms.uUrbanMaskTex?.value as THREE.Texture | undefined;
+  const herodUrbanMask = createUrbanGroundMaskTexture(
+    [...wallPath, wallPath[0]],
+    [pilgrimPts.map((p): [number, number] => [p.x, p.z])],
+    [
+      { x: 0, z: 0, radiusM: 185 },
+      { x: sx, z: sz, radiusM: 76 },
+      { x: gx, z: gz, radiusM: 118 },
+      { x: BETHESDA_CENTER_X, z: BETHESDA_CENTER_Z, radiusM: 88 },
+    ],
+    96,
+  );
+  terrainMat.uniforms.uUrbanMaskTex.value = herodUrbanMask;
+  if (oldMask && oldMask !== herodUrbanMask) oldMask.dispose();
+
+  // Merge connecting stone yard walls into housePlinthMats (same mWall material -> 0 extra draw calls!)
+  if (houseYardWallMats.length > 0) {
+    housePlinthMats.push(...houseYardWallMats);
+  }
   group.add(makeInstanced(unitBoxGeo, mWall, housePlinthMats, true, true));
   group.add(makeInstanced(unitBoxGeo, mAshlar, houseLedgeMats, false, true));
   group.add(makeInstanced(unitBoxGeo, mHouseStone, houseBodyMats, true, true));
@@ -2164,10 +2214,10 @@ export function buildJerusalemWorld(
     huldaMetrics: {
       doubleFootY,
       doubleFootMaxTerrainY,
-      tripleFootY,
-      t4TopY: terraceTops[3],
+      tripleFootY: measuredTripleBottomStepTopY,
+      t4TopY: measuredT4DeckTopY,
       tripleFootMaxTerrainY,
-      roadPortalGapM,
+      roadPortalGapM: measuredRightParapetStartX - measuredLeftParapetEndX,
     },
     stats: {
       triangles: Math.round(triangles),

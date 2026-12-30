@@ -12,6 +12,7 @@ import {
   createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
 import {
+  createUrbanGroundMaskTexture,
   populateWalledCityFabric,
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
@@ -53,17 +54,20 @@ function mulberry32(seed: number): () => number {
  *  - Dense eastern-ridge AA hillside compounds, stepped stone spine street & courtyard trees.
  *  - Carved rock-grotto Gihon Spring + sunken stepped stone Siloam Pool inside southern wall.
  */
+export const NEHEMIAH_SILOAM_X = -42;
+export const NEHEMIAH_SILOAM_Z = 782;
+
 export const NEHEMIAH_WALL_PATH: ReadonlyArray<[number, number]> = [
   [-76, -135], [88, -135], [94, 40], [84, 240], [74, 540], [42, 645],
-  [-12, 745], [-56, 610], [-78, 340], [-82, 40], [-76, -135],
+  [8, 760], [-42, 824], [-82, 780], [-68, 690], [-56, 610], [-78, 340], [-82, 40], [-76, -135],
 ];
 
 export const NEHEMIAH_GATES: ReadonlyArray<{ id: string; labelKo: string; x: number; z: number }> = [
   { id: 'sheep', labelKo: '양문', x: 18, z: -135 },
   { id: 'fish', labelKo: '어문', x: -50, z: -135 },
   { id: 'valley', labelKo: '골짜기 문', x: -72, z: 410 },
-  { id: 'dung', labelKo: '분문', x: -41, z: 657 },
-  { id: 'fountain', labelKo: '샘문', x: -24, z: 707 },
+  { id: 'dung', labelKo: '분문', x: -62, z: 650 },
+  { id: 'fountain', labelKo: '샘문', x: -17, z: 792 },
   { id: 'water', labelKo: '수문', x: 75, z: 505 },
   { id: 'horse', labelKo: '마문', x: 87, z: 185 },
   { id: 'east', labelKo: '동문', x: 92, z: -18 },
@@ -86,8 +90,17 @@ export function buildNehemiahWorld(
   const group = new THREE.Group();
   const batcher = new StaticBoxBatcher();
 
+  const nehStreets: ReadonlyArray<ReadonlyArray<[number, number]>> = [
+    [[0, 92], [-4, 295], [4, 475], [-16, 665], [-38, 756]],
+    [[-66, 405], [0, 410], [64, 425]],
+  ];
+  const nehExclusions = [
+    { x: 0, z: -25, radiusM: 96 },
+    { x: NEHEMIAH_SILOAM_X, z: NEHEMIAH_SILOAM_Z, radiusM: 36 },
+  ];
   const segs = quality === 'cinematic' ? 176 : 128;
-  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0);
+  const urbanMaskTex = createUrbanGroundMaskTexture(NEHEMIAH_WALL_PATH, nehStreets, nehExclusions, 128);
+  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
   const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
@@ -131,10 +144,12 @@ export function buildNehemiahWorld(
   const mStone = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#d0c2a8' });
   const mStonePatch = createMasonryMaterial('patched', quality);
   const mFlagstone = createMasonryMaterial('flagstone', quality);
+  mFlagstone.envMapIntensity = 0.32;
   const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#bdb099' });
   // Share ONE flagstone CanvasTexture set between court & street paving (zero duplicate baking!)
   const mPave = mFlagstone.clone();
   mPave.color.set('#c4b69c');
+  mPave.envMapIntensity = 0.32;
   // Sun-bleached limestone ruins (cloned from warm ashlar, NOT dark chevrons!)
   const mRuin = mStone.clone();
   mRuin.color.set('#cfc2aa');
@@ -175,15 +190,10 @@ export function buildNehemiahWorld(
     wallPoly: NEHEMIAH_WALL_PATH,
     wallPath: NEHEMIAH_WALL_PATH,
     bounds: { minX: -72, maxX: 78, minZ: 105, maxZ: 630 },
-    streetPaths: [
-      [[0, 92], [-4, 295], [4, 475], [2, 610]],
-      [[-66, 405], [0, 410], [64, 425]],
-    ],
-    exclusions: [
-      { x: 0, z: -25, radiusM: 96 },
-      { x: -2, z: 648, radiusM: 36 }, // Siloam terrace + house radius clearance!
-    ],
+    streetPaths: nehStreets,
+    exclusions: nehExclusions,
     targetHouses: 115,
+    instancedInteriorCap: 120,
     treeCount: 34,
     clearanceM: 11.0,
     houseSpacingM: 10.2,
@@ -273,9 +283,9 @@ export function buildNehemiahWorld(
   const siloamMetrics = addSiloamBasinFeature(
     group,
     batcher,
-    -2,
+    NEHEMIAH_SILOAM_X,
     SILOAM_TERRACE_Y,
-    648,
+    NEHEMIAH_SILOAM_Z,
     getH,
     sharedUniforms,
     mStonePatch,

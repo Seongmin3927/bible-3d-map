@@ -672,10 +672,12 @@ export function SceneViewerShell({
       }
 
       controls.update();
+      const didShadowPass = renderer.shadowMap.needsUpdate;
       renderer.render(scene, camera);
 
       const gpuCalls = renderer.info.render.calls;
       if (
+        !didShadowPass &&
         gpuCalls > 0 &&
         activeWorld &&
         gpuCalls !== lastGpuCalls &&

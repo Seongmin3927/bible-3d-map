@@ -113,15 +113,15 @@ export function SearchSidebar({
   return (
     <aside
       aria-label="성경 지명 검색 및 필터"
-      className="glass-panel mobile-bottom-sheet apple-enter flex h-full w-full flex-col overflow-hidden rounded-t-3xl text-[#f5f5f7] md:rounded-3xl"
+      className="glass-panel mobile-bottom-sheet apple-enter flex h-full w-full flex-col overflow-hidden rounded-t-3xl text-[#f5f5f7] sm:rounded-3xl"
     >
       {/* Mobile drag grab indicator */}
-      <div className="flex justify-center pt-2 pb-0.5 md:hidden" aria-hidden="true">
+      <div className="flex justify-center pt-2 pb-0.5 sm:hidden" aria-hidden="true">
         <span className="h-1 w-9 rounded-full bg-white/25" />
       </div>
 
       {/* Minimal compact header */}
-      <div className="border-b border-white/[0.08] px-3.5 pt-2.5 pb-2.5 md:pt-3.5">
+      <div className="border-b border-white/[0.08] px-3.5 pt-2.5 pb-2.5 sm:pt-3.5">
         <div className="flex items-center justify-between gap-2">
           <h1 className="truncate text-[14.5px] font-semibold tracking-[-0.02em] text-[#f5f5f7]">
             성경 3D 아틀라스

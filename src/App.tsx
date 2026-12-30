@@ -1487,11 +1487,11 @@ function BibleMapApp() {
             {sidebarOpen ? (
               <>
                 <div
-                  className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px] md:hidden"
+                  className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px] sm:hidden"
                   onClick={() => setSidebarOpen(false)}
                   aria-hidden="true"
                 />
-                <div className="pointer-events-auto fixed inset-x-0 bottom-0 z-35 max-h-[78dvh] md:absolute md:inset-x-auto md:top-4 md:bottom-auto md:left-4 md:z-20 md:h-[calc(100dvh-5rem)] md:max-h-[680px] md:w-[272px]">
+                <div className="pointer-events-auto fixed right-0 bottom-0 left-0 z-35 h-[74dvh] max-h-[74dvh] sm:absolute sm:top-4 sm:right-auto sm:bottom-4 sm:left-4 sm:z-20 sm:h-auto sm:max-h-none sm:w-[280px]">
                   <SearchSidebar
                     places={filteredPlaces}
                     totalCount={regionPlaces.length}
@@ -1857,7 +1857,7 @@ function BibleMapApp() {
                 className={`chrome-fade-target glass-island pointer-events-auto absolute bottom-3 z-10 hidden cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[9.5px] whitespace-nowrap text-[#a1a1a6]/80 transition hover:text-[#f5f5f7] ${
                   fadeMapChrome ? 'chrome-fade-active' : ''
                 } ${
-                  sidebarOpen ? 'left-[304px] lg:inline-flex' : 'left-4 md:inline-flex'
+                  sidebarOpen ? 'left-[312px] lg:inline-flex' : 'left-4 md:inline-flex'
                 }`}
               >
                 <Compass className="h-3 w-3 text-[#e5b869]/75" />

@@ -121,25 +121,30 @@ export function buildNehemiahWorld(
       certainty: 'probable',
     })),
     rubbleSkirt: true,
-    scaffolding: { enabled: true, count: 10 },
+    scaffolding: { enabled: true, count: 12 },
     certainty: 'probable',
     showCertainty,
     seed: 445,
   });
   group.add(fortification.group);
 
-  const mStone = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#dfd3bc' });
+  const mStone = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#d0c2a8' });
   const mStonePatch = createMasonryMaterial('patched', quality);
   const mFlagstone = createMasonryMaterial('flagstone', quality);
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#cfc2aa' });
-  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#c6b89e' });
-  const mRuin = createMasonryMaterial('fieldstone', quality, { tintHex: '#aba08d' });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#bdb099' });
+  // Share ONE flagstone CanvasTexture set between court & street paving (zero duplicate baking!)
+  const mPave = mFlagstone.clone();
+  mPave.color.set('#c4b69c');
+  // Sun-bleached limestone ruins (cloned from warm ashlar, NOT dark chevrons!)
+  const mRuin = mStone.clone();
+  mRuin.color.set('#cfc2aa');
   const mCedar = new THREE.MeshStandardMaterial({ color: '#704d30', roughness: 0.88 });
-  const mPlaster = new THREE.MeshStandardMaterial({ color: '#dcd2be', roughness: 0.9 });
-  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d4c8b1', roughness: 0.92 });
-  const mRoof = new THREE.MeshStandardMaterial({ color: '#bda889', roughness: 0.94 });
+  const mPlaster = createMasonryMaterial('plaster', quality, { tintHex: '#cfc0a6' });
+  const mPlasterWarm = mPlaster.clone();
+  mPlasterWarm.color.set('#c2b196');
+  const mRoof = new THREE.MeshStandardMaterial({ color: '#9e886c', roughness: 0.96 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
-  const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
+  const mJar = new THREE.MeshStandardMaterial({ color: '#a86942', roughness: 0.86 });
   const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
 
   // Modest Second Temple platform + textured limestone flagstone court cap + 1.8m sanctuary plinth
@@ -176,12 +181,12 @@ export function buildNehemiahWorld(
     ],
     exclusions: [
       { x: 0, z: -25, radiusM: 96 },
-      { x: -2, z: 650, radiusM: 28 }, // Siloam terrace!
+      { x: -2, z: 648, radiusM: 36 }, // Siloam terrace + house radius clearance!
     ],
-    targetHouses: 64,
-    treeCount: 30,
+    targetHouses: 115,
+    treeCount: 34,
     clearanceM: 11.0,
-    houseSpacingM: 9.8,
+    houseSpacingM: 10.2,
     seed: 445,
     getH,
     mats: {

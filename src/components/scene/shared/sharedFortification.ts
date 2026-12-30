@@ -822,8 +822,8 @@ export function buildFortification(config: FortificationConfig): FortificationRe
 
   // 9. Grouped timber repair scaffolding at 4 distinct multi-bay repair sites (legible at mid-distance!)
   if (scaffolding?.enabled) {
-    const siteCount = Math.min(4, Math.max(2, Math.floor((scaffolding.count ?? 10) / 3)));
-    const siteStep = Math.max(6, Math.floor(n / siteCount));
+    const siteCount = Math.min(4, Math.max(2, Math.round((scaffolding.count ?? 12) / 3)));
+    const siteStep = Math.max(6, Math.floor((n - 8) / siteCount));
     for (let sIdx = 0; sIdx < siteCount; sIdx += 1) {
       const centerI = 4 + sIdx * siteStep;
       if (centerI >= n - 4) break;
@@ -833,22 +833,22 @@ export function buildFortification(config: FortificationConfig): FortificationRe
         const st = stations[i];
         if (isInGateSpan(st.s, 7)) continue;
         const ang = -Math.atan2(st.tz, st.tx);
-        const sx = st.x + st.nx * (st.thicknessM * 0.5 + 1.5);
-        const sz = st.z + st.nz * (st.thicknessM * 0.5 + 1.5);
-        const topTarget = st.topY + 1.8;
+        const sx = st.x + st.nx * (st.thicknessM * 0.5 + 1.65);
+        const sz = st.z + st.nz * (st.thicknessM * 0.5 + 1.65);
+        const topTarget = st.topY + 2.0;
         for (const side of [-2.4, 2.4]) {
           const px = sx + st.tx * side;
           const pz = sz + st.tz * side;
           const pg = getH(px, pz) - 1.2;
           const poleH = Math.max(6.8, topTarget - pg);
-          batcher.add(group, createWorldScaledBoxGeometry(0.32, poleH, 0.32, 2), px, pg + poleH * 0.5, pz, mTimber, ang);
+          batcher.add(group, createWorldScaledBoxGeometry(0.42, poleH, 0.42, 2), px, pg + poleH * 0.5, pz, mTimber, ang);
         }
         const deckBase = getH(sx, sz);
         const deckSpan = Math.max(5.5, topTarget - deckBase);
-        for (const hFrac of [0.42, 0.78]) {
+        for (const hFrac of [0.38, 0.72, 0.96]) {
           batcher.add(
             group,
-            createWorldScaledBoxGeometry(6.0, 0.28, 1.45, 3),
+            createWorldScaledBoxGeometry(6.2, 0.34, 1.65, 3),
             sx - st.nx * 0.25,
             deckBase + deckSpan * hFrac,
             sz - st.nz * 0.25,
@@ -856,13 +856,25 @@ export function buildFortification(config: FortificationConfig): FortificationRe
             ang,
           );
         }
+        // Diagonal timber cross-brace across outer scaffolding bay for instant silhouette legibility
+        const braceGeo = createWorldScaledBoxGeometry(5.6, 0.24, 0.24, 2);
+        braceGeo.rotateZ(bayOff % 2 === 0 ? 0.56 : -0.56);
+        batcher.add(
+          group,
+          braceGeo,
+          sx + st.nx * 0.55,
+          deckBase + deckSpan * 0.56,
+          sz + st.nz * 0.55,
+          mTimber,
+          ang,
+        );
         if (bayOff === 0) {
           for (const lOff of [-0.45, 0.45]) {
-            const lx = sx + st.nx * 0.95 + st.tx * lOff;
-            const lz = sz + st.nz * 0.95 + st.tz * lOff;
+            const lx = sx + st.nx * 1.0 + st.tx * lOff;
+            const lz = sz + st.nz * 1.0 + st.tz * lOff;
             const lg = getH(lx, lz) - 1.0;
-            const lH = Math.max(5.8, topTarget - 0.6 - lg);
-            batcher.add(group, createWorldScaledBoxGeometry(0.22, lH, 0.22, 2), lx, lg + lH * 0.5, lz, mTimber, ang);
+            const lH = Math.max(6.0, topTarget - 0.5 - lg);
+            batcher.add(group, createWorldScaledBoxGeometry(0.28, lH, 0.28, 2), lx, lg + lH * 0.5, lz, mTimber, ang);
           }
         }
       }

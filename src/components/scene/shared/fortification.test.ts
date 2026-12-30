@@ -11,6 +11,7 @@ import {
 } from './sharedGeometry';
 import { createSteppedStoneTerraceMesh } from './sharedRocks';
 import { createSharedUniforms, type SceneAtmosphereParams } from './sharedShaders';
+import { buildJerusalemWorld } from '../jerusalemArchitecture';
 import {
   DAVID_WALL_PATH,
   buildDavidWorld,
@@ -174,7 +175,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     disposeObject3D(hez.group);
   });
 
-  it('M27.5: guarantees every placed house sits strictly inside its wall circuit with >= 7.5m clearance and 4-corner grounding', () => {
+  it('M27.5: guarantees every placed house sits strictly inside its wall circuit with >= 7.5m clearance and unburied door sills', () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const david = buildDavidWorld('standard', shared);
     const solomon = buildSolomonWorld('standard', shared);
@@ -189,6 +190,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
         houses: david.placedHouses,
         path: DAVID_WALL_PATH,
         poly: DAVID_WALL_PATH,
+        getH: david.getTerrainHeight,
         group: david.group,
       },
       {
@@ -196,6 +198,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
         houses: solomon.placedHouses,
         path: SOLOMON_WALL_PATH,
         poly: [...SOLOMON_WALL_PATH, SOLOMON_WALL_PATH[0]],
+        getH: solomon.getTerrainHeight,
         group: solomon.group,
       },
       {
@@ -203,6 +206,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
         houses: hezekiah.placedHouses,
         path: HEZEKIAH_WALL_PATH,
         poly: [...HEZEKIAH_WALL_PATH, HEZEKIAH_WALL_PATH[0]],
+        getH: hezekiah.getTerrainHeight,
         group: hezekiah.group,
       },
       {
@@ -210,6 +214,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
         houses: nehemiah.placedHouses,
         path: NEHEMIAH_WALL_PATH,
         poly: NEHEMIAH_WALL_PATH,
+        getH: nehemiah.getTerrainHeight,
         group: nehemiah.group,
       },
     ];
@@ -225,10 +230,16 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
           minDistToPolyline(h.x, h.z, c.path),
           `${c.name} house (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) wall clearance`,
         ).toBeGreaterThanOrEqual(7.5);
+        // Non-tautological door-sill vs sampled front terrain height!
+        const realDoorG = c.getH(h.doorWX, h.doorWZ);
         expect(
-          h.baseBottomY,
-          `${c.name} house (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) 4-corner grounding`,
-        ).toBeLessThanOrEqual(h.minCornerY);
+          h.doorSillY,
+          `${c.name} door sill (${h.doorWX.toFixed(1)}, ${h.doorWZ.toFixed(1)}) unburied`,
+        ).toBeGreaterThanOrEqual(realDoorG + 0.1);
+        expect(
+          h.doorSillY,
+          `${c.name} door sill (${h.doorWX.toFixed(1)}, ${h.doorWZ.toFixed(1)}) not sky-high`,
+        ).toBeLessThanOrEqual(realDoorG + 3.6);
       }
       disposeObject3D(c.group);
     }
@@ -254,17 +265,40 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     }
   });
 
-  it('M27.5 Loop 3: enforces zero-gap David palace stair & sunken Siloam rims hugging local grade', () => {
+  it('M27.5 Loop 4: enforces stair pitch, meter-based terrace UVs, Hulda portal, Siloam clearance & high urban density', () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const david = buildDavidWorld('standard', shared);
     expect(david.palaceStairMetrics.maxGapM).toBeLessThanOrEqual(0.05);
     expect(david.palaceStairMetrics.maxRiseM).toBeLessThanOrEqual(0.32);
+    expect(david.palaceStairMetrics.maxPitchDeg).toBeLessThanOrEqual(36);
     disposeObject3D(david.group);
+
+    // Verify Stepped Stone Structure top tread UV aspect ratio is meter-proportional (<= 1.6x stretch!)
+    const mat = new THREE.MeshBasicMaterial();
+    const sss = createSteppedStoneTerraceMesh(315, 36, 52, 86, 12, (x) => 120 - (x - 52) * 1.1, mat);
+    const pos = sss.geometry.attributes.position as THREE.BufferAttribute;
+    const uv = sss.geometry.attributes.uv as THREE.BufferAttribute;
+    const du = Math.abs(uv.getX(1) - uv.getX(0));
+    const dz = Math.hypot(pos.getZ(1) - pos.getZ(0), pos.getX(1) - pos.getX(0));
+    const dv = Math.abs(uv.getY(2) - uv.getY(1));
+    const dx = Math.hypot(pos.getZ(2) - pos.getZ(1), pos.getX(2) - pos.getX(1));
+    const ratio = (dz / Math.max(1e-4, du)) / (dx / Math.max(1e-4, dv));
+    expect(ratio).toBeGreaterThanOrEqual(0.62);
+    expect(ratio).toBeLessThanOrEqual(1.6);
+    disposeObject3D(sss);
+
+    // Verify Herod Hulda stairs share exact terrace elevations & Pilgrimage Road portal gap
+    const herod = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
+    expect(Math.abs(herod.huldaMetrics.tripleFootY - herod.huldaMetrics.t4TopY)).toBeLessThanOrEqual(0.01);
+    expect(herod.huldaMetrics.tripleFootY).toBeGreaterThanOrEqual(herod.huldaMetrics.tripleFootMaxTerrainY);
+    expect(herod.huldaMetrics.doubleFootY).toBeGreaterThanOrEqual(herod.huldaMetrics.doubleFootMaxTerrainY);
+    expect(herod.huldaMetrics.roadPortalGapM).toBeGreaterThanOrEqual(10.0);
+    disposeObject3D(herod.group);
 
     const hez = buildHezekiahWorld('standard', shared);
     expect(hez.siloamMetrics.rimTop - hez.siloamMetrics.outerMinY).toBeLessThanOrEqual(1.25);
     expect(hez.siloamMetrics.waterY).toBeLessThan(hez.siloamMetrics.rimTop - 0.8);
-    expect(hez.placedHouses.length).toBeGreaterThanOrEqual(100);
+    expect(hez.placedHouses.length).toBeGreaterThanOrEqual(250);
     disposeObject3D(hez.group);
 
     const neh = buildNehemiahWorld('standard', shared);

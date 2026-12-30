@@ -115,8 +115,18 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     // Every created mesh's geometry and every UNIQUE material across all 50 builds must be disposed
     expect(geoSpy.mock.calls.length).toBeGreaterThanOrEqual(createdMeshes);
     expect(matSpy.mock.calls.length).toBeGreaterThanOrEqual(uniqueMatCount);
-    // Texture disposal spy wired cleanly (CanvasTextures are created only in browser DOM)
-    expect(texSpy.mock.calls.length).toBeGreaterThanOrEqual(0);
+
+    // Non-empty texture disposal check: attach mock DataTextures & confirm 100% are disposed!
+    texSpy.mockClear();
+    const mockTexA = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    const mockTexB = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
+    const mockMat = new THREE.MeshStandardMaterial({ map: mockTexA, normalMap: mockTexB });
+    const mockMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mockMat);
+    const mockGroup = new THREE.Group();
+    mockGroup.add(mockMesh);
+    disposeObject3D(mockGroup);
+    expect(texSpy.mock.calls.length).toBe(2);
+
     geoSpy.mockRestore();
     matSpy.mockRestore();
     texSpy.mockRestore();

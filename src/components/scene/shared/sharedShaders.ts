@@ -328,22 +328,32 @@ export function createWaveWaterMaterial(
       void main() {
         vec2 uv1 = vWorldPos.xz * 0.14 + vec2(uTime * (0.28 + uStorm * 0.55), -uTime * (0.16 + uStorm * 0.35));
         vec2 uv2 = vWorldPos.xz * 0.36 + vec2(-uTime * (0.22 + uStorm * 0.45), uTime * (0.31 + uStorm * 0.52));
+        vec2 uv3 = vWorldPos.xz * 1.15 + vec2(uTime * (0.35 + uStorm * 0.4), uTime * (0.27 + uStorm * 0.35));
         float n1 = fbm3(uv1);
         float n2 = fbm3(uv2);
-        float chop = (n1 - 0.5) * 0.24 + (n2 - 0.5) * 0.16;
-        vec3 rippleOff = vec3(chop * (0.65 + uStorm * 0.95), 0.0, (n2 - 0.5) * 0.30 * (0.65 + uStorm * 0.95));
+        float n3 = vnoise(uv3);
+        float chop = (n1 - 0.5) * 0.26 + (n2 - 0.5) * 0.18 + (n3 - 0.5) * 0.12;
+        vec3 rippleOff = vec3(
+          chop * (0.72 + uStorm * 0.95),
+          0.0,
+          ((n2 - 0.5) * 0.32 + (n3 - 0.5) * 0.14) * (0.72 + uStorm * 0.95)
+        );
         vec3 N = normalize(vNormal + rippleOff);
 
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-        float detail = n1 * 0.6 + n2 * 0.4;
-        vec3 col = mix(uDeep, uShallow, 0.22 + 0.38 * vCrest * (1.0 - uStorm * 0.35) + 0.14 * detail);
-        vec3 skyRef = mix(vec3(0.20, 0.36, 0.56), vec3(0.05, 0.08, 0.14), max(uNightFactor, uStorm * 0.52));
-        col = mix(col, skyRef, fresnel * 0.62);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+        float detail = n1 * 0.48 + n2 * 0.32 + n3 * 0.20;
+        // Subtle turquoise-to-deep-teal caustic depth modulation
+        float caustic = smoothstep(0.42, 0.86, n2 * 0.6 + n3 * 0.4);
+        vec3 col = mix(uDeep, uShallow, 0.18 + 0.38 * vCrest * (1.0 - uStorm * 0.35) + 0.20 * detail + 0.16 * caustic);
+        vec3 skyRef = mix(vec3(0.32, 0.52, 0.72), vec3(0.05, 0.08, 0.14), max(uNightFactor, uStorm * 0.52));
+        col = mix(col, skyRef, fresnel * 0.68);
 
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), mix(96.0, 42.0, uStorm)) * uSunIntensity * (1.0 - uStorm * 0.45);
-        col += uSunColor * spec * 0.85;
+        float specSharp = pow(max(dot(N, H), 0.0), mix(112.0, 44.0, uStorm)) * uSunIntensity * (1.0 - uStorm * 0.42);
+        float specBroad = pow(max(dot(N, H), 0.0), 20.0) * uSunIntensity * 0.22 * (1.0 - uStorm * 0.5);
+        col += uSunColor * (specSharp * 1.15 + specBroad);
+        col += vec3(0.55, 0.84, 0.92) * caustic * (1.0 - uStorm * 0.5) * 0.10;
 
         // Crisp multi-frequency streaky whitecaps during storm
         float ridge = fbm3(vec2(vWorldPos.x * 0.09 + uTime * 0.42, vWorldPos.z * 0.22 - uTime * 0.58));

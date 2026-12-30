@@ -572,6 +572,8 @@ export function SceneViewerShell({
     const startMs = performance.now();
     let lastTs = startMs;
     let lastOcclusionCheckMs = 0;
+    let lastGpuCalls = -1;
+    let lastGpuCallUpdateMs = 0;
     const occlusionMap = new Map<string, boolean>();
     let rafId: number | null = null;
 
@@ -671,6 +673,20 @@ export function SceneViewerShell({
 
       controls.update();
       renderer.render(scene, camera);
+
+      const gpuCalls = renderer.info.render.calls;
+      if (
+        gpuCalls > 0 &&
+        activeWorld &&
+        gpuCalls !== lastGpuCalls &&
+        ts - lastGpuCallUpdateMs >= 1000
+      ) {
+        lastGpuCalls = gpuCalls;
+        lastGpuCallUpdateMs = ts;
+        setRenderStats((prev) =>
+          prev.drawCalls === gpuCalls ? prev : { ...prev, drawCalls: gpuCalls },
+        );
+      }
 
       const viewW = container.clientWidth || window.innerWidth;
       const viewH = container.clientHeight || window.innerHeight;

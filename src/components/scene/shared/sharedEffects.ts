@@ -917,8 +917,9 @@ export function addTreeGroves(
   // Olive / Oak gnarled forked trunk + 5 irregular muted sage-green foliage lobes
   const mOliveLeaf = new THREE.MeshStandardMaterial({
     color: '#ffffff',
-    roughness: 0.9,
+    roughness: 0.94,
     metalness: 0.01,
+    envMapIntensity: 0.3,
   });
   const trunkGeo = new THREE.CylinderGeometry(0.28, 0.5, 4.0, 6);
   const canopyGeo = new THREE.DodecahedronGeometry(1.9, 0);
@@ -939,7 +940,7 @@ export function addTreeGroves(
   trunks.castShadow = true;
   canopies.castShadow = true;
   canopies.receiveShadow = true;
-  const palette = ['#5c6648', '#6a7256', '#4f5a3e', '#737a5e'].map((hex) => new THREE.Color(hex));
+  const palette = ['#4e5436', '#5c603f', '#444b30', '#666748'].map((hex) => new THREE.Color(hex));
   const tmpCol = new THREE.Color();
   const lobeSpecs: Array<[number, number, number, number, number, number]> = [
     [0.0, 4.8, 0.0, 1.35, 0.86, 1.2],

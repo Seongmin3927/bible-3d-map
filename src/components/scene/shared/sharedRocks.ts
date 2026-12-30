@@ -126,76 +126,104 @@ export function createSteppedStoneTerraceMesh(
     p1: [number, number, number],
     p2: [number, number, number],
     p3: [number, number, number],
-    u0: number,
-    v0: number,
-    u1: number,
-    v1: number,
+    uv0: [number, number],
+    uv1: [number, number],
+    uv2: [number, number],
+    uv3: [number, number],
     ao0: number,
     ao1: number,
   ) => {
     const base = positions.length / 3;
     positions.push(...p0, ...p1, ...p2, ...p3);
-    uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    uvs.push(uv0[0], uv0[1], uv1[0], uv1[1], uv2[0], uv2[1], uv3[0], uv3[1]);
     colors.push(ao0, ao0, ao0, ao0, ao0, ao0, ao1, ao1, ao1, ao1, ao1, ao1);
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
 
+  // True 1:1 meter-based world UVs on every axis (kills ~4x horizontal plank stretching!)
+  const uvTile = 6.0;
   for (let t = 0; t < tiers; t += 1) {
     const f0 = t / tiers;
     const f1 = (t + 1) / tiers;
-    const x0 = xStart + (xEnd - xStart) * f0;
-    const x1 = xStart + (xEnd - xStart) * f1;
+    const baseX0 = xStart + (xEnd - xStart) * f0;
+    const baseX1 = xStart + (xEnd - xStart) * f1;
     const halfZ = zSpan * 0.5 * (1 - f0 * 0.16);
     rows.push(t);
+    const jitterAt = (ti: number, zi: number) =>
+      zi === 0 || zi === zSegs ? 0 : (hash2(ti * 17 + 3, zi * 31 + 7) - 0.5) * 0.84;
     for (let iz = 0; iz < zSegs; iz += 1) {
       const z0 = centerZ - halfZ + (iz / zSegs) * halfZ * 2;
       const z1 = centerZ - halfZ + ((iz + 1) / zSegs) * halfZ * 2;
-      const gBack0 = getH(x0, z0);
-      const gBack1 = getH(x0, z1);
-      const gFront0 = getH(x1, z0);
-      const gFront1 = getH(x1, z1);
-      const top0 = Math.max(gBack0, gFront0) + 2.8 - t * 0.2;
-      const top1 = Math.max(gBack1, gFront1) + 2.8 - t * 0.2;
-      const bot0 = Math.min(gFront0, top0 - 3.5) - 2.6;
-      const bot1 = Math.min(gFront1, top1 - 3.5) - 2.6;
-      const u0 = z0 / 8;
-      const u1 = z1 / 8;
-      // Top terrace tread
+      const x0a = t === 0 ? baseX0 : baseX0 + jitterAt(t - 1, iz);
+      const x0b = t === 0 ? baseX0 : baseX0 + jitterAt(t - 1, iz + 1);
+      const x1a = t === tiers - 1 ? baseX1 : baseX1 + jitterAt(t, iz);
+      const x1b = t === tiers - 1 ? baseX1 : baseX1 + jitterAt(t, iz + 1);
+      const gBack0 = getH(x0a, z0);
+      const gBack1 = getH(x0b, z1);
+      const gFront0 = getH(x1a, z0);
+      const gFront1 = getH(x1b, z1);
+      const top0 = Math.max(gBack0, gFront0) + 2.8 - t * 0.12;
+      const top1 = Math.max(gBack1, gFront1) + 2.8 - t * 0.12;
+      const bot0 = Math.min(gFront0, top0 - 2.4) - 2.6;
+      const bot1 = Math.min(gFront1, top1 - 2.4) - 2.6;
+      // Top terrace tread: 1:1 meter UV on both Z and X axes
       emitQuad(
-        [x0, top0, z0],
-        [x0, top1, z1],
-        [x1, top1, z1],
-        [x1, top0, z0],
-        u0,
-        f0,
-        u1,
-        f1,
+        [x0a, top0, z0],
+        [x0b, top1, z1],
+        [x1b, top1, z1],
+        [x1a, top0, z0],
+        [z0 / uvTile, x0a / uvTile],
+        [z1 / uvTile, x0b / uvTile],
+        [z1 / uvTile, x1b / uvTile],
+        [z0 / uvTile, x1a / uvTile],
         0.92,
         0.98,
       );
       // Battered stone riser facing +X outward toward Kidron (CCW winding -> normal.x > 0!)
       emitQuad(
-        [x1, bot1, z1],
-        [x1, bot0, z0],
-        [x1, top0, z0],
-        [x1, top1, z1],
-        u1,
-        0,
-        u0,
-        1.1,
+        [x1b, bot1, z1],
+        [x1a, bot0, z0],
+        [x1a, top0, z0],
+        [x1b, top1, z1],
+        [z1 / uvTile, bot1 / uvTile],
+        [z0 / uvTile, bot0 / uvTile],
+        [z0 / uvTile, top0 / uvTile],
+        [z1 / uvTile, top1 / uvTile],
         0.58,
         0.96,
       );
     }
-    // Side closure skirts (north & south)
+    // Side closure skirts (north & south) with meter-based X/Y UVs
     const zn = centerZ - halfZ;
     const zs = centerZ + halfZ;
-    const gn = Math.min(getH(x0, zn), getH(x1, zn)) - 3;
-    const gs = Math.min(getH(x0, zs), getH(x1, zs)) - 3;
-    const tn = Math.max(getH(x0, zn), getH(x1, zn)) + 2.8 - t * 0.2;
-    const ts = Math.max(getH(x0, zs), getH(x1, zs)) + 2.8 - t * 0.2;
-    emitQuad([x1, gn, zn], [x0, gn, zn], [x0, tn, zn], [x1, tn, zn], f1, 0, f0, 1, 0.62, 0.94);
-    emitQuad([x0, gs, zs], [x1, gs, zs], [x1, ts, zs], [x0, ts, zs], f0, 0, f1, 1, 0.62, 0.94);
+    const gn = Math.min(getH(baseX0, zn), getH(baseX1, zn)) - 3;
+    const gs = Math.min(getH(baseX0, zs), getH(baseX1, zs)) - 3;
+    const tn = Math.max(getH(baseX0, zn), getH(baseX1, zn)) + 2.8 - t * 0.12;
+    const ts = Math.max(getH(baseX0, zs), getH(baseX1, zs)) + 2.8 - t * 0.12;
+    emitQuad(
+      [baseX1, gn, zn],
+      [baseX0, gn, zn],
+      [baseX0, tn, zn],
+      [baseX1, tn, zn],
+      [baseX1 / uvTile, gn / uvTile],
+      [baseX0 / uvTile, gn / uvTile],
+      [baseX0 / uvTile, tn / uvTile],
+      [baseX1 / uvTile, tn / uvTile],
+      0.62,
+      0.94,
+    );
+    emitQuad(
+      [baseX0, gs, zs],
+      [baseX1, gs, zs],
+      [baseX1, ts, zs],
+      [baseX0, ts, zs],
+      [baseX0 / uvTile, gs / uvTile],
+      [baseX1 / uvTile, gs / uvTile],
+      [baseX1 / uvTile, ts / uvTile],
+      [baseX0 / uvTile, ts / uvTile],
+      0.62,
+      0.94,
+    );
   }
   void rows;
 

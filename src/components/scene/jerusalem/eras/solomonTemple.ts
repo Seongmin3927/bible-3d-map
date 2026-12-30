@@ -248,6 +248,14 @@ export function addFirstTempleComplex(
   const rampW = 3.8;
   const rampLen = 9.1;
   const rampH = 4.95;
+  const scaleUVsToMeters = (geo: THREE.BufferGeometry, tileM = 6.0) => {
+    const uv = geo.attributes.uv as THREE.BufferAttribute | undefined;
+    if (!uv) return;
+    for (let i = 0; i < uv.count; i += 1) {
+      uv.setXY(i, uv.getX(i) / tileM, uv.getY(i) / tileM);
+    }
+    uv.needsUpdate = true;
+  };
   const rampShape = new THREE.Shape();
   rampShape.moveTo(0, 0);
   rampShape.lineTo(rampLen, 0);
@@ -255,16 +263,25 @@ export function addFirstTempleComplex(
   rampShape.closePath();
   const rampGeo = new THREE.ExtrudeGeometry(rampShape, { depth: rampW, bevelEnabled: false });
   rampGeo.translate(0, 0, -rampW * 0.5);
+  scaleUVsToMeters(rampGeo, 6.0);
   const rampMesh = new THREE.Mesh(rampGeo, mats.limestone);
   rampMesh.position.set(altarX + 4.9, altarY, tz);
   rampMesh.castShadow = true;
   rampMesh.receiveShadow = true;
   group.add(rampMesh);
+  // Side curbs seated FLUSH on court paving (y=altarY, rising to rampH + 0.42 along the slope — ZERO 0.35m gap!)
+  const curbShape = new THREE.Shape();
+  curbShape.moveTo(0, 0);
+  curbShape.lineTo(rampLen, 0);
+  curbShape.lineTo(rampLen, 0.42);
+  curbShape.lineTo(0, rampH + 0.42);
+  curbShape.closePath();
   for (const cs of [-1, 1]) {
-    const curbGeo = new THREE.ExtrudeGeometry(rampShape, { depth: 0.42, bevelEnabled: false });
+    const curbGeo = new THREE.ExtrudeGeometry(curbShape, { depth: 0.42, bevelEnabled: false });
     curbGeo.translate(0, 0, -0.21);
+    scaleUVsToMeters(curbGeo, 6.0);
     const curbMesh = new THREE.Mesh(curbGeo, mats.limestoneDark);
-    curbMesh.position.set(altarX + 4.9, altarY + 0.35, tz + cs * (rampW * 0.5 + 0.21));
+    curbMesh.position.set(altarX + 4.9, altarY, tz + cs * (rampW * 0.5 + 0.21));
     curbMesh.castShadow = true;
     curbMesh.receiveShadow = true;
     group.add(curbMesh);

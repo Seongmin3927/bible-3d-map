@@ -5,7 +5,8 @@ export type MasonryPreset =
   | 'ashlar-quoin'
   | 'iron-age'
   | 'patched'
-  | 'flagstone';
+  | 'flagstone'
+  | 'plaster';
 
 export interface MasonryTextureSet {
   map?: THREE.CanvasTexture;
@@ -126,18 +127,31 @@ const MASONRY_PRESETS: Record<MasonryPreset, PresetConfig> = {
     bumpStrength: 4.0,
     patchedMix: true,
   },
-  // Temple & plaza dressed limestone flagstones (warmed/darkened ~18% so courts never blow out!)
+  // Temple & plaza dressed limestone flagstones (warm sunlit travertine so courts never blow out white!)
   flagstone: {
     seed: 3311,
-    rows: 4,
-    cols: 4,
+    rows: 5,
+    cols: 5,
     mortarGap: 0.032,
-    irregularity: 0.08,
-    baseRgb: [188, 176, 154],
-    altRgb: [164, 152, 132],
-    mortarRgb: [112, 100, 84],
-    roughBase: 224,
-    bumpStrength: 2.6,
+    irregularity: 0.22,
+    baseRgb: [160, 147, 126],
+    altRgb: [138, 126, 106],
+    mortarRgb: [104, 93, 76],
+    roughBase: 232,
+    bumpStrength: 2.2,
+  },
+  // Warm weathered Levantine mud/lime plaster (tactile grain, never blinding white cubes!)
+  plaster: {
+    seed: 5511,
+    rows: 3,
+    cols: 3,
+    mortarGap: 0.01,
+    irregularity: 0.45,
+    baseRgb: [176, 160, 134],
+    altRgb: [158, 143, 120],
+    mortarRgb: [142, 128, 106],
+    roughBase: 238,
+    bumpStrength: 1.5,
   },
 };
 

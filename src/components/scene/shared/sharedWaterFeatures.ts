@@ -33,10 +33,11 @@ export function addGihonSpringFeature(
     }
   }
   const baseBot = minY - 5.2;
-  const rimTop = Math.max(waterY + 1.55, getH(x, z) + 0.8);
-  const wallH = Math.max(6.0, rimTop - baseBot);
+  // Low valley-hugging basin curb (~0.55m above waterY, kills raised 1.5m box!)
+  const rimTop = Math.max(waterY + 0.55, getH(x, z) + 0.35);
+  const wallH = Math.max(5.0, rimTop - baseBot);
   const midY = baseBot + wallH * 0.5;
-  const curbW = 1.6;
+  const curbW = 1.4;
 
   // Solid stone pool floor + 4 enclosing retaining walls
   batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + 2.4, 3.2, halfD * 2 + 2.4, 5), x, waterY - 1.8, z, stoneMat);
@@ -46,61 +47,64 @@ export function addGihonSpringFeature(
   batcher.add(group, createWorldScaledBoxGeometry(curbW, wallH, halfD * 2, 5), x + halfW + curbW * 0.5, midY, z, stoneMat);
 
   // Descending stone steps on south inner face into spring water
-  for (let s = 0; s < 4; s += 1) {
-    const sy = rimTop - 0.38 * (s + 1);
+  for (let s = 0; s < 3; s += 1) {
+    const sy = rimTop - 0.32 * (s + 1);
     const sh = Math.max(0.5, sy - (waterY - 1.2));
     batcher.add(group, createWorldScaledBoxGeometry(6.4, sh, 1.15, 3), x + 1.2, waterY - 1.2 + sh * 0.5, z + halfD - 0.6 - s * 1.05, stoneMat);
   }
 
-  // Angular layered sedimentary limestone escarpment cut into western slope (NO smooth igloo mounds!)
-  const grottoRockMat = new THREE.MeshStandardMaterial({
-    color: '#8f7d65',
-    roughness: 0.96,
-    metalness: 0.02,
-  });
+  // Textured fractured limestone escarpment (clones stoneMat Sobel normal/roughness — NO flat boxes!)
+  const cliffMat = stoneMat.clone();
+  if (cliffMat instanceof THREE.MeshStandardMaterial) {
+    cliffMat.color.set('#96866f');
+    cliffMat.roughness = 0.96;
+    cliffMat.metalness = 0.02;
+  }
   void rockMat;
-  void quality;
+  const rockDetail = quality === 'cinematic' ? 2 : 1;
   const alcoveX = x - halfW + 1.0;
-  // 3 staggered flat-topped quarry strata rock ledges merging into the western slope strictly BEHIND the vault face
-  const strataSpecs: Array<[number, number, number, number, number, number]> = [
-    // [dx, centerY, dz, w, h, d]
-    [-2.4, waterY + 2.2, 0.0, 4.4, 7.6, 17.5],
-    [-3.1, waterY + 4.4, -1.2, 5.2, 4.2, 14.0],
-    [-3.8, waterY + 6.4, 0.8, 5.6, 3.0, 11.2],
+  // 7 overlapping fractured quarry rock outcrops framing the western bank strictly BEHIND the vault face
+  const outcropSpecs: Array<[number, number, number, number, number, number, number]> = [
+    [-4.8, waterY + 2.4, 0.0, 4.2, 5.2, 7.6, 1.1],
+    [-4.2, waterY + 2.8, -5.8, 3.8, 4.6, 5.8, 2.3],
+    [-4.2, waterY + 2.6, 5.8, 3.8, 4.4, 5.8, 3.7],
+    [-5.8, waterY + 5.8, -2.8, 4.6, 3.8, 6.2, 5.1],
+    [-5.6, waterY + 5.6, 3.2, 4.4, 3.6, 6.0, 6.5],
+    [-2.4, waterY + 1.4, -7.8, 3.2, 3.0, 4.0, 7.9],
+    [-2.4, waterY + 1.4, 7.8, 3.2, 3.0, 4.0, 9.3],
   ];
-  for (const [dx, cy, dz, sw, sh, sd] of strataSpecs) {
-    batcher.add(group, createWorldScaledBoxGeometry(sw, sh, sd, 5.5), alcoveX + dx, cy, z + dz, grottoRockMat, 0.04 * dz);
+  for (const [dx, cy, dz, rx, ry, rz, seed] of outcropSpecs) {
+    const outcrop = new THREE.Mesh(createQuarryRockGeometry(rx, ry, rz, seed, rockDetail, true), cliffMat);
+    outcrop.position.set(alcoveX + dx, cy, z + dz);
+    outcrop.castShadow = true;
+    outcrop.receiveShadow = true;
+    group.add(outcrop);
   }
-  // Angled fractured quarry shoulder boulders anchoring N/S flanks into the natural Kidron bank
-  for (const dz of [-7.4, 7.4]) {
-    const flank = new THREE.Mesh(createQuarryRockGeometry(3.2, 2.8, 3.6, 7.3 + dz, 1, false), grottoRockMat);
-    flank.position.set(alcoveX + 0.2, waterY + 1.0, z + dz);
-    flank.castShadow = true;
-    flank.receiveShadow = true;
-    group.add(flank);
-  }
-  // Side stone retaining cheek walls joining rock cliff face seamlessly to the basin
+  // Side stone retaining cheek walls joining fractured cliff seamlessly to the basin
   for (const side of [-1, 1]) {
-    batcher.add(group, createWorldScaledBoxGeometry(3.4, 4.8, 1.4, 4), alcoveX + 1.1, waterY + 2.0, z + side * 4.4, stoneMat);
+    batcher.add(group, createWorldScaledBoxGeometry(4.2, 5.2, 1.4, 4), alcoveX + 0.6, waterY + 2.2, z + side * 4.4, stoneMat);
   }
-  // True unobstructed vaulted stone arch (>= 3.4m wide × 3.8m tall) facing +X across the wave-water basin
+  // True unobstructed vaulted stone arch (3.4m wide × 3.8m tall × 2.8m deep tunnel recess!) facing +X
   const archX = alcoveX + 2.6;
-  batcher.add(group, createWorldScaledBoxGeometry(2.0, 3.8, 1.3, 3), archX, waterY + 1.9, z - 2.35, stoneMat);
-  batcher.add(group, createWorldScaledBoxGeometry(2.0, 3.8, 1.3, 3), archX, waterY + 1.9, z + 2.35, stoneMat);
-  // 5 angled voussoir blocks forming an open semicircular vault crown
+  const archDepth = 2.8;
+  batcher.add(group, createWorldScaledBoxGeometry(archDepth, 3.8, 1.35, 3), archX - 0.4, waterY + 1.9, z - 2.35, stoneMat);
+  batcher.add(group, createWorldScaledBoxGeometry(archDepth, 3.8, 1.35, 3), archX - 0.4, waterY + 1.9, z + 2.35, stoneMat);
+  // 5 angled voussoir blocks forming an open semicircular vault crown spanning the full 2.8m depth
   const vaultR = 2.35;
   for (let vi = 0; vi < 5; vi += 1) {
     const theta = ((vi + 0.5) / 5) * Math.PI - Math.PI * 0.5;
     const vy = waterY + 3.6 + Math.cos(theta) * vaultR;
     const vz = z + Math.sin(theta) * vaultR;
-    const vGeo = createWorldScaledBoxGeometry(2.2, 0.95, 1.55, 2.5);
+    const vGeo = createWorldScaledBoxGeometry(archDepth + 0.2, 0.95, 1.55, 2.5);
     vGeo.rotateX(theta);
-    batcher.add(group, vGeo, archX, vy, vz, stoneMat);
+    batcher.add(group, vGeo, archX - 0.4, vy, vz, stoneMat);
   }
-  // Deep recessed cavern shadow cleanly IN FRONT of strata backing inside the open stone arch!
-  const mDark = new THREE.MeshStandardMaterial({ color: '#111618', roughness: 0.99 });
-  batcher.add(group, createWorldScaledBoxGeometry(0.9, 4.0, 3.8, 2), archX - 0.15, waterY + 2.0, z, mDark);
-  batcher.add(group, createWorldScaledBoxGeometry(0.9, 2.0, 3.0, 2), archX - 0.15, waterY + 4.35, z, mDark);
+  // Deep recessed cavern interior walls & dark back face (~2.4m deep behind arch opening!)
+  const mDark = new THREE.MeshStandardMaterial({ color: '#0d1214', roughness: 0.99 });
+  batcher.add(group, createWorldScaledBoxGeometry(0.6, 4.4, 3.8, 2), archX - 1.65, waterY + 2.2, z, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(2.6, 4.4, 0.35, 2), archX - 0.4, waterY + 2.2, z - 1.85, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(2.6, 4.4, 0.35, 2), archX - 0.4, waterY + 2.2, z + 1.85, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(2.6, 0.5, 3.8, 2), archX - 0.4, waterY + 4.35, z, mDark);
 
   // Animated wave water sheet cleanly recessed inside stone curbing
   const wGeo = new THREE.PlaneGeometry(halfW * 2 - 0.2, halfD * 2 - 0.2, 12, 12);

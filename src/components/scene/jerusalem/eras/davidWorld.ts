@@ -43,7 +43,7 @@ export interface DavidWorldResult extends BuiltSceneWorld {
   fortification: FortificationResult;
   placedHouses: PlacedHouseRecord[];
   palaceBounds: { minCornerY: number; baseBottomY: number };
-  palaceStairMetrics: { maxGapM: number; maxRiseM: number };
+  palaceStairMetrics: { maxGapM: number; maxRiseM: number; maxPitchDeg: number };
 }
 
 function mulberry32(seed: number): () => number {
@@ -81,20 +81,24 @@ export function buildDavidWorld(
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
-  // Share ONE generated fieldstone CanvasTexture set across all 3 material tints (zero duplicate baking!)
+  // Share ONE generated fieldstone CanvasTexture set across all 4 material tints (zero duplicate baking!)
   const mFieldstone = createMasonryMaterial('fieldstone', quality);
-  const mFieldstoneAO = createMasonryMaterial('fieldstone', quality, { vertexColors: true });
+  const mFieldstoneAO = mFieldstone.clone();
+  mFieldstoneAO.vertexColors = true;
   const mStoneLight = mFieldstone.clone();
   mStoneLight.color.set('#e2d4ba');
   const mBasement = mFieldstone.clone();
-  mBasement.color.set('#cfc2aa');
+  mBasement.color.set('#bdb099');
   const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#c6b89e' });
   const mCedar = new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.85, metalness: 0.02 });
-  const mPlaster = new THREE.MeshStandardMaterial({ color: '#dcd2be', roughness: 0.9 });
-  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d4c8b1', roughness: 0.92 });
-  const mRoof = new THREE.MeshStandardMaterial({ color: '#bfa989', roughness: 0.95 });
+  // Share ONE textured weathered plaster CanvasTexture set across both wall variants (kills blinding white cubes!)
+  const mPlaster = createMasonryMaterial('plaster', quality, { tintHex: '#cfc0a6' });
+  const mPlasterWarm = mPlaster.clone();
+  mPlasterWarm.color.set('#c2b196');
+  const mPlainTread = new THREE.MeshStandardMaterial({ color: '#cbbba0', roughness: 0.92, metalness: 0.01 });
+  const mRoof = new THREE.MeshStandardMaterial({ color: '#9e886c', roughness: 0.96 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
-  const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
+  const mJar = new THREE.MeshStandardMaterial({ color: '#a86942', roughness: 0.86 });
   const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
 
   // Rugged cyclopean fieldstone defensive circuit around the 4-5ha ridge
@@ -124,8 +128,8 @@ export function buildDavidWorld(
   });
   group.add(fortification.group);
 
-  // Slope-hugging Stepped Stone Structure (Millo candidate — `disputed`!)
-  const steppedMesh = createSteppedStoneTerraceMesh(315, 36, 52, 86, 6, getH, mFieldstoneAO);
+  // Slope-hugging Stepped Stone Structure (Millo candidate — 12 shallow courses, 1:1 meter UVs!)
+  const steppedMesh = createSteppedStoneTerraceMesh(315, 36, 52, 86, 12, getH, mFieldstoneAO);
   group.add(steppedMesh);
   if (showCertainty) {
     addCertaintyBeacon(group, 68, getH(68, 315), 315, 24, 'disputed', getH);
@@ -197,10 +201,10 @@ export function buildDavidWorld(
   group.add(palCols);
   // Portico cedar architrave lintel spanning all 6 columns
   batcher.add(group, createWorldScaledBoxGeometry(23.2, 1.2, 7.8, 5), palX, hallBaseY + palColH + 0.6, palZ + 7.2, mCedar);
-  // Zero-gap cumulative monumental palace stair (upper flight -> 3.0m overlapping mid-landing -> lower flight!)
+  // Zero-gap cumulative monumental palace stair (longer flights <=35 deg pitch + plain stone treads!)
   const stZStart = palZ + pD * 0.5 + 1.2;
-  const landDepth = 3.0;
-  const flightLen = 9.0;
+  const landDepth = 3.2;
+  const flightLen = 23.0;
   const stEndZ = stZStart + flightLen * 2 + landDepth;
   const stEndG = getH(palX, stEndZ);
   const totalRise = Math.max(2.4, hallBaseY - stEndG);
@@ -208,6 +212,7 @@ export function buildDavidWorld(
   const stepsPerFlight = Math.max(6, Math.ceil(risePerFlight / 0.28));
   const actualRise = risePerFlight / stepsPerFlight;
   const treadStep = flightLen / stepsPerFlight;
+  const maxPitchDeg = Math.atan2(actualRise, treadStep) * (180 / Math.PI);
   let curZ = stZStart;
   let prevFrontZ = stZStart;
   let maxGapM = 0;
@@ -223,8 +228,8 @@ export function buildDavidWorld(
     const stH = Math.max(1.2, topY - stBase);
     // Darker vertical riser body
     batcher.add(group, createWorldScaledBoxGeometry(9.6, stH, depth, 4), palX, stBase + stH * 0.5, zCenter, mBasement);
-    // Contrasting pale overhanging tread nosing cap for razor-sharp readability at 1280x800!
-    batcher.add(group, createWorldScaledBoxGeometry(9.8, 0.14, depth + 0.12, 4), palX, topY - 0.05, zCenter + 0.04, mStoneLight);
+    // Crisp plain warm-stone overhanging tread cap (zero masonry noise blur!)
+    batcher.add(group, createWorldScaledBoxGeometry(9.8, 0.16, depth + 0.14, 4), palX, topY - 0.05, zCenter + 0.05, mPlainTread);
     for (const side of [-1, 1]) {
       const chH = stH + 1.15;
       batcher.add(group, createWorldScaledBoxGeometry(0.95, chH, depth + 0.2, 4), palX + side * 5.25, stBase + chH * 0.5, zCenter, mBasement);
@@ -257,17 +262,18 @@ export function buildDavidWorld(
     wallPath: DAVID_WALL_PATH,
     bounds: { minX: -56, maxX: 56, minZ: 332, maxZ: 625 },
     streetPaths: [
-      [[4, 340], [0, 445], [6, 545], [12, 608]],
+      [[4, 376], [0, 465], [6, 545], [12, 608]],
       [[-32, 470], [4, 465], [48, 468]],
     ],
     exclusions: [
       { x: palX, z: palZ, radiusM: 34 },
+      { x: palX, z: 356, radiusM: 18 },
       { x: 64, z: 315, radiusM: 22 },
     ],
-    targetHouses: 60,
-    treeCount: 30,
+    targetHouses: 115,
+    treeCount: 34,
     clearanceM: 10.5,
-    houseSpacingM: 9.6,
+    houseSpacingM: 10.5,
     seed: 1000,
     getH,
     mats: {
@@ -343,6 +349,6 @@ export function buildDavidWorld(
     fortification,
     placedHouses,
     palaceBounds: { minCornerY: palMinY, baseBottomY: palBottomY },
-    palaceStairMetrics: { maxGapM, maxRiseM: actualRise },
+    palaceStairMetrics: { maxGapM, maxRiseM: actualRise, maxPitchDeg },
   };
 }

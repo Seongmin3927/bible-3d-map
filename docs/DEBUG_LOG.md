@@ -332,3 +332,18 @@
 - **Loop #3 (`49a2364` + `4341ad2`) 결과**: `VERDICT: FAIL`, **6.98 / 10** (+0.42, Loop #1 `5.95` → #2 `6.56` → #3 `6.98`), **0 P0 · 4 P1 · 14 P2**.
   - **종결 확인**: 다윗 궁전 계단 틈(`FIXED`), 실로암 못 수면/레벨(`FIXED`), 놋바다 받침/수면(`FIXED`), 번제단 화로/경사 램프(`FIXED`), 열린 앞뜰(`FIXED`), 기혼 골짜기 구배(`FIXED`, 절벽 암석화는 P2).
   - **잔여 P1 4건**: (1) 도시 밀도/연립 블록 부족(`sharedHouseKit.ts:397-461`, `hezekiahWorld.ts:280` — 31.6ha에 165채≈5채/ha), (2) 흰 회벽·상자형 기단 & 급경사 출입문 매몰 위험(`sharedHouseKit.ts:99,104-126`, `davidWorld.ts:93`), (3) 훌다 계단 발치·테라스 높이 불일치 & 순례길 종료부 테라스 4 벽체 차단(`jerusalemArchitecture.ts:526,1497-1519`), (4) **[신규 발견]** 다윗 계단식 석조 구조물 텍스처 4배 늘어짐(`sharedRocks.ts:161-188`).
+
+
+## [DBG-032] M27.5 Opus 5.6 멀티모달 Game-QA 검수 Loop #4 (`67cb774` + `ea1faaa`, 2026-12-30)
+- **조치 (`67cb774` + `ea1faaa`)**:
+  - `sharedRocks.ts`·`davidWorld.ts`: 계단식 석조 구조물 1:1 미터 월드 UV(`uvTile=6.0`)·지터·12단 세분화, 궁전 계단 `flightLen=23.0m`(경사 `<=36°`)·단순 디딤판(`#b29f82`), 필드스톤 텍스처 중복 제거(`mFieldstoneAO`).
+  - `jerusalemArchitecture.ts`: 훌다 4단 테라스와 쌍둥이/삼중문 계단 높이 단일 공유, 더블 게이트 앞치마, **테라스 4 남측 난간 11.0m 개구 + 10.4m 순례길 연결 계단 + 동측 2단 마감**, 외성벽 `10m` 세분화/5패스 스무딩, 기드론 오솔길 `3.2m` 암갈색(`#6c5740`), `huldaMetrics` 반환.
+  - `sharedMasonry.ts`·`sharedHouseKit.ts`·BC 4시대: `'plaster'` 텍스처 신설·`'flagstone'` 톤다운/불규칙화, 출입문 앞 지반 기준 바닥(`doorSillY >= doorGroundY + 0.22`), `hero`/`compact` LOD, 연립 열(3~5채)·안뜰 인슐라(4~7채), `mats.basement` 옹벽 테라스 패드(`ea1faaa`), 히스기야 360채/5도로·실로암 `36m` 이격, 판석 중복 텍스처 제거.
+  - `sharedWaterFeatures.ts`·`hezekiahWorld.ts`·`sharedFortification.ts`·`sharedShaders.ts`·`sharedEffects.ts`·`nehemiahWorld.ts`·`SceneViewerShell.tsx`: 기혼 7개 파쇄 암석 노두+`2.8m` 깊은 동굴 아치+낮은 연석, 히스기야 지하 `depthTest:false` 터널 X-ray+수직 우물통 기둥, 느헤미야 비계 4개소(두꺼운 지주+가새)·햇빛 바랜 폐허, 미세 파동/코스틱 수면, 올리브 색조 조정, 실제 `renderer.info.render.calls` HUD 표기.
+  - `fortification.test.ts`·`jerusalemEras.test.ts`: 문턱 접지·계단 경사각(`<=36°`)·UV 종횡비·훌다 개구·밀도(`>=250`)·`DataTexture` 해제 검증 추가.
+- **검증 (`ea1faaa`)**: `npm run check` 통과(60장소 0경고, **17/17 파일 · 77/77 테스트**, TS 0오류, Vite 빌드/SEO 정상), `1280×800` **10장**(`67cb774` 3장 + `ea1faaa` 7장) 콘솔/WebGL/GLSL/404 오류 **0건**.
+- **Loop #4 (`67cb774` + `ea1faaa`) 결과**: `VERDICT: FAIL`, **7.27 / 10** (+0.29, Loop #1 `5.95` → #2 `6.56` → #3 `6.98` → #4 `7.27`), **0 P0 · 2 P1 · 13 P2**.
+  - **종결 확인**: 훌다 연결(`FIXED`), 계단식 석조 UV 늘어짐(`FIXED`), 궁전 계단 경사/디딤판(`FIXED`), 기혼 연석(`FIXED`), 실로암 36m 이격(`FIXED`), 번제단 램프 측벽/UV(`FIXED`), 텍스처 회벽(`FIXED`), 텍스처 해제·공유·실측 dc(`FIXED`).
+  - **잔여 P1 2건 (Loop #5 핵심 범위)**:
+    1. **테라스 패드 역쐐기 & 문턱 매몰 가능성** (`sharedHouseKit.ts:378-397,491-493,534-537`): 평평한 단일 `22×19.5m` 박스가 급경사에서 역삼각 쐐기로 돌출되며, 주택 배치 후 생성되어 경사 하향 출입문이 최대 `0.6~1.3m` 매몰될 수 있음 → 패드를 2~4단 등고선 스텝(노출 `<=1.5m`)으로 선(先)생성하고 패드 높이 기준 주택 배치·테스트(`max(padY, terrainY)`).
+    2. **연속 도시 조직(Urban Fabric) 미달** (`sharedHouseKit.ts:507-538`, `hezekiahWorld.ts:300`, `jerusalemArchitecture.ts:1857,1882-1893`): 히스기야 360채/31.6ha(≈11채/ha)도 모래 위 섬처럼 보이고 헤롯 `scatterHouses` 역시 독립 박스·간극 구조 → 도로/골목망 기반 연속 블록, 담장/마당/흙길 마스크, 내부 인스턴싱 저디테일 가옥 확장 필요.

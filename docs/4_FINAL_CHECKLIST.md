@@ -172,4 +172,4 @@
   - 히스기야 BC 701 (OFF / ON): `131,010 tris · 50 dc` / `132,290 tris · 51 dc`
   - 느헤미야 BC 445: `104,910 tris · 36 dc`
   - 헤롯 AD 30: `415,788 tris · 78 dc`
-- [ ] **Opus 5.6 멀티모달 Game-QA 게이트 (Loop #3 중간 체크포인트 푸시·배포, 후속 계획 저장)**: Loop #1 `5.95 / 10 (FAIL · 0 P0 · 13 P1 · 14 P2)` → Loop #2 `6.56 / 10 (FAIL · 0 P0 · 6 P1 · 14 P2)` → Loop #3 **`6.98 / 10 (FAIL · 0 P0 · 4 P1 · 14 P2)`** (`docs/handoffs/M27_5_opus_game_qa_report.md`). 궁전 계단 틈·실로암 수조·놋바다·번제단·기혼 골짜기 구배는 종결됨(`FIXED`). 남은 P1 4건(연립 블록/밀도, 가옥 기단·출입문 기준고·회벽 톤, 훌다 테라스-계단-순례길 연결, 계단식 석조 구조물 UV 늘어짐) + P2 14건(Loop #4) 및 M28+(아덴/에베소/베들레헴·로마 전역) 로드맵은 `docs/handoffs/M27_5_next_steps_plan.md`에 저장됨.
+- [ ] **Opus 5.6 멀티모달 Game-QA 게이트 (Loop #4 완료, 잔여 P1 2건)**: Loop #1 `5.95` → Loop #2 `6.56` → Loop #3 `6.98` → Loop #4 **`7.27 / 10 (FAIL · 0 P0 · 2 P1 · 13 P2)`** (`docs/handoffs/M27_5_opus_game_qa_report.md`). 훌다 연결·계단식 석조 UV·궁전 계단 경사·기혼 연석·실로암 `36m` 이격·번제단 램프·회벽 텍스처는 종결됨(`FIXED`). 남은 P1 2건(등고선 분할 테라스 패드 & 패드 기준 문턱 배치, 도로/골목망 기반 연속 도시 조직[BC+헤롯])과 P2 13건(기혼 암석 전용 텍스처 등)은 사용자 결정 대기(`docs/handoffs/M27_5_next_steps_plan.md`).

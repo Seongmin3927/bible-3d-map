@@ -10,7 +10,8 @@
 - **Opus 5.6 멀티모달 Game-QA 추이** ([M27_5_opus_game_qa_report.md](./M27_5_opus_game_qa_report.md)):
   - Loop #1 (`7caff22`): `5.95 / 10` (`VERDICT: FAIL` · `0 P0 · 13 P1 · 14 P2`)
   - Loop #2 (`d2d0feb` + `f331c1d`): `6.56 / 10` (`VERDICT: FAIL` · `0 P0 · 6 P1 · 14 P2`)
-  - Loop #3 (`49a2364` + `4341ad2`): **`6.98 / 10`** (`VERDICT: FAIL` · `0 P0 · 4 P1 · 14 P2`)
+  - Loop #3 (`49a2364` + `4341ad2`): `6.98 / 10` (`VERDICT: FAIL` · `0 P0 · 4 P1 · 14 P2`)
+  - **Loop #4 (`67cb774` + `ea1faaa`, 로컬 체크포인트)**: **`7.27 / 10`** (`VERDICT: FAIL` · `0 P0 · 2 P1 · 13 P2` — 훌다 연결·계단식 석조 UV·궁전 계단 경사·기혼 연석·실로암 `36m` 이격·번제단 램프·회벽 텍스처 종결)
 - **Loop #3에서 종결된 핵심 항목 (`FIXED`)**:
   - 다윗 궁전 계단 중간 참 틈 제거 (`+0.4m` 중첩 누적 커서, `palaceStairMetrics.maxGapM <= 0.05`)
   - 히스기야·느헤미야 실로암 못 수몰/돌출 해소 (테라스 평탄화 + 내부 분지 굴착 + 직사각형 전폭 계단)

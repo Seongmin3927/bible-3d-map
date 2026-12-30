@@ -31,6 +31,7 @@ export default function JerusalemSceneEntry({
   const [activeEra, setActiveEra] = useState<JerusalemEraId>('herod');
   const [siegeFocus, setSiegeFocus] = useState(false);
   const [showCertainty, setShowCertainty] = useState(false);
+  const [showTunnel, setShowTunnel] = useState(false);
   const siegeFocusRef = useRef(siegeFocus);
   siegeFocusRef.current = siegeFocus;
 
@@ -56,10 +57,11 @@ export default function JerusalemSceneEntry({
       const parts = eraKey.split(':');
       const baseEra = parts[0];
       const cert = parts[1] === 'cert';
+      const tunnel = parts[3] === 'tun';
       if (baseEra === 'david') return buildDavidWorld(quality, shared, cert);
       if (baseEra === 'solomon') return buildSolomonWorld(quality, shared, cert);
       if (baseEra === 'hezekiah') {
-        return buildHezekiahWorld(quality, shared, () => siegeFocusRef.current, cert);
+        return buildHezekiahWorld(quality, shared, () => siegeFocusRef.current, cert, tunnel);
       }
       if (baseEra === 'nehemiah') return buildNehemiahWorld(quality, shared, cert);
       const herod = buildJerusalemWorld(quality, atmo, shared, true, cert);
@@ -83,6 +85,7 @@ export default function JerusalemSceneEntry({
       activeId: activeEra,
       onSelect: (id: string) => {
         setSiegeFocus(false);
+        setShowTunnel(false);
         setActiveEra(id as JerusalemEraId);
       },
     }),
@@ -99,15 +102,23 @@ export default function JerusalemSceneEntry({
       },
     ];
     if (activeEra === 'hezekiah') {
-      items.unshift({
-        id: 'hez-siege',
-        labelKo: siegeFocus ? '앗수르 진영 강조 ON' : '앗수르 진영 강조',
-        active: siegeFocus,
-        onToggle: () => setSiegeFocus((v) => !v),
-      });
+      items.unshift(
+        {
+          id: 'hez-tunnel',
+          labelKo: showTunnel ? '터널 투시 ON' : '히스기야 터널 투시',
+          active: showTunnel,
+          onToggle: () => setShowTunnel((v) => !v),
+        },
+        {
+          id: 'hez-siege',
+          labelKo: siegeFocus ? '앗수르 진영 강조 ON' : '앗수르 진영 강조',
+          active: siegeFocus,
+          onToggle: () => setSiegeFocus((v) => !v),
+        },
+      );
     }
     return items;
-  }, [activeEra, siegeFocus, showCertainty]);
+  }, [activeEra, siegeFocus, showCertainty, showTunnel]);
 
   return (
     <SceneViewerShell
@@ -122,7 +133,7 @@ export default function JerusalemSceneEntry({
       onChangeAtmosphere={onChangeAtmosphere}
       onExit={onExit}
       buildWorld={buildWorld}
-      worldKey={`${activeEra}:${showCertainty ? 'cert' : 'clean'}:${activeEra === 'hezekiah' && siegeFocus ? 'siege' : 'calm'}`}
+      worldKey={`${activeEra}:${showCertainty ? 'cert' : 'clean'}:${activeEra === 'hezekiah' && siegeFocus ? 'siege' : 'calm'}:${activeEra === 'hezekiah' && showTunnel ? 'tun' : 'solid'}`}
       eraTimeline={eraTimeline}
       eventToggles={eventToggles}
       showCertaintyLegend={showCertainty}

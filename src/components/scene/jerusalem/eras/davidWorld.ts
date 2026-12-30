@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
-import { addDetailedHouse, addTreeGroves } from '../../shared/sharedEffects';
+import { addTreeGroves } from '../../shared/sharedEffects';
 import {
   addCertaintyBeacon,
   buildFortification,
@@ -9,8 +9,13 @@ import {
 import {
   StaticBoxBatcher,
   computeMeshStats,
+  createClassicalColumnGeometry,
   createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
+import {
+  populateWalledCityFabric,
+  type PlacedHouseRecord,
+} from '../../shared/sharedHouseKit';
 import { createMasonryMaterial } from '../../shared/sharedMasonry';
 import {
   createQuarryRockGeometry,
@@ -20,6 +25,7 @@ import {
   createLimestoneTerrainMaterial,
   type ShaderLightingUniforms,
 } from '../../shared/sharedShaders';
+import { addGihonSpringFeature } from '../../shared/sharedWaterFeatures';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
 import {
   GIHON_SPRING_X,
@@ -33,6 +39,12 @@ export const DAVID_WALL_PATH: ReadonlyArray<[number, number]> = [
   [40, 608], [60, 515], [64, 385], [58, 255], [-58, 255],
 ];
 
+export interface DavidWorldResult extends BuiltSceneWorld {
+  fortification: FortificationResult;
+  placedHouses: PlacedHouseRecord[];
+  palaceBounds: { minCornerY: number; baseBottomY: number };
+}
+
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -44,16 +56,13 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-export interface DavidWorldResult extends BuiltSceneWorld {
-  fortification: FortificationResult;
-}
-
 /**
- * Late Reign of David (~BC 1000):
- *  - Compact 4-5ha City of David fortified by rough cyclopean fieldstone sweep wall (`disputed`)
- *  - Slope-hugging Stepped Stone Structure (Millo candidate — `disputed`)
- *  - Fortified Gihon Spring bastion at Kidron floor (80, 555) Y=24.3 (`disputed`)
- *  - Bare sculpted Mt. Moriah limestone bedrock with Araunah's Threshing Floor & stone altar
+ * Late Reign of David (~BC 1000 — M27.5 Game-QA Remaster):
+ *  - Multi-volume Cedar Palace on a massive 4-corner grounded stepped fieldstone podium
+ *    with 6 fluted proto-aeolic cedar columns on the stylobate (ZERO floating sticks!).
+ *  - Clustered AA hillside compounds with basement plinths, cornice bands, recessed doors,
+ *    asymmetric shuttered windows, stepped spine street & interior courtyard trees.
+ *  - Carved limestone rock-grotto Gihon Spring + fortified bastion tower.
  */
 export function buildDavidWorld(
   quality: ShellQuality,
@@ -74,11 +83,15 @@ export function buildDavidWorld(
   const mFieldstone = createMasonryMaterial('fieldstone', quality);
   const mFieldstoneAO = createMasonryMaterial('fieldstone', quality, { vertexColors: true });
   const mStoneLight = createMasonryMaterial('fieldstone', quality, { tintHex: '#dfd0b4' });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#9e8f76' });
+  const mPave = createMasonryMaterial('fieldstone', quality, { tintHex: '#cbbba0' });
   const mCedar = new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.85, metalness: 0.02 });
-  const mPlaster = new THREE.MeshStandardMaterial({ color: '#d7cab2', roughness: 0.92 });
-  const mDark = new THREE.MeshStandardMaterial({ color: '#1f1914', roughness: 0.96 });
-  const mRock = new THREE.MeshStandardMaterial({ color: '#b5a892', roughness: 0.96 });
-  const mWater = new THREE.MeshStandardMaterial({ color: '#2b7b94', roughness: 0.25, metalness: 0.15 });
+  const mPlaster = new THREE.MeshStandardMaterial({ color: '#dfd3bc', roughness: 0.9 });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#cfc0a2', roughness: 0.92 });
+  const mRoof = new THREE.MeshStandardMaterial({ color: '#bfa989', roughness: 0.95 });
+  const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
+  const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
+  const mRock = new THREE.MeshStandardMaterial({ color: '#a69984', roughness: 0.95 });
 
   // Rugged cyclopean fieldstone defensive circuit around the 4-5ha ridge
   const fortification = buildFortification({
@@ -114,53 +127,124 @@ export function buildDavidWorld(
     addCertaintyBeacon(group, 68, getH(68, 315), 315, 24, 'disputed', getH);
   }
 
-  // David's Cedar Palace (upper City of David, `disputed` identification)
+  // Multi-volume David's Cedar Palace (`disputed` — 4-corner grounded stepped fieldstone podium!)
   const palX = 4;
   const palZ = 310;
-  const palY = getH(palX, palZ);
-  batcher.add(group, createWorldScaledBoxGeometry(36, 18, 28, 8), palX, palY + 2, palZ, mStoneLight);
-  batcher.add(group, createWorldScaledBoxGeometry(38, 1.4, 30, 8), palX, palY + 11.4, palZ, mCedar);
-  for (let i = 0; i < 4; i += 1) {
-    batcher.add(group, createWorldScaledBoxGeometry(1.15, 15.5, 1.15, 2), palX - 11 + i * 7.3, palY + 3.2, palZ + 15.2, mCedar);
+  const pW = 42;
+  const pD = 36;
+  let palMinY = getH(palX, palZ);
+  let palMaxY = palMinY;
+  for (const sx of [-pW * 0.54, pW * 0.54]) {
+    for (const sz of [-pD * 0.54, pD * 0.54]) {
+      const cy = getH(palX + sx, palZ + sz);
+      if (cy < palMinY) palMinY = cy;
+      if (cy > palMaxY) palMaxY = cy;
+    }
+  }
+  const palBottomY = palMinY - 5.5;
+  const podiumY = palMaxY + 1.0;
+  const podH = Math.max(6.0, podiumY - palBottomY);
+  // Massive battered fieldstone retaining podium + projecting cornice stylobate
+  batcher.add(group, createWorldScaledBoxGeometry(pW + 2.5, podH, pD + 2.5, 6.5), palX, palBottomY + podH * 0.5, palZ, mBasement);
+  batcher.add(group, createWorldScaledBoxGeometry(pW + 3.4, 0.85, pD + 3.4, 5), palX, podiumY + 0.15, palZ, mStoneLight);
+
+  // Main cedar-trimmed audience hall + flanking guard wings + upper clerestory chamber
+  const hallBaseY = podiumY + 0.58;
+  batcher.add(group, createWorldScaledBoxGeometry(30, 10.2, 18, 6), palX, hallBaseY + 5.1, palZ - 4.5, mStoneLight);
+  // Cedar structural beam string courses & roof parapet
+  batcher.add(group, createWorldScaledBoxGeometry(31.2, 0.65, 19.2, 5), palX, hallBaseY + 5.2, palZ - 4.5, mCedar);
+  batcher.add(group, createWorldScaledBoxGeometry(31.6, 1.1, 19.6, 5), palX, hallBaseY + 10.6, palZ - 4.5, mCedar);
+  // Upper clerestory hall
+  batcher.add(group, createWorldScaledBoxGeometry(16, 4.2, 10, 5), palX, hallBaseY + 12.8, palZ - 5.0, mStoneLight);
+  batcher.add(group, createWorldScaledBoxGeometry(16.8, 0.8, 10.8, 4), palX, hallBaseY + 15.1, palZ - 5.0, mCedar);
+  // Flanking SW & SE guard wings framing the portico court
+  for (const side of [-1, 1]) {
+    batcher.add(group, createWorldScaledBoxGeometry(6.8, 7.2, 12.5, 5), palX + side * 14.5, hallBaseY + 3.6, palZ + 6.5, mFieldstone);
+    batcher.add(group, createWorldScaledBoxGeometry(7.4, 0.7, 13.1, 4), palX + side * 14.5, hallBaseY + 7.5, palZ + 6.5, mCedar);
+  }
+  // Recessed double timber palace portal facing south (+Z) onto forecourt
+  batcher.add(group, createWorldScaledBoxGeometry(5.6, 5.8, 0.8, 3), palX, hallBaseY + 2.9, palZ + 4.4, mDark);
+  batcher.add(group, createWorldScaledBoxGeometry(6.8, 0.75, 1.3, 3), palX, hallBaseY + 6.0, palZ + 4.5, mCedar);
+  // 6 fluted proto-aeolic cedar columns seated SQUARE on podium stylobate!
+  const palColH = 7.4;
+  const palColGeo = createClassicalColumnGeometry('proto-aeolic', 0.62, palColH, quality);
+  const palCols = new THREE.InstancedMesh(palColGeo, mCedar, 6);
+  const d = new THREE.Object3D();
+  for (let i = 0; i < 6; i += 1) {
+    d.position.set(palX - 10 + i * 4.0, hallBaseY + palColH * 0.5, palZ + 9.2);
+    d.updateMatrix();
+    palCols.setMatrixAt(i, d.matrix);
+  }
+  palCols.instanceMatrix.needsUpdate = true;
+  palCols.castShadow = true;
+  palCols.receiveShadow = true;
+  group.add(palCols);
+  // Portico cedar architrave lintel spanning all 6 columns
+  batcher.add(group, createWorldScaledBoxGeometry(23.2, 1.2, 7.8, 5), palX, hallBaseY + palColH + 0.6, palZ + 7.2, mCedar);
+  // Grand stone entrance steps descending south from podium to street!
+  const stZStart = palZ + pD * 0.5 + 1.4;
+  for (let s = 0; s < 5; s += 1) {
+    const sz = stZStart + s * 1.4;
+    const g = getH(palX, sz);
+    const stTop = hallBaseY - s * (hallBaseY - g) / 5.5;
+    const stH = Math.max(1.2, stTop - (g - 1.5));
+    batcher.add(group, createWorldScaledBoxGeometry(10.5, stH, 1.75, 4), palX, g - 1.5 + stH * 0.5, sz, mStoneLight);
   }
   if (showCertainty) {
-    addCertaintyBeacon(group, palX, palY, palZ, 28, 'disputed', getH);
+    addCertaintyBeacon(group, palX, palMaxY, palZ, 28, 'disputed', getH);
   }
 
-  // Compact 4-5ha terraced mudbrick/fieldstone houses inside City of David ONLY
-  const rng = mulberry32(1000);
-  for (let i = 0; i < 46; i += 1) {
-    const hz = 340 + rng() * 270;
-    const hx = -40 + rng() * 82;
-    const hy = getH(hx, hz);
-    addDetailedHouse(
-      group,
-      batcher,
-      hx,
-      hy,
-      hz,
-      7 + rng() * 6,
-      7 + rng() * 5,
-      3.8 + rng() * 3.0,
-      (rng() - 0.5) * 0.35,
-      rng() > 0.35 ? mPlaster : mFieldstone,
-      mStoneLight,
-      mFieldstone,
-      mDark,
-      { pergola: i % 4 === 0, woodMat: mCedar, skirtDepth: 10 },
-    );
-  }
+  // Dense City of David AA hillside compounds + stepped ridge spine street + courtyard trees!
+  const placedHouses = populateWalledCityFabric(group, batcher, {
+    wallPoly: DAVID_WALL_PATH,
+    wallPath: DAVID_WALL_PATH,
+    bounds: { minX: -56, maxX: 56, minZ: 332, maxZ: 625 },
+    streetPaths: [
+      [[4, 340], [0, 445], [6, 545], [12, 608]],
+      [[-32, 470], [4, 465], [48, 468]],
+    ],
+    exclusions: [
+      { x: palX, z: palZ, radiusM: 34 },
+      { x: 64, z: 315, radiusM: 22 },
+    ],
+    targetHouses: 36,
+    treeCount: 22,
+    clearanceM: 10.5,
+    houseSpacingM: 13.5,
+    seed: 1000,
+    getH,
+    mats: {
+      basement: mBasement,
+      wall: mPlaster,
+      wallAlt: mPlasterWarm,
+      trim: mStoneLight,
+      roof: mRoof,
+      wood: mCedar,
+      dark: mDark,
+      jar: mJar,
+    },
+    paveMat: mPave,
+  });
 
-  // Fortified Gihon Spring Tower (`disputed`) at Kidron floor (80, 555) Y=24.3
-  const gihonWater = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 1.2, 18), mWater);
-  gihonWater.position.set(GIHON_SPRING_X, GIHON_WATER_Y - 0.4, GIHON_SPRING_Z);
-  group.add(gihonWater);
-  // Battered stone bastion plinth + upper watchtower + coping
-  batcher.add(group, createWorldScaledBoxGeometry(16.5, 8.5, 16.5, 6), GIHON_SPRING_X - 12, GIHON_WATER_Y + 0.5, GIHON_SPRING_Z - 6, mFieldstone);
-  batcher.add(group, createWorldScaledBoxGeometry(13.5, 9.5, 13.5, 5), GIHON_SPRING_X - 12, GIHON_WATER_Y + 9.2, GIHON_SPRING_Z - 6, mFieldstone);
-  batcher.add(group, createWorldScaledBoxGeometry(14.5, 1.1, 14.5, 4), GIHON_SPRING_X - 12, GIHON_WATER_Y + 14.2, GIHON_SPRING_Z - 6, mStoneLight);
+  // Carved rock-grotto Gihon Spring + fortified bastion tower at Kidron floor (80, 555)
+  addGihonSpringFeature(
+    group,
+    batcher,
+    GIHON_SPRING_X,
+    GIHON_WATER_Y,
+    GIHON_SPRING_Z,
+    getH,
+    sharedUniforms,
+    quality,
+    mFieldstone,
+    mRock,
+  );
+  // Battered bastion tower west-north of the spring basin (clear of water!)
+  batcher.add(group, createWorldScaledBoxGeometry(15.5, 9.0, 15.5, 6), GIHON_SPRING_X - 18, GIHON_WATER_Y + 0.5, GIHON_SPRING_Z - 12, mFieldstone);
+  batcher.add(group, createWorldScaledBoxGeometry(12.5, 9.5, 12.5, 5), GIHON_SPRING_X - 18, GIHON_WATER_Y + 9.2, GIHON_SPRING_Z - 12, mFieldstone);
+  batcher.add(group, createWorldScaledBoxGeometry(13.5, 1.1, 13.5, 4), GIHON_SPRING_X - 18, GIHON_WATER_Y + 14.2, GIHON_SPRING_Z - 12, mStoneLight);
   if (showCertainty) {
-    addCertaintyBeacon(group, GIHON_SPRING_X - 12, GIHON_WATER_Y, GIHON_SPRING_Z - 6, 18, 'disputed', getH);
+    addCertaintyBeacon(group, GIHON_SPRING_X - 18, GIHON_WATER_Y, GIHON_SPRING_Z - 12, 18, 'disputed', getH);
   }
 
   // Araunah's Threshing Floor & sculpted bare Mt. Moriah limestone bedrock (2 Sam 24:18-25)
@@ -178,7 +262,8 @@ export function buildDavidWorld(
   batcher.add(group, createWorldScaledBoxGeometry(4.2, 2.2, 3.6, 2), morX, morY + 3.2, morZ, mStoneLight);
   batcher.add(group, createWorldScaledBoxGeometry(2.6, 1.1, 2.6, 2), morX + 8.5, morY + 2.6, morZ + 4, mPlaster);
 
-  // Multi-lobe olive & cypress groves across bare Mt. Moriah north & Mt. of Olives
+  // Olive & cypress groves across Mt. Moriah north & Mt. of Olives
+  const rng = mulberry32(1001);
   const oliveCoords: Array<[number, number, number]> = [];
   const cypressCoords: Array<[number, number, number]> = [];
   for (let i = 0; i < 84; i += 1) {
@@ -199,5 +284,7 @@ export function buildDavidWorld(
     getTerrainHeight: getH,
     altarLightPos: [morX, morY + 4.8, morZ],
     fortification,
+    placedHouses,
+    palaceBounds: { minCornerY: palMinY, baseBottomY: palBottomY },
   };
 }

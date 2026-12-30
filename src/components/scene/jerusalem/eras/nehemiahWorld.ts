@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
-import { addDetailedHouse, addTreeGroves } from '../../shared/sharedEffects';
+import { addTreeGroves } from '../../shared/sharedEffects';
 import {
   addCertaintyBeacon,
   buildFortification,
@@ -12,6 +12,10 @@ import {
   createClassicalColumnGeometry,
   createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
+import {
+  populateWalledCityFabric,
+  type PlacedHouseRecord,
+} from '../../shared/sharedHouseKit';
 import { createMasonryMaterial } from '../../shared/sharedMasonry';
 import { createRubbleSkirtInstanced } from '../../shared/sharedRocks';
 import {
@@ -19,13 +23,15 @@ import {
   createLimestoneTerrainMaterial,
   type ShaderLightingUniforms,
 } from '../../shared/sharedShaders';
+import {
+  addGihonSpringFeature,
+  addSiloamBasinFeature,
+} from '../../shared/sharedWaterFeatures';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
 import {
   GIHON_SPRING_X,
   GIHON_SPRING_Z,
   GIHON_WATER_Y,
-  SILOAM_CENTER_X,
-  SILOAM_CENTER_Z,
   SILOAM_TERRACE_Y,
   createJerusalemHeightfield,
 } from '../../jerusalemMath';
@@ -42,11 +48,10 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Nehemiah's 52-day rebuilt Jerusalem (~BC 445):
- *  - Terrain-following patched-masonry eastern ridge wall (eliminating the 120m slab bug!)
- *  - 9 key Nehemiah 3 gates placed along straight segments with real open passages,
- *    flanking towers, timber doors, and bronze crossbar bolts! (옛 문 Neh 3:6 omitted in compact circuit)
- *  - Timber repair scaffolding, leaning ladders, rubble skirts, & Western Hill ruins (`disputed`).
+ * Nehemiah's 52-day rebuilt Jerusalem (~BC 445 — M27.5 Game-QA Remaster):
+ *  - World-UV patched fortification wall, 9 straight-segment gates, timber scaffolding.
+ *  - Dense eastern-ridge AA hillside compounds, stepped stone spine street & courtyard trees.
+ *  - Carved rock-grotto Gihon Spring + sunken stepped stone Siloam Pool inside southern wall.
  */
 export const NEHEMIAH_WALL_PATH: ReadonlyArray<[number, number]> = [
   [-76, -135], [88, -135], [94, 40], [84, 240], [74, 540], [42, 645],
@@ -67,6 +72,7 @@ export const NEHEMIAH_GATES: ReadonlyArray<{ id: string; labelKo: string; x: num
 
 export interface FortifiedJerusalemWorld extends BuiltSceneWorld {
   fortification: FortificationResult;
+  placedHouses: PlacedHouseRecord[];
 }
 
 export function buildNehemiahWorld(
@@ -85,7 +91,6 @@ export function buildNehemiahWorld(
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
-  // Terrain-following 52-day patched fortification wall with ALL 9 real gate openings & scaffolding!
   const fortification = buildFortification({
     path: NEHEMIAH_WALL_PATH,
     closed: true,
@@ -124,10 +129,16 @@ export function buildNehemiahWorld(
 
   const mStone = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#dfd3bc' });
   const mStonePatch = createMasonryMaterial('patched', quality);
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#9c8d74' });
+  const mPave = createMasonryMaterial('patched', quality, { tintHex: '#cebfa4' });
   const mRuin = createMasonryMaterial('fieldstone', quality, { tintHex: '#8d8272' });
   const mCedar = new THREE.MeshStandardMaterial({ color: '#704d30', roughness: 0.88 });
-  const mPlaster = new THREE.MeshStandardMaterial({ color: '#ddd2bc', roughness: 0.9 });
+  const mPlaster = new THREE.MeshStandardMaterial({ color: '#dfd3bc', roughness: 0.9 });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#cfc0a2', roughness: 0.92 });
+  const mRoof = new THREE.MeshStandardMaterial({ color: '#bda889', roughness: 0.94 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
+  const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
+  const mRock = new THREE.MeshStandardMaterial({ color: '#a69984', roughness: 0.95 });
 
   // Modest Second Temple platform + smooth stone courtyard cap + 1.8m sanctuary plinth
   const cx = 0;
@@ -138,13 +149,10 @@ export function buildNehemiahWorld(
   batcher.add(group, createWorldScaledBoxGeometry(92, 1.8, 66, 10), cx + 2, courtY + 0.9, cz, mStone);
   const tx = cx - 16;
   const floorY = courtY + 1.8;
-  // Main sanctuary (simpler than Solomon's gold!)
   batcher.add(group, createWorldScaledBoxGeometry(27, 13.5, 11.5, 6), tx, floorY + 6.75, cz, mStone);
   batcher.add(group, createWorldScaledBoxGeometry(28.2, 1.1, 12.6, 6), tx, floorY + 14.0, cz, mCedar);
-  // Recessed entrance portal frame
   batcher.add(group, createWorldScaledBoxGeometry(0.8, 7.6, 4.4, 2), tx + 13.4, floorY + 3.8, cz, mDark);
   batcher.add(group, createWorldScaledBoxGeometry(1.4, 0.9, 5.4, 2), tx + 13.7, floorY + 7.9, cz, mCedar);
-  // Fluted stone porch columns (fixed heightSegments >= 8!)
   const colGeo = createClassicalColumnGeometry('doric', 0.72, 8.6, quality);
   for (const pz of [cz - 3.3, cz + 3.3]) {
     const col = new THREE.Mesh(colGeo, mStone);
@@ -153,36 +161,44 @@ export function buildNehemiahWorld(
     col.receiveShadow = true;
     group.add(col);
   }
-  // Rebuilt stone altar + approach ramp (Ezra 3:2-3)
   const altarX = tx + 32;
   batcher.add(group, createWorldScaledBoxGeometry(8.8, 3.8, 8.8, 4), altarX, floorY + 1.9, cz, mStonePatch);
   batcher.add(group, createWorldScaledBoxGeometry(6.2, 1.5, 3.4, 3), altarX + 6.8, floorY + 0.75, cz, mStonePatch);
 
-  // Repopulated houses inside the rebuilt eastern ridge wall (Neh 7:4)
-  const rng = mulberry32(445);
-  for (let i = 0; i < 42; i += 1) {
-    const hz = 165 + rng() * 440;
-    const hx = -52 + rng() * 102;
-    const hy = getH(hx, hz);
-    addDetailedHouse(
-      group,
-      batcher,
-      hx,
-      hy,
-      hz,
-      7 + rng() * 6,
-      7 + rng() * 5,
-      3.6 + rng() * 3.0,
-      (rng() - 0.5) * 0.35,
-      rng() > 0.35 ? mPlaster : mStonePatch,
-      mStone,
-      mStonePatch,
-      mDark,
-      { pergola: i % 4 === 0, woodMat: mCedar, skirtDepth: 10 },
-    );
-  }
+  // Repopulated eastern-ridge AA hillside compounds + stepped street + interior courtyard trees!
+  const placedHouses = populateWalledCityFabric(group, batcher, {
+    wallPoly: NEHEMIAH_WALL_PATH,
+    wallPath: NEHEMIAH_WALL_PATH,
+    bounds: { minX: -72, maxX: 78, minZ: 105, maxZ: 630 },
+    streetPaths: [
+      [[0, 92], [-4, 295], [4, 475], [2, 610]],
+      [[-66, 405], [0, 410], [64, 425]],
+    ],
+    exclusions: [
+      { x: 0, z: -25, radiusM: 96 },
+      { x: -2, z: 650, radiusM: 28 }, // Siloam terrace!
+    ],
+    targetHouses: 40,
+    treeCount: 24,
+    clearanceM: 11.0,
+    houseSpacingM: 14.0,
+    seed: 445,
+    getH,
+    mats: {
+      basement: mBasement,
+      wall: mPlaster,
+      wallAlt: mPlasterWarm,
+      trim: mStone,
+      roof: mRoof,
+      wood: mCedar,
+      dark: mDark,
+      jar: mJar,
+    },
+    paveMat: mPave,
+  });
 
   // Olive groves along Mt. of Olives opposite the 52-day rebuilt wall
+  const rng = mulberry32(446);
   const oliveCoords: Array<[number, number, number]> = [];
   for (let i = 0; i < 58; i += 1) {
     oliveCoords.push([340 + rng() * 520, -320 + rng() * 720, 0.85 + rng() * 0.55]);
@@ -206,21 +222,36 @@ export function buildNehemiahWorld(
     );
     westRubble.push([hx + 3, hz + 2], [hx - 2, hz - 3]);
   }
-  group.add(createRubbleSkirtInstanced(westRubble, getH, mRuin, 44509, [0.9, 2.0]));
+  group.add(createRubbleSkirtInstanced(westRubble, (rx, rz) => getH(rx, rz) - 0.3, mRuin, 44509, [0.9, 2.0]));
   if (showCertainty) {
     addCertaintyBeacon(group, -280, getH(-280, 420), 420, 145, 'disputed', getH);
   }
 
-  // Gihon & Siloam waters
-  const mWater = new THREE.MeshStandardMaterial({ color: '#2b7b94', roughness: 0.25, metalness: 0.15 });
-  const gihonWater = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 1.2, 16), mWater);
-  gihonWater.position.set(GIHON_SPRING_X, GIHON_WATER_Y - 0.4, GIHON_SPRING_Z);
-  group.add(gihonWater);
-  const siloamWater = new THREE.Mesh(new THREE.BoxGeometry(24, 1.2, 28), mWater);
-  siloamWater.position.set(SILOAM_CENTER_X, SILOAM_TERRACE_Y + 1.4, SILOAM_CENTER_Z);
-  group.add(siloamWater);
+  // Carved Gihon Spring + sunken stepped stone Siloam Pool strictly inside south wall!
+  addGihonSpringFeature(
+    group,
+    batcher,
+    GIHON_SPRING_X,
+    GIHON_WATER_Y,
+    GIHON_SPRING_Z,
+    getH,
+    sharedUniforms,
+    quality,
+    mStonePatch,
+    mRock,
+  );
+  addSiloamBasinFeature(
+    group,
+    batcher,
+    -2,
+    SILOAM_TERRACE_Y,
+    648,
+    getH,
+    sharedUniforms,
+    mStonePatch,
+    mStone,
+  );
 
-  // Altar smoke & embers
   const altarPos: [number, number, number] = [altarX, floorY + 4.4, cz];
   const { points: smokePoints, material: altarParticleMat } = createAltarSmokeAndEmbers(
     new THREE.Vector3(...altarPos),
@@ -236,6 +267,7 @@ export function buildNehemiahWorld(
     altarLightPos: altarPos,
     altarParticleMat,
     fortification,
+    placedHouses,
     onFrame: (elapsedSec) => {
       altarParticleMat.uniforms.uTime.value = elapsedSec;
     },

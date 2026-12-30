@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildFortification,
+  isPointInsidePolygon,
+  minDistToPolyline,
 } from './sharedFortification';
 import {
   createClassicalColumnGeometry,
@@ -9,10 +11,24 @@ import {
 } from './sharedGeometry';
 import { createSteppedStoneTerraceMesh } from './sharedRocks';
 import { createSharedUniforms, type SceneAtmosphereParams } from './sharedShaders';
-import { buildDavidWorld } from '../jerusalem/eras/davidWorld';
-import { BROAD_WALL_POS, buildHezekiahWorld } from '../jerusalem/eras/hezekiahWorld';
-import { NEHEMIAH_GATES, buildNehemiahWorld } from '../jerusalem/eras/nehemiahWorld';
-import { buildSolomonWorld } from '../jerusalem/eras/solomonWorld';
+import {
+  DAVID_WALL_PATH,
+  buildDavidWorld,
+} from '../jerusalem/eras/davidWorld';
+import {
+  BROAD_WALL_POS,
+  HEZEKIAH_WALL_PATH,
+  buildHezekiahWorld,
+} from '../jerusalem/eras/hezekiahWorld';
+import {
+  NEHEMIAH_GATES,
+  NEHEMIAH_WALL_PATH,
+  buildNehemiahWorld,
+} from '../jerusalem/eras/nehemiahWorld';
+import {
+  SOLOMON_WALL_PATH,
+  buildSolomonWorld,
+} from '../jerusalem/eras/solomonWorld';
 import * as THREE from 'three';
 
 const DAY_ATMO: SceneAtmosphereParams = {
@@ -156,5 +172,85 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     expect(minDist).toBeLessThanOrEqual(2.0);
     expect(broadThick).toBeGreaterThanOrEqual(6.8);
     disposeObject3D(hez.group);
+  });
+
+  it('M27.5: guarantees every placed house sits strictly inside its wall circuit with >= 7.5m clearance and 4-corner grounding', () => {
+    const shared = createSharedUniforms(DAY_ATMO);
+    const david = buildDavidWorld('standard', shared);
+    const solomon = buildSolomonWorld('standard', shared);
+    const hezekiah = buildHezekiahWorld('standard', shared);
+    const nehemiah = buildNehemiahWorld('standard', shared);
+
+    expect(david.palaceBounds.baseBottomY).toBeLessThanOrEqual(david.palaceBounds.minCornerY);
+
+    const cases = [
+      {
+        name: 'david',
+        houses: david.placedHouses,
+        path: DAVID_WALL_PATH,
+        poly: DAVID_WALL_PATH,
+        group: david.group,
+      },
+      {
+        name: 'solomon',
+        houses: solomon.placedHouses,
+        path: SOLOMON_WALL_PATH,
+        poly: [...SOLOMON_WALL_PATH, SOLOMON_WALL_PATH[0]],
+        group: solomon.group,
+      },
+      {
+        name: 'hezekiah',
+        houses: hezekiah.placedHouses,
+        path: HEZEKIAH_WALL_PATH,
+        poly: [...HEZEKIAH_WALL_PATH, HEZEKIAH_WALL_PATH[0]],
+        group: hezekiah.group,
+      },
+      {
+        name: 'nehemiah',
+        houses: nehemiah.placedHouses,
+        path: NEHEMIAH_WALL_PATH,
+        poly: NEHEMIAH_WALL_PATH,
+        group: nehemiah.group,
+      },
+    ];
+
+    for (const c of cases) {
+      expect(c.houses.length, `${c.name} compound count`).toBeGreaterThanOrEqual(24);
+      for (const h of c.houses) {
+        expect(
+          isPointInsidePolygon(h.x, h.z, c.poly),
+          `${c.name} house (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) inside wall`,
+        ).toBe(true);
+        expect(
+          minDistToPolyline(h.x, h.z, c.path),
+          `${c.name} house (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) wall clearance`,
+        ).toBeGreaterThanOrEqual(7.5);
+        expect(
+          h.baseBottomY,
+          `${c.name} house (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) 4-corner grounding`,
+        ).toBeLessThanOrEqual(h.minCornerY);
+      }
+      disposeObject3D(c.group);
+    }
+  });
+
+  it('M27.5: eliminates stretched 0-1 unitBox InstancedMeshes on fortification towers, buttresses & merlons', () => {
+    const shared = createSharedUniforms(DAY_ATMO);
+    const worlds = [
+      { name: 'david', w: buildDavidWorld('standard', shared) },
+      { name: 'solomon', w: buildSolomonWorld('standard', shared) },
+      { name: 'hezekiah', w: buildHezekiahWorld('standard', shared) },
+      { name: 'nehemiah', w: buildNehemiahWorld('standard', shared) },
+    ];
+    for (const { name, w } of worlds) {
+      let boxInstancedCount = 0;
+      w.fortification.group.traverse((obj) => {
+        if (obj instanceof THREE.InstancedMesh && obj.geometry instanceof THREE.BoxGeometry) {
+          boxInstancedCount += 1;
+        }
+      });
+      expect(boxInstancedCount, `${name} stretched BoxGeometry InstancedMesh`).toBe(0);
+      disposeObject3D(w.group);
+    }
   });
 });

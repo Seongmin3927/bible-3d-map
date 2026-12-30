@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
-import { addDetailedHouse, addTreeGroves } from '../../shared/sharedEffects';
+import { addTreeGroves } from '../../shared/sharedEffects';
 import {
   buildFortification,
   type FortificationResult,
@@ -8,14 +8,18 @@ import {
 import {
   StaticBoxBatcher,
   computeMeshStats,
-  createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
+import {
+  populateWalledCityFabric,
+  type PlacedHouseRecord,
+} from '../../shared/sharedHouseKit';
 import { createMasonryMaterial } from '../../shared/sharedMasonry';
 import {
   createAltarSmokeAndEmbers,
   createLimestoneTerrainMaterial,
   type ShaderLightingUniforms,
 } from '../../shared/sharedShaders';
+import { addGihonSpringFeature } from '../../shared/sharedWaterFeatures';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
 import {
   GIHON_SPRING_X,
@@ -28,6 +32,11 @@ import { addFirstTempleComplex } from './solomonTemple';
 export const SOLOMON_WALL_PATH: ReadonlyArray<[number, number]> = [
   [-76, 62], [-66, 210], [-72, 390], [-56, 560], [-14, 670],
   [48, 635], [64, 520], [72, 360], [76, 200], [76, 62],
+];
+
+const SOLOMON_WALL_POLY: ReadonlyArray<[number, number]> = [
+  ...SOLOMON_WALL_PATH,
+  [-76, 62],
 ];
 
 function mulberry32(seed: number): () => number {
@@ -43,6 +52,7 @@ function mulberry32(seed: number): () => number {
 
 export interface SolomonWorldResult extends BuiltSceneWorld {
   fortification: FortificationResult;
+  placedHouses: PlacedHouseRecord[];
 }
 
 export function buildSolomonWorld(
@@ -67,8 +77,15 @@ export function buildSolomonWorld(
     cedar: new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.82, metalness: 0.04 }),
     gold: new THREE.MeshStandardMaterial({ color: '#d8aa43', roughness: 0.3, metalness: 0.86 }),
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
-    plaster: new THREE.MeshStandardMaterial({ color: '#d9cdb5', roughness: 0.9 }),
+    plaster: new THREE.MeshStandardMaterial({ color: '#dfd3bc', roughness: 0.9 }),
   };
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#9e8f76' });
+  const mPave = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#d5c6ac' });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#cfc0a2', roughness: 0.92 });
+  const mRoof = new THREE.MeshStandardMaterial({ color: '#c2ad8e', roughness: 0.94 });
+  const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
+  const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
+  const mRock = new THREE.MeshStandardMaterial({ color: '#a69984', roughness: 0.95 });
 
   const { altarPos } = addFirstTempleComplex(group, batcher, getH, mats, {
     includeSolomonPalace: true,
@@ -76,7 +93,7 @@ export function buildSolomonWorld(
     quality,
   });
 
-  // Terrain-following ashlar-quoin Solomonic ridge wall (casemate/chamber gate analogy marked `disputed`)
+  // Terrain-following ashlar-quoin Solomonic ridge wall (world-scaled tower/merlon UVs!)
   const fortification = buildFortification({
     path: SOLOMON_WALL_PATH,
     closed: false,
@@ -104,39 +121,55 @@ export function buildSolomonWorld(
   });
   group.add(fortification.group);
 
-  // City of David terraced houses
-  const mDark = new THREE.MeshStandardMaterial({ color: '#1f1914', roughness: 0.96 });
-  const rng = mulberry32(950);
-  for (let i = 0; i < 65; i += 1) {
-    const hz = 225 + rng() * 410;
-    const hx = -44 + rng() * 94;
-    const hy = getH(hx, hz);
-    addDetailedHouse(
-      group,
-      batcher,
-      hx,
-      hy,
-      hz,
-      8 + rng() * 7,
-      8 + rng() * 6,
-      4.5 + rng() * 4.0,
-      (rng() - 0.5) * 0.35,
-      rng() > 0.3 ? mats.plaster : mats.limestoneDark,
-      mats.limestone,
-      mats.limestoneDark,
-      mDark,
-      { pergola: i % 4 === 0, woodMat: mats.cedar, skirtDepth: 11 },
-    );
-  }
+  // Dense City of David AA hillside compounds + Ophel processional stepped street + trees!
+  const placedHouses = populateWalledCityFabric(group, batcher, {
+    wallPoly: SOLOMON_WALL_POLY,
+    wallPath: SOLOMON_WALL_PATH,
+    bounds: { minX: -62, maxX: 62, minZ: 195, maxZ: 645 },
+    streetPaths: [
+      [[0, 175], [2, 345], [8, 495], [14, 636]],
+      [[-45, 345], [2, 345], [62, 342]],
+      [[-36, 495], [8, 495], [46, 498]],
+    ],
+    exclusions: [
+      { x: 0, z: 101, radiusM: 62 }, // Solomon Palace & Forest of Lebanon wing!
+      { x: 0, z: -25, radiusM: 92 }, // Temple platform!
+    ],
+    targetHouses: 46,
+    treeCount: 28,
+    clearanceM: 11.0,
+    houseSpacingM: 13.5,
+    seed: 950,
+    getH,
+    mats: {
+      basement: mBasement,
+      wall: mats.plaster,
+      wallAlt: mPlasterWarm,
+      trim: mats.limestone,
+      roof: mRoof,
+      wood: mats.cedar,
+      dark: mDark,
+      jar: mJar,
+    },
+    paveMat: mPave,
+  });
 
-  // Gihon Spring marker basin at historical Kidron floor (80, 555) Y=24.3
-  const mWater = new THREE.MeshStandardMaterial({ color: '#2b7b94', roughness: 0.25, metalness: 0.15 });
-  const gihonWater = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 1.2, 16), mWater);
-  gihonWater.position.set(GIHON_SPRING_X, GIHON_WATER_Y - 0.4, GIHON_SPRING_Z);
-  group.add(gihonWater);
-  batcher.add(group, createWorldScaledBoxGeometry(19, 4.5, 19, 6), GIHON_SPRING_X, GIHON_WATER_Y - 2.6, GIHON_SPRING_Z, mats.limestoneDark);
+  // Carved rock-grotto Gihon Spring feature at historical Kidron floor (80, 555)
+  addGihonSpringFeature(
+    group,
+    batcher,
+    GIHON_SPRING_X,
+    GIHON_WATER_Y,
+    GIHON_SPRING_Z,
+    getH,
+    sharedUniforms,
+    quality,
+    mats.limestoneDark,
+    mRock,
+  );
 
   // Olive & cypress groves along Mt. of Olives
+  const rng = mulberry32(951);
   const oliveCoords: Array<[number, number, number]> = [];
   const cypressCoords: Array<[number, number, number]> = [];
   for (let i = 0; i < 80; i += 1) {
@@ -149,7 +182,6 @@ export function buildSolomonWorld(
   addTreeGroves(group, oliveCoords, getH, 'olive');
   addTreeGroves(group, cypressCoords, getH, 'cypress');
 
-  // Altar smoke & fire embers
   const { points: smokePoints, material: altarParticleMat } = createAltarSmokeAndEmbers(
     new THREE.Vector3(...altarPos),
   );
@@ -164,6 +196,7 @@ export function buildSolomonWorld(
     altarLightPos: altarPos,
     altarParticleMat,
     fortification,
+    placedHouses,
     onFrame: (elapsedSec) => {
       altarParticleMat.uniforms.uTime.value = elapsedSec;
     },

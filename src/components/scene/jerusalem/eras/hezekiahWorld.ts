@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
-import { addDetailedHouse, addPitchedTent, createCampfirePoints } from '../../shared/sharedEffects';
+import { addPitchedTent, createCampfirePoints } from '../../shared/sharedEffects';
 import {
   addCertaintyBeacon,
   buildFortification,
@@ -11,6 +11,10 @@ import {
   computeMeshStats,
   createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
+import {
+  populateWalledCityFabric,
+  type PlacedHouseRecord,
+} from '../../shared/sharedHouseKit';
 import { createMasonryMaterial } from '../../shared/sharedMasonry';
 import { createRubbleSkirtInstanced } from '../../shared/sharedRocks';
 import {
@@ -18,25 +22,29 @@ import {
   createLimestoneTerrainMaterial,
   type ShaderLightingUniforms,
 } from '../../shared/sharedShaders';
+import {
+  addGihonSpringFeature,
+  addSiloamBasinFeature,
+} from '../../shared/sharedWaterFeatures';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
 import {
   GIHON_SPRING_X,
   GIHON_SPRING_Z,
   GIHON_WATER_Y,
-  SILOAM_CENTER_X,
-  SILOAM_CENTER_Z,
   SILOAM_TERRACE_Y,
   createJerusalemHeightfield,
 } from '../../jerusalemMath';
 import { addFirstTempleComplex } from './solomonTemple';
 
 export const BROAD_WALL_POS = { x: -370, z: 255, thicknessM: 7.0, lengthM: 120 } as const;
+export const HEZEKIAH_SILOAM_X = -42;
+export const HEZEKIAH_SILOAM_Z = 782;
 
 export const HEZEKIAH_WALL_PATH: ReadonlyArray<[number, number]> = [
   [-76, 62],
   [-245, 165],
   [-315, 232],
-  [BROAD_WALL_POS.x, BROAD_WALL_POS.z], // Integrated 7.0m Broad Wall runs right on outer line!
+  [BROAD_WALL_POS.x, BROAD_WALL_POS.z],
   [-432, 282],
   [-465, 510],
   [-360, 725],
@@ -45,6 +53,11 @@ export const HEZEKIAH_WALL_PATH: ReadonlyArray<[number, number]> = [
   [68, 560],
   [74, 290],
   [76, 62],
+];
+
+const HEZEKIAH_WALL_POLY: ReadonlyArray<[number, number]> = [
+  ...HEZEKIAH_WALL_PATH,
+  [-76, 62],
 ];
 
 function mulberry32(seed: number): () => number {
@@ -60,6 +73,7 @@ function mulberry32(seed: number): () => number {
 
 export interface HezekiahWorldResult extends BuiltSceneWorld {
   fortification: FortificationResult;
+  placedHouses: PlacedHouseRecord[];
 }
 
 export function buildHezekiahWorld(
@@ -67,6 +81,7 @@ export function buildHezekiahWorld(
   sharedUniforms: ShaderLightingUniforms,
   getSiegeHighlight: () => boolean = () => false,
   showCertainty = false,
+  showTunnel = false,
 ): HezekiahWorldResult {
   const heightfield = createJerusalemHeightfield('hezekiah');
   const getH = heightfield.getHeight;
@@ -85,17 +100,23 @@ export function buildHezekiahWorld(
     cedar: new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.84, metalness: 0.04 }),
     gold: new THREE.MeshStandardMaterial({ color: '#d8aa43', roughness: 0.3, metalness: 0.86 }),
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
-    plaster: new THREE.MeshStandardMaterial({ color: '#e2d7c2', roughness: 0.88 }),
+    plaster: new THREE.MeshStandardMaterial({ color: '#dfd3bc', roughness: 0.9 }),
   };
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#9c8d74' });
+  const mPave = createMasonryMaterial('iron-age', quality, { tintHex: '#d1c2a8' });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#cec0a4', roughness: 0.92 });
+  const mRoof = new THREE.MeshStandardMaterial({ color: '#bfaa8b', roughness: 0.94 });
+  const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
+  const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
+  const mRock = new THREE.MeshStandardMaterial({ color: '#a69984', roughness: 0.95 });
 
-  // Reuse First Temple module (now with flush yatsia + 3-stone/1-cedar inner court!)
   const { altarPos } = addFirstTempleComplex(group, batcher, getH, mats, {
     includeSolomonPalace: true,
     includeCourtWall: true,
     quality,
   });
 
-  // Integrated Iron Age Fortification Circuit — OPEN north at Temple Terrace (NO 152m closing edge!)
+  // Integrated Iron Age Fortification Circuit (world-scaled UVs on ALL towers/merlons/buttresses!)
   const fortification = buildFortification({
     path: HEZEKIAH_WALL_PATH,
     closed: false,
@@ -130,82 +151,105 @@ export function buildHezekiahWorld(
   // Demolished Iron Age house foundations cleanly INSIDE the 7m Broad Wall (Isa 22:10!)
   const demolRubble: Array<[number, number]> = [];
   for (let i = 0; i < 6; i += 1) {
-    const dx = BROAD_WALL_POS.x - 20 + i * 16;
-    const dz = BROAD_WALL_POS.z + 32 + (i % 2) * 8;
+    const dx = BROAD_WALL_POS.x - 16 + i * 16;
+    const dz = BROAD_WALL_POS.z + 34 + (i % 2) * 8;
     const dy = Math.min(getH(dx, dz), getH(dx + 4, dz + 3));
     batcher.add(group, createWorldScaledBoxGeometry(9.5, 2.8, 1.4, 3), dx, dy + 0.9, dz, mats.limestoneDark, 0.35);
     batcher.add(group, createWorldScaledBoxGeometry(1.4, 2.6, 7.2, 3), dx + 4.1, dy + 0.8, dz + 2.9, mats.limestoneDark, 0.35);
     demolRubble.push([dx - 2, dz + 4], [dx + 3, dz - 3]);
   }
-  group.add(createRubbleSkirtInstanced(demolRubble, getH, mats.limestoneDark, 70109, [0.75, 1.5]));
-
+  group.add(createRubbleSkirtInstanced(demolRubble, (rx, rz) => getH(rx, rz) - 0.3, mats.limestoneDark, 70109, [0.75, 1.5]));
   if (showCertainty) {
-    // Excavated Broad Wall stretch is archaeologically CERTAIN!
     addCertaintyBeacon(group, BROAD_WALL_POS.x, getH(BROAD_WALL_POS.x, BROAD_WALL_POS.z), BROAD_WALL_POS.z, 34, 'certain', getH);
   }
 
-  // City of David + dense Western Hill (Mishneh) refugee housing
-  const mDark = new THREE.MeshStandardMaterial({ color: '#1f1914', roughness: 0.96 });
-  const rng = mulberry32(701);
-  for (let i = 0; i < 126; i += 1) {
-    const inWest = i >= 48;
-    const hx = inWest ? -405 + rng() * 290 : -45 + rng() * 96;
-    const hz = inWest ? 295 + rng() * 410 : 210 + rng() * 520;
-    const hy = getH(hx, hz);
-    addDetailedHouse(
-      group,
-      batcher,
-      hx,
-      hy,
-      hz,
-      8 + rng() * 8.5,
-      8 + rng() * 7.5,
-      4.2 + rng() * 4.5,
-      (rng() - 0.5) * 0.4,
-      rng() > 0.35 ? mats.plaster : mats.limestoneDark,
-      mats.limestone,
-      mats.limestoneDark,
-      mDark,
-      { pergola: i % 5 === 0, woodMat: mats.cedar, skirtDepth: 12 },
-    );
+  // Carved Gihon Spring + Sunken Stepped Stone Siloam Pool strictly INSIDE south wall!
+  addGihonSpringFeature(
+    group,
+    batcher,
+    GIHON_SPRING_X,
+    GIHON_WATER_Y,
+    GIHON_SPRING_Z,
+    getH,
+    sharedUniforms,
+    quality,
+    mats.limestoneDark,
+    mRock,
+  );
+  addSiloamBasinFeature(
+    group,
+    batcher,
+    HEZEKIAH_SILOAM_X,
+    SILOAM_TERRACE_Y,
+    HEZEKIAH_SILOAM_Z,
+    getH,
+    sharedUniforms,
+    mats.limestoneDark,
+    mats.limestone,
+  );
+
+  // Subtle grounded stone wellheads for Hezekiah's Tunnel (ZERO floating cyan cubes!)
+  for (const [wx, wz] of [[GIHON_SPRING_X - 10, GIHON_SPRING_Z + 6], [HEZEKIAH_SILOAM_X + 12, HEZEKIAH_SILOAM_Z - 14]]) {
+    const wy = getH(wx, wz);
+    batcher.add(group, createWorldScaledBoxGeometry(3.2, 2.2, 3.2, 3), wx, wy + 0.3, wz, mats.limestoneDark);
+    batcher.add(group, createWorldScaledBoxGeometry(1.8, 0.4, 1.8, 2), wx, wy + 1.55, wz, mDark);
+  }
+  // Optional [터널 투시] smooth glowing spline strictly INSIDE the eastern ridge!
+  if (showTunnel) {
+    const pts = [
+      [GIHON_SPRING_X - 6, GIHON_SPRING_Z + 4],
+      [42, 618],
+      [22, 678],
+      [-10, 732],
+      [HEZEKIAH_SILOAM_X + 10, HEZEKIAH_SILOAM_Z - 12],
+    ].map(([px, pz]) => new THREE.Vector3(px, getH(px, pz) + 1.4, pz));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tubeGeo = new THREE.TubeGeometry(curve, 48, 1.65, 8, false);
+    const tubeMat = new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.88,
+    });
+    group.add(new THREE.Mesh(tubeGeo, tubeMat));
   }
 
-  // Hezekiah's Tunnel glowing cyan surface route markers: Gihon (80, 555) -> Siloam (-40, 815)
-  const mTunnel = new THREE.MeshStandardMaterial({
-    color: '#38bdf8',
-    emissive: '#0284c7',
-    emissiveIntensity: 0.75,
-    roughness: 0.35,
+  // Dense walled city fabric strictly INSIDE `HEZEKIAH_WALL_POLY` (ZERO wall overlap/spillover!)
+  const placedHouses = populateWalledCityFabric(group, batcher, {
+    wallPoly: HEZEKIAH_WALL_POLY,
+    wallPath: HEZEKIAH_WALL_PATH,
+    bounds: { minX: -455, maxX: 65, minZ: 185, maxZ: 825 },
+    streetPaths: [
+      [[0, 175], [-6, 420], [-20, 620], [HEZEKIAH_SILOAM_X + 4, HEZEKIAH_SILOAM_Z - 18]], // City of David spine
+      [[-395, 610], [-245, 510], [-115, 420], [-6, 420]], // Western Hill cross-avenue
+      [[-340, 320], [-245, 420], [-225, 635]], // Mishneh north-south street
+    ],
+    exclusions: [
+      { x: 0, z: 101, radiusM: 64 },
+      { x: 0, z: -25, radiusM: 94 },
+      { x: HEZEKIAH_SILOAM_X, z: HEZEKIAH_SILOAM_Z, radiusM: 28 },
+      { x: BROAD_WALL_POS.x + 25, z: BROAD_WALL_POS.z + 36, radiusM: 46 }, // keep demolished foundations clear!
+    ],
+    targetHouses: 82,
+    treeCount: 34,
+    clearanceM: 12.0,
+    houseSpacingM: 16.5,
+    seed: 701,
+    getH,
+    mats: {
+      basement: mBasement,
+      wall: mats.plaster,
+      wallAlt: mPlasterWarm,
+      trim: mats.limestone,
+      roof: mRoof,
+      wood: mats.cedar,
+      dark: mDark,
+      jar: mJar,
+    },
+    paveMat: mPave,
   });
-  const mWater = new THREE.MeshStandardMaterial({ color: '#2b7b94', roughness: 0.25, metalness: 0.15 });
-  const gihonWater = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 1.2, 16), mWater);
-  gihonWater.position.set(GIHON_SPRING_X, GIHON_WATER_Y - 0.4, GIHON_SPRING_Z);
-  group.add(gihonWater);
-  const siloamWater = new THREE.Mesh(new THREE.BoxGeometry(22, 1.2, 22), mWater);
-  siloamWater.position.set(SILOAM_CENTER_X, SILOAM_TERRACE_Y + 1.5, SILOAM_CENTER_Z - 14);
-  group.add(siloamWater);
-
-  const tunnelPts: ReadonlyArray<[number, number]> = [
-    [GIHON_SPRING_X, GIHON_SPRING_Z],
-    [45, 595],
-    [68, 650],
-    [12, 705],
-    [-25, 755],
-    [SILOAM_CENTER_X, SILOAM_CENTER_Z],
-  ];
-  for (let i = 0; i < tunnelPts.length - 1; i += 1) {
-    const [x0, z0] = tunnelPts[i];
-    const [x1, z1] = tunnelPts[i + 1];
-    const steps = 4;
-    for (let s = 0; s < steps; s += 1) {
-      const t = (s + 0.5) / steps;
-      const tx = x0 + (x1 - x0) * t;
-      const tz = z0 + (z1 - z0) * t;
-      batcher.add(group, createWorldScaledBoxGeometry(3.4, 2.2, 3.4, 2), tx, getH(tx, tz) + 1.5, tz, mTunnel);
-    }
-  }
 
   // Distant Assyrian siege camp pitched tents + campfires (NW ridge outside Broad Wall)
+  const rng = mulberry32(702);
   const mTent = new THREE.MeshStandardMaterial({ color: '#5c342e', roughness: 0.92 });
   const siegeFires: Array<[number, number, number]> = [];
   for (let i = 0; i < 20; i += 1) {
@@ -233,6 +277,7 @@ export function buildHezekiahWorld(
     altarLightPos: altarPos,
     altarParticleMat,
     fortification,
+    placedHouses,
     eventLight: getSiegeHighlight()
       ? { position: [-665, siegeCampY + 40, -200], color: '#ff6b35', radius: 340, intensity: 1.6 }
       : null,

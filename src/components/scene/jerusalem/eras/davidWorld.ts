@@ -43,6 +43,7 @@ export interface DavidWorldResult extends BuiltSceneWorld {
   fortification: FortificationResult;
   placedHouses: PlacedHouseRecord[];
   palaceBounds: { minCornerY: number; baseBottomY: number };
+  palaceStairMetrics: { maxGapM: number; maxRiseM: number };
 }
 
 function mulberry32(seed: number): () => number {
@@ -80,14 +81,17 @@ export function buildDavidWorld(
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
+  // Share ONE generated fieldstone CanvasTexture set across all 3 material tints (zero duplicate baking!)
   const mFieldstone = createMasonryMaterial('fieldstone', quality);
   const mFieldstoneAO = createMasonryMaterial('fieldstone', quality, { vertexColors: true });
-  const mStoneLight = createMasonryMaterial('fieldstone', quality, { tintHex: '#dfd0b4' });
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#c3b499' });
-  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#cfc0a6' });
+  const mStoneLight = mFieldstone.clone();
+  mStoneLight.color.set('#e2d4ba');
+  const mBasement = mFieldstone.clone();
+  mBasement.color.set('#cfc2aa');
+  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#c6b89e' });
   const mCedar = new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.85, metalness: 0.02 });
-  const mPlaster = new THREE.MeshStandardMaterial({ color: '#dfd3bd', roughness: 0.9 });
-  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d3c4a9', roughness: 0.92 });
+  const mPlaster = new THREE.MeshStandardMaterial({ color: '#dcd2be', roughness: 0.9 });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d4c8b1', roughness: 0.92 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#bfa989', roughness: 0.95 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
@@ -193,32 +197,55 @@ export function buildDavidWorld(
   group.add(palCols);
   // Portico cedar architrave lintel spanning all 6 columns
   batcher.add(group, createWorldScaledBoxGeometry(23.2, 1.2, 7.8, 5), palX, hallBaseY + palColH + 0.6, palZ + 7.2, mCedar);
-  // Climbable monumental palace stair (rise <= 0.30m, mid-landing, flanking cheek walls grounded to street!)
+  // Zero-gap cumulative monumental palace stair (upper flight -> 3.0m overlapping mid-landing -> lower flight!)
   const stZStart = palZ + pD * 0.5 + 1.2;
-  const stRunZ = 18.0;
-  const stEndG = getH(palX, stZStart + stRunZ);
+  const landDepth = 3.0;
+  const flightLen = 9.0;
+  const stEndZ = stZStart + flightLen * 2 + landDepth;
+  const stEndG = getH(palX, stEndZ);
   const totalRise = Math.max(2.4, hallBaseY - stEndG);
-  const stepCount = Math.max(10, Math.ceil(totalRise / 0.3));
-  const midIdx = Math.floor(stepCount * 0.5);
-  const landingExtra = 2.6;
-  for (let s = 0; s < stepCount; s += 1) {
-    const isLanding = s === midIdx;
-    const zOffset = (s / stepCount) * stRunZ + (s > midIdx ? landingExtra : 0);
-    const sz = stZStart + zOffset;
-    const t = s / Math.max(1, stepCount - 1);
-    const stTop = hallBaseY - t * totalRise;
-    const gL = getH(palX - 5.4, sz);
-    const gR = getH(palX + 5.4, sz);
-    const g = Math.min(getH(palX, sz), gL, gR);
-    const stBase = g - 2.4;
-    const stH = Math.max(1.2, stTop - stBase);
-    const treadD = isLanding ? landingExtra + 0.9 : (stRunZ / stepCount) + 0.45;
-    batcher.add(group, createWorldScaledBoxGeometry(9.6, stH, treadD, 4), palX, stBase + stH * 0.5, sz, mStoneLight);
-    // Grounded cheek parapet walls framing both sides of the stair
+  const risePerFlight = totalRise * 0.5;
+  const stepsPerFlight = Math.max(6, Math.ceil(risePerFlight / 0.28));
+  const actualRise = risePerFlight / stepsPerFlight;
+  const treadStep = flightLen / stepsPerFlight;
+  let curZ = stZStart;
+  let prevFrontZ = stZStart;
+  let maxGapM = 0;
+
+  const pushPalaceStep = (zCenter: number, topY: number, depth: number) => {
+    const backZ = zCenter - depth * 0.5;
+    if (backZ > prevFrontZ) maxGapM = Math.max(maxGapM, backZ - prevFrontZ);
+    prevFrontZ = Math.max(prevFrontZ, zCenter + depth * 0.5);
+    const gL = getH(palX - 5.4, zCenter);
+    const gR = getH(palX + 5.4, zCenter);
+    const g = Math.min(getH(palX, zCenter), gL, gR);
+    const stBase = g - 2.6;
+    const stH = Math.max(1.2, topY - stBase);
+    // Darker vertical riser body
+    batcher.add(group, createWorldScaledBoxGeometry(9.6, stH, depth, 4), palX, stBase + stH * 0.5, zCenter, mBasement);
+    // Contrasting pale overhanging tread nosing cap for razor-sharp readability at 1280x800!
+    batcher.add(group, createWorldScaledBoxGeometry(9.8, 0.14, depth + 0.12, 4), palX, topY - 0.05, zCenter + 0.04, mStoneLight);
     for (const side of [-1, 1]) {
       const chH = stH + 1.15;
-      batcher.add(group, createWorldScaledBoxGeometry(0.95, chH, treadD + 0.15, 4), palX + side * 5.25, stBase + chH * 0.5, sz, mBasement);
+      batcher.add(group, createWorldScaledBoxGeometry(0.95, chH, depth + 0.2, 4), palX + side * 5.25, stBase + chH * 0.5, zCenter, mBasement);
     }
+  };
+
+  // Upper flight
+  for (let s = 0; s < stepsPerFlight; s += 1) {
+    const topY = hallBaseY - s * actualRise;
+    pushPalaceStep(curZ + treadStep * 0.5, topY, treadStep + 0.35);
+    curZ += treadStep;
+  }
+  // Mid-flight landing seated flush at curZ with +0.4m overlap on BOTH ends (ZERO gap!)
+  const midLandingY = hallBaseY - stepsPerFlight * actualRise;
+  pushPalaceStep(curZ + landDepth * 0.5, midLandingY, landDepth + 0.8);
+  curZ += landDepth;
+  // Lower flight
+  for (let s = 0; s < stepsPerFlight; s += 1) {
+    const topY = midLandingY - (s + 1) * actualRise;
+    pushPalaceStep(curZ + treadStep * 0.5, topY, treadStep + 0.35);
+    curZ += treadStep;
   }
   if (showCertainty) {
     addCertaintyBeacon(group, palX, palMaxY, palZ, 28, 'disputed', getH);
@@ -237,10 +264,10 @@ export function buildDavidWorld(
       { x: palX, z: palZ, radiusM: 34 },
       { x: 64, z: 315, radiusM: 22 },
     ],
-    targetHouses: 46,
-    treeCount: 28,
+    targetHouses: 60,
+    treeCount: 30,
     clearanceM: 10.5,
-    houseSpacingM: 10.2,
+    houseSpacingM: 9.6,
     seed: 1000,
     getH,
     mats: {
@@ -316,5 +343,6 @@ export function buildDavidWorld(
     fortification,
     placedHouses,
     palaceBounds: { minCornerY: palMinY, baseBottomY: palBottomY },
+    palaceStairMetrics: { maxGapM, maxRiseM: actualRise },
   };
 }

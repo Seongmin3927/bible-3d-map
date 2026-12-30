@@ -126,17 +126,17 @@ const MASONRY_PRESETS: Record<MasonryPreset, PresetConfig> = {
     bumpStrength: 4.0,
     patchedMix: true,
   },
-  // Temple & plaza dressed limestone flagstones (1-2m paving slabs, warm tone variation)
+  // Temple & plaza dressed limestone flagstones (warmed/darkened ~18% so courts never blow out!)
   flagstone: {
     seed: 3311,
     rows: 4,
     cols: 4,
     mortarGap: 0.032,
-    irregularity: 0.05,
-    baseRgb: [220, 208, 184],
-    altRgb: [194, 180, 154],
-    mortarRgb: [128, 115, 96],
-    roughBase: 214,
+    irregularity: 0.08,
+    baseRgb: [188, 176, 154],
+    altRgb: [164, 152, 132],
+    mortarRgb: [112, 100, 84],
+    roughBase: 224,
     bumpStrength: 2.6,
   },
 };
@@ -260,17 +260,17 @@ export function createMasonryTextureSet(
         sb += 7;
       }
       if (cfg.patchedMix) {
-        // Larger, softer repair zones (reduced contrast ~40% to avoid B&W camouflage shimmer!)
+        // Larger, softer repair zones (eliminates distance speckling!)
         const patchZone = tileableNoise(u, v, 2, cfg.seed + 503);
         const fresh = patchZone > 0.54 ? stoneIsFresh[sIdx] === 1 || patchZone > 0.68 : false;
         if (fresh) {
-          sr = 198 + (tone - 0.5) * 12;
-          sg = 186 + (tone - 0.5) * 12;
-          sb = 162 + (tone - 0.5) * 10;
+          sr = 186 + (tone - 0.5) * 8;
+          sg = 175 + (tone - 0.5) * 8;
+          sb = 154 + (tone - 0.5) * 7;
         } else {
-          sr = 154 + (tone - 0.5) * 14;
-          sg = 142 + (tone - 0.5) * 14;
-          sb = 122 + (tone - 0.5) * 12;
+          sr = 158 + (tone - 0.5) * 9;
+          sg = 147 + (tone - 0.5) * 9;
+          sb = 128 + (tone - 0.5) * 8;
         }
       }
 

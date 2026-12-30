@@ -25,6 +25,7 @@ import {
 import {
   addGihonSpringFeature,
   addSiloamBasinFeature,
+  type SiloamBasinMetrics,
 } from '../../shared/sharedWaterFeatures';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
 import {
@@ -74,6 +75,7 @@ function mulberry32(seed: number): () => number {
 export interface HezekiahWorldResult extends BuiltSceneWorld {
   fortification: FortificationResult;
   placedHouses: PlacedHouseRecord[];
+  siloamMetrics: SiloamBasinMetrics;
 }
 
 export function buildHezekiahWorld(
@@ -100,12 +102,12 @@ export function buildHezekiahWorld(
     cedar: new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.84, metalness: 0.04 }),
     gold: new THREE.MeshStandardMaterial({ color: '#d8aa43', roughness: 0.3, metalness: 0.86 }),
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
-    plaster: new THREE.MeshStandardMaterial({ color: '#dfd3bd', roughness: 0.9 }),
+    plaster: new THREE.MeshStandardMaterial({ color: '#dcd2be', roughness: 0.9 }),
     flagstone: createMasonryMaterial('flagstone', quality),
   };
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#c3b499' });
-  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#cfc0a6' });
-  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d3c4a9', roughness: 0.92 });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#cfc2aa' });
+  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#c6b89e' });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d4c8b1', roughness: 0.92 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#bfaa8b', roughness: 0.94 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
@@ -115,6 +117,7 @@ export function buildHezekiahWorld(
     includeSolomonPalace: true,
     includeCourtWall: true,
     quality,
+    sharedUniforms,
   });
 
   // Integrated Iron Age Fortification Circuit (world-scaled UVs on ALL towers/merlons/buttresses!)
@@ -177,7 +180,7 @@ export function buildHezekiahWorld(
     mats.limestoneDark,
     mRock,
   );
-  addSiloamBasinFeature(
+  const siloamMetrics = addSiloamBasinFeature(
     group,
     batcher,
     HEZEKIAH_SILOAM_X,
@@ -274,10 +277,10 @@ export function buildHezekiahWorld(
       { x: HEZEKIAH_SILOAM_X, z: HEZEKIAH_SILOAM_Z, radiusM: 28 },
       { x: BROAD_WALL_POS.x + 25, z: BROAD_WALL_POS.z + 36, radiusM: 46 }, // keep demolished foundations clear!
     ],
-    targetHouses: 108,
-    treeCount: 42,
+    targetHouses: 165,
+    treeCount: 48,
     clearanceM: 12.0,
-    houseSpacingM: 10.2,
+    houseSpacingM: 9.2,
     seed: 701,
     getH,
     mats: {
@@ -323,6 +326,7 @@ export function buildHezekiahWorld(
     altarParticleMat,
     fortification,
     placedHouses,
+    siloamMetrics,
     eventLight: getSiegeHighlight()
       ? { position: [-665, siegeCampY + 40, -200], color: '#ff6b35', radius: 340, intensity: 1.6 }
       : null,

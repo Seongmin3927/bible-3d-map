@@ -253,4 +253,23 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
       disposeObject3D(w.group);
     }
   });
+
+  it('M27.5 Loop 3: enforces zero-gap David palace stair & sunken Siloam rims hugging local grade', () => {
+    const shared = createSharedUniforms(DAY_ATMO);
+    const david = buildDavidWorld('standard', shared);
+    expect(david.palaceStairMetrics.maxGapM).toBeLessThanOrEqual(0.05);
+    expect(david.palaceStairMetrics.maxRiseM).toBeLessThanOrEqual(0.32);
+    disposeObject3D(david.group);
+
+    const hez = buildHezekiahWorld('standard', shared);
+    expect(hez.siloamMetrics.rimTop - hez.siloamMetrics.outerMinY).toBeLessThanOrEqual(1.25);
+    expect(hez.siloamMetrics.waterY).toBeLessThan(hez.siloamMetrics.rimTop - 0.8);
+    expect(hez.placedHouses.length).toBeGreaterThanOrEqual(100);
+    disposeObject3D(hez.group);
+
+    const neh = buildNehemiahWorld('standard', shared);
+    expect(neh.siloamMetrics.rimTop - neh.siloamMetrics.outerMinY).toBeLessThanOrEqual(1.25);
+    expect(neh.siloamMetrics.waterY).toBeLessThan(neh.siloamMetrics.rimTop - 0.8);
+    disposeObject3D(neh.group);
+  });
 });

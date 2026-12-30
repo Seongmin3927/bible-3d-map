@@ -547,6 +547,18 @@ export function buildJerusalemWorld(
       dummy.scale.set(spec.width, h, tread + 0.25);
       dummy.updateMatrix();
       extStepMatrices.push(dummy.matrix.clone());
+      // Contrasting pale marble tread nosing band on every 2nd step so stairs read crisply!
+      if (s % 2 === 0) {
+        addBoxMesh(tmGroup, spec.width + 0.2, 0.14, tread + 0.18, spec.cx, topY + 0.04, sz + 0.06, mMarble, 0, false, true);
+      }
+    }
+    // Stepped ashlar cheek parapet walls framing both edges of each monumental Hulda stairway
+    for (const side of [-1, 1]) {
+      const cheekX = spec.cx + side * (spec.width * 0.5 + 0.7);
+      const upperH = huldaSillY + 1.4 - baseBot;
+      addBoxMesh(tmGroup, 1.4, upperH, 9.0, cheekX, baseBot + upperH * 0.5, huldaRunStart + 2.0, mAshlar, 0, true, true);
+      const lowerH = (huldaSillY + footY) * 0.5 + 1.2 - baseBot;
+      addBoxMesh(tmGroup, 1.4, lowerH, 16.5, cheekX, baseBot + lowerH * 0.5, huldaRunStart + 14.5, mAshlar, 0, true, true);
     }
   }
   // Hulda arched gate dark portals in southern retaining wall (fully visible above upper landing!)
@@ -988,6 +1000,18 @@ export function buildJerusalemWorld(
     [tmSeX, tmSeZ], // exact Temple Mount SE retaining wall corner (+8° skew)
   ];
 
+  // Smooth consecutive outer AD 30 wall segment top heights (2-pass moving average -> zero abrupt block drops!)
+  interface WallSeg {
+    mx: number;
+    mz: number;
+    ang: number;
+    segLen: number;
+    minY: number;
+    rawMaxY: number;
+    wallTop: number;
+    hasTower: boolean;
+  }
+  const wallSegs: WallSeg[] = [];
   for (let i = 0; i < wallPath.length - 1; i += 1) {
     const [x1, z1] = wallPath[i];
     const [x2, z2] = wallPath[i + 1];
@@ -1007,7 +1031,6 @@ export function buildJerusalemWorld(
       const mz = z1 + (z2 - z1) * tMid;
       const bx = x1 + (x2 - x1) * t1;
       const bz = z1 + (z2 - z1) * t1;
-      // Sample endpoints, midpoint, AND lateral faces so steep cliffs NEVER expose wall gaps!
       const ys = [
         getTerrainHeight(ax, az),
         getTerrainHeight(mx, mz),
@@ -1016,38 +1039,46 @@ export function buildJerusalemWorld(
         getTerrainHeight(mx - nx * 3.6, mz - nz * 3.6),
       ];
       const minY = Math.min(...ys);
-      const maxY = Math.max(...ys);
-      const wallBot = minY - 14;
-      const wallTop = maxY + 18;
-      const segH = Math.max(32, wallTop - wallBot);
-      const segCenterY = (wallBot + wallTop) * 0.5;
-      dummy.position.set(mx, segCenterY, mz);
-      dummy.rotation.set(0, ang, 0);
-      dummy.scale.set(segLen, segH, 6.6);
+      const rawMaxY = Math.max(...ys);
+      wallSegs.push({ mx, mz, ang, segLen, minY, rawMaxY, wallTop: rawMaxY + 18, hasTower: s % 4 === 0 });
+    }
+  }
+  for (let pass = 0; pass < 2; pass += 1) {
+    const next = wallSegs.map((seg, i) => {
+      const p = wallSegs[Math.max(0, i - 1)].wallTop;
+      const q = wallSegs[Math.min(wallSegs.length - 1, i + 1)].wallTop;
+      return Math.max(seg.rawMaxY + 14.5, p * 0.25 + seg.wallTop * 0.5 + q * 0.25);
+    });
+    for (let i = 0; i < wallSegs.length; i += 1) wallSegs[i].wallTop = next[i];
+  }
+  for (const seg of wallSegs) {
+    const wallBot = seg.minY - 14;
+    const segH = Math.max(32, seg.wallTop - wallBot);
+    dummy.position.set(seg.mx, (wallBot + seg.wallTop) * 0.5, seg.mz);
+    dummy.rotation.set(0, seg.ang, 0);
+    dummy.scale.set(seg.segLen, segH, 6.6);
+    dummy.updateMatrix();
+    wallMatrices.push(dummy.matrix.clone());
+
+    for (const mo of [-seg.segLen * 0.28, seg.segLen * 0.28]) {
+      dummy.position.set(
+        seg.mx + Math.cos(seg.ang) * mo,
+        seg.wallTop + 1.6,
+        seg.mz - Math.sin(seg.ang) * mo,
+      );
+      dummy.scale.set(3.2, 3.2, 6.9);
       dummy.updateMatrix();
-      wallMatrices.push(dummy.matrix.clone());
+      merlonMatrices.push(dummy.matrix.clone());
+    }
 
-      // Crenellation merlons seated squarely along continuous wallTop
-      for (const mo of [-segLen * 0.28, segLen * 0.28]) {
-        dummy.position.set(
-          mx + Math.cos(ang) * mo,
-          wallTop + 1.6,
-          mz - Math.sin(ang) * mo,
-        );
-        dummy.scale.set(3.2, 3.2, 6.9);
-        dummy.updateMatrix();
-        merlonMatrices.push(dummy.matrix.clone());
-      }
-
-      if (s % 4 === 0) {
-        const towBot = minY - 16;
-        const towTop = wallTop + 5.0;
-        const towH = Math.max(38, towTop - towBot);
-        dummy.position.set(mx, (towBot + towTop) * 0.5, mz);
-        dummy.scale.set(11.8, towH, 11.8);
-        dummy.updateMatrix();
-        towerMatrices.push(dummy.matrix.clone());
-      }
+    if (seg.hasTower) {
+      const towBot = seg.minY - 16;
+      const towTop = seg.wallTop + 5.0;
+      const towH = Math.max(38, towTop - towBot);
+      dummy.position.set(seg.mx, (towBot + towTop) * 0.5, seg.mz);
+      dummy.scale.set(11.8, towH, 11.8);
+      dummy.updateMatrix();
+      towerMatrices.push(dummy.matrix.clone());
     }
   }
   // Seamless SE corner junction bastion tying outer AD 30 wall into the Herodian Temple Mount wall
@@ -1454,43 +1485,59 @@ export function buildJerusalemWorld(
       roadCurbMatrices.push(dummy.matrix.clone());
     }
   }
-  // 3 Level Ashlar-Retained Hulda Forecourt Terraces + 2 Stepped Stair Flights (NO sawtooth barrier!)
-  const pushTerrace = (cx: number, cz: number, w: number, d: number, yaw: number, topY: number) => {
-    const botY = topY - 18;
+  // 4 strictly non-overlapping, 4-corner sampled Hulda Forecourt Terraces + 3 exact edge-to-edge stair flights!
+  const terraceDefs: Array<[number, number]> = [
+    [-78, -40], // T1 West Double Gate
+    [-32, 4],   // T2 East Double Gate
+    [12, 36],   // T3 Mid Terrace
+    [44, 98],   // T4 Triple Gate
+  ];
+  const terraceDepth = 11.5;
+  const terraceZ = 261;
+  const terraceTops: number[] = [];
+  for (const [lx0, lx1] of terraceDefs) {
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const lx of [lx0, (lx0 + lx1) * 0.5, lx1]) {
+      for (const lz of [terraceZ - terraceDepth * 0.5, terraceZ + terraceDepth * 0.5]) {
+        const [wx, , wz] = templeMountToWorld(lx, 0, lz);
+        const cy = getTerrainHeight(wx, wz);
+        if (cy < minY) minY = cy;
+        if (cy > maxY) maxY = cy;
+      }
+    }
+    const topY = maxY + 0.35;
+    const botY = minY - 16;
     const h = topY - botY;
-    addBoxMesh(group, w, h, d, cx, botY + h * 0.5, cz, mAshlar, yaw, true, true);
-    addBoxMesh(group, w - 0.6, 0.32, d - 0.6, cx, topY + 0.16, cz, mCourtyard, yaw, false, true);
-    // Low south retaining parapet curb
-    const sx = cx + Math.sin(yaw) * (d * 0.5 - 0.35);
-    const sz = cz + Math.cos(yaw) * (d * 0.5 - 0.35);
-    addBoxMesh(group, w, 0.72, 0.65, sx, topY + 0.4, sz, mAshlar, yaw, true, true);
-  };
-  const [dblFx, , dblFz] = templeMountToWorld(-36, 0, 261);
-  const [midFx, , midFz] = templeMountToWorld(18, 0, 261);
-  const [trpFx, , trpFz] = templeMountToWorld(70, 0, 261);
-  const dblTopY = getTerrainHeight(dblFx, dblFz) + 0.45;
-  const trpTopY = getTerrainHeight(trpFx, trpFz) + 0.45;
-  const midTopY = (dblTopY + trpTopY) * 0.5;
-  pushTerrace(dblFx, dblFz, 82, 11.5, TEMPLE_MOUNT_SKEW_RAD, dblTopY);
-  pushTerrace(midFx, midFz, 28, 11.5, TEMPLE_MOUNT_SKEW_RAD, midTopY);
-  pushTerrace(trpFx, trpFz, 58, 12.5, TEMPLE_MOUNT_SKEW_RAD, trpTopY);
-  // 2 clean stair flights connecting Double Gate Terrace -> Mid Terrace -> Triple Gate Terrace
-  for (const [lx0, lx1, y0, y1] of [
-    [-2, 8, dblTopY, midTopY],
-    [32, 44, midTopY, trpTopY],
-  ]) {
-    const steps = Math.max(4, Math.ceil(Math.abs(y1 - y0) / 0.38));
+    const w = lx1 - lx0;
+    const [cx, , cz] = templeMountToWorld((lx0 + lx1) * 0.5, 0, terraceZ);
+    addBoxMesh(group, w, h, terraceDepth, cx, botY + h * 0.5, cz, mAshlar, TEMPLE_MOUNT_SKEW_RAD, true, true);
+    addBoxMesh(group, w - 0.5, 0.3, terraceDepth - 0.5, cx, topY + 0.15, cz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
+    const sx = cx + Math.sin(TEMPLE_MOUNT_SKEW_RAD) * (terraceDepth * 0.5 - 0.35);
+    const sz = cz + Math.cos(TEMPLE_MOUNT_SKEW_RAD) * (terraceDepth * 0.5 - 0.35);
+    addBoxMesh(group, w, 0.68, 0.65, sx, topY + 0.36, sz, mAshlar, TEMPLE_MOUNT_SKEW_RAD, true, true);
+    terraceTops.push(topY);
+  }
+  // 3 exact edge-to-edge stair flights strictly inside the 8m gaps (ZERO overlap!)
+  for (let i = 0; i < terraceDefs.length - 1; i += 1) {
+    const gx0 = terraceDefs[i][1];
+    const gx1 = terraceDefs[i + 1][0];
+    const y0 = terraceTops[i];
+    const y1 = terraceTops[i + 1];
+    const steps = Math.max(5, Math.ceil(Math.abs(y1 - y0) / 0.35));
+    const stepW = (gx1 - gx0) / steps;
     for (let s = 0; s < steps; s += 1) {
       const t = (s + 0.5) / steps;
-      const lx = lx0 + (lx1 - lx0) * t;
-      const [wx, , wz] = templeMountToWorld(lx, 0, 261);
+      const lx = gx0 + (gx1 - gx0) * t;
+      const [wx, , wz] = templeMountToWorld(lx, 0, terraceZ);
       const top = y0 + (y1 - y0) * t;
-      const h = Math.max(2.0, top - (Math.min(y0, y1) - 10));
-      addBoxMesh(group, (lx1 - lx0) / steps + 0.35, h, 9.6, wx, top - h * 0.5, wz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
+      const h = Math.max(3.0, top - (Math.min(y0, y1) - 12));
+      addBoxMesh(group, stepW + 0.12, h, 9.8, wx, top - h * 0.5, wz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
     }
   }
 
-  // Multi-Switchback Kidron Valley Trail: narrow 3.8m earth-toned hillside trail (mWall, NOT bright white highway!)
+  // Multi-Switchback Kidron Valley Trail: narrow 3.8m dusty earth-ochre trail (NOT pale limestone!)
+  const mEarthTrail = new THREE.MeshStandardMaterial({ color: '#9a8569', roughness: 0.96, metalness: 0 });
   const kidronTrailMatrices: THREE.Matrix4[] = [];
   const kidronPts = sampleKidronPathPoints();
   for (let i = 0; i < kidronPts.length - 1; i += 1) {
@@ -1510,13 +1557,13 @@ export function buildJerusalemWorld(
     dummy.updateMatrix();
     kidronTrailMatrices.push(dummy.matrix.clone());
   }
-  // Finalize Pilgrimage Road, low stone curbs, and earth-toned Kidron Trail
+  // Finalize Pilgrimage Road, low stone curbs, and dusty earth Kidron Trail
   group.add(makeInstanced(unitBoxGeo, mCourtyard, roadSlabMatrices, false, true));
   if (roadCurbMatrices.length > 0) {
     group.add(makeInstanced(unitBoxGeo, mAshlar, roadCurbMatrices, true, true));
   }
   if (kidronTrailMatrices.length > 0) {
-    group.add(makeInstanced(unitBoxGeo, mWall, kidronTrailMatrices, false, true));
+    group.add(makeInstanced(unitBoxGeo, mEarthTrail, kidronTrailMatrices, false, true));
   }
 
   // =========================================================================

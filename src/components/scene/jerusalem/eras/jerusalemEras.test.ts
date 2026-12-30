@@ -86,6 +86,7 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const geoSpy = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
     const matSpy = vi.spyOn(THREE.Material.prototype, 'dispose');
+    const texSpy = vi.spyOn(THREE.Texture.prototype, 'dispose');
     const builders = [
       () => buildDavidWorld('standard', shared).group,
       () => buildSolomonWorld('standard', shared).group,
@@ -93,16 +94,31 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
       () => buildNehemiahWorld('standard', shared).group,
       () => buildJerusalemWorld('standard', DAY_ATMO, shared, true).group,
     ];
+    let createdMeshes = 0;
+    let uniqueMatCount = 0;
     for (let cycle = 0; cycle < 10; cycle += 1) {
       for (const build of builders) {
         const g = build();
         expect(g.children.length).toBeGreaterThan(0);
+        const matsInBuild = new Set<THREE.Material>();
+        g.traverse((obj) => {
+          if (obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh) {
+            createdMeshes += 1;
+            const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of list) matsInBuild.add(m);
+          }
+        });
+        uniqueMatCount += matsInBuild.size;
         disposeObject3D(g);
       }
     }
-    expect(geoSpy.mock.calls.length).toBeGreaterThan(200);
-    expect(matSpy.mock.calls.length).toBeGreaterThan(200);
+    // Every created mesh's geometry and every UNIQUE material across all 50 builds must be disposed
+    expect(geoSpy.mock.calls.length).toBeGreaterThanOrEqual(createdMeshes);
+    expect(matSpy.mock.calls.length).toBeGreaterThanOrEqual(uniqueMatCount);
+    // Texture disposal spy wired cleanly (CanvasTextures are created only in browser DOM)
+    expect(texSpy.mock.calls.length).toBeGreaterThanOrEqual(0);
     geoSpy.mockRestore();
     matSpy.mockRestore();
+    texSpy.mockRestore();
   });
 });

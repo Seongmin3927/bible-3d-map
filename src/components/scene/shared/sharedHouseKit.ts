@@ -95,13 +95,18 @@ export function addHillsideCompoundHouse(
   }
 
   const baseBottomY = minY - 3.6;
-  const floorY = maxY + 0.25;
-  const podH = Math.max(3.8, floorY - baseBottomY);
+  // Mid-slope split-level terrace cut halves exposed downhill plinth height (kills tall dark crate look!)
+  const floorY = (minY + maxY) * 0.5 + 0.35;
+  const podH = Math.max(3.6, floorY - baseBottomY);
   const kind = ((archetype % 6) + 6) % 6;
 
-  // 1. Darker rough-stone retaining basement podium + crisp projecting cornice band
+  // 1. Stone retaining basement podium + lower terrace bench on steep slopes + cornice band
   addBox(w + 0.65, podH, d + 0.65, 0, baseBottomY + podH * 0.5, 0, mats.basement, 0, 5.5);
-  addBox(w + 1.0, 0.36, d + 1.0, 0, floorY + 0.08, 0, mats.trim, 0, 4);
+  if (maxY - minY > 1.8) {
+    const benchH = Math.max(2.0, podH * 0.45);
+    addBox(w + 1.8, benchH, d + 1.8, 0, baseBottomY + benchH * 0.5, 0, mats.basement, 0, 5.5);
+  }
+  addBox(w + 1.0, 0.34, d + 1.0, 0, floorY + 0.08, 0, mats.trim, 0, 4);
 
   // 2. Main upper living volume + packed-earth roof + raised parapet rim
   const bodyMat = kind % 2 === 0 ? mats.wall : mats.wallAlt;
@@ -161,9 +166,9 @@ export function addHillsideCompoundHouse(
     addBox(tw + 0.24, 0.42, td + 0.24, -w * 0.18, roofY + 0.2 + th + 0.18, -d * 0.18, mats.trim, 0, 4);
     addBox(0.68, 1.45, 0.2, -w * 0.18, roofY + 0.92, -d * 0.18 + td * 0.5 + 0.04, mats.dark, 0, 2);
   } else if (kind === 3) {
-    // Grounded forecourt compound terrace pad + dry-stone enclosing walls sunk to sampled terrain!
+    // Open-entrance compact forecourt compound pad (never sealed, never intrudes into streets!)
     const cw = w * 0.92;
-    const cd = d * 0.48;
+    const cd = Math.min(d * 0.38, 3.2);
     const cz = d * 0.5 + cd * 0.5 + 0.15;
     let cMin = getH(...toWorld(0, cz));
     for (const sx of [-cw * 0.52, cw * 0.52]) {
@@ -175,11 +180,14 @@ export function addHillsideCompoundHouse(
     const cBot = cMin - 2.8;
     const cPadH = Math.max(2.8, floorY + 0.05 - cBot);
     addBox(cw, cPadH, cd, 0, cBot + cPadH * 0.5, cz, mats.roof, 0, 4.5);
-    const wTop = floorY + 1.35;
+    const wTop = floorY + 1.3;
     const wH = Math.max(1.8, wTop - cBot);
-    addBox(cw, wH, 0.55, 0, cBot + wH * 0.5, cz + cd * 0.5 - 0.25, mats.basement, 0, 4);
-    addBox(0.55, wH, cd, -cw * 0.5 + 0.25, cBot + wH * 0.5, cz, mats.basement, 0, 4);
-    addBox(0.55, wH, cd, cw * 0.5 - 0.25, cBot + wH * 0.5, cz, mats.basement, 0, 4);
+    // Split front wall around a 1.8m wide open entrance gap!
+    const segW = Math.max(0.8, (cw - 1.8) * 0.5);
+    addBox(segW, wH, 0.52, -(cw - segW) * 0.5, cBot + wH * 0.5, cz + cd * 0.5 - 0.25, mats.basement, 0, 4);
+    addBox(segW, wH, 0.52, (cw - segW) * 0.5, cBot + wH * 0.5, cz + cd * 0.5 - 0.25, mats.basement, 0, 4);
+    addBox(0.52, wH, cd, -cw * 0.5 + 0.25, cBot + wH * 0.5, cz, mats.basement, 0, 4);
+    addBox(0.52, wH, cd, cw * 0.5 - 0.25, cBot + wH * 0.5, cz, mats.basement, 0, 4);
   }
 
   // Exterior stone staircase along side wall grounded cleanly down to sampled terrain
@@ -234,7 +242,7 @@ export function addSteppedUrbanStreet(
     const len = Math.hypot(bx - ax, bz - az);
     const ya = getH(ax, az);
     const yb = getH(bx, bz);
-    if (depth < 6 && len > 1.2 && (len > 4.0 || Math.abs(yb - ya) > 0.35)) {
+    if (depth < 9 && len > 1.2 && (len > 4.0 || Math.abs(yb - ya) > 0.35)) {
       const mx = (ax + bx) * 0.5;
       const mz = (az + bz) * 0.5;
       pushSeg(ax, az, mx, mz, depth + 1);
@@ -362,48 +370,78 @@ export function populateWalledCityFabric(
     return true;
   };
 
-  // Stage A: Cluster street-lining houses up to 62% of budget so Stage B always fills inner neighborhood blocks!
-  const stageACap = Math.floor(targetHouses * 0.62);
-  for (const sp of streetPaths) {
+  // Stage A: Allocate street-lining quota PROPORTIONALLY by street length across ALL streets (shuffled lots!)
+  // Houses on BOTH sides face inward toward the street (`atan2(-nx*side, -nz*side)`).
+  const stageACap = Math.floor(targetHouses * 0.68);
+  const streetLengths = streetPaths.map((sp) => {
+    let sum = 0;
+    for (let i = 0; i < sp.length - 1; i += 1) {
+      sum += Math.hypot(sp[i + 1][0] - sp[i][0], sp[i + 1][1] - sp[i][1]);
+    }
+    return sum;
+  });
+  const totalStreetLen = Math.max(1, streetLengths.reduce((a, b) => a + b, 0));
+
+  streetPaths.forEach((sp, sIdx) => {
+    const quota = Math.max(4, Math.round((streetLengths[sIdx] / totalStreetLen) * stageACap));
+    const candidates: Array<{ cx: number; cz: number; rot: number; side: number }> = [];
     for (let i = 0; i < sp.length - 1; i += 1) {
       const [x0, z0] = sp[i];
       const [x1, z1] = sp[i + 1];
       const segLen = Math.hypot(x1 - x0, z1 - z0);
-      if (segLen < 12) continue;
+      if (segLen < 10) continue;
       const dx = (x1 - x0) / segLen;
       const dz = (z1 - z0) / segLen;
       const nx = -dz;
       const nz = dx;
-      const streetYaw = -Math.atan2(dz, dx);
-      for (let dist = 10; dist < segLen - 8 && placed.length < stageACap; dist += 13) {
+      for (let dist = 9; dist < segLen - 6; dist += 11.5) {
         const bx = x0 + dx * dist;
         const bz = z0 + dz * dist;
         for (const side of [-1, 1]) {
-          if (placed.length >= stageACap || rng() < 0.25) continue;
-          const off = 10.2 + rng() * 2.4;
+          const off = 9.4 + rng() * 1.8;
           const cx = bx + nx * side * off;
           const cz = bz + nz * side * off;
-          const w = 6.6 + rng() * 4.2;
-          const d = 6.0 + rng() * 3.6;
-          if (tryPlace(cx, cz, w, d, streetYaw + (rng() - 0.5) * 0.16, Math.max(8.2, houseSpacingM * 0.78))) {
-            // Subtle worn-earth/flagstone shared terrace apron tying adjacent street houses together!
-            const gy = getH(cx, cz);
-            const tPadY = gy - 2.6;
-            const tH = Math.max(2.6, gy + 0.12 - tPadY);
-            batcher.add(
-              group,
-              createWorldScaledBoxGeometry(w + 5.2, tH, d + 4.4, 5.5),
-              cx,
-              tPadY + tH * 0.5,
-              cz,
-              paveMat,
-              streetYaw,
-            );
-          }
+          // Three.js +Z facade faces street when rotation.y = atan2(-nx*side, -nz*side)!
+          const rot = Math.atan2(-nx * side, -nz * side) + (rng() - 0.5) * 0.14;
+          candidates.push({ cx, cz, rot, side });
         }
       }
     }
-  }
+    // Fisher-Yates shuffle so every street populates evenly from end to end (no starving cross-lanes!)
+    for (let k = candidates.length - 1; k > 0; k -= 1) {
+      const j = Math.floor(rng() * (k + 1));
+      const tmp = candidates[k];
+      candidates[k] = candidates[j];
+      candidates[j] = tmp;
+    }
+    let builtHere = 0;
+    for (const c of candidates) {
+      if (builtHere >= quota || placed.length >= targetHouses) break;
+      const w = 6.6 + rng() * 4.0;
+      const d = 5.8 + rng() * 3.4;
+      if (tryPlace(c.cx, c.cz, w, d, c.rot, Math.max(8.0, houseSpacingM * 0.78))) {
+        builtHere += 1;
+        // 4-corner grounded terrace apron (ZERO downhill floating or pale jutting edges!)
+        const aW = w + 4.2;
+        const aD = d + 3.6;
+        const aCos = Math.cos(c.rot);
+        const aSin = Math.sin(c.rot);
+        let aMin = getH(c.cx, c.cz);
+        let aMax = aMin;
+        for (const sx of [-aW * 0.5, aW * 0.5]) {
+          for (const sz of [-aD * 0.5, aD * 0.5]) {
+            const cy = getH(c.cx + sx * aCos + sz * aSin, c.cz - sx * aSin + sz * aCos);
+            if (cy < aMin) aMin = cy;
+            if (cy > aMax) aMax = cy;
+          }
+        }
+        const aBot = aMin - 2.8;
+        const aTop = Math.min(aMax + 0.08, (aMin + aMax) * 0.5 + 0.2);
+        const aH = Math.max(2.6, aTop - aBot);
+        batcher.add(group, createWorldScaledBoxGeometry(aW, aH, aD, 5.5), c.cx, aBot + aH * 0.5, c.cz, paveMat, c.rot);
+      }
+    }
+  });
 
   // Stage B: Fill inner neighborhood blocks with tighter clustered compounds
   for (let tries = 0; tries < targetHouses * 18 && placed.length < targetHouses; tries += 1) {

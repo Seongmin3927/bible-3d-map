@@ -77,12 +77,12 @@ export function buildSolomonWorld(
     cedar: new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.82, metalness: 0.04 }),
     gold: new THREE.MeshStandardMaterial({ color: '#d8aa43', roughness: 0.3, metalness: 0.86 }),
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
-    plaster: new THREE.MeshStandardMaterial({ color: '#dfd3bd', roughness: 0.9 }),
+    plaster: new THREE.MeshStandardMaterial({ color: '#dcd2be', roughness: 0.9 }),
     flagstone: createMasonryMaterial('flagstone', quality),
   };
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#c3b499' });
-  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#cfc0a6' });
-  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d3c4a9', roughness: 0.92 });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#cfc2aa' });
+  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#c6b89e' });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d4c8b1', roughness: 0.92 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#c2ad8e', roughness: 0.94 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
@@ -92,6 +92,7 @@ export function buildSolomonWorld(
     includeSolomonPalace: true,
     includeCourtWall: true,
     quality,
+    sharedUniforms,
   });
 
   // Terrain-following ashlar-quoin Solomonic ridge wall (world-scaled tower/merlon UVs!)
@@ -136,10 +137,10 @@ export function buildSolomonWorld(
       { x: 0, z: 101, radiusM: 62 }, // Solomon Palace & Forest of Lebanon wing!
       { x: 0, z: -25, radiusM: 92 }, // Temple platform!
     ],
-    targetHouses: 56,
-    treeCount: 32,
+    targetHouses: 74,
+    treeCount: 36,
     clearanceM: 11.0,
-    houseSpacingM: 10.2,
+    houseSpacingM: 9.6,
     seed: 950,
     getH,
     mats: {

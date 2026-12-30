@@ -939,7 +939,7 @@ export function addTreeGroves(
   trunks.castShadow = true;
   canopies.castShadow = true;
   canopies.receiveShadow = true;
-  const palette = ['#556846', '#637552', '#4d5f41', '#6d7d5c'].map((hex) => new THREE.Color(hex));
+  const palette = ['#5c6648', '#6a7256', '#4f5a3e', '#737a5e'].map((hex) => new THREE.Color(hex));
   const tmpCol = new THREE.Color();
   const lobeSpecs: Array<[number, number, number, number, number, number]> = [
     [0.0, 4.8, 0.0, 1.35, 0.86, 1.2],

@@ -4,6 +4,10 @@ import {
   createClassicalColumnGeometry,
   createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
+import {
+  createWaveWaterMaterial,
+  type ShaderLightingUniforms,
+} from '../../shared/sharedShaders';
 
 /**
  * First Temple proportions (1 Kings 6:2, 7:15):
@@ -35,6 +39,7 @@ export interface FirstTempleOptions {
   includeCourtWall?: boolean;
   damagedTrim?: boolean;
   quality?: 'standard' | 'cinematic';
+  sharedUniforms?: ShaderLightingUniforms;
 }
 
 /**
@@ -131,19 +136,14 @@ export function addFirstTempleComplex(
   const floorY = courtY + 1.2 + 2.4;
   const { lengthM: len, widthM: wid, heightM: hgt, pillarHeightM: pilH } = FIRST_TEMPLE_DIMENSIONS;
 
-  // Stepped stone foundation platform (solid grounded eastern steps down to courtY + 1.2!)
+  // Stepped stone foundation platform (contrasting dark risers + pale overhanging treads!)
   batcher.add(group, createWorldScaledBoxGeometry(len + 12, 2.4, wid + 10, 6), tx + 2, courtY + 2.4, tz, mats.limestoneDark);
   for (let s = 0; s < 6; s += 1) {
     const stepTop = floorY - s * 0.38;
     const stepH = Math.max(0.42, stepTop - (courtY + 1.2));
-    batcher.add(
-      group,
-      createWorldScaledBoxGeometry(1.1, stepH, 11.5, 4),
-      tx + len * 0.5 + 8.5 + s * 1.0,
-      courtY + 1.2 + stepH * 0.5,
-      tz,
-      mats.limestone,
-    );
+    const sx = tx + len * 0.5 + 8.5 + s * 1.0;
+    batcher.add(group, createWorldScaledBoxGeometry(1.05, stepH, 11.4, 4), sx, courtY + 1.2 + stepH * 0.5, tz, mats.limestoneDark);
+    batcher.add(group, createWorldScaledBoxGeometry(1.16, 0.14, 11.7, 4), sx + 0.04, stepTop - 0.05, tz, mats.limestone);
   }
 
   // Main sanctuary body (dressed ashlar with cedar trim & gold parapet/roof accent)
@@ -195,18 +195,27 @@ export function addFirstTempleComplex(
     group.add(p);
   }
 
-  // Great Bronze Altar (20x20x10 cubits ~= 9.6x9.6x4.8m, 2 Chr 4:1) — multi-tier paneled craft + hearth + sloped ramp!
+  // Great Bronze Altar (20x20x10 cubits ~= 9.6x9.6x4.8m, 2 Chr 4:1) — truly recessed hearth + true sloped wedge ramp!
   const altarX = tx + len * 0.5 + 24;
   const altarY = courtY + 1.2;
-  const mAsh = new THREE.MeshStandardMaterial({ color: '#261a12', roughness: 0.98 });
-  const mEmberBed = new THREE.MeshStandardMaterial({ color: '#ff6e1a', emissive: '#e0480a', emissiveIntensity: 1.8, roughness: 0.6 });
+  const mAsh = new THREE.MeshStandardMaterial({ color: '#241810', roughness: 0.98 });
+  const mEmberBed = new THREE.MeshStandardMaterial({
+    color: '#c94c12',
+    emissive: '#b53a08',
+    emissiveIntensity: 0.95,
+    roughness: 0.72,
+  });
   // 2-tier stepped ashlar stone podium
   batcher.add(group, createWorldScaledBoxGeometry(11.6, 0.55, 11.6, 4.5), altarX, altarY + 0.275, tz, mats.limestoneDark);
   batcher.add(group, createWorldScaledBoxGeometry(10.6, 0.55, 10.6, 4.5), altarX, altarY + 0.825, tz, mats.limestone);
-  // Paneled bronze body with corner pilasters, mid-band ledge & vertical frame ribs
-  batcher.add(group, createWorldScaledBoxGeometry(9.4, 3.8, 9.4, 4), altarX, altarY + 3.0, tz, mats.bronze);
-  batcher.add(group, createWorldScaledBoxGeometry(9.9, 0.45, 9.9, 4), altarX, altarY + 2.85, tz, mats.gold); // mid-ledge molding
-  batcher.add(group, createWorldScaledBoxGeometry(10.1, 0.55, 10.1, 4), altarX, altarY + 4.95, tz, mats.bronze); // top coping ledge
+  // Paneled bronze body stopping below coping rim so hearth sits genuinely RECESSED inside 4 parapet walls!
+  batcher.add(group, createWorldScaledBoxGeometry(9.4, 3.7, 9.4, 4), altarX, altarY + 2.95, tz, mats.bronze);
+  batcher.add(group, createWorldScaledBoxGeometry(9.9, 0.42, 9.9, 4), altarX, altarY + 2.8, tz, mats.gold);
+  // 4 raised perimeter bronze coping walls (top = altarY + 5.45) framing hollow recessed hearth cavity
+  for (const side of [-1, 1]) {
+    batcher.add(group, createWorldScaledBoxGeometry(10.2, 0.65, 1.0, 4), altarX, altarY + 5.125, tz + side * 4.5, mats.bronze);
+    batcher.add(group, createWorldScaledBoxGeometry(1.0, 0.65, 8.2, 4), altarX + side * 4.5, altarY + 5.125, tz, mats.bronze);
+  }
   for (const cxOff of [-4.65, 4.65]) {
     for (const czOff of [-4.65, 4.65]) {
       batcher.add(group, createWorldScaledBoxGeometry(0.68, 4.1, 0.68, 2), altarX + cxOff, altarY + 3.1, tz + czOff, mats.gold);
@@ -214,44 +223,54 @@ export function addFirstTempleComplex(
   }
   for (const side of [-1, 1]) {
     for (const rib of [-2.2, 0, 2.2]) {
-      batcher.add(group, createWorldScaledBoxGeometry(0.28, 3.6, 0.22, 2), altarX + rib, altarY + 3.0, tz + side * 4.78, mats.gold);
-      batcher.add(group, createWorldScaledBoxGeometry(0.22, 3.6, 0.28, 2), altarX + side * 4.78, altarY + 3.0, tz + rib, mats.gold);
+      batcher.add(group, createWorldScaledBoxGeometry(0.28, 3.5, 0.22, 2), altarX + rib, altarY + 2.95, tz + side * 4.78, mats.gold);
+      batcher.add(group, createWorldScaledBoxGeometry(0.22, 3.5, 0.28, 2), altarX + side * 4.78, altarY + 2.95, tz + rib, mats.gold);
     }
   }
-  // Recessed top hearth basin: dark ash bed + glowing coals + 4x4 bronze grate + stacked cedar logs
-  batcher.add(group, createWorldScaledBoxGeometry(7.6, 0.28, 7.6, 3), altarX, altarY + 5.28, tz, mAsh);
-  batcher.add(group, createWorldScaledBoxGeometry(5.2, 0.24, 5.2, 2), altarX, altarY + 5.38, tz, mEmberBed);
+  // Truly recessed hearth cavity: dark ash (4.92), controlled embers (4.98), bronze grate (5.12), cedar logs (5.28)
+  batcher.add(group, createWorldScaledBoxGeometry(8.0, 0.16, 8.0, 3), altarX, altarY + 4.88, tz, mAsh);
+  batcher.add(group, createWorldScaledBoxGeometry(4.8, 0.14, 4.8, 2), altarX, altarY + 4.96, tz, mEmberBed);
   for (const gi of [-2.4, -0.8, 0.8, 2.4]) {
-    batcher.add(group, createWorldScaledBoxGeometry(7.2, 0.14, 0.16, 2), altarX, altarY + 5.5, tz + gi, mats.bronze);
-    batcher.add(group, createWorldScaledBoxGeometry(0.16, 0.14, 7.2, 2), altarX + gi, altarY + 5.5, tz, mats.bronze);
+    batcher.add(group, createWorldScaledBoxGeometry(7.6, 0.12, 0.16, 2), altarX, altarY + 5.12, tz + gi, mats.bronze);
+    batcher.add(group, createWorldScaledBoxGeometry(0.16, 0.12, 7.6, 2), altarX + gi, altarY + 5.12, tz, mats.bronze);
   }
   for (let li = -1; li <= 1; li += 1) {
-    batcher.add(group, createWorldScaledBoxGeometry(3.8, 0.36, 0.38, 2), altarX, altarY + 5.72, tz + li * 0.65, mats.cedar, 0.22 * li);
+    batcher.add(group, createWorldScaledBoxGeometry(3.6, 0.32, 0.36, 2), altarX, altarY + 5.28, tz + li * 0.65, mats.cedar, 0.22 * li);
   }
-  // 4 tapered 2-stage corner horns
+  // 4 tapered 2-stage corner horns seated cleanly on coping corners
   for (const hx of [-4.55, 4.55]) {
     for (const hz of [-4.55, 4.55]) {
-      batcher.add(group, createWorldScaledBoxGeometry(0.82, 0.65, 0.82, 2), altarX + hx, altarY + 5.52, tz + hz, mats.bronze);
-      batcher.add(group, createWorldScaledBoxGeometry(0.46, 0.68, 0.46, 2), altarX + hx * 0.96, altarY + 6.12, tz + hz * 0.96, mats.gold);
+      batcher.add(group, createWorldScaledBoxGeometry(0.82, 0.58, 0.82, 2), altarX + hx, altarY + 5.72, tz + hz, mats.bronze);
+      batcher.add(group, createWorldScaledBoxGeometry(0.46, 0.62, 0.46, 2), altarX + hx * 0.96, altarY + 6.26, tz + hz * 0.96, mats.gold);
     }
   }
-  // True sloped masonry ramp (14 treads + flanking cheek curbs rising cleanly to altar top ledge!)
-  const rampSteps = 14;
-  const rampStartX = altarX + 13.8;
-  const rampEndX = altarX + 5.0;
-  const rampTopY = altarY + 4.45;
-  for (let s = 0; s < rampSteps; s += 1) {
-    const t = (s + 0.5) / rampSteps;
-    const rx = rampStartX + (rampEndX - rampStartX) * t;
-    const ryTop = altarY + 0.3 + (rampTopY - (altarY + 0.3)) * t;
-    const rh = Math.max(0.4, ryTop - altarY);
-    batcher.add(group, createWorldScaledBoxGeometry(0.76, rh, 3.8, 3), rx, altarY + rh * 0.5, tz, mats.limestone);
-    for (const cs of [-1, 1]) {
-      batcher.add(group, createWorldScaledBoxGeometry(0.78, rh + 0.42, 0.42, 3), rx, altarY + (rh + 0.42) * 0.5, tz + cs * 2.08, mats.limestoneDark);
-    }
+  // True smooth sloped masonry ramp wedge (flush from altarY at +14.0 up to altarY + 4.95 at +4.9!)
+  const rampW = 3.8;
+  const rampLen = 9.1;
+  const rampH = 4.95;
+  const rampShape = new THREE.Shape();
+  rampShape.moveTo(0, 0);
+  rampShape.lineTo(rampLen, 0);
+  rampShape.lineTo(0, rampH);
+  rampShape.closePath();
+  const rampGeo = new THREE.ExtrudeGeometry(rampShape, { depth: rampW, bevelEnabled: false });
+  rampGeo.translate(0, 0, -rampW * 0.5);
+  const rampMesh = new THREE.Mesh(rampGeo, mats.limestone);
+  rampMesh.position.set(altarX + 4.9, altarY, tz);
+  rampMesh.castShadow = true;
+  rampMesh.receiveShadow = true;
+  group.add(rampMesh);
+  for (const cs of [-1, 1]) {
+    const curbGeo = new THREE.ExtrudeGeometry(rampShape, { depth: 0.42, bevelEnabled: false });
+    curbGeo.translate(0, 0, -0.21);
+    const curbMesh = new THREE.Mesh(curbGeo, mats.limestoneDark);
+    curbMesh.position.set(altarX + 4.9, altarY + 0.35, tz + cs * (rampW * 0.5 + 0.21));
+    curbMesh.castShadow = true;
+    curbMesh.receiveShadow = true;
+    group.add(curbMesh);
   }
 
-  // Brazen Sea (Yam): Lathed flared bowl + shimmering water disc + 12 stylized bronze oxen in 4×3 groups (1 Kgs 7:23-26)
+  // Brazen Sea (Yam): Lathed flared bowl SEATED flush on 12 oxen + central bronze pedestal + animated wave shader!
   const seaX = tx + len * 0.5 + 13;
   const seaZ = tz + 14;
   const seaProfile = [
@@ -260,7 +279,7 @@ export function addFirstTempleComplex(
     new THREE.Vector2(1.85, 0.45),
     new THREE.Vector2(2.35, 1.1),
     new THREE.Vector2(2.58, 1.85),
-    new THREE.Vector2(2.86, 2.25), // flared lily lip rim
+    new THREE.Vector2(2.86, 2.25),
     new THREE.Vector2(2.68, 2.38),
     new THREE.Vector2(2.42, 2.08),
     new THREE.Vector2(2.05, 1.25),
@@ -268,14 +287,21 @@ export function addFirstTempleComplex(
   ];
   const seaGeo = new THREE.LatheGeometry(seaProfile, 24);
   const seaBowl = new THREE.Mesh(seaGeo, mats.bronze);
-  seaBowl.position.set(seaX, altarY + 1.35, seaZ);
+  seaBowl.position.set(seaX, altarY + 1.15, seaZ); // seated directly onto oxen backs!
   seaBowl.castShadow = true;
   seaBowl.receiveShadow = true;
   group.add(seaBowl);
-  const mSeaWater = new THREE.MeshStandardMaterial({ color: '#247f96', roughness: 0.16, metalness: 0.22 });
+  // Central bronze pedestal beneath bowl center (zero floating!)
+  const seaPedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.28, 1.25, 16), mats.bronze);
+  seaPedestal.position.set(seaX, altarY + 0.68, seaZ);
+  seaPedestal.castShadow = true;
+  group.add(seaPedestal);
+  const mSeaWater = opts.sharedUniforms
+    ? createWaveWaterMaterial(opts.sharedUniforms, { value: 0.02 }, '#248296', '#0e495c', false)
+    : new THREE.MeshStandardMaterial({ color: '#1f7085', roughness: 0.14, metalness: 0.28 });
   const seaWater = new THREE.Mesh(new THREE.CircleGeometry(2.38, 24), mSeaWater);
   seaWater.rotation.x = -Math.PI / 2;
-  seaWater.position.set(seaX, altarY + 3.45, seaZ);
+  seaWater.position.set(seaX, altarY + 3.25, seaZ);
   group.add(seaWater);
   // Circular bronze plinth pad + 12 bronze oxen in 4 cardinal clusters of 3 (facing N, E, S, W!)
   const seaBase = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.85, 0.35, 20), mats.limestoneDark);

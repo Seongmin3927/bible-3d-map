@@ -25,6 +25,7 @@ import {
 import {
   addGihonSpringFeature,
   addSiloamBasinFeature,
+  type SiloamBasinMetrics,
 } from '../../shared/sharedWaterFeatures';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
 import {
@@ -72,6 +73,7 @@ export const NEHEMIAH_GATES: ReadonlyArray<{ id: string; labelKo: string; x: num
 export interface FortifiedJerusalemWorld extends BuiltSceneWorld {
   fortification: FortificationResult;
   placedHouses: PlacedHouseRecord[];
+  siloamMetrics: SiloamBasinMetrics;
 }
 
 export function buildNehemiahWorld(
@@ -129,12 +131,12 @@ export function buildNehemiahWorld(
   const mStone = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#dfd3bc' });
   const mStonePatch = createMasonryMaterial('patched', quality);
   const mFlagstone = createMasonryMaterial('flagstone', quality);
-  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#c3b499' });
-  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#cfc0a6' });
-  const mRuin = createMasonryMaterial('fieldstone', quality, { tintHex: '#8d8272' });
+  const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#cfc2aa' });
+  const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#c6b89e' });
+  const mRuin = createMasonryMaterial('fieldstone', quality, { tintHex: '#aba08d' });
   const mCedar = new THREE.MeshStandardMaterial({ color: '#704d30', roughness: 0.88 });
-  const mPlaster = new THREE.MeshStandardMaterial({ color: '#dfd3bd', roughness: 0.9 });
-  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d3c4a9', roughness: 0.92 });
+  const mPlaster = new THREE.MeshStandardMaterial({ color: '#dcd2be', roughness: 0.9 });
+  const mPlasterWarm = new THREE.MeshStandardMaterial({ color: '#d4c8b1', roughness: 0.92 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#bda889', roughness: 0.94 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#b5744a', roughness: 0.84 });
@@ -176,10 +178,10 @@ export function buildNehemiahWorld(
       { x: 0, z: -25, radiusM: 96 },
       { x: -2, z: 650, radiusM: 28 }, // Siloam terrace!
     ],
-    targetHouses: 48,
-    treeCount: 28,
+    targetHouses: 64,
+    treeCount: 30,
     clearanceM: 11.0,
-    houseSpacingM: 10.6,
+    houseSpacingM: 9.8,
     seed: 445,
     getH,
     mats: {
@@ -263,7 +265,7 @@ export function buildNehemiahWorld(
     mStonePatch,
     mRock,
   );
-  addSiloamBasinFeature(
+  const siloamMetrics = addSiloamBasinFeature(
     group,
     batcher,
     -2,
@@ -291,6 +293,7 @@ export function buildNehemiahWorld(
     altarParticleMat,
     fortification,
     placedHouses,
+    siloamMetrics,
     onFrame: (elapsedSec) => {
       altarParticleMat.uniforms.uTime.value = elapsedSec;
     },

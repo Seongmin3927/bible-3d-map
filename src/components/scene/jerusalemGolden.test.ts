@@ -28,8 +28,8 @@ const AD30_GOLDEN_SAMPLES: ReadonlyArray<[number, number, number]> = [
   [0, -300, 128.77548019],
   [0, 0, 142.33361135],
   [0, 300, 102.16505426],
-  [0, 600, 17.66426981],
-  [0, 900, 6],
+  [0, 600, 21.76502149],
+  [0, 900, 19.91265722],
   [300, -600, 64.89090469],
   [300, -300, 55.2605992],
   [300, 0, 51.80195145],
@@ -60,5 +60,7 @@ describe('AD 30 Jerusalem heightfield (shifted Kidron + Gihon Spring)', () => {
     expect(kidronX).toBeLessThanOrEqual(85);
     const gihonY = getTerrainHeight(GIHON_SPRING_X, GIHON_SPRING_Z);
     expect(gihonY).toBeCloseTo(GIHON_WATER_Y, 1);
+    // Anti-knoll gate: Kidron floor 75m south of Gihon stays smoothly graded (>= 20m, NOT clamped to 6m!)
+    expect(getTerrainHeight(GIHON_SPRING_X, GIHON_SPRING_Z + 75)).toBeGreaterThanOrEqual(20.0);
   });
 });

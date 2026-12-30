@@ -820,46 +820,52 @@ export function buildFortification(config: FortificationConfig): FortificationRe
     }
   }
 
-  // 9. Timber repair scaffolding — ground-sampled at EACH pole & ladder foot
+  // 9. Grouped timber repair scaffolding at 4 distinct multi-bay repair sites (legible at mid-distance!)
   if (scaffolding?.enabled) {
-    const targetCount = scaffolding.count ?? 10;
-    const step = Math.max(1, Math.floor(n / targetCount));
-    let built = 0;
-    for (let i = 2; i < n - 2 && built < targetCount; i += step) {
-      const st = stations[i];
-      if (isInGateSpan(st.s, 8)) continue;
-      const ang = -Math.atan2(st.tz, st.tx);
-      const sx = st.x + st.nx * (st.thicknessM * 0.5 + 1.45);
-      const sz = st.z + st.nz * (st.thicknessM * 0.5 + 1.45);
-      const topTarget = st.topY + 1.4;
-      for (const side of [-2.4, 2.4]) {
-        const px = sx + st.tx * side;
-        const pz = sz + st.tz * side;
-        const pg = getH(px, pz) - 1.2;
-        const poleH = Math.max(6.5, topTarget - pg);
-        batcher.add(group, createWorldScaledBoxGeometry(0.28, poleH, 0.28, 2), px, pg + poleH * 0.5, pz, mTimber, ang);
+    const siteCount = Math.min(4, Math.max(2, Math.floor((scaffolding.count ?? 10) / 3)));
+    const siteStep = Math.max(6, Math.floor(n / siteCount));
+    for (let sIdx = 0; sIdx < siteCount; sIdx += 1) {
+      const centerI = 4 + sIdx * siteStep;
+      if (centerI >= n - 4) break;
+      for (const bayOff of [-1, 0, 1]) {
+        const i = centerI + bayOff;
+        if (i < 1 || i >= n - 1) continue;
+        const st = stations[i];
+        if (isInGateSpan(st.s, 7)) continue;
+        const ang = -Math.atan2(st.tz, st.tx);
+        const sx = st.x + st.nx * (st.thicknessM * 0.5 + 1.5);
+        const sz = st.z + st.nz * (st.thicknessM * 0.5 + 1.5);
+        const topTarget = st.topY + 1.8;
+        for (const side of [-2.4, 2.4]) {
+          const px = sx + st.tx * side;
+          const pz = sz + st.tz * side;
+          const pg = getH(px, pz) - 1.2;
+          const poleH = Math.max(6.8, topTarget - pg);
+          batcher.add(group, createWorldScaledBoxGeometry(0.32, poleH, 0.32, 2), px, pg + poleH * 0.5, pz, mTimber, ang);
+        }
+        const deckBase = getH(sx, sz);
+        const deckSpan = Math.max(5.5, topTarget - deckBase);
+        for (const hFrac of [0.42, 0.78]) {
+          batcher.add(
+            group,
+            createWorldScaledBoxGeometry(6.0, 0.28, 1.45, 3),
+            sx - st.nx * 0.25,
+            deckBase + deckSpan * hFrac,
+            sz - st.nz * 0.25,
+            mTimber,
+            ang,
+          );
+        }
+        if (bayOff === 0) {
+          for (const lOff of [-0.45, 0.45]) {
+            const lx = sx + st.nx * 0.95 + st.tx * lOff;
+            const lz = sz + st.nz * 0.95 + st.tz * lOff;
+            const lg = getH(lx, lz) - 1.0;
+            const lH = Math.max(5.8, topTarget - 0.6 - lg);
+            batcher.add(group, createWorldScaledBoxGeometry(0.22, lH, 0.22, 2), lx, lg + lH * 0.5, lz, mTimber, ang);
+          }
+        }
       }
-      const deckBase = getH(sx, sz);
-      const deckSpan = Math.max(5.5, topTarget - deckBase);
-      for (const hFrac of [0.42, 0.78]) {
-        batcher.add(
-          group,
-          createWorldScaledBoxGeometry(5.8, 0.22, 1.35, 3),
-          sx - st.nx * 0.25,
-          deckBase + deckSpan * hFrac,
-          sz - st.nz * 0.25,
-          mTimber,
-          ang,
-        );
-      }
-      for (const lOff of [-0.4, 0.4]) {
-        const lx = sx + st.nx * 0.9 + st.tx * lOff;
-        const lz = sz + st.nz * 0.9 + st.tz * lOff;
-        const lg = getH(lx, lz) - 1.0;
-        const lH = Math.max(5.5, topTarget - 0.8 - lg);
-        batcher.add(group, createWorldScaledBoxGeometry(0.18, lH, 0.18, 2), lx, lg + lH * 0.5, lz, mTimber, ang);
-      }
-      built += 1;
     }
   }
 

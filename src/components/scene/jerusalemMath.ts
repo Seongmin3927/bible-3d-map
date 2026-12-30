@@ -193,6 +193,19 @@ export function getNaturalJerusalemHeight(x: number, z: number): number {
   const detailNoise = fbm2D(x * 0.0085 - 5.2, z * 0.0085 + 2.4, 3);
   h += ridgeNoise * 24 + detailNoise * 5.2;
 
+  // Grade Kidron floor smoothly south of z=260 through Gihon Spring (eliminates 18m dirt knoll!)
+  if (z > 260) {
+    const kOff = Math.abs(x - kidronCenterX);
+    const kValleyMask = (1 - smoothstep(42, 128, kOff)) * smoothstep(260, 420, z);
+    const kTargetY = Math.max(
+      15.5,
+      GIHON_WATER_Y - Math.max(0, z - GIHON_SPRING_Z) * 0.022 + Math.max(0, GIHON_SPRING_Z - z) * 0.055,
+    );
+    if (h < kTargetY) {
+      h = h * (1 - kValleyMask) + kTargetY * kValleyMask;
+    }
+  }
+
   // Shared Gihon Spring floor alignment (exact Y = 24.3, +0.34m above Siloam water Y=23.96)
   const gihDx = x - GIHON_SPRING_X;
   const gihDz = z - GIHON_SPRING_Z;
@@ -283,12 +296,12 @@ export function createJerusalemHeightfield(era: JerusalemEraId) {
         const sBlend = 1 - smoothstep(38, 86, sDist);
         h = h * (1 - sBlend * 0.92) + SILOAM_TERRACE_Y * (sBlend * 0.92);
 
-        // Localized sunken basin carve for Hezekiah/Nehemiah Siloam Pools so rims sit near grade!
+        // Tight inner-only basin carve for Hezekiah/Nehemiah Siloam Pools so outer rim ground stays uncarved!
         const [px, pz] = era === 'hezekiah' ? [-42, 782] : [-2, 648];
         const pDist = Math.hypot(x - px, z - pz);
-        if (pDist < 32) {
-          const carve = 1 - smoothstep(13, 30, pDist);
-          h -= carve * 3.4;
+        if (pDist < 20) {
+          const carve = 1 - smoothstep(11, 19, pDist);
+          h -= carve * 3.0;
         }
       }
     }

@@ -305,6 +305,7 @@ export function SceneViewerShell({
   const orbitEndTimerRef = useRef<number | null>(null);
   const lastGpuCallsRef = useRef(-1);
   const lastGpuCallUpdateMsRef = useRef(0);
+  const prevBaseEraRef = useRef(worldKey.split(':')[0]);
   const settingsRef = useRef<HTMLDivElement | null>(null);
   const eraMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -906,16 +907,31 @@ export function SceneViewerShell({
       eng.world = nextWorld;
 
       if (prevWorld) {
-        const oldGround = prevWorld.getTerrainHeight(eng.controls.target.x, eng.controls.target.z);
-        const newGround = nextWorld.getTerrainHeight(eng.controls.target.x, eng.controls.target.z);
-        const dy = newGround - oldGround;
-        if (Number.isFinite(dy) && Math.abs(dy) > 0.25 && Math.abs(dy) < 120) {
-          eng.controls.target.y += dy;
-          eng.camera.position.y += dy;
-          eng.controls.update();
+        const curBaseEra = worldKey.split(':')[0];
+        const eraChanged = curBaseEra !== prevBaseEraRef.current;
+        prevBaseEraRef.current = curBaseEra;
+        if (eraChanged) {
+          const vp = viewpoints.find((v) => v.id === defaultViewpointId) ?? viewpoints[0];
+          if (vp) {
+            eng.camera.position.set(...vp.cameraPosition);
+            eng.controls.target.set(...vp.cameraTarget);
+            eng.controls.update();
+          }
+          setActiveViewpointId(defaultViewpointId);
+        } else {
+          const oldGround = prevWorld.getTerrainHeight(eng.controls.target.x, eng.controls.target.z);
+          const newGround = nextWorld.getTerrainHeight(eng.controls.target.x, eng.controls.target.z);
+          const dy = newGround - oldGround;
+          if (Number.isFinite(dy) && Math.abs(dy) > 0.25 && Math.abs(dy) < 120) {
+            eng.controls.target.y += dy;
+            eng.camera.position.y += dy;
+            eng.controls.update();
+          }
         }
         eng.scene.remove(prevWorld.group);
         disposeObject3D(prevWorld.group, prevWorld.skipDisposeMaterials);
+      } else {
+        prevBaseEraRef.current = worldKey.split(':')[0];
       }
 
       lastGpuCallsRef.current = -1;
@@ -1570,7 +1586,7 @@ export function SceneViewerShell({
                     backgroundColor: active ? '#f5f5f7' : 'transparent',
                     color: active ? '#141418' : '#d1d1d6',
                   }}
-                  className={`inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-3 text-[11px] font-medium whitespace-nowrap transition [@media(pointer:coarse)]:min-h-9 ${
+                  className={`inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-3 text-[11px] font-medium whitespace-nowrap [@media(pointer:coarse)]:min-h-9 ${
                     active ? 'btn-primary-apple font-semibold' : 'bg-transparent text-[#d1d1d6] hover:bg-white/[0.08]'
                   }`}
                 >

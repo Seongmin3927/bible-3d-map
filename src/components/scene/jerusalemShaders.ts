@@ -190,14 +190,7 @@ export function createLimestoneTerrainMaterial(
       },
       uTunnelCutaway: { value: 0.0 },
       uTunnelPts: {
-        value: [
-          new THREE.Vector3(),
-          new THREE.Vector3(),
-          new THREE.Vector3(),
-          new THREE.Vector3(),
-          new THREE.Vector3(),
-          new THREE.Vector3(),
-        ],
+        value: Array.from({ length: 10 }, () => new THREE.Vector3()),
       },
     },
     vertexShader: /* glsl */ `
@@ -238,7 +231,7 @@ export function createLimestoneTerrainMaterial(
       uniform sampler2D uUrbanMaskTex;
       uniform vec4 uUrbanMaskBounds;
       uniform float uTunnelCutaway;
-      uniform vec3 uTunnelPts[6];
+      uniform vec3 uTunnelPts[10];
 
       varying vec3 vWorldPos;
       varying vec3 vWorldNormal;
@@ -267,8 +260,12 @@ export function createLimestoneTerrainMaterial(
           tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[2].xz, uTunnelPts[3].xz));
           tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[3].xz, uTunnelPts[4].xz));
           tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[4].xz, uTunnelPts[5].xz));
-          if (tDist < 3.1) discard;
-          if (tDist < 6.0) tunnelRimCut = 1.0 - smoothstep(3.1, 6.0, tDist);
+          tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[5].xz, uTunnelPts[6].xz));
+          tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[6].xz, uTunnelPts[7].xz));
+          tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[7].xz, uTunnelPts[8].xz));
+          tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[8].xz, uTunnelPts[9].xz));
+          if (tDist < 3.0) discard;
+          if (tDist < 6.2) tunnelRimCut = 1.0 - smoothstep(3.0, 6.2, tDist);
         }
         vec3 N = normalize(vWorldNormal);
         float slope = clamp(1.0 - max(N.y, 0.0), 0.0, 1.0);

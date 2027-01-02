@@ -830,14 +830,14 @@ export function buildFortification(config: FortificationConfig): FortificationRe
       if ((st.x > 15 || st.z > 480) && !isInGateSpan(st.s, 10)) preferred.push(i);
     }
     const pool = preferred.length >= 4 ? preferred : Array.from({ length: Math.max(0, n - 8) }, (_, k) => k + 4);
-    const siteCount = Math.min(4, Math.max(2, Math.round((scaffolding.count ?? 12) / 3)));
+    const siteCount = Math.min(6, Math.max(3, Math.round((scaffolding.count ?? 12) / 3)));
     const siteCenters: number[] = [];
     for (let sIdx = 0; sIdx < siteCount; sIdx += 1) {
       const pIdx = Math.floor(((sIdx + 0.5) / siteCount) * pool.length);
       siteCenters.push(pool[Math.min(pool.length - 1, pIdx)]);
     }
     for (const centerI of siteCenters) {
-      for (const bayOff of [-1, 0, 1]) {
+      for (const bayOff of [-1, 0, 1, 2]) {
         const i = centerI + bayOff;
         if (i < 1 || i >= n - 1) continue;
         const st = stations[i];

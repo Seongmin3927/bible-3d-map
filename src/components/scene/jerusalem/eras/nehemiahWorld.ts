@@ -142,7 +142,7 @@ export function buildNehemiahWorld(
       certainty: 'probable',
     })),
     rubbleSkirt: true,
-    scaffolding: { enabled: true, count: 12 },
+    scaffolding: { enabled: true, count: 18 },
     certainty: 'probable',
     showCertainty,
     seed: 445,
@@ -223,13 +223,20 @@ export function buildNehemiahWorld(
     paveMat: mPave,
   });
 
-  // Olive groves along Mt. of Olives opposite the 52-day rebuilt wall
+  // Dry-stone terrace walls & olive/cypress groves across Kidron & western slopes
   const rng = mulberry32(446);
   const oliveCoords: Array<[number, number, number]> = [];
-  for (let i = 0; i < 58; i += 1) {
-    oliveCoords.push([340 + rng() * 520, -320 + rng() * 720, 0.85 + rng() * 0.55]);
+  const cypressCoords: Array<[number, number, number]> = [];
+  for (let i = 0; i < 82; i += 1) {
+    const onOlives = i < 58;
+    const tx = onOlives ? 310 + rng() * 520 : 120 + rng() * 175;
+    const tz = onOlives ? -320 + rng() * 740 : 180 + rng() * 480;
+    const sc = 0.82 + rng() * 0.55;
+    if (i % 6 === 0) cypressCoords.push([tx, tz, sc]);
+    else oliveCoords.push([tx, tz, sc]);
   }
   addTreeGroves(group, oliveCoords, getH, 'olive');
+  addTreeGroves(group, cypressCoords, getH, 'cypress');
 
   // 4-corner grounded broken L-shaped wall stubs & rubble on Western Hill (`disputed` debate!)
   const westRubble: Array<[number, number]> = [];

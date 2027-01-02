@@ -491,3 +491,17 @@
   - **종결(`FIXED`)**: 지형 노이즈 얼룩(`bumpGradX`), 회전 교차 골목 체크, 엄격 `EXIT 0` 테스트 게이트(`setTimeout(0)`).
   - **핵심 잔여 P1 1건**: **`davidWorld.ts:168-179` 신규 백색 암반 선반** — 무텍스처 `#c2b59c` 평면 색상이 햇빛 아래 누락 재질처럼 과도하게 밝고 최저 코너 미접지 → 기존 `createNaturalQuarryRockMaterial` 어두운 톤 + 최저 코너 기준 매립으로 교체.
   - **주요 잔여 P2**: (1) `hezekiahWorld.ts:277-338` 닫힌 `radius: 4.1` `depthWrite: true` 튜브가 내부 수류 튜브를 가림 → 개방 U자형 수로 + 커브 샘플 포인트 셰이더 절개, (2) `sharedHouseKit.ts:1102-1112` 재시도 가옥 중심을 `cursor + rw * 0.5`로 정렬, (3) `qa_3`/`qa_4`/`qa_5` 사면 암석·관목·테라스 디테일 추가, (4) `SceneViewerShell.tsx` 뷰포인트 버튼 색상 `transition` 제거 + 시대 전환 시 카메라 기본 시점 이동, (5) `jerusalemArchitecture.ts:1050-1077` SE 성벽 연속 리본화(박스 중심 회전 시 상단 어긋남 해소), (6) `fortification.test.ts` 공백 검사 `best < 120` 및 서부 상부 도시 포함, (7) 헤롯 `79 dc`/`446,918 tris` 여유 확보, (8) `qa_2`/`qa_3`/`qa_5` 프레이밍, (9) 솔로몬 성전 뜰·느헤미야 비계 보강.
+
+## [DBG-044] M27.5 Loop #10 (개방 U자형 터널 · 연속 SE 성벽 리본 · 헤롯 `67 dc` · 내뜰 회랑/프롭 · 6개소 비계) & Opus 5.6 감사 (2027-01-02)
+- **조치 (로컬 커밋, 미푸시)**:
+  - **`davidWorld.ts`**: 무텍스처 백색 암반 제거 → `createNaturalQuarryRockMaterial` + 최저 코너 매립, 백향목 궁 양측 익실(`mPlasterWarm`+`mStoneLight` 기단)·짙은 백향목 `#5a351d`, 사면 테라스/암석/관목 추가.
+  - **`jerusalemShaders.ts` & `hezekiahWorld.ts`**: `uTunnelPts[10]` 9세그먼트 커브 절개, 닫힌 튜브 제거 → 조명 받는 개방 U자형 석조 수로 + 노출 청록 방향 셰브런 수류 리본 + 넓은 애슐러 키스톤 포털 프레임.
+  - **`sharedHouseKit.ts` & `jerusalemArchitecture.ts`**: 재시도 가옥 `sampleAt(cursor + rw * 0.5)` 정렬, 컴팩트 어닝 밑면 보존, `HEROD_WALL_PATH` export, 연속 경사 SE 외벽 `BufferGeometry` 리본, 베데스다 수면·올리브 압착기 병합(`79 dc → 67 dc`, `446,918 → 439,906 tris`), `[-370, 385]` 상부 도시 추가.
+  - **`solomonTemple.ts` / `sharedMasonry.ts` / `sharedFortification.ts` / `nehemiahWorld.ts` / `SceneViewerShell.tsx`**: 내뜰 남북 회랑·장작더미·석재 제물대·놋향로, `flagstone` 모르타르 완화, 느헤미야 비계 6개소 4베이, 시대 전환 기본 카메라 스냅, `fortification.test.ts` 상하부 도시 엄격 공백·경사 검사.
+  - **검증**: `validate:content` 60장소 0경고, `vitest run` **18/18 파일 · 93/93 테스트 · 워커 오류 0건**, `tsc --noEmit` 0오류, Vite 빌드 + SEO 68페이지 `EXIT 0`. 균일 `1024×640` 10장(`olive.glb`·`cypress.glb` HTTP 200, 콘솔/WebGL/GLSL/4xx/5xx **0건**) 전수 `read_file` 검수.
+- **Opus 5.6 Loop #10 (`e81c0542-d469-40bc-9fb4-fb408ebfaa8f`) 결과**: `VERDICT: FAIL`, **8.31 / 10** (+0.06, L1 `5.95` → L2 `6.56` → L3 `6.98` → L4 `7.27` → L5 `7.60` → L6 `7.86` → L7 `7.99` → L8 `8.12` → L9 `8.25` → L10 **`8.31`**, **4번 항목 `8.5` 달성!**), **0 P0 · 2 P1 · 9 P2**.
+  - **종결(`FIXED`)**: 백향목 궁 재질 분리, 가옥 재시도/컴팩트 어닝, 엄격 공백·경사 테스트, **헤롯 여유 확보(`67 dc`, `439,906 tris`)**.
+  - **신규 발견 P1 2건 (Loop #11 최우선 수정 대상)**:
+    1. **`USE_INSTANCING` 누락 (`jerusalemShaders.ts:546-565`, `sharedShaders.ts:263`)**: `createNaturalQuarryRockMaterial`·`createWaveWaterMaterial` 버텍스 셰이더에 인스턴싱 분기가 없어 다윗 사면 바위 58개와 성전 물두멍 수면 10개가 원점 `(0,0,0)`에 그려지며 그림자만 제자리에 투사됨!
+    2. **헤롯 성벽 리본 `mWall.clone()` 유니폼 분리 (`jerusalemArchitecture.ts:1116`)**: `ShaderMaterial.clone()`이 공유 유니폼을 깊은 복사해 노을(`qa_2`)에서 리본만 청회색 주간 톤으로 고정됨 → 새 `createHerodianAshlarMaterial` 생성 또는 공유 유니폼 재연결.
+  - **주요 잔여 P2**: (1) `index.css:87-89` `.btn-primary-apple` 180ms `background-color` transition 제거(활성 필 검정/검정 해소), (2) `SceneViewerShell.tsx:913-920` 시대 전환 시 `flyAnimRef.current = null`, (3) `hezekiahWorld.ts:386-391` 터널 가이드 `depthTest: false`가 리본·성벽을 덮음(은은하게/가려진 구간 위주), (4) 테라스 석축 단구간 지형 추종 + 느헤미야 사면 테라스/바위 추가, (5) 솔로몬 내뜰 회랑 지붕 지지·밑면 보존, (6) SE 외벽 코핑 기울기 span 교정, (7) 히스기야 터널 ON `251,028 tris <= 250k` 테스트·인스턴싱 셰이더 테스트 추가.

@@ -28,6 +28,7 @@ import {
   createLimestoneTerrainMaterial,
   type ShaderLightingUniforms,
 } from '../../shared/sharedShaders';
+import { createNaturalQuarryRockMaterial } from '../../jerusalemShaders';
 import { addGihonSpringFeature } from '../../shared/sharedWaterFeatures';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
 import {
@@ -110,7 +111,7 @@ export function buildDavidWorld(
   const mBasement = mFieldstone.clone();
   mBasement.color.set('#bdb099');
   const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#c6b89e' });
-  const mCedar = new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.85, metalness: 0.02 });
+  const mCedar = new THREE.MeshStandardMaterial({ color: '#5a351d', roughness: 0.86, metalness: 0.02 });
   // Share ONE textured weathered plaster CanvasTexture set across both wall variants (kills blinding white cubes!)
   const mPlaster = createMasonryMaterial('plaster', quality, { tintHex: '#cfc0a6' });
   const mPlasterWarm = mPlaster.clone();
@@ -164,18 +165,33 @@ export function buildDavidWorld(
     for (let k = 0; k < 5; k += 1) sssRubble.push([54 + k * 7.2, rz + (rz < 315 ? -1.8 : 1.8)]);
   }
   group.add(createRubbleSkirtInstanced(sssRubble, (rx, rz) => getH(rx, rz) - 0.35, mBasement, 10042, [0.9, 1.95]));
-  // Clean matte pale Judean limestone bedrock shelves (ZERO brown wood-grained squashed spheres!)
-  const sssRockMat = new THREE.MeshStandardMaterial({ color: '#c2b59c', roughness: 0.96, metalness: 0.0 });
-  for (const [rx, rz, bw, bh, bd, rotY] of [
-    [86.5, 304, 11.5, 4.6, 13.0, 0.14],
-    [87.5, 326, 12.2, 5.0, 13.8, -0.18],
-    [71, 293.0, 12.5, 3.8, 7.6, 0.08],
-    [69, 338.0, 12.0, 3.6, 8.0, -0.11],
+  // Stratified Judean limestone bedrock outcrops using natural quarry shader & lowest-corner embedding!
+  const sssRockMat = createNaturalQuarryRockMaterial(sharedUniforms);
+  for (const [rx, rz, sx, sy, sz, sd] of [
+    [87.5, 304, 8.4, 3.6, 10.2, 3.1],
+    [88.5, 326, 9.0, 4.0, 10.8, 4.7],
+    [71.0, 293.5, 9.4, 3.2, 6.2, 6.2],
+    [69.0, 337.5, 9.0, 3.2, 6.4, 7.9],
   ] as const) {
-    const baseY = getH(rx, rz);
-    // Lower embedded shelf + recessed upper ledge step -> angular stratified limestone outcrop!
-    batcher.add(group, createWorldScaledBoxGeometry(bw, bh, bd, 5.5, true), rx, baseY - bh * 0.25, rz, sssRockMat, rotY);
-    batcher.add(group, createWorldScaledBoxGeometry(bw * 0.72, bh * 0.55, bd * 0.74, 5.0, true), rx - 1.2, baseY + bh * 0.22, rz + 0.4, sssRockMat, rotY + 0.08);
+    let minCornerY = getH(rx, rz);
+    const centerY = minCornerY;
+    for (const cx of [-sx * 0.85, sx * 0.85]) {
+      for (const cz of [-sz * 0.85, sz * 0.85]) {
+        const cy = getH(rx + cx, rz + cz);
+        if (cy < minCornerY) minCornerY = cy;
+      }
+    }
+    const targetBot = minCornerY - 1.6;
+    const targetTop = centerY + 1.4;
+    const fullH = Math.max(sy, targetTop - targetBot);
+    const rock = new THREE.Mesh(
+      createQuarryRockGeometry(sx, fullH * 0.55, sz, sd, 2, true),
+      sssRockMat,
+    );
+    rock.position.set(rx, targetBot + fullH * 0.52, rz);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    group.add(rock);
   }
   // 3 deepened, widened vertical stepped masonry retaining ribs breaking up horizontal course repetition
   for (const ribZ of [304, 315, 327]) {
@@ -231,9 +247,10 @@ export function buildDavidWorld(
   // Upper clerestory hall (warm plaster contrasting against fieldstone podium!)
   batcher.add(group, createWorldScaledBoxGeometry(16, 4.2, 10, 5), palX, hallBaseY + 12.8, palZ - 5.0, mPlaster);
   batcher.add(group, createWorldScaledBoxGeometry(16.8, 0.8, 10.8, 4), palX, hallBaseY + 15.1, palZ - 5.0, mCedar);
-  // Flanking SW & SE guard wings framing the portico court (`mStoneLight` dressed contrast!)
+  // Flanking SW & SE guard wings framing the portico court (`mPlasterWarm` body + `mStoneLight` plinth!)
   for (const side of [-1, 1]) {
-    batcher.add(group, createWorldScaledBoxGeometry(6.8, 7.2, 12.5, 5), palX + side * 14.5, hallBaseY + 3.6, palZ + 6.5, mStoneLight);
+    batcher.add(group, createWorldScaledBoxGeometry(6.8, 7.2, 12.5, 5), palX + side * 14.5, hallBaseY + 3.6, palZ + 6.5, mPlasterWarm);
+    batcher.add(group, createWorldScaledBoxGeometry(7.1, 1.35, 12.8, 5), palX + side * 14.5, hallBaseY + 0.65, palZ + 6.5, mStoneLight);
     batcher.add(group, createWorldScaledBoxGeometry(7.4, 0.7, 13.1, 4), palX + side * 14.5, hallBaseY + 7.5, palZ + 6.5, mCedar);
   }
   // Recessed double timber palace portal facing south (+Z) onto forecourt
@@ -376,15 +393,40 @@ export function buildDavidWorld(
   batcher.add(group, createWorldScaledBoxGeometry(4.2, 2.2, 3.6, 2), morX, morY + 3.2, morZ, mStoneLight);
   batcher.add(group, createWorldScaledBoxGeometry(2.6, 1.1, 2.6, 2), morX + 8.5, morY + 2.6, morZ + 4, mPlaster);
 
-  // Olive & cypress groves across Mt. Moriah north & Mt. of Olives
+  // Agricultural dry-stone terrace walls & field boulders along Kidron / western slopes (0 extra dc!)
+  const slopeRng = mulberry32(10099);
+  const terraceBoulders: Array<[number, number]> = [];
+  for (const [tx, tz, len, ang] of [
+    [138, 415, 34, 1.48],
+    [152, 505, 42, 1.52],
+    [168, 605, 36, 1.44],
+    [205, 470, 38, 1.55],
+    [-118, 410, 30, 1.58],
+    [-132, 515, 32, 1.50],
+  ] as const) {
+    const ty = getH(tx, tz);
+    batcher.add(group, createWorldScaledBoxGeometry(len, 3.2, 1.15, 4.5, true), tx, ty - 0.1, tz, mBasement, ang);
+    for (let b = 0; b < 5; b += 1) {
+      terraceBoulders.push([tx + (slopeRng() - 0.5) * 46, tz + (slopeRng() - 0.5) * 38]);
+    }
+  }
+  for (let b = 0; b < 28; b += 1) {
+    const bx = b < 16 ? 115 + slopeRng() * 195 : -240 + slopeRng() * 150;
+    const bz = 240 + slopeRng() * 480;
+    terraceBoulders.push([bx, bz]);
+  }
+  group.add(createRubbleSkirtInstanced(terraceBoulders, (bx, bz) => getH(bx, bz) - 0.35, sssRockMat, 10077, [1.2, 2.8]));
+
+  // Olive & cypress groves across Mt. Moriah north, Kidron slopes & Mt. of Olives
   const rng = mulberry32(1001);
   const oliveCoords: Array<[number, number, number]> = [];
   const cypressCoords: Array<[number, number, number]> = [];
-  for (let i = 0; i < 84; i += 1) {
-    const onOlives = i < 60;
-    const tx = onOlives ? 320 + rng() * 540 : -360 + rng() * 680;
-    const tz = onOlives ? -360 + rng() * 780 : -320 + rng() * 200;
-    const sc = 0.8 + rng() * 0.6;
+  for (let i = 0; i < 110; i += 1) {
+    const onOlives = i < 72;
+    const onKidron = i >= 72 && i < 96;
+    const tx = onOlives ? 290 + rng() * 560 : onKidron ? 118 + rng() * 180 : -360 + rng() * 680;
+    const tz = onOlives ? -360 + rng() * 820 : onKidron ? 240 + rng() * 440 : -320 + rng() * 200;
+    const sc = 0.78 + rng() * 0.58;
     if (i % 5 === 0) cypressCoords.push([tx, tz, sc]);
     else oliveCoords.push([tx, tz, sc]);
   }

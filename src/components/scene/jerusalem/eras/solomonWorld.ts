@@ -8,7 +8,9 @@ import {
 import {
   StaticBoxBatcher,
   computeMeshStats,
+  createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
+import { createRubbleSkirtInstanced } from '../../shared/sharedRocks';
 import {
   createUrbanGroundMaskTexture,
   generateAlleyNetwork,
@@ -193,14 +195,35 @@ export function buildSolomonWorld(
     mRock,
   );
 
-  // Olive & cypress groves along Mt. of Olives
+  // Dry-stone agricultural terrace walls & field boulders along Kidron / western slopes
+  const solSlopeRng = mulberry32(9509);
+  const solBoulders: Array<[number, number]> = [];
+  for (const [tx, tz, len, ang] of [
+    [135, 380, 38, 1.5],
+    [148, 495, 42, 1.48],
+    [164, 600, 36, 1.52],
+    [210, 445, 40, 1.54],
+    [-118, 390, 32, 1.56],
+    [-132, 520, 34, 1.49],
+  ] as const) {
+    batcher.add(group, createWorldScaledBoxGeometry(len, 3.2, 1.15, 4.5, true), tx, getH(tx, tz) - 0.1, tz, mBasement, ang);
+  }
+  for (let b = 0; b < 32; b += 1) {
+    const bx = b < 18 ? 112 + solSlopeRng() * 210 : -230 + solSlopeRng() * 145;
+    const bz = 220 + solSlopeRng() * 490;
+    solBoulders.push([bx, bz]);
+  }
+  group.add(createRubbleSkirtInstanced(solBoulders, (bx, bz) => getH(bx, bz) - 0.35, mRock, 95077, [1.2, 2.8]));
+
+  // Olive & cypress groves along Mt. of Olives & Kidron slopes
   const rng = mulberry32(951);
   const oliveCoords: Array<[number, number, number]> = [];
   const cypressCoords: Array<[number, number, number]> = [];
-  for (let i = 0; i < 80; i += 1) {
-    const tx = 360 + rng() * 520;
-    const tz = -340 + rng() * 760;
-    const sc = 0.85 + rng() * 0.6;
+  for (let i = 0; i < 108; i += 1) {
+    const onOlives = i < 76;
+    const tx = onOlives ? 310 + rng() * 540 : 112 + rng() * 185;
+    const tz = onOlives ? -340 + rng() * 780 : 210 + rng() * 460;
+    const sc = 0.8 + rng() * 0.58;
     if (i % 5 === 0) cypressCoords.push([tx, tz, sc]);
     else oliveCoords.push([tx, tz, sc]);
   }

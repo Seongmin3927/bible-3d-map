@@ -128,6 +128,33 @@ export function addFirstTempleComplex(
     batcher.add(group, createWorldScaledBoxGeometry(7.6, 0.9, 9.6, 4), cx + platW * 0.5 - 2, courtY + towerH - 0.15, cz - 16, mats.cedar);
     batcher.add(group, createWorldScaledBoxGeometry(7.6, 0.9, 9.6, 4), cx + platW * 0.5 - 2, courtY + towerH - 0.15, cz + 16, mats.cedar);
     batcher.add(group, createWorldScaledBoxGeometry(7.2, 2.2, 24, 6), cx + platW * 0.5 - 2, courtY + towerH - 0.2, cz, mats.cedar);
+
+    // Inner-court N & S perimeter colonnades (1 Kgs 6–7 storeroom porticos, 0 extra dc via batcher!)
+    for (const side of [-1, 1]) {
+      const colZ = cz + side * (platL * 0.5 - 9.0);
+      const roofZ = cz + side * (platL * 0.5 - 5.2);
+      batcher.add(group, createWorldScaledBoxGeometry(platW - 22, 0.55, 8.8, 6, true), cx - 2, courtY + 5.65, roofZ, mats.cedar);
+      batcher.add(group, createWorldScaledBoxGeometry(platW - 24, 0.35, 8.2, 6, true), cx - 2, courtY + 6.08, roofZ, mats.limestoneDark);
+      for (let px = -56; px <= 52; px += 12) {
+        batcher.add(group, createWorldScaledBoxGeometry(1.15, 4.4, 1.15, 4, true), cx + px, courtY + 3.4, colZ, mats.limestone);
+        batcher.add(group, createWorldScaledBoxGeometry(1.5, 0.38, 1.5, 3, true), cx + px, courtY + 5.42, colZ, mats.cedar);
+      }
+    }
+    // Ritual court furniture: cedar fuel woodpile, 4 dressed-stone prep tables, 4 bronze incense braziers (0 extra dc!)
+    const woodX = cx + 38;
+    const woodZ = cz + 26;
+    for (let row = 0; row < 3; row += 1) {
+      batcher.add(group, createWorldScaledBoxGeometry(6.8 - row * 0.8, 0.85, 3.6 - row * 0.4, 3, true), woodX, courtY + 1.6 + row * 0.82, woodZ, mats.cedar);
+    }
+    for (const [tbX, tbZ] of [[cx + 26, cz - 26], [cx + 38, cz - 26], [cx + 26, cz - 36], [cx + 38, cz - 36]] as const) {
+      batcher.add(group, createWorldScaledBoxGeometry(4.2, 0.28, 2.2, 3, true), tbX, courtY + 2.35, tbZ, mats.limestone);
+      batcher.add(group, createWorldScaledBoxGeometry(0.42, 1.0, 1.8, 2, true), tbX - 1.5, courtY + 1.72, tbZ, mats.limestoneDark);
+      batcher.add(group, createWorldScaledBoxGeometry(0.42, 1.0, 1.8, 2, true), tbX + 1.5, courtY + 1.72, tbZ, mats.limestoneDark);
+    }
+    for (const [bzX, bzZ] of [[cx + 12, cz - 9.2], [cx + 12, cz + 9.2], [cx + 26, cz - 9.2], [cx + 26, cz + 9.2]] as const) {
+      batcher.add(group, createWorldScaledBoxGeometry(0.55, 1.85, 0.55, 2, true), bzX, courtY + 2.15, bzZ, mats.bronze);
+      batcher.add(group, createWorldScaledBoxGeometry(1.05, 0.42, 1.05, 2, true), bzX, courtY + 3.22, bzZ, mats.gold);
+    }
   }
 
   // First Temple main house (60 x 20 x 30 cubits, East-facing porch at +X)

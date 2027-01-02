@@ -11,8 +11,18 @@ import {
 } from './sharedGeometry';
 import { createSteppedStoneTerraceMesh } from './sharedRocks';
 import { createSharedUniforms, type SceneAtmosphereParams } from './sharedShaders';
-import { buildJerusalemWorld } from '../jerusalemArchitecture';
-import { SILOAM_CENTER_X, SILOAM_CENTER_Z, getTerrainHeight, templeMountToWorld, worldToTempleMount } from '../jerusalemHeightfield';
+import { HEROD_WALL_PATH, buildJerusalemWorld } from '../jerusalemArchitecture';
+import {
+  HEROD_PALACE_MAX_X,
+  HEROD_PALACE_MAX_Z,
+  HEROD_PALACE_MIN_X,
+  HEROD_PALACE_MIN_Z,
+  SILOAM_CENTER_X,
+  SILOAM_CENTER_Z,
+  getTerrainHeight,
+  templeMountToWorld,
+  worldToTempleMount,
+} from '../jerusalemHeightfield';
 import {
   DAVID_WALL_PATH,
   buildDavidWorld,
@@ -323,7 +333,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
       expect(h.doorSillY).toBeGreaterThanOrEqual(effGround + 0.1);
       expect(h.doorSillY).toBeLessThanOrEqual(realDoorG + 1.85);
       expect(h.rawPadExposedM).toBeLessThanOrEqual(1.55);
-      expect(Number.isFinite(h.unclampedSlopeM) && h.unclampedSlopeM >= 0).toBe(true);
+      expect(Number.isFinite(h.unclampedSlopeM) && h.unclampedSlopeM <= 22.0).toBe(true);
     }
     disposeObject3D(herod.group);
 
@@ -367,26 +377,38 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     expect(herodUrban.placedHouses.length).toBeGreaterThanOrEqual(1400);
     expect(herodUrban.placedHouses.reduce((s, h) => s + h.w * h.d, 0) / 626000).toBeGreaterThanOrEqual(0.22);
     expect(medianEdgeGap(herodUrban.placedHouses)).toBeLessThanOrEqual(2.5);
-    // Max void continuity gate across core SE / Lower / Tyropoeon buildable urban district (excludes Temple Mount/Hulda & Siloam!)
-    let maxDistToHouse = 0;
-    let worstPt = '';
-    for (let gx = -220; gx <= 50; gx += 25) {
+    // Strict void continuity gate across BOTH Lower/Tyropoeon core AND Upper City (no `best < 120` escape hatch!)
+    const herodPoly: ReadonlyArray<[number, number]> = [...HEROD_WALL_PATH, HEROD_WALL_PATH[0]];
+    let maxCoreDist = 0;
+    let worstCorePt = '';
+    let maxUpperDist = 0;
+    let worstUpperPt = '';
+    for (let gx = -520; gx <= 50; gx += 25) {
       for (let gz = 310; gz <= 700; gz += 25) {
+        if (!isPointInsidePolygon(gx, gz, herodPoly)) continue;
+        if (minDistToPolyline(gx, gz, HEROD_WALL_PATH) < 22) continue;
         const [, hTmZ] = worldToTempleMount(gx, gz);
         if (hTmZ < 306) continue;
         if (Math.hypot(gx - SILOAM_CENTER_X, gz - SILOAM_CENTER_Z) < 82) continue;
+        if (gx > HEROD_PALACE_MIN_X - 24 && gx < HEROD_PALACE_MAX_X + 24 && gz > HEROD_PALACE_MIN_Z - 24 && gz < HEROD_PALACE_MAX_Z + 24) continue;
         let best = Infinity;
         for (const h of herodUrban.placedHouses) {
           const d = Math.hypot(gx - h.x, gz - h.z);
           if (d < best) best = d;
         }
-        if (best < 120 && best > maxDistToHouse) {
-          maxDistToHouse = best;
-          worstPt = `(${gx}, ${gz})`;
+        if (gx >= -220) {
+          if (best > maxCoreDist) {
+            maxCoreDist = best;
+            worstCorePt = `(${gx}, ${gz})`;
+          }
+        } else if (best > maxUpperDist) {
+          maxUpperDist = best;
+          worstUpperPt = `(${gx}, ${gz})`;
         }
       }
     }
-    expect(maxDistToHouse, `Herod core urban district max distance to nearest house at ${worstPt}`).toBeLessThanOrEqual(42);
+    expect(maxCoreDist, `Herod Lower/Tyropoeon max void at ${worstCorePt}`).toBeLessThanOrEqual(42);
+    expect(maxUpperDist, `Herod Upper City max void at ${worstUpperPt}`).toBeLessThanOrEqual(55);
     disposeObject3D(herodUrban.group);
 
     const neh = buildNehemiahWorld('standard', shared);

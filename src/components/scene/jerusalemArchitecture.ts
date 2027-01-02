@@ -59,6 +59,23 @@ import {
 
 export type SceneQuality = 'standard' | 'cinematic';
 
+const [HEROD_TM_NW_X, , HEROD_TM_NW_Z] = templeMountToWorld(-140, 0, -224);
+const [HEROD_TM_SE_X, , HEROD_TM_SE_Z] = templeMountToWorld(140, 0, 224);
+export const HEROD_WALL_PATH: [number, number][] = [
+  [HEROD_TM_NW_X, HEROD_TM_NW_Z],
+  [-295, -195],
+  [-395, -95],
+  [-440, 110],
+  [-730, 175],
+  [-745, 520],
+  [-660, 700],
+  [-245, 780],
+  [-115, 905],
+  [55, 885],
+  [138, 620],
+  [HEROD_TM_SE_X, HEROD_TM_SE_Z],
+];
+
 export interface HuldaApproachMetrics {
   doubleFootY: number;
   doubleFootMaxTerrainY: number;
@@ -969,22 +986,8 @@ export function buildJerusalemWorld(
   const towerMatrices: THREE.Matrix4[] = [];
   const merlonMatrices: THREE.Matrix4[] = [];
 
-  const [tmNwX, , tmNwZ] = templeMountToWorld(-140, 0, -224);
   const [tmSeX, , tmSeZ] = templeMountToWorld(140, 0, 224);
-  const wallPath: [number, number][] = [
-    [tmNwX, tmNwZ], // joins Antonia / Temple Mount NW corner (+8° skew)
-    [-295, -195],
-    [-395, -95],  // Runs EAST of Golgotha (-545, -55)!
-    [-440, 110],  // Keeps Golgotha & Garden Tomb strictly OUTSIDE the AD 30 wall!
-    [-730, 175],  // Wraps west around Herod's Palace & 3 Towers
-    [-745, 520],
-    [-660, 700],
-    [-245, 780],
-    [-115, 905],  // pushed past Pool of Siloam for crisp framing
-    [55, 885],
-    [138, 620],
-    [tmSeX, tmSeZ], // exact Temple Mount SE retaining wall corner (+8° skew)
-  ];
+  const wallPath: [number, number][] = HEROD_WALL_PATH;
 
   // Smooth consecutive outer AD 30 wall segment top heights (16-pass smoothing + pitched coping cap!)
   interface WallSeg {
@@ -1042,20 +1045,88 @@ export function buildJerusalemWorld(
     });
     for (let i = 0; i < wallSegs.length; i += 1) wallSegs[i].wallTop = next[i];
   }
+  // Build continuous slope-following outer AD 30 wall RIBBON BufferGeometry (ZERO faceting / ZERO center-rotation offset!)
+  {
+    const halfThick = 3.3;
+    const rPos: number[] = [];
+    const rUv: number[] = [];
+    const rIdx: number[] = [];
+    const segStations: Array<{ mx: number; mz: number; nx: number; nz: number; botY: number; topY: number; arcS: number }> = [];
+    let arcAcc = 0;
+    for (let si = 0; si < wallSegs.length; si += 1) {
+      const seg = wallSegs[si];
+      const nx = Math.sin(seg.ang);
+      const nz = Math.cos(seg.ang);
+      if (si > 0) {
+        arcAcc += Math.hypot(seg.mx - wallSegs[si - 1].mx, seg.mz - wallSegs[si - 1].mz);
+      }
+      segStations.push({
+        mx: seg.mx,
+        mz: seg.mz,
+        nx,
+        nz,
+        botY: seg.minY - 14,
+        topY: seg.wallTop,
+        arcS: arcAcc,
+      });
+    }
+    const pushQuad = (
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number],
+      d: [number, number, number],
+      ua: number,
+      ub: number,
+      va: number,
+      vb: number,
+    ) => {
+      const base = rPos.length / 3;
+      rPos.push(...a, ...b, ...c, ...d);
+      rUv.push(ua, va, ub, va, ub, vb, ua, vb);
+      rIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    const tileM = 8.0;
+    for (let si = 0; si < segStations.length - 1; si += 1) {
+      const s0 = segStations[si];
+      const s1 = segStations[si + 1];
+      // Skip giant diagonal jumps across Temple Mount gap (none exist in open path, guard >= 90m)
+      if (Math.hypot(s1.mx - s0.mx, s1.mz - s0.mz) > 90) continue;
+      const o0B: [number, number, number] = [s0.mx + s0.nx * halfThick, s0.botY, s0.mz + s0.nz * halfThick];
+      const o0T: [number, number, number] = [s0.mx + s0.nx * halfThick, s0.topY, s0.mz + s0.nz * halfThick];
+      const o1B: [number, number, number] = [s1.mx + s1.nx * halfThick, s1.botY, s1.mz + s1.nz * halfThick];
+      const o1T: [number, number, number] = [s1.mx + s1.nx * halfThick, s1.topY, s1.mz + s1.nz * halfThick];
+      const i0B: [number, number, number] = [s0.mx - s0.nx * halfThick, s0.botY, s0.mz - s0.nz * halfThick];
+      const i0T: [number, number, number] = [s0.mx - s0.nx * halfThick, s0.topY, s0.mz - s0.nz * halfThick];
+      const i1B: [number, number, number] = [s1.mx - s1.nx * halfThick, s1.botY, s1.mz - s1.nz * halfThick];
+      const i1T: [number, number, number] = [s1.mx - s1.nx * halfThick, s1.topY, s1.mz - s1.nz * halfThick];
+      const u0 = s0.arcS / tileM;
+      const u1 = s1.arcS / tileM;
+      const vTop = (s0.topY - s0.botY) / tileM;
+      const vTop1 = (s1.topY - s1.botY) / tileM;
+      // Outer face (+N), Inner face (-N), Top walkway (+Y)
+      pushQuad(o0B, o1B, o1T, o0T, u0, u1, 0, Math.max(vTop, vTop1));
+      pushQuad(i1B, i0B, i0T, i1T, u1, u0, 0, Math.max(vTop, vTop1));
+      pushQuad(o0T, o1T, i1T, i0T, u0, u1, 0, (halfThick * 2) / tileM);
+    }
+    const ribbonGeo = new THREE.BufferGeometry();
+    ribbonGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+    ribbonGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
+    ribbonGeo.setIndex(rIdx);
+    ribbonGeo.computeVertexNormals();
+    const ribbonMat = mWall.clone();
+    ribbonMat.side = THREE.DoubleSide;
+    const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
+    ribbonMesh.castShadow = true;
+    ribbonMesh.receiveShadow = true;
+    group.add(ribbonMesh);
+  }
   const copingMatrices: THREE.Matrix4[] = [];
   for (let si = 0; si < wallSegs.length; si += 1) {
     const seg = wallSegs[si];
     const prevTop = wallSegs[Math.max(0, si - 1)].wallTop;
     const nextTop = wallSegs[Math.min(wallSegs.length - 1, si + 1)].wallTop;
-    const slopePitch = Math.max(-0.42, Math.min(0.42, Math.atan2(nextTop - prevTop, Math.max(4, seg.segLen * 1.4))));
-    const wallBot = seg.minY - 14;
-    const segH = Math.max(32, seg.wallTop - wallBot);
-    // Tilt wall body along slopePitch with generous overlap so descending SE wall flows seamlessly!
-    dummy.position.set(seg.mx, seg.wallTop - segH * 0.5, seg.mz);
-    dummy.rotation.set(0, seg.ang, slopePitch);
-    dummy.scale.set(seg.segLen + 1.4, segH, 6.6);
-    dummy.updateMatrix();
-    wallMatrices.push(dummy.matrix.clone());
+    const span = Math.max(4, seg.segLen * 2.0);
+    const slopePitch = Math.max(-0.42, Math.min(0.42, Math.atan2(nextTop - prevTop, span)));
 
     // Continuous sloped ashlar coping cap united into merlonMatrices (same unitBoxGeo + mAshlar -> -1 dc!)
     dummy.position.set(seg.mx, seg.wallTop + 0.45, seg.mz);
@@ -1080,7 +1151,7 @@ export function buildJerusalemWorld(
       const towBot = seg.minY - 16;
       const towTop = seg.wallTop + 5.0;
       const towH = Math.max(38, towTop - towBot);
-      // Anchor strictly to `towTop` so short spans never protrude above tower parapet!
+      // Anchor strictly vertical & top-flush to `towTop`!
       dummy.position.set(seg.mx, towTop - towH * 0.5, seg.mz);
       dummy.scale.set(11.8, towH, 11.8);
       dummy.updateMatrix();
@@ -1670,14 +1741,15 @@ export function buildJerusalemWorld(
   // Twin pool floors + water sheets
   addBoxMesh(group, 62, 1.0, 25.5, bx, by - 0.5, bz - 15.8, mPoolBed, 0, false, true);
   addBoxMesh(group, 62, 1.0, 25.5, bx, by - 0.5, bz + 15.8, mPoolBed, 0, false, true);
+  // Merge twin Bethesda water sheets into 1 InstancedMesh (-1 dc!)
   const bWaterGeo = new THREE.PlaneGeometry(62, 25.5, 8, 6);
   bWaterGeo.rotateX(-Math.PI / 2);
-  const bWaterN = new THREE.Mesh(bWaterGeo, mWater);
-  bWaterN.position.set(bx, by + 1.85, bz - 15.8);
-  group.add(bWaterN);
-  const bWaterS = new THREE.Mesh(bWaterGeo, mWater);
-  bWaterS.position.set(bx, by + 1.85, bz + 15.8);
-  group.add(bWaterS);
+  const bWaterMats = [-15.8, 15.8].map((zOff) => {
+    const m = new THREE.Matrix4();
+    m.setPosition(bx, by + 1.85, bz + zOff);
+    return m;
+  });
+  group.add(makeInstanced(bWaterGeo, mWater, bWaterMats, false, false));
   // 5 Covered Porticoes (4 outer + central dam portico; columns pushed before instancing!)
   const bColY = by + 3.4;
   for (let px = -30; px <= 30; px += 15) {
@@ -1832,7 +1904,7 @@ export function buildJerusalemWorld(
     },
     targetHouses: quality === 'cinematic' ? 1920 : 1560,
     heroCompactCap: quality === 'cinematic' ? 235 : 180,
-    priorityCenters: [[45, 420], [-20, 560], [-40, 680], [-180, 260], [-240, 480]],
+    priorityCenters: [[45, 420], [-20, 560], [-40, 680], [-180, 260], [-240, 480], [-370, 385]],
     treeCount: 0,
     clearanceM: 11.5,
     gridAngle: TEMPLE_MOUNT_SKEW_RAD,
@@ -1948,22 +2020,8 @@ export function buildJerusalemWorld(
   const pressBaseBottom = pressMinY - 2.0;
   const pressTopY = pressGroundY + 1.4;
   const pressBaseH = pressTopY - pressBaseBottom;
-  const pressBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(4.2, 4.5, pressBaseH, 16),
-    mAshlar,
-  );
-  pressBase.position.set(pressX, pressBaseBottom + pressBaseH * 0.5, pressZ);
-  pressBase.castShadow = true;
-  pressBase.receiveShadow = true;
-  group.add(pressBase);
-  const pressWheel = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.6, 2.6, 1.3, 16),
-    mAshlar,
-  );
-  pressWheel.position.set(pressX, pressTopY + 0.65, pressZ);
-  pressWheel.castShadow = true;
-  pressWheel.receiveShadow = true;
-  group.add(pressWheel);
+  batcher.add(group, new THREE.CylinderGeometry(4.2, 4.5, pressBaseH, 16), pressX, pressBaseBottom + pressBaseH * 0.5, pressZ, mAshlar);
+  batcher.add(group, new THREE.CylinderGeometry(2.6, 2.6, 1.3, 16), pressX, pressTopY + 0.65, pressZ, mAshlar);
 
   let gethTreesPlaced = 0;
   let gethAttempts = 0;
@@ -1978,7 +2036,7 @@ export function buildJerusalemWorld(
     gethTreesPlaced += 1;
   }
   // Mount of Olives ridge groves (calibrated for ez-tree GLB 324 tris/olive within <=450k budget!)
-  const ridgeTrees = quality === 'cinematic' ? 190 : 80;
+  const ridgeTrees = quality === 'cinematic' ? 185 : 65;
   for (let i = 0; i < ridgeTrees; i += 1) {
     const ox = 330 + rng() * 760;
     const oz = -820 + rng() * 1640;

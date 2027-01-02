@@ -503,7 +503,7 @@ export function addHillsideCompoundHouse(
     } else if (style === 'herodian' && kind === 3 && domeMatrices) {
       maybeEmitHerodianDome(0.1);
     } else if (style === 'herodian' && kind === 4 && mats.awning) {
-      addBox(w * 0.66, 0.14, d * 0.58, 0.1 * w, roofY + 1.9, 0, mats.awning, 0, 3, true);
+      addBox(w * 0.66, 0.14, d * 0.58, 0.1 * w, roofY + 1.9, 0, mats.awning, 0, 3, false);
       addBox(0.18, 1.75, 0.18, 0.1 * w - w * 0.28, roofY + 1.0, d * 0.24, mats.wood, 0, 2, true);
       addBox(0.18, 1.75, 0.18, 0.1 * w + w * 0.28, roofY + 1.0, -d * 0.24, mats.wood, 0, 2, true);
     } else {
@@ -931,8 +931,12 @@ export function populateWalledCityFabric(
         if (cy > maxY) maxY = cy;
       }
     }
-    if (emitMesh && maxY - minY > 1.1 && footprintClearsAll(cx, cz, padW, padD, rot, clearanceM - 0.5, streetEdgeClear)) {
-      const exposedM = Math.min(1.25, Math.max(0.1, (maxY - minY) * 0.36));
+    const estDoorX = cx + (-padW * 0.16) * cs + (padD * 0.5 + 0.1) * sn;
+    const estDoorZ = cz - (-padW * 0.16) * sn + (padD * 0.5 + 0.1) * cs;
+    const estDoorG = getH(estDoorX, estDoorZ);
+    const maxAllowedExposed = Math.max(0, estDoorG - minY + 1.35);
+    if (emitMesh && maxY - minY > 1.1 && maxAllowedExposed > 0.12 && footprintClearsAll(cx, cz, padW, padD, rot, clearanceM - 0.5, streetEdgeClear)) {
+      const exposedM = Math.min(1.25, maxAllowedExposed, Math.max(0.1, (maxY - minY) * 0.36));
       const topY = minY + exposedM;
       const botY = minY - 2.4;
       const h = Math.max(2.4, topY - botY);
@@ -1098,13 +1102,15 @@ export function populateWalledCityFabric(
           : (rng() < 0.2 ? 'compact' : 'lot');
         let rec = tryPlaceLot(lx, lz, w, d, rot, detail, 0.28, selfAlleyIdx >= 0, selfAlleyIdx);
         if (!rec) {
-          // Retry ONCE with a shallower, narrower lot kept flush on the lane edge (closes row holes!)
+          // Resample lane at `cursor + rw * 0.5` so retry packs flush without cascading overlaps!
           const rw = w * 0.86;
           const rd = d * 0.80;
+          const rPt = sampleAt(cursor + rw * 0.5);
+          const rRot = Math.atan2(-rPt.nx * side, -rPt.nz * side) + (rng() - 0.5) * 0.04;
           const rOff = sideOffsetBase + rd * 0.5 + setback * 0.5;
-          const rx = pt.x + pt.nx * side * rOff;
-          const rz = pt.z + pt.nz * side * rOff;
-          rec = tryPlaceLot(rx, rz, rw, rd, rot, detail, 0.28, selfAlleyIdx >= 0, selfAlleyIdx);
+          const rx = rPt.x + rPt.nx * side * rOff;
+          const rz = rPt.z + rPt.nz * side * rOff;
+          rec = tryPlaceLot(rx, rz, rw, rd, rRot, detail, 0.28, selfAlleyIdx >= 0, selfAlleyIdx);
         }
         if (rec) {
           if (prev) addEdgeToEdgeYardWall(prev, rec, 1.65);

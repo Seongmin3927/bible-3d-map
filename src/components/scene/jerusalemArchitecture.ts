@@ -1028,40 +1028,39 @@ export function buildJerusalemWorld(
       ];
       const minY = Math.min(...ys);
       const rawMaxY = Math.max(...ys);
-      wallSegs.push({ mx, mz, ang, segLen, minY, rawMaxY, wallTop: rawMaxY + 18, hasTower: s % 5 === 0 });
+      wallSegs.push({ mx, mz, ang, segLen, minY, rawMaxY, wallTop: rawMaxY + 19.5, hasTower: s % 5 === 0 });
     }
   }
-  // Smooth outer AD 30 wall crest cleanly (apply minimum height AFTER smoothing so steps disappear!)
+  // Smooth outer AD 30 wall crest continuously: clamp minimum height during first 10 passes,
+  // then run 6 pure smoothing passes so zero abrupt step jumps remain!
   for (let pass = 0; pass < 16; pass += 1) {
     const next = wallSegs.map((seg, i) => {
       const p = wallSegs[Math.max(0, i - 1)].wallTop;
       const q = wallSegs[Math.min(wallSegs.length - 1, i + 1)].wallTop;
-      return p * 0.25 + seg.wallTop * 0.5 + q * 0.25;
+      const avg = p * 0.25 + seg.wallTop * 0.5 + q * 0.25;
+      return pass < 10 ? Math.max(seg.rawMaxY + 12.5, avg) : avg;
     });
     for (let i = 0; i < wallSegs.length; i += 1) wallSegs[i].wallTop = next[i];
-  }
-  for (let i = 0; i < wallSegs.length; i += 1) {
-    wallSegs[i].wallTop = Math.max(wallSegs[i].rawMaxY + 11.5, wallSegs[i].wallTop);
   }
   const copingMatrices: THREE.Matrix4[] = [];
   for (let si = 0; si < wallSegs.length; si += 1) {
     const seg = wallSegs[si];
     const prevTop = wallSegs[Math.max(0, si - 1)].wallTop;
     const nextTop = wallSegs[Math.min(wallSegs.length - 1, si + 1)].wallTop;
-    const slopePitch = Math.atan2(nextTop - prevTop, Math.max(4, seg.segLen * 1.4));
+    const slopePitch = Math.max(-0.42, Math.min(0.42, Math.atan2(nextTop - prevTop, Math.max(4, seg.segLen * 1.4))));
     const wallBot = seg.minY - 14;
     const segH = Math.max(32, seg.wallTop - wallBot);
-    // Anchor strictly to `seg.wallTop` so short spans never protrude above coping!
+    // Tilt wall body along slopePitch with generous overlap so descending SE wall flows seamlessly!
     dummy.position.set(seg.mx, seg.wallTop - segH * 0.5, seg.mz);
-    dummy.rotation.set(0, seg.ang, 0);
-    dummy.scale.set(seg.segLen, segH, 6.6);
+    dummy.rotation.set(0, seg.ang, slopePitch);
+    dummy.scale.set(seg.segLen + 1.4, segH, 6.6);
     dummy.updateMatrix();
     wallMatrices.push(dummy.matrix.clone());
 
     // Continuous sloped ashlar coping cap united into merlonMatrices (same unitBoxGeo + mAshlar -> -1 dc!)
     dummy.position.set(seg.mx, seg.wallTop + 0.45, seg.mz);
-    dummy.rotation.set(0, seg.ang, Math.max(-0.42, Math.min(0.42, slopePitch)));
-    dummy.scale.set(seg.segLen + 0.8, 1.4, 7.2);
+    dummy.rotation.set(0, seg.ang, slopePitch);
+    dummy.scale.set(seg.segLen + 1.2, 1.4, 7.2);
     dummy.updateMatrix();
     merlonMatrices.push(dummy.matrix.clone());
 
@@ -1832,13 +1831,13 @@ export function buildJerusalemWorld(
       return false;
     },
     targetHouses: quality === 'cinematic' ? 1920 : 1560,
-    heroCompactCap: quality === 'cinematic' ? 240 : 185,
-    priorityCenters: [[45, 420], [-20, 560], [-180, 260], [-240, 480]],
+    heroCompactCap: quality === 'cinematic' ? 235 : 180,
+    priorityCenters: [[45, 420], [-20, 560], [-40, 680], [-180, 260], [-240, 480]],
     treeCount: 0,
     clearanceM: 11.5,
     gridAngle: TEMPLE_MOUNT_SKEW_RAD,
     lotWidthRange: [9.8, 13.5],
-    lotDepthRange: [9.0, 12.2],
+    lotDepthRange: [8.4, 10.4],
     heightRange: [4.8, 8.6],
     style: 'herodian',
     emitStreets: false,
@@ -1867,7 +1866,7 @@ export function buildJerusalemWorld(
     );
   }
 
-  // Apply crisp 384×384 trodden-earth urban ground & alley + Kidron trail mask (0 extra draw calls!)
+  // Apply crisp city-fitted 256×256 trodden-earth urban ground & alley + Kidron trail mask (0 extra draw calls!)
   const oldMask = terrainMat.uniforms.uUrbanMaskTex?.value as THREE.Texture | undefined;
   const herodUrbanMask = createUrbanGroundMaskTexture(
     herodWallPoly,
@@ -1979,7 +1978,7 @@ export function buildJerusalemWorld(
     gethTreesPlaced += 1;
   }
   // Mount of Olives ridge groves (calibrated for ez-tree GLB 324 tris/olive within <=450k budget!)
-  const ridgeTrees = quality === 'cinematic' ? 200 : 95;
+  const ridgeTrees = quality === 'cinematic' ? 190 : 80;
   for (let i = 0; i < ridgeTrees; i += 1) {
     const ox = 330 + rng() * 760;
     const oz = -820 + rng() * 1640;

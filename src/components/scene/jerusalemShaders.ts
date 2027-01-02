@@ -188,6 +188,17 @@ export function createLimestoneTerrainMaterial(
           (urbanMaskTex?.userData?.bounds as THREE.Vector4 | undefined)?.clone() ??
           new THREE.Vector4(-1300, -1300, 1300, 1300),
       },
+      uTunnelCutaway: { value: 0.0 },
+      uTunnelPts: {
+        value: [
+          new THREE.Vector3(),
+          new THREE.Vector3(),
+          new THREE.Vector3(),
+          new THREE.Vector3(),
+          new THREE.Vector3(),
+          new THREE.Vector3(),
+        ],
+      },
     },
     vertexShader: /* glsl */ `
       #include <common>
@@ -226,6 +237,8 @@ export function createLimestoneTerrainMaterial(
       uniform float uGolgothaMaskStrength;
       uniform sampler2D uUrbanMaskTex;
       uniform vec4 uUrbanMaskBounds;
+      uniform float uTunnelCutaway;
+      uniform vec3 uTunnelPts[6];
 
       varying vec3 vWorldPos;
       varying vec3 vWorldNormal;
@@ -234,7 +247,29 @@ export function createLimestoneTerrainMaterial(
       ${NOISE_GLSL}
       ${DIR_SHADOW_HELPER_GLSL}
 
+      float segDistXZ(vec2 p, vec2 a, vec2 b) {
+        vec2 ab = b - a;
+        float denom = max(dot(ab, ab), 1e-4);
+        float t = clamp(dot(p - a, ab) / denom, 0.0, 1.0);
+        return length(p - (a + ab * t));
+      }
+
+      float rockMicroHeight(vec2 p) {
+        return vnoise(p * 0.32) * 0.50 + vnoise(p * 1.15) * 0.32 + vnoise(p * 2.8) * 0.18;
+      }
+
       void main() {
+        float tunnelRimCut = 0.0;
+        if (uTunnelCutaway > 0.5) {
+          vec2 pXZ = vWorldPos.xz;
+          float tDist = segDistXZ(pXZ, uTunnelPts[0].xz, uTunnelPts[1].xz);
+          tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[1].xz, uTunnelPts[2].xz));
+          tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[2].xz, uTunnelPts[3].xz));
+          tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[3].xz, uTunnelPts[4].xz));
+          tDist = min(tDist, segDistXZ(pXZ, uTunnelPts[4].xz, uTunnelPts[5].xz));
+          if (tDist < 3.1) discard;
+          if (tDist < 6.0) tunnelRimCut = 1.0 - smoothstep(3.1, 6.0, tDist);
+        }
         vec3 N = normalize(vWorldNormal);
         float slope = clamp(1.0 - max(N.y, 0.0), 0.0, 1.0);
 
@@ -317,13 +352,20 @@ export function createLimestoneTerrainMaterial(
         float valleyAO = mix(0.68, 1.04, smoothstep(15.0, 175.0, vWorldPos.y));
         albedo *= valleyAO;
 
-        // Perturb normal slightly for crisp raking cliff relief & foreground pebble bump
-        float fineSample = vnoise(vWorldPos.xz * 1.4);
-        float fineBumpX = (vnoise(vWorldPos.xz * 1.4 + vec2(0.08, 0.0)) - fineSample) * 0.42 * nearFade;
-        float bumpGradX = (vnoise(vWorldPos.xz * 0.22 + vec2(0.05, 0.0)) - micro) * 0.58 * nearFade + fineBumpX;
+        // Exposed dark limestone rim bevel where Hezekiah Tunnel cutaway slices the hillside
+        if (tunnelRimCut > 0.001) {
+          albedo = mix(albedo, srgbToLin(vec3(0.24, 0.19, 0.14)), tunnelRimCut * 0.72);
+        }
+
+        // True X/Z finite-difference normal perturbation using identical rockMicroHeight() (ZERO blotches!)
+        float eps = 0.22;
+        float rh0 = rockMicroHeight(vWorldPos.xz);
+        float dRx = (rockMicroHeight(vWorldPos.xz + vec2(eps, 0.0)) - rh0) / eps;
+        float dRz = (rockMicroHeight(vWorldPos.xz + vec2(0.0, eps)) - rh0) / eps;
+        float bumpStr = 0.26 * nearFade * (0.55 + 0.65 * rockMask);
         float strataWaveNext = sin((vWorldPos.y + 0.2) * 0.16 + macro * 5.2 + wallGrain * 2.8) * 0.5 + 0.5;
         float bumpGradY = (strataWave - strataWaveNext) * 0.34 * rockMask;
-        vec3 Np = normalize(N + vec3(bumpGradX, bumpGradY, bumpGradX * 0.7));
+        vec3 Np = normalize(N + vec3(-dRx * bumpStr, bumpGradY, -dRz * bumpStr));
 
         // Shadowed wrap-diffuse sunlight + cool sky fill + warm stone bounce
         float shadow = getDirShadow();

@@ -138,7 +138,8 @@ export function generateAlleyNetwork(
 
 /**
  * Generates a crisp high-resolution RGBA trodden-earth urban ground & worn alley cobble mask
- * fitted tightly to the padded city bounding box (`~1.1–2.4 m/texel` at `size = 384`!).
+ * fitted tightly to the padded city bounding box (`size = 256` default: ~0.75–1.7m David, ~0.84–2.6m Solomon,
+ * ~2.4–3.3m Hezekiah, ~0.94–4.0m Nehemiah, ~4.5m Herod).
  * Bounds are stored in `tex.userData.bounds = new THREE.Vector4(bbMinX, bbMinZ, bbMaxX, bbMaxZ)`.
  * - Channel R: compacted courtyard soil inside city walls (excluding temples/pools)
  * - Channel G: crisp worn stone primary streets (`halfW=7.5m`), secondary alleys (`halfW=4.8m`),
@@ -400,32 +401,67 @@ export function addHillsideCompoundHouse(
   };
 
   if (detail === 'lot') {
-    const totalH = Math.max(4.0, roofY - baseBottomY);
-    addBox(w, totalH, d, 0, baseBottomY + totalH * 0.5, 0, bodyMat, 0, 5.2, true);
-    // Single overhanging warm mud-plaster roof cap (replaces 2-box trim+roof -> saves ~32 tris/house!)
-    addBox(w + 0.16, 0.34, d + 0.16, 0, roofY + 0.12, 0, mats.roof, 0, 5.2, true);
     const doorH = Math.min(2.1, Math.max(1.75, h * 0.58));
-    addBox(1.1, doorH, 0.22, doorX, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2, true);
-    emitDoorSteps(1.1, true);
-    // Subtle zero-extra-draw-call rooftop variety across ~50% of lot houses!
-    if (style === 'herodian' && kind === 5 && mats.terracotta) {
-      addBox(w * 0.9, 0.55, d * 0.9, 0, roofY + 0.54, 0, mats.terracotta, 0, 5.0, true);
-    } else if (style === 'herodian' && kind === 2 && domeMatrices) {
-      maybeEmitHerodianDome(0.1);
-    } else if (kind === 1) {
-      // Compact rooftop stairhouse / upper chamber breaking silhouette flatness
-      const tw = w * 0.48;
-      const td = d * 0.46;
-      const th = Math.max(1.7, h * 0.42);
-      addBox(tw, th, td, w * 0.16, roofY + 0.2 + th * 0.5, -d * 0.16, mats.wallAlt, 0, 5, true);
-    } else if (kind === 4 && mats.awning) {
-      // Grounded rooftop awning supported by twin wooden corner posts (zero floating!)
-      addBox(w * 0.56, 0.14, d * 0.46, -w * 0.08, roofY + 1.75, 0, mats.awning, 0, 3, true);
-      addBox(0.16, 1.65, 0.16, -w * 0.08 - w * 0.24, roofY + 0.92, d * 0.18, mats.wood, 0, 2, true);
-      addBox(0.16, 1.65, 0.16, -w * 0.08 + w * 0.24, roofY + 0.92, -d * 0.18, mats.wood, 0, 2, true);
+    if (kind === 0) {
+      // L-shaped 2-mass Mediterranean compound (breaks rectangular cube monotony!)
+      const mainW = w * 0.62;
+      const wingW = w * 0.46;
+      const wingD = d * 0.58;
+      const mainH = Math.max(4.0, roofY - baseBottomY);
+      const wingTopY = Math.max(doorSillY + h * 0.70, maxY + 2.0);
+      const wingH = Math.max(3.4, wingTopY - baseBottomY);
+      addBox(mainW, mainH, d, -w * 0.19, baseBottomY + mainH * 0.5, 0, bodyMat, 0, 5.2, true);
+      addBox(mainW + 0.16, 0.34, d + 0.16, -w * 0.19, roofY + 0.12, 0, mats.roof, 0, 5.2, true);
+      addBox(wingW, wingH, wingD, w * 0.27, baseBottomY + wingH * 0.5, -d * 0.21, mats.wallAlt, 0, 5.2, true);
+      addBox(wingW + 0.16, 0.32, wingD + 0.16, w * 0.27, wingTopY + 0.12, -d * 0.21, mats.roof, 0, 5.2, true);
+      addBox(1.1, doorH, 0.22, -w * 0.19, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2, true);
+      emitDoorSteps(1.1, true);
     } else if (kind === 3) {
-      // High parapet lip variation along front facade
-      addBox(w + 0.18, 0.65, 0.42, 0, roofY + 0.5, d * 0.5 - 0.18, mats.trim, 0, 4, true);
+      // Stepped twin-tier block (low front veranda + taller rear living volume!)
+      const frontD = d * 0.44;
+      const rearD = d * 0.62;
+      const frontTopY = Math.max(doorSillY + h * 0.72, maxY + 1.9);
+      const rearTopY = Math.max(doorSillY + h * 1.12, maxY + 3.0);
+      const fH = Math.max(3.4, frontTopY - baseBottomY);
+      const rH = Math.max(4.4, rearTopY - baseBottomY);
+      addBox(w, fH, frontD, 0, baseBottomY + fH * 0.5, d * 0.28, mats.wallAlt, 0, 5.2, true);
+      addBox(w + 0.14, 0.32, frontD + 0.14, 0, frontTopY + 0.12, d * 0.28, mats.roof, 0, 5.2, true);
+      addBox(w, rH, rearD, 0, baseBottomY + rH * 0.5, -d * 0.19, bodyMat, 0, 5.2, true);
+      addBox(w + 0.16, 0.34, rearD + 0.16, 0, rearTopY + 0.12, -d * 0.19, mats.roof, 0, 5.2, true);
+      addBox(1.1, doorH, 0.22, doorX, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2, true);
+      emitDoorSteps(1.1, true);
+    } else {
+      const totalH = Math.max(4.0, roofY - baseBottomY);
+      addBox(w, totalH, d, 0, baseBottomY + totalH * 0.5, 0, bodyMat, 0, 5.2, true);
+      addBox(w + 0.16, 0.34, d + 0.16, 0, roofY + 0.12, 0, mats.roof, 0, 5.2, true);
+      addBox(1.1, doorH, 0.22, doorX, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2, true);
+      emitDoorSteps(1.1, true);
+      if (style === 'herodian' && kind === 5 && mats.terracotta) {
+        addBox(w * 0.9, 0.55, d * 0.9, 0, roofY + 0.54, 0, mats.terracotta, 0, 5.0, true);
+      } else if (kind === 5) {
+        // BC era high parapet + rear roof wing
+        addBox(w + 0.18, 0.65, 0.42, 0, roofY + 0.5, d * 0.5 - 0.18, mats.trim, 0, 4, true);
+        addBox(w * 0.44, Math.max(1.6, h * 0.38), d * 0.44, -w * 0.2, roofY + Math.max(0.8, h * 0.19) + 0.2, -d * 0.2, mats.wallAlt, 0, 5, true);
+      } else if (style === 'herodian' && kind === 2 && domeMatrices) {
+        maybeEmitHerodianDome(0.1);
+      } else if (kind === 2) {
+        // 3-sided walled rooftop terrace parapet (BC eras)
+        addBox(w + 0.16, 0.65, 0.36, 0, roofY + 0.5, d * 0.5 - 0.16, mats.trim, 0, 4, true);
+        addBox(0.36, 0.65, d, w * 0.5 - 0.16, roofY + 0.5, 0, mats.trim, 0, 4, true);
+        addBox(0.36, 0.65, d, -w * 0.5 + 0.16, roofY + 0.5, 0, mats.trim, 0, 4, true);
+      } else if (kind === 1) {
+        // Offset rooftop stairhouse / upper chamber breaking silhouette flatness
+        const tw = w * 0.48;
+        const td = d * 0.46;
+        const th = Math.max(1.7, h * 0.42);
+        addBox(tw, th, td, w * 0.16, roofY + 0.2 + th * 0.5, -d * 0.16, mats.wallAlt, 0, 5, true);
+        addBox(tw + 0.16, 0.26, td + 0.16, w * 0.16, roofY + 0.2 + th + 0.1, -d * 0.16, mats.roof, 0, 5, true);
+      } else if (kind === 4 && mats.awning) {
+        // Grounded rooftop awning keeping underside face (`omitBottom = false`) so visible from below!
+        addBox(w * 0.56, 0.14, d * 0.46, -w * 0.08, roofY + 1.75, 0, mats.awning, 0, 3, false);
+        addBox(0.16, 1.65, 0.16, -w * 0.08 - w * 0.24, roofY + 0.92, d * 0.18, mats.wood, 0, 2, true);
+        addBox(0.16, 1.65, 0.16, -w * 0.08 + w * 0.24, roofY + 0.92, -d * 0.18, mats.wood, 0, 2, true);
+      }
     }
     return {
       x,
@@ -954,14 +990,26 @@ export function populateWalledCityFabric(
     if (placed.length >= targetHouses) return null;
     if (!footprintClearsAll(cx, cz, w, d, rot, clearanceM, streetEdgeClear)) return null;
     if (checkAlleys) {
-      const clearDist = Math.min(w, d) * (selfAlleyIdx >= 0 ? 0.36 : 0.42) + (selfAlleyIdx >= 0 ? 1.5 : 1.8);
+      // Full 4-corner rotated footprint + center clearance against cross-alleys (prevents wide lots intruding!)
+      const cs = Math.cos(rot);
+      const sn = Math.sin(rot);
+      const halfSpan = Math.hypot(w, d) * 0.5 + 2.2;
+      const samplePts: Array<[number, number]> = [
+        [cx, cz],
+        [cx + (-w * 0.5) * cs + (-d * 0.5) * sn, cz - (-w * 0.5) * sn + (-d * 0.5) * cs],
+        [cx + (w * 0.5) * cs + (-d * 0.5) * sn, cz - (w * 0.5) * sn + (-d * 0.5) * cs],
+        [cx + (-w * 0.5) * cs + (d * 0.5) * sn, cz - (-w * 0.5) * sn + (d * 0.5) * cs],
+        [cx + (w * 0.5) * cs + (d * 0.5) * sn, cz - (w * 0.5) * sn + (d * 0.5) * cs],
+      ];
       for (let idx = 0; idx < alleyBBoxes.length; idx += 1) {
         if (idx === selfAlleyIdx) continue;
         const ab = alleyBBoxes[idx];
-        if (cx < ab.x0 - clearDist || cx > ab.x1 + clearDist || cz < ab.z0 - clearDist || cz > ab.z1 + clearDist) {
+        if (cx < ab.x0 - halfSpan || cx > ab.x1 + halfSpan || cz < ab.z0 - halfSpan || cz > ab.z1 + halfSpan) {
           continue;
         }
-        if (minDistToPolyline(cx, cz, ab.ap) < clearDist) return null;
+        for (const [px, pz] of samplePts) {
+          if (minDistToPolyline(px, pz, ab.ap) < 2.15) return null;
+        }
       }
     }
     if (overlapsExisting(cx, cz, w, d, rot, shrinkM)) return null;
@@ -1048,13 +1096,24 @@ export function populateWalledCityFabric(
         const detail: 'hero' | 'compact' | 'lot' = isPrimary
           ? (rng() < 0.34 ? 'hero' : 'compact')
           : (rng() < 0.2 ? 'compact' : 'lot');
-        const rec = tryPlaceLot(lx, lz, w, d, rot, detail, 0.28, selfAlleyIdx >= 0, selfAlleyIdx);
+        let rec = tryPlaceLot(lx, lz, w, d, rot, detail, 0.28, selfAlleyIdx >= 0, selfAlleyIdx);
+        if (!rec) {
+          // Retry ONCE with a shallower, narrower lot kept flush on the lane edge (closes row holes!)
+          const rw = w * 0.86;
+          const rd = d * 0.80;
+          const rOff = sideOffsetBase + rd * 0.5 + setback * 0.5;
+          const rx = pt.x + pt.nx * side * rOff;
+          const rz = pt.z + pt.nz * side * rOff;
+          rec = tryPlaceLot(rx, rz, rw, rd, rot, detail, 0.28, selfAlleyIdx >= 0, selfAlleyIdx);
+        }
         if (rec) {
           if (prev) addEdgeToEdgeYardWall(prev, rec, 1.65);
           prev = rec;
+          cursor += rec.w + (rng() < 0.78 ? -0.18 : 1.25);
+        } else {
+          // Half-step cursor on rejection so gaps don't widen to a full missed lot
+          cursor += w * 0.45;
         }
-        // Step tightly so adjacent houses share party walls or narrow 0.6–1.4m courtyard slits!
-        cursor += w + (rng() < 0.78 ? -0.18 : 1.4);
       }
     }
   };
@@ -1070,10 +1129,9 @@ export function populateWalledCityFabric(
       ? priorityCenters
       : streetPaths.map((sp) => sp[Math.floor(sp.length * 0.5)]).filter(Boolean);
   const indexedAlleys = alleyPaths.map((ap, idx) => {
-    const mid = ap[Math.floor(ap.length * 0.5)];
     let bestD = Infinity;
     for (const [fx, fz] of focalPts) {
-      const d = Math.hypot(mid[0] - fx, mid[1] - fz);
+      const d = minDistToPolyline(fx, fz, ap);
       if (d < bestD) bestD = d;
     }
     return { ap, idx, dist: focalPts.length > 0 ? bestD : idx };

@@ -164,26 +164,25 @@ export function buildDavidWorld(
     for (let k = 0; k < 5; k += 1) sssRubble.push([54 + k * 7.2, rz + (rz < 315 ? -1.8 : 1.8)]);
   }
   group.add(createRubbleSkirtInstanced(sssRubble, (rx, rz) => getH(rx, rz) - 0.35, mBasement, 10042, [0.9, 1.95]));
-  const sssRockMat = createMasonryMaterial('limestone-rock', quality, { tintHex: '#b5a890', normalScale: 1.15 });
-  // Low wide flat-topped stratified bedrock cliff ledges (no pale egg blobs!)
-  for (const [rx, rz, sx, sy, sz, sd] of [
-    [87.5, 304, 7.6, 2.0, 9.2, 3.1],
-    [88.5, 326, 8.2, 2.2, 9.8, 4.7],
-    [71, 293.5, 8.8, 1.7, 5.4, 6.2],
-    [69, 337.5, 8.4, 1.6, 5.8, 7.9],
+  // Clean matte pale Judean limestone bedrock shelves (ZERO brown wood-grained squashed spheres!)
+  const sssRockMat = new THREE.MeshStandardMaterial({ color: '#c2b59c', roughness: 0.96, metalness: 0.0 });
+  for (const [rx, rz, bw, bh, bd, rotY] of [
+    [86.5, 304, 11.5, 4.6, 13.0, 0.14],
+    [87.5, 326, 12.2, 5.0, 13.8, -0.18],
+    [71, 293.0, 12.5, 3.8, 7.6, 0.08],
+    [69, 338.0, 12.0, 3.6, 8.0, -0.11],
   ] as const) {
-    const rock = new THREE.Mesh(createQuarryRockGeometry(sx, sy, sz, sd, 1, true), sssRockMat);
-    rock.position.set(rx, getH(rx, rz) - 0.15, rz);
-    rock.castShadow = true;
-    rock.receiveShadow = true;
-    group.add(rock);
+    const baseY = getH(rx, rz);
+    // Lower embedded shelf + recessed upper ledge step -> angular stratified limestone outcrop!
+    batcher.add(group, createWorldScaledBoxGeometry(bw, bh, bd, 5.5, true), rx, baseY - bh * 0.25, rz, sssRockMat, rotY);
+    batcher.add(group, createWorldScaledBoxGeometry(bw * 0.72, bh * 0.55, bd * 0.74, 5.0, true), rx - 1.2, baseY + bh * 0.22, rz + 0.4, sssRockMat, rotY + 0.08);
   }
-  // 3 rugged vertical stepped masonry retaining ribs breaking up horizontal course repetition
+  // 3 deepened, widened vertical stepped masonry retaining ribs breaking up horizontal course repetition
   for (const ribZ of [304, 315, 327]) {
     const ribX = 70;
     const ribY = getH(ribX, ribZ);
-    const ribH = Math.max(8, ribY - getH(85, ribZ) + 4.5);
-    batcher.add(group, createWorldScaledBoxGeometry(28, ribH, 2.6, 5.5), ribX + 1.5, ribY - ribH * 0.42, ribZ, mBasement, 0.04);
+    const ribH = Math.max(9.8, ribY - getH(85, ribZ) + 6.3);
+    batcher.add(group, createWorldScaledBoxGeometry(28, ribH, 3.4, 5.5), ribX + 1.5, ribY - ribH * 0.42 + 1.8, ribZ, mBasement, 0.04);
   }
   if (showCertainty) {
     addCertaintyBeacon(group, 68, getH(68, 315), 315, 24, 'disputed', getH);
@@ -223,17 +222,18 @@ export function buildDavidWorld(
   batcher.add(group, createWorldScaledBoxGeometry(pW + 3.4, 0.85, pD + 3.4, 5), palX, podiumY + 0.15, palZ, mStoneLight);
 
   // Main cedar-trimmed audience hall + flanking guard wings + upper clerestory chamber
+  // Differentiated materials: rugged `mBasement` podium, warm weathered `mPlaster` hall walls, `mStoneLight` wings!
   const hallBaseY = podiumY + 0.58;
-  batcher.add(group, createWorldScaledBoxGeometry(30, 10.2, 18, 6), palX, hallBaseY + 5.1, palZ - 4.5, mStoneLight);
+  batcher.add(group, createWorldScaledBoxGeometry(30, 10.2, 18, 6), palX, hallBaseY + 5.1, palZ - 4.5, mPlaster);
   // Cedar structural beam string courses & roof parapet
   batcher.add(group, createWorldScaledBoxGeometry(31.2, 0.65, 19.2, 5), palX, hallBaseY + 5.2, palZ - 4.5, mCedar);
   batcher.add(group, createWorldScaledBoxGeometry(31.6, 1.1, 19.6, 5), palX, hallBaseY + 10.6, palZ - 4.5, mCedar);
-  // Upper clerestory hall
-  batcher.add(group, createWorldScaledBoxGeometry(16, 4.2, 10, 5), palX, hallBaseY + 12.8, palZ - 5.0, mStoneLight);
+  // Upper clerestory hall (warm plaster contrasting against fieldstone podium!)
+  batcher.add(group, createWorldScaledBoxGeometry(16, 4.2, 10, 5), palX, hallBaseY + 12.8, palZ - 5.0, mPlaster);
   batcher.add(group, createWorldScaledBoxGeometry(16.8, 0.8, 10.8, 4), palX, hallBaseY + 15.1, palZ - 5.0, mCedar);
-  // Flanking SW & SE guard wings framing the portico court
+  // Flanking SW & SE guard wings framing the portico court (`mStoneLight` dressed contrast!)
   for (const side of [-1, 1]) {
-    batcher.add(group, createWorldScaledBoxGeometry(6.8, 7.2, 12.5, 5), palX + side * 14.5, hallBaseY + 3.6, palZ + 6.5, mFieldstone);
+    batcher.add(group, createWorldScaledBoxGeometry(6.8, 7.2, 12.5, 5), palX + side * 14.5, hallBaseY + 3.6, palZ + 6.5, mStoneLight);
     batcher.add(group, createWorldScaledBoxGeometry(7.4, 0.7, 13.1, 4), palX + side * 14.5, hallBaseY + 7.5, palZ + 6.5, mCedar);
   }
   // Recessed double timber palace portal facing south (+Z) onto forecourt

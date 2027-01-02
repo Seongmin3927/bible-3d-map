@@ -342,6 +342,12 @@ export function SceneViewerShell({
     return () => window.removeEventListener('mousedown', onDown);
   }, [settingsOpen, eraMenuOpen]);
 
+  // Reset active viewpoint & hotspot cleanly whenever era switches so pills never go stale!
+  useEffect(() => {
+    setActiveViewpointId(defaultViewpointId);
+    setActiveHotspotId(null);
+  }, [defaultViewpointId]);
+
   // Clear pending orbit debounce timer on unmount
   useEffect(() => {
     return () => {
@@ -1560,8 +1566,12 @@ export function SceneViewerShell({
                     flyTo(vp.cameraPosition, vp.cameraTarget);
                     if (vp.recommendedAtmosphere) onChangeAtmosphere(vp.recommendedAtmosphere);
                   }}
+                  style={{
+                    backgroundColor: active ? '#f5f5f7' : 'transparent',
+                    color: active ? '#141418' : '#d1d1d6',
+                  }}
                   className={`inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-3 text-[11px] font-medium whitespace-nowrap transition [@media(pointer:coarse)]:min-h-9 ${
-                    active ? 'btn-primary-apple bg-[#f5f5f7] !text-[#141418] font-semibold' : 'text-[#d1d1d6] hover:bg-white/[0.08]'
+                    active ? 'btn-primary-apple font-semibold' : 'bg-transparent text-[#d1d1d6] hover:bg-white/[0.08]'
                   }`}
                 >
                   {vp.labelKo}

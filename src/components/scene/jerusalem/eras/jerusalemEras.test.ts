@@ -117,7 +117,7 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     disposeObject3D(herodCin.group);
   });
 
-  it('disposes real GPU resources across 10 consecutive full 5-era swap cycles (verified via dispose spies)', { timeout: 120000 }, () => {
+  it('disposes real GPU resources across 10 consecutive full 5-era swap cycles (verified via dispose spies)', { timeout: 120000 }, async () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const geoSpy = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
     const matSpy = vi.spyOn(THREE.Material.prototype, 'dispose');
@@ -146,6 +146,8 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
         uniqueMatCount += matsInBuild.size;
         disposeObject3D(g);
       }
+      // Yield to event loop so Vitest worker RPC heartbeat (`onTaskUpdate`) never times out!
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
     // Every created mesh's geometry, every UNIQUE material, AND real urban mask DataTextures must be disposed!
     expect(geoSpy.mock.calls.length).toBeGreaterThanOrEqual(createdMeshes);

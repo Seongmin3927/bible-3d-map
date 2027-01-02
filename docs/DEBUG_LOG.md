@@ -478,3 +478,16 @@
     3. **`hezekiahWorld.ts:228-231, 271, 335`**: 터널 주 통로가 지하 `3~4m`라 대부분 가려짐 → 지형/성벽 절개 또는 클리핑 + 가이드 강화.
     4. **`sharedHouseKit.ts:1045, 1057` / `jerusalemArchitecture.ts:1841`**: 헤롯 뒷줄 탈락 공백(안쪽 깊이 `<=10.5m` 또는 얕은 재시도) + L자/중정형 가옥 변주(잔여 `9,986 tris` 고려 교체) + 어닝 바닥면 보존.
     5. **테스트 게이트 안정화 & 암석 교체**: `10-cycle` 스왑 비동기 양보(`onTaskUpdate` 타임아웃 제거), `davidWorld.ts` 눌린 구 암반 → 각진 계단형 암반 선반 교체, 헤롯 SE 성벽 경사 세그먼트화.
+
+## [DBG-043] Phase 1 배포(`5cf0591`) & M27.5 Loop #9 (지형 범프 수정 · `discard;` 터널 절개 · 다중 매싱 가옥 · `EXIT 0`) & Opus 5.6 감사 (2027-01-02)
+- **Phase 1 배포**: `git push origin main` (`ed05d9a..5cf0591`) 완료, Cloudflare Workers 라이브 번들 `index-C-dpUxeK.js` (`HTTP 200`) 확인.
+- **Loop #9 조치 (로컬 커밋, 미푸시)**:
+  - **`jerusalemShaders.ts`**: `bumpGradX` 노이즈 불일치 버그 수정(`rockMicroHeight()` X/Z 유한차분 편미분) + `uTunnelCutaway`/`uTunnelPts[6]` S자 터널 `discard;` 절개(`<3.1m`) 및 암반 베벨(`<6.0m`).
+  - **`hezekiahWorld.ts`**: 터널 절개 유니폼 연동, `opacity: 0.96` 암반 수로(`depthWrite: true`), `radius: 2.0` 수류 튜브, `0.55` X-ray 보조 가이드, 밝은 애슐러 키스톤 포털 프레임.
+  - **`sharedHouseKit.ts` & `jerusalemArchitecture.ts`**: `L`자·2단 계단형·3면 옥상 난간·오프셋 계단실·밑면 보존 어닝, 회전 4코너+중심 교차 골목 체크, 얕은 재시도+`0.45w` 커서 전진, **`minDistToPolyline` 기반 지구 우선 정렬**(기존 단일 중간점 거리 버그 교정!), 헤롯 `lotDepthRange: [8.4, 10.4]`, `ridgeTrees: 80/190`, `priorityCenters` 하부 도시 `[-40, 680]` 추가, SE 외벽 경사 `slopePitch` 정렬.
+  - **`davidWorld.ts` & `SceneViewerShell.tsx`**: 백향목 궁 외벽(회반죽) vs 포디움(거친 석재) 분리, 계단식 석조 구조 3개 부벽 리브 강화(`3.4m`), 시대 전환 시 `activeViewpointId` 초기화 + 인라인 고대비 스타일.
+  - **검증 (`EXIT 0` 엄격 통과!)**: `validate:content` 60장소 0경고, `vitest run` **18/18 파일 · 93/93 테스트 · 워커 오류 0건**(`10-cycle` 스왑 `setTimeout(0)` 양보, 헤롯 `626,000 m²` + `maxDistToHouse <= 42m`), `tsc --noEmit` 0오류, Vite 빌드 + SEO 68페이지 정상. 균일 `1024×640` 10장(`olive.glb`·`cypress.glb` HTTP 200, 콘솔/WebGL/GLSL/4xx/5xx **0건**) 전수 `read_file` 검수.
+- **Opus 5.6 Loop #9 (`8f6e0dc4-acf8-486e-900c-b9cc7524309a`) 결과**: `VERDICT: FAIL`, **8.25 / 10** (+0.13, L1 `5.95` → L2 `6.56` → L3 `6.98` → L4 `7.27` → L5 `7.60` → L6 `7.86` → L7 `7.99` → L8 `8.12` → L9 **`8.25`**, **8.5까지 0.25 남음!**), **0 P0 · 1 P1 · 9 P2**.
+  - **종결(`FIXED`)**: 지형 노이즈 얼룩(`bumpGradX`), 회전 교차 골목 체크, 엄격 `EXIT 0` 테스트 게이트(`setTimeout(0)`).
+  - **핵심 잔여 P1 1건**: **`davidWorld.ts:168-179` 신규 백색 암반 선반** — 무텍스처 `#c2b59c` 평면 색상이 햇빛 아래 누락 재질처럼 과도하게 밝고 최저 코너 미접지 → 기존 `createNaturalQuarryRockMaterial` 어두운 톤 + 최저 코너 기준 매립으로 교체.
+  - **주요 잔여 P2**: (1) `hezekiahWorld.ts:277-338` 닫힌 `radius: 4.1` `depthWrite: true` 튜브가 내부 수류 튜브를 가림 → 개방 U자형 수로 + 커브 샘플 포인트 셰이더 절개, (2) `sharedHouseKit.ts:1102-1112` 재시도 가옥 중심을 `cursor + rw * 0.5`로 정렬, (3) `qa_3`/`qa_4`/`qa_5` 사면 암석·관목·테라스 디테일 추가, (4) `SceneViewerShell.tsx` 뷰포인트 버튼 색상 `transition` 제거 + 시대 전환 시 카메라 기본 시점 이동, (5) `jerusalemArchitecture.ts:1050-1077` SE 성벽 연속 리본화(박스 중심 회전 시 상단 어긋남 해소), (6) `fortification.test.ts` 공백 검사 `best < 120` 및 서부 상부 도시 포함, (7) 헤롯 `79 dc`/`446,918 tris` 여유 확보, (8) `qa_2`/`qa_3`/`qa_5` 프레이밍, (9) 솔로몬 성전 뜰·느헤미야 비계 보강.

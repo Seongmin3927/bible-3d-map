@@ -12,7 +12,7 @@ import {
 import { createSteppedStoneTerraceMesh } from './sharedRocks';
 import { createSharedUniforms, type SceneAtmosphereParams } from './sharedShaders';
 import { buildJerusalemWorld } from '../jerusalemArchitecture';
-import { getTerrainHeight, templeMountToWorld } from '../jerusalemHeightfield';
+import { SILOAM_CENTER_X, SILOAM_CENTER_Z, getTerrainHeight, templeMountToWorld, worldToTempleMount } from '../jerusalemHeightfield';
 import {
   DAVID_WALL_PATH,
   buildDavidWorld,
@@ -250,7 +250,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
           h.rawPadExposedM,
           `${c.name} house emitted raw pad (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) no inverted wedge`,
         ).toBeLessThanOrEqual(1.55);
-        expect(Number.isFinite(h.unclampedSlopeM) && h.unclampedSlopeM >= 0).toBe(true);
+        expect(Number.isFinite(h.unclampedSlopeM) && h.unclampedSlopeM <= 22.0).toBe(true);
       }
       disposeObject3D(c.group);
     }
@@ -362,11 +362,31 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     expect(medianEdgeGap(hez.placedHouses)).toBeLessThanOrEqual(2.5);
     disposeObject3D(hez.group);
 
-    // Herod AD 30 unified lane-and-lot urban gate (Loop #8: district-first fill, >= 1400 houses & >= 22% non-Temple-Mount area!)
+    // Herod AD 30 unified lane-and-lot urban gate (Loop #9: corrected 626,000 m² non-Temple-Mount area + max-void <= 42m!)
     const herodUrban = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
     expect(herodUrban.placedHouses.length).toBeGreaterThanOrEqual(1400);
-    expect(herodUrban.placedHouses.reduce((s, h) => s + h.w * h.d, 0) / 520000).toBeGreaterThanOrEqual(0.22);
+    expect(herodUrban.placedHouses.reduce((s, h) => s + h.w * h.d, 0) / 626000).toBeGreaterThanOrEqual(0.22);
     expect(medianEdgeGap(herodUrban.placedHouses)).toBeLessThanOrEqual(2.5);
+    // Max void continuity gate across core SE / Lower / Tyropoeon buildable urban district (excludes Temple Mount/Hulda & Siloam!)
+    let maxDistToHouse = 0;
+    let worstPt = '';
+    for (let gx = -220; gx <= 50; gx += 25) {
+      for (let gz = 310; gz <= 700; gz += 25) {
+        const [, hTmZ] = worldToTempleMount(gx, gz);
+        if (hTmZ < 306) continue;
+        if (Math.hypot(gx - SILOAM_CENTER_X, gz - SILOAM_CENTER_Z) < 82) continue;
+        let best = Infinity;
+        for (const h of herodUrban.placedHouses) {
+          const d = Math.hypot(gx - h.x, gz - h.z);
+          if (d < best) best = d;
+        }
+        if (best < 120 && best > maxDistToHouse) {
+          maxDistToHouse = best;
+          worstPt = `(${gx}, ${gz})`;
+        }
+      }
+    }
+    expect(maxDistToHouse, `Herod core urban district max distance to nearest house at ${worstPt}`).toBeLessThanOrEqual(42);
     disposeObject3D(herodUrban.group);
 
     const neh = buildNehemiahWorld('standard', shared);

@@ -1073,3 +1073,130 @@ None.
 **Best order of work:** start with the shader bump and Herod's lot depth, which are small changes affecting the most heavily weighted categories. Then build a true tunnel cutaway, fix the viewpoint reset, and add L-shaped and courtyard houses. Herod has only 9,986 triangles of headroom, so new house shapes must replace existing geometry.
 
 VERDICT: FAIL
+
+
+---
+
+## Loop #9 — Local working tree (`rockMicroHeight` + terrain `discard;` tunnel + L-shaped/twin-tier lots + David palace plaster + strict EXIT 0) (VERDICT: FAIL · 8.25 / 10 · 0 P0 · 1 P1 · 9 P2)
+
+> `SESSION_ID: 8f6e0dc4-acf8-486e-900c-b9cc7524309a` · `DURATION: 2m30s`
+
+# M27.5 Loop #9 audit: uncommitted working tree
+
+**Result: FAIL, 8.25 / 10 (up from 8.12), with 0 P0, 1 P1 and 9 P2.** City massing, terrain shading and the tunnel route all improved. The new David shelves are a visible regression, and the tunnel's main water mesh never reaches the screen.
+
+**Limits of this audit**
+- I read all 10 PNGs and the current source. I had no shell, so I did not run `git diff`, tests or a build. The exit-0 result is yours, not something I verified.
+- "≈" marks my hand estimates from the code.
+
+## 1. Per-screenshot visual inspection log
+
+1. **`qa_1` David palace**
+   - **Improved:** Plaster hall walls now separate from the podium, and the roofline is more varied.
+   - **Defects:** A blank white box sits outside the east wall. No pill is highlighted, although the caption names `다윗성 전경`. The cedar roofs read as flat terracotta slabs.
+2. **`qa_extra` palace landing**
+   - **Improved:** This is now a distinct shot, with clear treads, portico and stepped houses.
+   - **Defects:** More white slabs show at right. The podium, wings and city wall still share one brick-like pattern.
+3. **`qa_3` David slope**
+   - **Improved:** The ridge is dense, and the full circuit and Gihon pool read well.
+   - **Defects:** The shelves are the brightest objects in the frame and look like placeholders. Over half the frame is smooth terrain, and the Gihon label still covers the tower.
+4. **`qa_2` Herod, Mount of Olives**
+   - **Improved:** The Temple Mount composition is strong, Gethsemane is readable and the pill is correct.
+   - **Defects:** Bare strips still separate the house rows. The SE wall looks faceted. The tomb tip pokes out above the pill bar.
+5. **`qa_extra` Hulda**
+   - **Improved:** All five portals, the stair foot and the road join are clear. The city looks continuous.
+   - **Defects:** There is bare ground near Herod's Palace and below the Temple Mount. Rows are uniform and the SE wall shows staggered panels.
+6. **`qa_4` Solomon Gihon**
+   - **Improved:** The random dark blotches are gone, the pool is clear and the rooflines vary.
+   - **Defects:** The foreground is still soft, not crisp. The caption says "First Temple view", but no temple is in frame.
+7. **`qa_8` Solomon Temple**
+   - **Improved:** It is still the best hero shot, with a correct pill.
+   - **Defects:** The paving grid dominates a large, empty court.
+8. **`qa_5` Hezekiah, tunnel off**
+   - **Improved:** It is a convincing refugee capital with readable main streets.
+   - **Defects:** The tents are cropped, the slopes are soft and the houses merge into one tone.
+9. **`qa_6` Hezekiah, tunnel on**
+   - **Improved:** The route can now be followed from Gihon to Siloam, with no sky showing through.
+   - **Defects:** It reads as flat black tape with a thin, dim cyan stripe. I can't see any trench depth, rim bevel or keystones.
+10. **`qa_7` Nehemiah**
+    - **Improved:** The ridge is dense and terraced, and both labels are readable.
+    - **Defects:** The highlight is on `스룹바벨 성전` while the caption says `52일 성벽 전경`. The scaffolding is still one small orange patch.
+
+## 2. Loop #8 P2 closure: 3 fixed, 7 partial
+
+| # | Item | Status | Evidence |
+|---|---|---|---|
+| 1 | Herod lot depth and retry | **PARTIAL** | The code is in (`jerusalemArchitecture.ts:1835-1840`, `sharedHouseKit.ts:1100-1115`). Gaps are smaller but still visible, and the retry has a spacing flaw (P2 #2). |
+| 2 | Terrain bump | **FIXED** | Correct X/Z differences of one function (`jerusalemShaders.ts:257-259, 360-368`). Blotches are gone in `qa_4`; softness remains as P2 #3. |
+| 3 | Tunnel cutaway | **PARTIAL** | The terrain discard works (`:263-272`), but the channel tube hides the water (P2 #1). |
+| 4 | Pill reset and contrast | **PARTIAL** | Contrast is fixed, but `qa_1` and `qa_7` disagree with their captions. |
+| 5 | Rotated cross-alley check | **FIXED** | Centre and four corners are tested at 2.15 m (`sharedHouseKit.ts:992-1013`). |
+| 6 | Tests that can fail | **PARTIAL** | The area and BC slope checks improved. The void check has a hole (P2 #6). |
+| 7 | Strict exit 0 | **FIXED** | The yield is present (`jerusalemEras.test.ts:150`). The exit code is as you reported it. |
+| 8 | SE wall | **PARTIAL** | Smoothing and tilt are in (`jerusalemArchitecture.ts:1036-1065`), but facets remain. |
+| 9 | Stepped Stone Structure | **PARTIAL** | The ribs are deeper. The shelves are now worse than the discs they replaced (P1 #1). |
+| 10 | House shapes, awnings, palace | **PARTIAL** | L-shaped and two-tier houses and the plaster hall work. Herod's compact awnings still have no underside (`sharedHouseKit.ts:506`). |
+
+## 3. Scorecard
+
+| Category | Weight | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | Reason |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1. Grounding and terrain | 15% | 6.0 | 6.3 | 7.2 | 7.2 | 7.9 | 8.0 | 8.2 | 8.3 | **8.4** | Blotches gone; shelves barely embedded |
+| 2. Silhouette and massing | 15% | 5.8 | 6.8 | 7.0 | 7.1 | 7.4 | 7.6 | 7.8 | 7.9 | **8.2** | Real gain from new house shapes |
+| 3. UV and materials | 15% | 6.0 | 6.9 | 7.0 | 7.7 | 7.8 | 8.0 | 8.1 | 8.1 | **8.2** | Better palace; blank white rock |
+| 4. Urban fabric and props | 15% | 5.0 | 5.6 | 6.0 | 6.5 | 6.9 | 7.6 | 7.9 | 8.3 | **8.4** | Denser; row gaps persist |
+| 5. Water and rock | 10% | 5.0 | 5.7 | 6.8 | 7.1 | 7.4 | 7.8 | 7.8 | 7.9 | **8.0** | Tunnel gain offset by shelves |
+| 6. Historical fidelity | 10% | 7.0 | 7.3 | 7.4 | 7.5 | 7.7 | 8.0 | 8.0 | 8.2 | **8.3** | Tunnel route now makes sense |
+| 7. Polish and readability | 10% | 5.8 | 6.5 | 6.9 | 7.2 | 7.6 | 7.8 | 7.9 | 7.9 | **8.0** | Readable pills, wrong state twice |
+| 8. Code, performance and tests | 10% | 7.5 | 7.7 | 7.9 | 8.1 | 8.3 | 8.2 | 8.2 | 8.3 | **8.4** | Better gates; no draw-call headroom |
+
+**Weighted Overall Score: 8.25 / 10**
+
+The Loop #6–#8 tables list category 4 for L2 as 6.6. The original Loop #2 score was 5.6, which I use here.
+
+## 4. Remaining findings
+
+### P0
+None.
+
+### P1
+
+1. **David's bedrock shelves look like missing-material boxes (`davidWorld.ts:168-179`).**
+   - **Visible in:** all three David shots, including the palace hero frame. I rate this P1 because the brown discs at least blended in; these draw the eye first.
+   - **Material:** it is a flat colour with no texture, and it renders near-white in sunlight.
+   - **Embedding:** the slope here is ≈0.57. The outer corners drop ≈3.8–4.1 m, but the boxes reach only 3.45–3.75 m below centre. The downhill faces are almost fully exposed, and some corners may float by ≈0.3 m.
+   - **Fix:** use the existing `createNaturalQuarryRockMaterial` (`jerusalemShaders.ts:529`) in a darker tone. Sink each shelf from its lowest corner and break up the box outline.
+
+### P2
+
+1. **The tunnel's main water stream is hidden (`hezekiahWorld.ts:277-338`).**
+   - The "channel" is a closed tube of radius 4.1 m that writes depth. The water tube (radius 2.0 m) sits inside it, draws later and fails the depth test.
+   - The cyan stripe in `qa_6` is therefore the 0.55 guide, not the "vivid" stream.
+   - The tube is also wider than the portal frames (4.1 m against 3.25 m), which helps explain the missing keystones.
+   - The cut follows straight lines while the tube follows a curve, so they drift apart by ≈2 m.
+   - **Fix:** build an open U-shaped channel with lit walls, and pass sampled curve points to the shader.
+2. **The lot retry causes more retries (`sharedHouseKit.ts:1102-1112`).**
+   - The narrower lot stays centred on the original width, but the cursor advances only by the narrower width.
+   - In Herod, the next full-size lot then overlaps by ≈0.9–1.1 m, and only 0.56 m is allowed. It usually fails and shrinks too, until a random gap breaks the chain.
+   - **Fix:** centre the retry at `cursor + rw * 0.5`.
+3. **Terrain is still soft in `qa_3`, `qa_4` and `qa_5`.** The shading error is fixed, but large slopes lack rocks, scrub and terrace lines. This now needs content, not more noise.
+4. **Pill, caption and camera can disagree.**
+   - Pill and caption use the same state, so `qa_7` is probably caught mid-transition (`SceneViewerShell.tsx:1569-1575`). A reload alone would not explain it, because newly mounted buttons don't normally animate.
+   - Separately, an era change resets the pill (`:346-349`) but does not move the camera to that view (`:908-916`).
+   - **Fix:** remove the colour transition, fly to the default view on era change, and recapture once the UI settles.
+5. **Herod's SE wall is still faceted (`jerusalemArchitecture.ts:1050-1077`).**
+   - The tilt divides a two-segment height change by ≈11.5 m when the real span is ≈12.8 m, so it over-tilts by ≈11%.
+   - Boxes at least 32 m tall rotate about their centres, which shifts their tops away from the coping. The merlons stay level.
+   - **Fix:** build one continuous wall strip with a shared top edge.
+6. **The void test ignores the worst voids (`fortification.test.ts:383`).**
+   - `best < 120` skips any point 120 m or more from a house.
+   - The grid starts at x = −220, so it never checks the Upper City gap you disclosed.
+   - A 42 m limit still allows open circles ≈84 m wide.
+   - Herod's slope check is still only `>= 0` (`:326`).
+7. **Herod has almost no performance headroom.** It sits at 79 draw calls against a limit of under 80, and 446,918 of 450,000 triangles. Any new prop must replace something.
+8. **Framing problems remain.** These are the tomb tip in `qa_2`, the label over the Gihon tower in `qa_3` and the cropped tents in `qa_5`.
+9. **Materials and props still repeat.** Podium, wings and walls share one stone pattern, Solomon's court is empty and Nehemiah's scaffolding is minimal.
+
+**Best order of work:** fix the shelves, tunnel channel, retry spacing and pill transition first, since all four are small, local changes. Those alone probably won't reach 8.5. The rest has to come from slope detail, a continuous SE wall and a dressed Temple court.
+
+VERDICT: FAIL

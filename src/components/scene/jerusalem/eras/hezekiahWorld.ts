@@ -271,7 +271,7 @@ export function buildHezekiahWorld(
     streetPaths: hezStreets,
     alleyPaths: hezAlleys,
     exclusions: [...hezExclusions, { x: shaft.x, z: shaft.z, radiusM: 5 }],
-    targetHouses: 1190,
+    targetHouses: 1182,
     heroCompactCap: 80,
     treeCount: 46,
     clearanceM: 12.0,
@@ -320,7 +320,7 @@ export function buildHezekiahWorld(
   addBcGroves(group, getH, {
     rng: hezHillRng,
     wallPath: HEZEKIAH_WALL_PATH,
-    groves: [[-545, 420, 62, 10], [-560, 560, 60, 9], [205, 560, 66, 11], [190, 380, 60, 8], [-470, 170, 50, 6], [330, 250, 90, 8]],
+    groves: [[-545, 420, 62, 10], [-560, 560, 60, 9], [205, 560, 66, 11], [190, 380, 60, 8], [-470, 170, 50, 6], [330, 250, 90, 5]],
     avoid: (x, z) => Math.hypot(x - GIHON_SPRING_X, z - GIHON_SPRING_Z) < 22,
   });
   addFigures(

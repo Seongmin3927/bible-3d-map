@@ -49,6 +49,51 @@ export interface PalaceResult {
   floorY: number;
 }
 
+export interface FlatRangeSpec {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  h: number;
+  /** Floor level. */
+  y: number;
+  wall: THREE.Material;
+}
+
+/** Flat-roofed range of an Iron Age palace: ashlar base and quoins, beam ends, parapet, high windows. */
+export function addFlatRoofRange(
+  group: THREE.Group,
+  batcher: StaticBoxBatcher,
+  m: Pick<DavidSiteMaterials, 'ashlar' | 'ashlarLight' | 'cedar' | 'roof' | 'dark'>,
+  { x, z, w, d, h, y, wall }: FlatRangeSpec,
+): void {
+  const box = (bw: number, bh: number, bd: number, bx: number, by: number, bz: number, mat: THREE.Material, tile = 5) =>
+    batcher.add(group, createWorldScaledBoxGeometry(bw, bh, bd, tile), bx, by, bz, mat);
+  box(w, h, d, x, y + h / 2, z, wall);
+  box(w + 0.16, 1.5, d + 0.16, x, y + 0.75, z, m.ashlar);
+  for (const ex of [-1, 1]) for (const ez of [-1, 1]) {
+    for (let c = 0; c < Math.floor(h / 1.1); c += 1) {
+      const long = c % 2 === 0;
+      box(long ? 1.5 : 0.85, 0.52, long ? 0.85 : 1.5, x + ex * (w / 2 - (long ? 0.69 : 0.36)), y + 0.3 + c * 1.1, z + ez * (d / 2 - (long ? 0.36 : 0.69)), m.ashlarLight, 4);
+    }
+  }
+  box(w + 0.5, 0.34, d + 0.5, x, y + h + 0.17, z, m.cedar);
+  box(w + 0.7, 0.4, d + 0.7, x, y + h + 0.54, z, m.roof);
+  for (const e of [-1, 1]) {
+    box(w + 0.7, 0.75, 0.45, x, y + h + 1.08, z + e * (d / 2 + 0.12), wall);
+    box(0.45, 0.75, d - 0.2, x + e * (w / 2 + 0.12), y + h + 1.08, z, wall);
+    for (let i = 0; i < Math.floor(w / 1.7); i += 1) {
+      box(0.24, 0.24, 0.5, x - w / 2 + 0.9 + i * 1.7, y + h - 0.16, z + e * (d / 2 + 0.2), m.cedar, 2);
+    }
+    for (let i = 0; i < Math.floor(w / 5); i += 1) {
+      box(0.75, 1.25, 0.14, x - w / 2 + 2.6 + i * 5, y + h * 0.66, z + e * (d / 2 + 0.03), m.dark, 2);
+    }
+    for (let i = 0; i < Math.floor(d / 5); i += 1) {
+      box(0.14, 1.25, 0.75, x + e * (w / 2 + 0.03), y + h * 0.66, z - d / 2 + 2.6 + i * 5, m.dark, 2);
+    }
+  }
+}
+
 /**
  * Palace of ashlar and cedar (2 Sam 5:11), position and plan conjectural: ranges around an
  * open court, flat mud-plastered roofs on cedar beams, a columned porch and an upper storey.
@@ -83,32 +128,8 @@ export function addDavidPalace(
     box(0.9, 0.5, D + 0.1, e * (W / 2 + 0.5), floorY - 0.24, 0, m.ashlarLight);
   }
 
-  /** One flat-roofed range with beam ends, parapet and small high windows. */
-  const range = (x: number, z: number, w: number, d: number, h: number, y: number, wall: THREE.Material) => {
-    box(w, h, d, x, y + h / 2, z, wall);
-    box(w + 0.16, 1.5, d + 0.16, x, y + 0.75, z, m.ashlar);
-    for (const ex of [-1, 1]) for (const ez of [-1, 1]) {
-      for (let c = 0; c < Math.floor(h / 1.1); c += 1) {
-        const long = c % 2 === 0;
-        box(long ? 1.5 : 0.85, 0.52, long ? 0.85 : 1.5, x + ex * (w / 2 - (long ? 0.69 : 0.36)), y + 0.3 + c * 1.1, z + ez * (d / 2 - (long ? 0.36 : 0.69)), m.ashlarLight, 4);
-      }
-    }
-    box(w + 0.5, 0.34, d + 0.5, x, y + h + 0.17, z, m.cedar);
-    box(w + 0.7, 0.4, d + 0.7, x, y + h + 0.54, z, m.roof);
-    for (const e of [-1, 1]) {
-      box(w + 0.7, 0.75, 0.45, x, y + h + 1.08, z + e * (d / 2 + 0.12), wall);
-      box(0.45, 0.75, d - 0.2, x + e * (w / 2 + 0.12), y + h + 1.08, z, wall);
-      for (let i = 0; i < Math.floor(w / 1.7); i += 1) {
-        box(0.24, 0.24, 0.5, x - w / 2 + 0.9 + i * 1.7, y + h - 0.16, z + e * (d / 2 + 0.2), m.cedar, 2);
-      }
-      for (let i = 0; i < Math.floor(w / 5); i += 1) {
-        box(0.75, 1.25, 0.14, x - w / 2 + 2.6 + i * 5, y + h * 0.66, z + e * (d / 2 + 0.03), m.dark, 2);
-      }
-      for (let i = 0; i < Math.floor(d / 5); i += 1) {
-        box(0.14, 1.25, 0.75, x + e * (w / 2 + 0.03), y + h * 0.66, z - d / 2 + 2.6 + i * 5, m.dark, 2);
-      }
-    }
-  };
+  const range = (x: number, z: number, w: number, d: number, h: number, y: number, wall: THREE.Material) =>
+    addFlatRoofRange(group, batcher, m, { x: px + x, z: pz + z, w, d, h, y, wall });
   range(0, -10.5, 36, 13, 7.6, floorY, m.plaster);
   range(-4, -11.5, 21, 9, 4.4, floorY + 8.35, m.plasterWarm);
   range(-18.5, 5.5, 8, 18, 5.6, floorY, m.plasterWarm);

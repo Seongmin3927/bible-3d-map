@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
-import { addTreeGroves } from '../../shared/sharedEffects';
+import { addFlock, addOx } from '../../shared/sharedAnimals';
+import { addFigures, type FigureSpec } from '../../shared/sharedPeople';
+import { BC_LANDSCAPE, addBcGroves, addRockLedges, createCityTerrainAxes } from './bcLandscape';
 import {
   buildFortification,
   type FortificationResult,
@@ -57,6 +59,7 @@ function mulberry32(seed: number): () => number {
 export interface SolomonWorldResult extends BuiltSceneWorld {
   fortification: FortificationResult;
   placedHouses: PlacedHouseRecord[];
+  feet: Array<[number, number, number]>;
 }
 
 export function buildSolomonWorld(
@@ -87,8 +90,8 @@ export function buildSolomonWorld(
   });
   const segs = quality === 'cinematic' ? 176 : 128;
   const urbanMaskTex = createUrbanGroundMaskTexture(SOLOMON_WALL_POLY, solStreets, solExclusions, 256, solAlleys);
-  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
-  const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
+  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex, { landscape: BC_LANDSCAPE, valleyFill: 0.22 });
+  const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH, createCityTerrainAxes(segs, -170, 190, -140, 690)), terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
@@ -98,9 +101,9 @@ export function buildSolomonWorld(
   const mFlagstone = createMasonryMaterial('flagstone', quality);
   mFlagstone.envMapIntensity = 0.32;
   const mats = {
-    limestone: createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#e4dac5' }),
-    limestoneDark: createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#c2b091' }),
-    cedar: new THREE.MeshStandardMaterial({ color: '#6b4226', roughness: 0.82, metalness: 0.04 }),
+    limestone: createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#d2c4a6' }),
+    limestoneDark: createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#b5a482' }),
+    cedar: new THREE.MeshStandardMaterial({ color: '#4d3320', roughness: 0.88, metalness: 0.04 }),
     gold: new THREE.MeshStandardMaterial({ color: '#d8aa43', roughness: 0.3, metalness: 0.86 }),
     bronze: new THREE.MeshStandardMaterial({ color: '#8f6232', roughness: 0.38, metalness: 0.78 }),
     plaster: mPlaster,
@@ -116,9 +119,10 @@ export function buildSolomonWorld(
   const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
   const mAwning = new THREE.MeshStandardMaterial({ color: '#9e7b54', roughness: 0.94 });
 
-  const { altarPos } = addFirstTempleComplex(group, batcher, getH, mats, {
+  const { altarPos, courtY } = addFirstTempleComplex(group, batcher, getH, mats, {
     includeSolomonPalace: true,
     includeCourtWall: true,
+    courtLife: true,
     quality,
     sharedUniforms,
   });
@@ -129,6 +133,7 @@ export function buildSolomonWorld(
     closed: false,
     getH,
     masonry: 'ashlar-quoin',
+    tintHex: '#c9ba9a',
     quality,
     wallHeightM: 9.8,
     thicknessM: 4.6,
@@ -214,22 +219,45 @@ export function buildSolomonWorld(
     solBoulders.push([bx, bz]);
   }
   const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#eceae4');
-  group.add(createRubbleSkirtInstanced(solBoulders, (bx, bz) => getH(bx, bz) - 0.35, mSlopeRock, 95077, [1.2, 2.8]));
+  group.add(createRubbleSkirtInstanced(solBoulders, (bx, bz) => getH(bx, bz) - 0.35, mSlopeRock, 95077, [0.7, 1.9]));
 
-  // Olive & cypress groves along Mt. of Olives & Kidron slopes
   const rng = mulberry32(951);
-  const oliveCoords: Array<[number, number, number]> = [];
-  const cypressCoords: Array<[number, number, number]> = [];
-  for (let i = 0; i < 108; i += 1) {
-    const onOlives = i < 76;
-    const tx = onOlives ? 310 + rng() * 540 : 112 + rng() * 185;
-    const tz = onOlives ? -340 + rng() * 780 : 210 + rng() * 460;
-    const sc = 0.8 + rng() * 0.58;
-    if (i % 5 === 0) cypressCoords.push([tx, tz, sc]);
-    else oliveCoords.push([tx, tz, sc]);
+  addRockLedges(
+    group,
+    [
+      [104, 70, 9, 3, 3, 1], [112, 150, 9, 3, 3, 2], [110, 250, 8, 3, 3, 3], [106, 430, 8, 2.8, 2.6, 4], [98, -60, 9, 3, 3, 5],
+      [-104, 300, 9, 3, 3, 6], [-106, 450, 8, 3, 2.8, 7], [-100, 90, 9, 3, 2.8, 8], [140, 10, 10, 3.2, 3.2, 9],
+    ].map(([x, z, length, depth, height, seed]) => ({ x, z, length, depth, height, seed })),
+    getH,
+    sharedUniforms,
+  );
+  addBcGroves(group, getH, {
+    rng,
+    wallPath: SOLOMON_WALL_PATH,
+    groves: [
+      [205, 470, 62, 11], [215, 600, 60, 9], [170, 250, 50, 8], [-160, 420, 62, 10], [-175, 240, 60, 9], [170, 90, 46, 7],
+      [330, 220, 95, 11], [420, 10, 110, 10], [-140, 30, 50, 7], [0, -190, 90, 9],
+    ],
+    avoid: (x, z) => Math.hypot(x - GIHON_SPRING_X, z - GIHON_SPRING_Z) < 24 || (Math.abs(x) < 84 && z < 70 && z > -122),
+  });
+
+  // Dedication assembly (1 Kgs 8:22): the king before the altar, priests, people, offerings
+  const people: FigureSpec[] = [];
+  const at = (x: number, z: number, rot: number, color: string | undefined, pose: FigureSpec['pose'] = 'stand', lift = 0) =>
+    people.push({ x, z, rot, color, pose, lift: courtY + lift - getH(x, z) });
+  at(37, -25, -Math.PI / 2, '#5d3a63', 'raise');
+  for (let i = 0; i < 8; i += 1) at(38.5 + (i % 2) * 1.6, -32 + i * 2, -Math.PI / 2, '#b49a6c');
+  for (const [x, z, r, p] of [[13, -33, 1.2, 'raise'], [13, -17, 1.9, 'carry'], [27, -38, 0.2, 'stand'], [30, -49, 3, 'carry'], [37, -49, 3.1, 'stand'], [34, 3, 0.4, 'carry']] as const) {
+    at(x, z, r, '#e6decb', p);
   }
-  addTreeGroves(group, oliveCoords, getH, 'olive');
-  addTreeGroves(group, cypressCoords, getH, 'cypress');
+  for (let i = 0; i < 84; i += 1) {
+    const e = i % 2 ? 1 : -1;
+    at(40 + rng() * 24, -25 + e * (11 + rng() * 36), -Math.PI / 2 + (rng() - 0.5) * 0.5, undefined, i % 9 === 0 ? 'bow' : i % 7 === 0 ? 'raise' : 'stand');
+  }
+  const feet = addFigures(group, people, getH);
+  const mHide = new THREE.MeshStandardMaterial({ color: '#6d4a30', roughness: 0.95 });
+  for (let i = 0; i < 4; i += 1) addOx(group, batcher, 23 + i * 4, courtY, -71.2, 0.15 * (i - 1.5), mHide, mats.plaster);
+  addFlock(group, Array.from({ length: 9 }, (_, i) => [24 + (i % 5) * 2.4, -76 - Math.floor(i / 5) * 2.2, i * 1.7] as [number, number, number]), () => courtY);
 
   const { points: smokePoints, material: altarParticleMat } = createAltarSmokeAndEmbers(
     new THREE.Vector3(...altarPos),
@@ -246,6 +274,7 @@ export function buildSolomonWorld(
     altarParticleMat,
     fortification,
     placedHouses,
+    feet,
     onFrame: (elapsedSec) => {
       altarParticleMat.uniforms.uTime.value = elapsedSec;
     },

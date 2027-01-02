@@ -5,6 +5,7 @@ import { createGalileeBoatGeometry, createSailGeometry } from '../shared/sharedB
 import { createSteadyFires } from '../shared/sharedFire';
 import { StaticBoxBatcher, computeMeshStats } from '../shared/sharedGeometry';
 import { createMasonryMaterial } from '../shared/sharedMasonry';
+import { addDatePalms } from '../shared/sharedPalms';
 import { addFigures, type FigureSpec } from '../shared/sharedPeople';
 import { createRubbleSkirtInstanced } from '../shared/sharedRocks';
 import {
@@ -448,7 +449,7 @@ export function buildCapernaumWorld(
     options?.outTreeCoords?.push([x, z]);
   }
   addTreeGroves(group, olives, getH, 'olive');
-  addTreeGroves(group, palms, getH, 'palm');
+  addDatePalms(group, palms, getH);
 
   batcher.flush();
   const float = (o: THREE.Object3D, x: number, z: number, t: number, s: number) => {

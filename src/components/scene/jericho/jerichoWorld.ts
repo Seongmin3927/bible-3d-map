@@ -152,6 +152,7 @@ export function buildJerichoWorld(
   const mLime = createMasonryMaterial('plaster', quality, { tintHex: '#b9a888' });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#8d7350', roughness: 0.98 });
   const mEarth = new THREE.MeshStandardMaterial({ color: '#8a6d49', roughness: 1 });
+  const mSpill = new THREE.MeshStandardMaterial({ color: '#674a30', roughness: 1 }); // the red-brown brick layer
   const mWood = new THREE.MeshStandardMaterial({ color: '#54402b', roughness: 0.92 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1d1611', roughness: 0.98 });
   const mFlax = new THREE.MeshStandardMaterial({ color: '#b3a064', roughness: 0.97 });
@@ -354,7 +355,7 @@ export function buildJerichoWorld(
       return [x, k === spill.length - 1 ? getH(x, z) - 0.5 : Math.max(getH(x, z) + 0.05, LOWER_FILL_Y + dy + lump), z];
     });
     for (const [a0, a1] of [[gateA, northA], [northB, gateB]]) {
-      batcher.add(group, ringSurface(a0, a1, cinematic ? 220 : 150, rows, 5), 0, 0, 0, mMudWarm, 0, true, true);
+      batcher.add(group, ringSurface(a0, a1, cinematic ? 220 : 150, rows, 5), 0, 0, 0, mSpill, 0, true, true);
     }
     const n = cinematic ? 2400 : 1500;
     const bricks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#7d6443', roughness: 0.98 }), n);

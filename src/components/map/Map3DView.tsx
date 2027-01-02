@@ -279,8 +279,11 @@ export function Map3DView({
         pitchWithRotate: true,
         attributionControl: false,
         canvasContextAttributes: { antialias: true },
-        pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
-        maxTileCacheSize: 160,
+        pixelRatio: Math.min(
+          window.devicePixelRatio || 1,
+          (navigator.hardwareConcurrency ?? 8) <= 4 || window.innerWidth < 768 ? 1.25 : 1.5,
+        ),
+        maxTileCacheSize: 120,
         refreshExpiredTiles: false,
         fadeDuration: 0,
       });

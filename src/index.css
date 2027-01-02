@@ -43,9 +43,9 @@
 /* Sacred Obsidian Glass — Apple Maps / visionOS material system */
 @layer components {
   .glass-panel {
-    background: rgba(14, 14, 18, 0.84);
-    -webkit-backdrop-filter: blur(14px) saturate(155%);
-    backdrop-filter: blur(14px) saturate(155%);
+    background: rgba(14, 14, 18, 0.86);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.13);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.15),
@@ -53,9 +53,9 @@
   }
 
   .glass-island {
-    background: rgba(14, 14, 18, 0.78);
-    -webkit-backdrop-filter: blur(12px) saturate(150%);
-    backdrop-filter: blur(12px) saturate(150%);
+    background: rgba(14, 14, 18, 0.82);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.14),
@@ -64,8 +64,8 @@
 
   .glass-popover {
     background: rgba(16, 16, 22, 0.92);
-    -webkit-backdrop-filter: blur(16px) saturate(160%);
-    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.16),
@@ -242,6 +242,36 @@
   opacity: 1 !important;
 }
 
+main[data-map-interacting="true"][data-chrome-fade-allowed="true"] .chrome-fade-target {
+  opacity: 0.26;
+}
+
+main[data-map-interacting="true"][data-chrome-fade-allowed="true"] .chrome-fade-target:hover,
+main[data-map-interacting="true"][data-chrome-fade-allowed="true"] .chrome-fade-target:focus-within {
+  opacity: 1;
+}
+
+main[data-map-interacting="true"] .chrome-fade-target .glass-island,
+main[data-map-interacting="true"] .chrome-fade-target.glass-island {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+section[data-scene-orbiting="true"][data-scene-fade-allowed="true"] .chrome-fade-target {
+  opacity: 0.26;
+}
+
+section[data-scene-orbiting="true"][data-scene-fade-allowed="true"] .chrome-fade-target:hover,
+section[data-scene-orbiting="true"][data-scene-fade-allowed="true"] .chrome-fade-target:focus-within {
+  opacity: 1;
+}
+
+section[data-scene-orbiting="true"] .chrome-fade-target .glass-island,
+section[data-scene-orbiting="true"] .chrome-fade-target.glass-island {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Ensure comfortable 44px touch targets on tablets & phones */
 @media (pointer: coarse) {
   .touch-target-safe {
@@ -254,7 +284,6 @@
 .bible-marker {
   cursor: pointer;
   user-select: none;
-  will-change: transform;
 }
 
 .bible-marker:focus-visible {

@@ -233,41 +233,36 @@ export async function captureMapSlidePng(
           };
         };
 
-        // Re-render DOM PlaceMarkers onto the 16:9 canvas (respecting labelMode)
-        if (labelMode !== 'hidden') {
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          for (const place of places) {
-            const pt = toSlide(place.lng, place.lat);
-            if (pt.x < -80 || pt.x > SLIDE_WIDTH + 80 || pt.y < -60 || pt.y > SLIDE_HEIGHT + 60) {
-              continue;
+        // Unselected pins & labels are rendered directly inside the WebGL canvas.
+        // Only redraw the single selected DOM marker pill onto the 16:9 canvas.
+        if (selectedPlaceId) {
+          const selectedPlace = places.find((p) => p.id === selectedPlaceId);
+          if (selectedPlace) {
+            const pt = toSlide(selectedPlace.lng, selectedPlace.lat);
+            if (pt.x >= -80 && pt.x <= SLIDE_WIDTH + 80 && pt.y >= -60 && pt.y <= SLIDE_HEIGHT + 60) {
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              const label =
+                labelMode === 'ko-en'
+                  ? `${selectedPlace.nameKo} (${selectedPlace.nameEn})`
+                  : selectedPlace.nameKo;
+              ctx.font = '700 22px "Pretendard Variable", "Noto Sans KR", sans-serif';
+              const textW = ctx.measureText(label).width;
+              const pillW = textW + 32;
+              const pillH = 34;
+              const pillY = pt.y - 34;
+
+              ctx.fillStyle = 'rgba(20, 20, 24, 0.92)';
+              ctx.strokeStyle = 'rgba(229, 184, 105, 0.95)';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.roundRect(pt.x - pillW / 2, pillY - pillH / 2, pillW, pillH, pillH / 2);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.fillStyle = '#f0d095';
+              ctx.fillText(label, pt.x, pillY + 1);
             }
-            const isSelected = place.id === selectedPlaceId;
-            const label =
-              labelMode === 'ko-en'
-                ? `${place.nameKo} (${place.nameEn})`
-                : place.nameKo;
-            ctx.font = `${isSelected ? '700 22px' : '500 18px'} "Pretendard Variable", "Noto Sans KR", sans-serif`;
-            const textW = ctx.measureText(label).width;
-            const padX = isSelected ? 16 : 12;
-            const pillW = textW + padX * 2;
-            const pillH = isSelected ? 34 : 28;
-            const pillY = pt.y - 34;
-
-            ctx.fillStyle = isSelected
-              ? 'rgba(20, 20, 24, 0.92)'
-              : 'rgba(18, 18, 22, 0.72)';
-            ctx.strokeStyle = isSelected
-              ? 'rgba(229, 184, 105, 0.95)'
-              : 'rgba(255, 255, 255, 0.28)';
-            ctx.lineWidth = isSelected ? 2 : 1;
-            ctx.beginPath();
-            ctx.roundRect(pt.x - pillW / 2, pillY - pillH / 2, pillW, pillH, pillH / 2);
-            ctx.fill();
-            ctx.stroke();
-
-            ctx.fillStyle = isSelected ? '#f0d095' : '#f5f5f7';
-            ctx.fillText(label, pt.x, pillY + 1);
           }
         }
 

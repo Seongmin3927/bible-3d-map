@@ -549,3 +549,37 @@
   - `vitest run`: 17/18 통과(`routePathing.test.ts` 병렬 부하 `216ms` → 단독 재실행 **16/16, 95ms**), `places.test.ts` **9/9**, `tours.test.ts` **4/4**.
   - `tsc --noEmit`: 0오류 / `npm run build`: 성공(`index-BvP-tzD6.js`, SEO **137장소 · 14여정** 페이지).
   - 브라우저 시각 검증(`http://localhost:4173/`, `1280×720`, 콘솔/WebGL/ErrorBoundary 오류 **0건**, 캡처 5장 전수 `read_file` 검수): 권역별 `60 / 53 / 24 / 전체 137` 및 `여정 14` 일치, 이스라엘 60곳 라벨 디클러터 정상, 나일 단일 바이옴 이음새 해소 확인, 계시록 7교회(8지점 순환)·요나(`욥바→다시스 3,866.1km` vs `니느웨`)·바울 4차(`가이사랴→시돈→무라→그니도→미항→멜리데`) 정상 동작. (경미한 메모: 요나 해상 항로 텔레메트리가 AWS DEM 실제 해저 깊이 `-3,091m`를 표기 — 필요 시 추후 `isSea` 해수면 `0m` 고정 옵션 검토.)
+
+
+## [DBG-048] 2027-01-02 — M32 전 구간 성능 최적화 (1~3단계: WebGL 네이티브 마커, GeoJSON 타일링/블러 경량화, 여정 레이어 분리, 3D 유휴 FPS, 번들 청크 분리)
+- **증상**: 지명 확장(60→137곳), 강/바이옴 레이어 추가, 여정 애니메이션, 3D 현장 상시 60fps 렌더링, 단일 `1.84 MB` 진입 번들이 겹쳐 드래그·줌·여정 재생·3D 정지 화면에서 연산 부하 및 렉 발생.
+- **조치**:
+  1. **WebGL 네이티브 마커 전환 (`src/components/map/PlaceMarkers.tsx`, `GeographyOverlayLayer.tsx`, `slideCapture.ts`, `index.css`)**:
+     - 137개 HTML DOM 마커 + `render` 이벤트 `_update()` 루프 + JS O(N²) 충돌 회피를 단일 GeoJSON 소스(`place-markers-src`, `maxzoom: 12`) + HiDPI(`pixelRatio: 2`) Canvas2D 핀/라벨 스프라이트 기반 MapLibre 네이티브 `circle`/`symbol` 레이어(`place-ground-anchors-layer`, `place-pins-layer`, `place-labels-layer`)로 전환.
+     - DOM 마커는 **선택된 1개 펄스 마커 + 호버 툴팁 1개**만 유지 (`137 → 0~1`). `GeographyOverlayLayer.tsx` 클릭 가드로 WebGL 핀 클릭 시 하위 지형 카드 오작동 방지, `slideCapture.ts` 중복 라벨 렌더 제거, `.bible-marker`의 일괄 `will-change: transform` 제거.
+  2. **GeoJSON 워커 타일링·블러 경량화 (`src/components/map/mapStyle.ts`, `Map3DView.tsx`)**:
+     - 정적 GeoJSON 5종(`water-polygons`, `biomes`, `ne-rivers`, `waterways`, `river-polygons`)에 `maxzoom`/`tolerance`/`buffer` 적용.
+     - `biomes-feather` 과부하 블러 축소(`width 140/blur 120` → `maxzoom 11.5, width 22~48/blur 18~36`, 고배율 투명도 감쇠), `river-riparian-halo` 축소(`width 4~20/blur 3~9`), `Map3DView` 저사양/모바일 `pixelRatio 1.25` 적응형 캡 및 `maxTileCacheSize: 120`.
+  3. **여정 경로 소스 분리 & 1인칭 DEM 쓰로틀 (`src/components/map/RouteOverlayLayer.tsx`, `src/App.tsx`)**:
+     - 정적 완료 구간(`bible-route-completed-src`)과 현재 이동 구간(`bible-route-active-src`) 분리 + 이동 중 `setData()`를 현재 A→B 구간만 `45ms(~22Hz)` 쓰로틀, `RouteOverlayLayer`의 `render` 이벤트 제거(120ms 디바운스 `sourcedata` + `moveend`/`idle`로 대체).
+     - `App.tsx` 1인칭 경사각 `queryTerrainElevation` 호출을 `100ms(10Hz)`로 쓰로틀.
+  4. **드래그 시 루트 리렌더 제거 & 글래스 블러 경량화 (`src/App.tsx`, `src/index.css`)**:
+     - `isMapInteracting` React 상태를 `<main data-map-interacting="true">` DOM 속성 토글로 전환(드래그 중 `App` 리렌더 **0회**).
+     - `.glass-panel/.glass-island/.glass-popover` 블러를 `blur(8~10px)`로 경량화하고, 지도 드래그·3D 회전 중에는 `backdrop-filter: none` 적용.
+  5. **3D 현장 유휴 적응형 FPS · 핫스팟 dirty-check · 3단 화질 (`src/components/scene/shared/SceneViewerShell.tsx`)**:
+     - `RenderPreset = 'eco' | 'standard' | 'cinematic'` (`쾌적 / 표준 / 고화질`) 도입(기존 `ShellQuality` 호환 유지, 모바일/저사양 코어 자동 `eco`).
+     - 카메라·입력·이벤트 광원이 유휴 상태이면 자동으로 **~15fps** 스로틀(탭 숨김 시 정지), 조작 즉시 60fps 복귀.
+     - 카메라 행렬/뷰포트 변화 및 `0.5px` 이동 임계값 dirty-check로 핫스팟/지형명 DOM 쓰기 생략, 핫스팟 `backdrop-blur-xl` 제거, `isOrbiting` 상태를 `data-scene-orbiting` 속성으로 전환.
+  6. **Vite 번들 청크 분리 (`vite.config.ts`)**:
+     - `manualChunks`로 `vendor-maplibre`, `vendor-three`, `vendor-ui`, `bible-content` 분리.
+- **검증**:
+  - `npm run validate:content`: `137 places (137 verified), 14 tours, 55 geo features, 0 warnings`
+  - `npm run typecheck`: `0 errors`
+  - `npm run test`: **18/18 파일, 94/94 테스트 전체 통과** (`routePathing.test.ts` 16/16 84ms 포함)
+  - `npm run build`: `index-BvP-tzD6.js (1,801.3 KB)` → **`index-Ddx6yoNR.js (253.0 KB, -86%)`**, `SceneViewerShell` `788.9 KB → 101.9 KB`, `vendor-three-C4GiAeZg.js (688.9 KB)`가 `dist/index.html`에서 완전 제외(지연 로딩), SEO `137 place pages, 14 journey pages`.
+  - 브라우저 QA (`http://localhost:4173/`, `1280×720`, 콘솔/WebGL/ErrorBoundary 오류 **0건**, 캡처 7장 전수 `read_file` 검수):
+    - 초기 `.bible-marker` 개수 **`0`**, `vendor-three` 초기 로딩 **`false`**.
+    - 검색 선택(`예루살렘`) 및 캔버스 WebGL 핀 직접 클릭(`느보산`) 시 `.bible-marker` **`1`**, 하위 지형 `FeatureInfoCard` 오작동 **0건**.
+    - `전체 (137)` 권역 WebGL 핀·한글 캡슐 라벨·바이옴·강 폴리곤 정상 렌더링.
+    - `바울의 2차 전도여행` `4/16` 집중/1인칭 모드 완료 경로·진행 구간·글로우 원판·미니맵·고도 텔레메트리 정상.
+    - 예루살렘 3D `설정`의 `쾌적 / 표준 / 고화질` 전환 및 `헤롯 성전` 비-블러 핫스팟 클릭·비행 정상.

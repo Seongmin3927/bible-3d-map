@@ -202,6 +202,23 @@ export function GeographyOverlayLayer({
     map.on('styledata', setupAnchors);
 
     const handleClick = (e: MapMouseEvent) => {
+      const placeLayers = ['place-pins-layer', 'place-labels-layer'].filter((id) => {
+        try {
+          return Boolean(map.getLayer(id));
+        } catch {
+          return false;
+        }
+      });
+      if (placeLayers.length > 0) {
+        try {
+          if (map.queryRenderedFeatures(e.point, { layers: placeLayers }).length > 0) {
+            return;
+          }
+        } catch {
+          // Ignore query errors on transitioning style
+        }
+      }
+
       const existingLayers = CLICKABLE_PRIORITY.filter((id) => {
         try {
           return Boolean(map.getLayer(id));

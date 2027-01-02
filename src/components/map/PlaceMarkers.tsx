@@ -2,14 +2,17 @@ import { useEffect, useRef } from 'react';
 import maplibregl, {
   type GeoJSONSource,
   type Map as MapLibreMap,
+  type MapLayerMouseEvent,
   type Marker,
 } from 'maplibre-gl';
 import type { BiblePlace, FontScale, PlaceCategory } from '../../types/bibleMap';
 import { CATEGORY_META } from '../common/placeMeta';
 import { AWS_TERRARIUM_SOURCE_ID } from './mapStyle';
 
-const GROUND_ANCHOR_SRC = 'place-ground-anchors-src';
+const PLACE_MARKERS_SRC = 'place-markers-src';
 const GROUND_ANCHOR_LAYER = 'place-ground-anchors-layer';
+export const PLACE_PINS_LAYER = 'place-pins-layer';
+export const PLACE_LABELS_LAYER = 'place-labels-layer';
 
 export type LabelMode = 'ko-en' | 'ko' | 'hidden';
 
@@ -25,19 +28,16 @@ export interface PlaceMarkersProps {
   journeyFocusMode?: boolean;
 }
 
-interface MarkerEntry {
-  marker: Marker;
-  root: HTMLButtonElement;
-  inner: HTMLSpanElement;
-  label: HTMLSpanElement;
-  pinWrap: HTMLSpanElement;
-  pin: HTMLSpanElement;
-  pulse: HTMLSpanElement;
-  stem: HTMLSpanElement;
-  place: BiblePlace;
-}
-
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const FONT_FAMILY =
+  '"Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif';
+const CATEGORIES: readonly PlaceCategory[] = [
+  'city',
+  'mountain',
+  'water',
+  'wilderness',
+  'region',
+];
 
 /**
  * Higher priority labels remain visible first when zooming out (Google 3D Maps style).
@@ -95,15 +95,222 @@ const LABEL_PRIORITY: readonly string[] = [
 ];
 
 const LABEL_PRIORITY_MAP = new Map<string, number>(
-  LABEL_PRIORITY.map((id, index) => [id, index]),
+  LABEL_PRIORITY.map((id, index) => [id, index + 1]),
 );
 
-function estimateLabelWidth(text: string, fontSizePx: number): number {
-  let width = 16; // horizontal padding + border
-  for (const char of text) {
-    width += /[가-힣]/.test(char) ? fontSizePx * 0.98 : fontSizePx * 0.56;
+const EMPTY_FC: GeoJSON.FeatureCollection = {
+  type: 'FeatureCollection',
+  features: [],
+};
+
+function getLabelFontSizePx(scale: FontScale): number {
+  if (scale === 'xl') return 13.5;
+  if (scale === 'lg') return 12;
+  return 11;
+}
+
+function getLabelText(place: BiblePlace, labelMode: LabelMode): string {
+  if (labelMode === 'ko-en') return `${place.nameKo} · ${place.nameEn}`;
+  return place.nameKo;
+}
+
+function getLabelImageId(
+  placeId: string,
+  labelMode: LabelMode,
+  labelScale: FontScale,
+): string {
+  return `lbl|${labelMode}|${labelScale}|${placeId}`;
+}
+
+function getPinImageId(category: PlaceCategory): string {
+  return `pin-${category}`;
+}
+
+function drawCategoryIcon2D(
+  ctx: CanvasRenderingContext2D,
+  category: PlaceCategory,
+  cx: number,
+  cy: number,
+  size: number,
+): void {
+  const s = size / 24;
+  const ox = cx - size / 2;
+  const oy = cy - size / 2;
+  const px = (x: number) => ox + x * s;
+  const py = (y: number) => oy + y * s;
+
+  ctx.save();
+  ctx.strokeStyle = '#141418';
+  ctx.lineWidth = 2.3 * s;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+
+  switch (category) {
+    case 'city': {
+      ctx.moveTo(px(3), py(21));
+      ctx.lineTo(px(21), py(21));
+      ctx.moveTo(px(5), py(21));
+      ctx.lineTo(px(5), py(9));
+      ctx.lineTo(px(12), py(4));
+      ctx.lineTo(px(19), py(9));
+      ctx.lineTo(px(19), py(21));
+      ctx.moveTo(px(10), py(21));
+      ctx.lineTo(px(10), py(16));
+      ctx.lineTo(px(14), py(16));
+      ctx.lineTo(px(14), py(21));
+      break;
+    }
+    case 'mountain': {
+      ctx.moveTo(px(3), py(19));
+      ctx.lineTo(px(9.5), py(8));
+      ctx.lineTo(px(13.5), py(14.5));
+      ctx.lineTo(px(16), py(11));
+      ctx.lineTo(px(21), py(19));
+      ctx.closePath();
+      break;
+    }
+    case 'water': {
+      ctx.moveTo(px(3), py(9));
+      ctx.bezierCurveTo(px(5), py(7), px(7), py(7), px(9), py(9));
+      ctx.bezierCurveTo(px(11), py(11), px(13), py(11), px(15), py(9));
+      ctx.bezierCurveTo(px(17), py(7), px(19), py(7), px(21), py(9));
+      ctx.moveTo(px(3), py(15));
+      ctx.bezierCurveTo(px(5), py(13), px(7), py(13), px(9), py(15));
+      ctx.bezierCurveTo(px(11), py(17), px(13), py(17), px(15), py(15));
+      ctx.bezierCurveTo(px(17), py(13), px(19), py(13), px(21), py(15));
+      break;
+    }
+    case 'wilderness': {
+      ctx.arc(px(12), py(9), 3 * s, 0, Math.PI * 2);
+      ctx.moveTo(px(3), py(19));
+      ctx.bezierCurveTo(px(6), py(15), px(9), py(15), px(12), py(18));
+      ctx.bezierCurveTo(px(15), py(21), px(18), py(21), px(21), py(17));
+      break;
+    }
+    case 'region': {
+      ctx.arc(px(12), py(12), 8 * s, 0, Math.PI * 2);
+      ctx.moveTo(px(12), py(7));
+      ctx.lineTo(px(14), py(12));
+      ctx.lineTo(px(12), py(17));
+      ctx.lineTo(px(10), py(12));
+      ctx.closePath();
+      break;
+    }
   }
-  return width;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function renderPinSprite(category: PlaceCategory): ImageData {
+  // 32x40 CSS px @ pixelRatio 2 => 64x80 px
+  const w = 64;
+  const h = 80;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const color = CATEGORY_META[category].color;
+
+  const cx = w / 2;
+  const pinR = 24; // 12 CSS px radius => 24 CSS px diameter
+  const cy = 38; // leaves room for soft shadow above; bottom of circle at y = 62
+  const stemTop = cy + pinR - 1;
+  const stemBottom = 78; // 7 CSS px stem down to anchor tip at bottom
+
+  // Stem shadow & stem
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
+  ctx.beginPath();
+  ctx.roundRect(cx - 2.5, stemTop, 5, stemBottom - stemTop, [0, 0, 3, 3]);
+  ctx.fill();
+  ctx.restore();
+
+  // Circle badge with drop shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(cx, cy, pinR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp white border
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, pinR - 1.5, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Category glyph
+  drawCategoryIcon2D(ctx, category, cx, cy, 24);
+
+  return ctx.getImageData(0, 0, w, h);
+}
+
+function renderLabelPillSprite(text: string, labelScale: FontScale): ImageData {
+  const ratio = 2;
+  const fontSize = getLabelFontSizePx(labelScale);
+  const fontSpec = `500 ${fontSize * ratio}px ${FONT_FAMILY}`;
+  const measureCanvas = document.createElement('canvas');
+  const mctx = measureCanvas.getContext('2d')!;
+  mctx.font = fontSpec;
+  const metrics = mctx.measureText(text);
+  const textW = Math.ceil(metrics.width);
+
+  const padX = 8 * ratio;
+  const pillH = Math.ceil((fontSize + 9) * ratio);
+  const shadowPadX = 4 * ratio;
+  const shadowPadTop = 2 * ratio;
+  const shadowPadBottom = 6 * ratio;
+
+  const pillW = Math.max(pillH, textW + padX * 2);
+  const w = Math.ceil(pillW + shadowPadX * 2);
+  const h = Math.ceil(pillH + shadowPadTop + shadowPadBottom);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  const rx = shadowPadX;
+  const ry = shadowPadTop;
+  const r = pillH / 2;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = 'rgba(18, 18, 22, 0.88)';
+  ctx.beginPath();
+  ctx.roundRect(rx, ry, pillW, pillH, r);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.lineWidth = 1 * ratio;
+  ctx.beginPath();
+  ctx.roundRect(rx + 1, ry + 1, pillW - 2, pillH - 2, r - 1);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.font = fontSpec;
+  ctx.fillStyle = 'rgba(245, 245, 247, 0.94)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, rx + pillW / 2, ry + pillH / 2 + 1);
+  ctx.restore();
+
+  return ctx.getImageData(0, 0, w, h);
 }
 
 function createSvgElement(
@@ -117,10 +324,7 @@ function createSvgElement(
   return el;
 }
 
-/**
- * Creates a crisp category SVG icon using safe DOM APIs (no innerHTML).
- */
-function createCategoryIcon(category: PlaceCategory): SVGElement {
+function createCategoryIconSvg(category: PlaceCategory): SVGElement {
   const svg = createSvgElement('svg', {
     viewBox: '0 0 24 24',
     width: '12',
@@ -135,19 +339,16 @@ function createCategoryIcon(category: PlaceCategory): SVGElement {
 
   switch (category) {
     case 'city': {
-      // Landmark / citadel silhouette
       svg.appendChild(createSvgElement('path', { d: 'M3 21h18' }));
       svg.appendChild(createSvgElement('path', { d: 'M5 21V9l7-5 7 5v12' }));
       svg.appendChild(createSvgElement('path', { d: 'M10 21v-5h4v5' }));
       break;
     }
     case 'mountain': {
-      // Mountain peak
       svg.appendChild(createSvgElement('path', { d: 'M3 19l6.5-11 4 6.5 2.5-3.5 5 8z' }));
       break;
     }
     case 'water': {
-      // Gentle waves
       svg.appendChild(
         createSvgElement('path', { d: 'M3 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0' }),
       );
@@ -157,13 +358,11 @@ function createCategoryIcon(category: PlaceCategory): SVGElement {
       break;
     }
     case 'wilderness': {
-      // Sun over dunes
       svg.appendChild(createSvgElement('circle', { cx: '12', cy: '9', r: '3' }));
       svg.appendChild(createSvgElement('path', { d: 'M3 19c3-4 6-4 9-1s6 3 9-1' }));
       break;
     }
     case 'region': {
-      // Compass diamond
       svg.appendChild(createSvgElement('circle', { cx: '12', cy: '12', r: '8' }));
       svg.appendChild(createSvgElement('path', { d: 'M12 7l2 5-2 5-2-5z' }));
       break;
@@ -173,73 +372,18 @@ function createCategoryIcon(category: PlaceCategory): SVGElement {
   return svg;
 }
 
-function getLabelFontSize(scale: FontScale): string {
-  if (scale === 'xl') return '13.5px';
-  if (scale === 'lg') return '12px';
-  return '11px';
-}
-
-function getLabelText(place: BiblePlace, labelMode: LabelMode): string {
-  if (labelMode === 'ko-en') return `${place.nameKo} · ${place.nameEn}`;
-  return place.nameKo;
-}
-
-function applyMarkerVisualState(
-  entry: MarkerEntry,
-  isSelected: boolean,
-  labelScale: FontScale,
-  labelMode: LabelMode,
-): void {
-  const meta = CATEGORY_META[entry.place.category];
-
-  entry.root.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-  entry.root.style.zIndex = isSelected ? '40' : '10';
-  entry.root.dataset.selected = isSelected ? 'true' : 'false';
-
-  // Inner wrapper scales smoothly without touching MapLibre's outer transform
-  entry.inner.style.transform = isSelected ? 'scale(1.12)' : 'scale(1)';
-
-  entry.label.textContent = getLabelText(entry.place, labelMode);
-  entry.label.style.fontSize = getLabelFontSize(labelScale);
-  entry.label.style.display = labelMode === 'hidden' && !isSelected ? 'none' : 'inline-block';
-  entry.label.style.background = isSelected
-    ? 'rgba(20, 20, 24, 0.94)'
-    : 'rgba(18, 18, 22, 0.86)';
-  entry.label.style.color = isSelected ? '#f5f5f7' : 'rgba(245, 245, 247, 0.92)';
-  entry.label.style.borderColor = isSelected
-    ? 'rgba(229, 184, 105, 0.75)'
-    : 'rgba(255, 255, 255, 0.16)';
-  entry.label.style.boxShadow = isSelected
-    ? '0 8px 20px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.16)'
-    : '0 3px 12px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.10)';
-  entry.label.style.fontWeight = isSelected ? '600' : '500';
-
-  entry.pulse.style.display = isSelected ? 'block' : 'none';
-  entry.pulse.style.background = meta.color;
-
-  entry.pin.style.background = meta.color;
-  entry.pin.style.border = isSelected
-    ? '2px solid #f5f5f7'
-    : '1.5px solid rgba(255, 255, 255, 0.85)';
-  entry.pin.style.boxShadow = isSelected
-    ? '0 0 0 3px rgba(229, 184, 105, 0.42), 0 6px 18px rgba(0, 0, 0, 0.55)'
-    : '0 3px 10px rgba(0, 0, 0, 0.45)';
-
-  entry.stem.style.background = isSelected ? '#f5f5f7' : meta.color;
-}
-
-function createMarkerEntry(
+function createSelectedMarkerElement(
   place: BiblePlace,
-  onSelect: (place: BiblePlace) => void,
   labelScale: FontScale,
   labelMode: LabelMode,
-): MarkerEntry {
+  onClick: () => void,
+): HTMLButtonElement {
   const meta = CATEGORY_META[place.category];
-
-  // Outer element owned by MapLibre positioning (never transform this element)
   const root = document.createElement('button');
   root.type = 'button';
   root.className = 'bible-marker';
+  root.dataset.selected = 'true';
+  root.setAttribute('aria-pressed', 'true');
   root.setAttribute('aria-label', `${place.nameKo} (${meta.labelKo}) — 상세 보기`);
   root.title = `${place.nameKo} · ${place.nameEn}`;
   root.style.background = 'transparent';
@@ -250,31 +394,31 @@ function createMarkerEntry(
   root.style.display = 'inline-flex';
   root.style.flexDirection = 'column';
   root.style.alignItems = 'center';
+  root.style.zIndex = '40';
 
-  // Inner wrapper handles hover/selected scale transitions
   const inner = document.createElement('span');
   inner.style.display = 'inline-flex';
   inner.style.flexDirection = 'column';
   inner.style.alignItems = 'center';
   inner.style.transformOrigin = 'bottom center';
-  inner.style.transition = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+  inner.style.transform = 'scale(1.12)';
 
-  // Korean place label pill (opaque frosted capsule — zero per-marker blur for Intel UHD 60fps!)
   const label = document.createElement('span');
-  label.textContent = place.nameKo;
-  label.style.fontFamily =
-    '"Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", ui-sans-serif, system-ui, sans-serif';
+  label.textContent = getLabelText(place, labelMode);
+  label.style.fontFamily = FONT_FAMILY;
+  label.style.fontSize = `${getLabelFontSizePx(labelScale)}px`;
   label.style.whiteSpace = 'nowrap';
   label.style.padding = '2.5px 8px';
   label.style.borderRadius = '9999px';
-  label.style.borderStyle = 'solid';
-  label.style.borderWidth = '1px';
+  label.style.border = '1px solid rgba(229, 184, 105, 0.78)';
   label.style.marginBottom = '4px';
   label.style.letterSpacing = '-0.015em';
-  label.style.transition =
-    'background-color 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease';
+  label.style.background = 'rgba(20, 20, 24, 0.94)';
+  label.style.color = '#f5f5f7';
+  label.style.fontWeight = '600';
+  label.style.boxShadow =
+    '0 8px 20px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.16)';
 
-  // Pin wrapper holds pulse ring + circular pin badge
   const pinWrap = document.createElement('span');
   pinWrap.style.position = 'relative';
   pinWrap.style.display = 'inline-flex';
@@ -289,7 +433,7 @@ function createMarkerEntry(
   pulse.style.inset = '0';
   pulse.style.borderRadius = '9999px';
   pulse.style.pointerEvents = 'none';
-  pulse.style.display = 'none';
+  pulse.style.background = meta.color;
 
   const pin = document.createElement('span');
   pin.style.position = 'relative';
@@ -299,19 +443,22 @@ function createMarkerEntry(
   pin.style.width = '24px';
   pin.style.height = '24px';
   pin.style.borderRadius = '9999px';
-  pin.style.transition = 'box-shadow 180ms ease, border-color 180ms ease';
-  pin.appendChild(createCategoryIcon(place.category));
+  pin.style.background = meta.color;
+  pin.style.border = '2px solid #f5f5f7';
+  pin.style.boxShadow =
+    '0 0 0 3px rgba(229, 184, 105, 0.42), 0 6px 18px rgba(0, 0, 0, 0.55)';
+  pin.appendChild(createCategoryIconSvg(place.category));
 
   pinWrap.appendChild(pulse);
   pinWrap.appendChild(pin);
 
-  // Pin stem anchored precisely at [lng, lat]
   const stem = document.createElement('span');
   stem.style.display = 'block';
   stem.style.width = '2.5px';
   stem.style.height = '7px';
   stem.style.borderBottomLeftRadius = '9999px';
   stem.style.borderBottomRightRadius = '9999px';
+  stem.style.background = '#f5f5f7';
   stem.style.boxShadow = '0 2px 4px rgba(0, 0, 0, 0.6)';
 
   inner.appendChild(label);
@@ -319,86 +466,83 @@ function createMarkerEntry(
   inner.appendChild(stem);
   root.appendChild(inner);
 
-  const entry: MarkerEntry = {
-    marker: new maplibregl.Marker({
-      element: root,
-      anchor: 'bottom',
-      subpixelPositioning: true,
-    }).setLngLat([place.lng, place.lat]),
-    root,
-    inner,
-    label,
-    pinWrap,
-    pin,
-    pulse,
-    stem,
-    place,
-  };
-
   root.addEventListener('click', (event) => {
     event.stopPropagation();
-    onSelect(entry.place);
+    onClick();
   });
 
-  root.addEventListener('mouseenter', () => {
-    label.style.opacity = '1';
-    if (root.dataset.selected !== 'true') {
-      root.style.zIndex = '35';
-      inner.style.transform = 'scale(1.1)';
-    }
-  });
-
-  root.addEventListener('mouseleave', () => {
-    if (root.dataset.selected !== 'true') {
-      root.style.zIndex = '10';
-      inner.style.transform = 'scale(1)';
-      if (label.dataset.decluttered === 'true') {
-        label.style.opacity = '0';
-      }
-    }
-  });
-
-  applyMarkerVisualState(entry, false, labelScale, labelMode);
-  return entry;
+  return root;
 }
 
-function syncGroundAnchors(
-  map: MapLibreMap,
+function createHoverPillElement(): HTMLDivElement {
+  const el = document.createElement('div');
+  el.style.pointerEvents = 'none';
+  el.style.fontFamily = FONT_FAMILY;
+  el.style.whiteSpace = 'nowrap';
+  el.style.padding = '3px 9px';
+  el.style.borderRadius = '9999px';
+  el.style.border = '1px solid rgba(229, 184, 105, 0.55)';
+  el.style.background = 'rgba(18, 18, 22, 0.94)';
+  el.style.color = '#f5f5f7';
+  el.style.fontSize = '11px';
+  el.style.fontWeight = '600';
+  el.style.letterSpacing = '-0.015em';
+  el.style.boxShadow = '0 6px 18px rgba(0, 0, 0, 0.48)';
+  el.style.zIndex = '35';
+  return el;
+}
+
+function buildMarkersGeoJson(
   places: readonly BiblePlace[],
   selectedPlaceId: string | null,
+  labelMode: LabelMode,
+  labelScale: FontScale,
   journeyPlaceIds: ReadonlySet<string> | null,
   journeyFocusMode: boolean,
-): void {
+): GeoJSON.FeatureCollection {
+  const hideOutside =
+    journeyFocusMode && journeyPlaceIds !== null && journeyPlaceIds.size > 0;
+  const features: GeoJSON.Feature[] = [];
+  for (const p of places) {
+    if (hideOutside && p.id !== selectedPlaceId && !journeyPlaceIds!.has(p.id)) {
+      continue;
+    }
+    const isSelected = p.id === selectedPlaceId;
+    features.push({
+      type: 'Feature',
+      properties: {
+        id: p.id,
+        category: p.category,
+        color: isSelected ? '#f5f5f7' : CATEGORY_META[p.category].color,
+        labelImg: getLabelImageId(p.id, labelMode, labelScale),
+        sortKey: LABEL_PRIORITY_MAP.get(p.id) ?? 100,
+        isSelected,
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: [p.lng, p.lat],
+      },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+function ensureLayers(map: MapLibreMap, labelMode: LabelMode): boolean {
   try {
-    if (!map.getStyle()) return;
-    const hideOutside =
-      journeyFocusMode && journeyPlaceIds !== null && journeyPlaceIds.size > 0;
-    const features: GeoJSON.Feature[] = [];
-    for (const p of places) {
-      if (hideOutside && p.id !== selectedPlaceId && !journeyPlaceIds!.has(p.id)) {
-        continue;
-      }
-      features.push({
-        type: 'Feature',
-        properties: {
-          color: p.id === selectedPlaceId ? '#f5f5f7' : CATEGORY_META[p.category].color,
-        },
-        geometry: {
-          type: 'Point',
-          coordinates: [p.lng, p.lat],
-        },
+    if (!map.getStyle()) return false;
+    if (!map.getSource(PLACE_MARKERS_SRC)) {
+      map.addSource(PLACE_MARKERS_SRC, {
+        type: 'geojson',
+        data: EMPTY_FC,
+        maxzoom: 12,
+        buffer: 64,
       });
     }
-    const fc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features };
-    const existing = map.getSource(GROUND_ANCHOR_SRC) as GeoJSONSource | undefined;
-    if (existing) {
-      existing.setData(fc);
-    } else {
-      map.addSource(GROUND_ANCHOR_SRC, { type: 'geojson', data: fc });
+    if (!map.getLayer(GROUND_ANCHOR_LAYER)) {
       map.addLayer({
         id: GROUND_ANCHOR_LAYER,
         type: 'circle',
-        source: GROUND_ANCHOR_SRC,
+        source: PLACE_MARKERS_SRC,
         paint: {
           'circle-radius': 3.5,
           'circle-color': ['get', 'color'],
@@ -410,8 +554,48 @@ function syncGroundAnchors(
         },
       });
     }
+    if (!map.getLayer(PLACE_PINS_LAYER)) {
+      map.addLayer({
+        id: PLACE_PINS_LAYER,
+        type: 'symbol',
+        source: PLACE_MARKERS_SRC,
+        filter: ['!', ['get', 'isSelected']],
+        layout: {
+          'icon-image': ['concat', 'pin-', ['get', 'category']],
+          'icon-anchor': 'bottom',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+          'symbol-sort-key': ['get', 'sortKey'],
+        },
+      });
+    }
+    if (!map.getLayer(PLACE_LABELS_LAYER)) {
+      map.addLayer({
+        id: PLACE_LABELS_LAYER,
+        type: 'symbol',
+        source: PLACE_MARKERS_SRC,
+        filter: ['!', ['get', 'isSelected']],
+        layout: {
+          visibility: labelMode === 'hidden' ? 'none' : 'visible',
+          'icon-image': ['get', 'labelImg'],
+          'icon-anchor': 'bottom',
+          'icon-offset': [0, -34],
+          'icon-allow-overlap': false,
+          'icon-ignore-placement': false,
+          'icon-padding': 4,
+          'symbol-sort-key': ['get', 'sortKey'],
+        },
+      });
+    } else {
+      map.setLayoutProperty(
+        PLACE_LABELS_LAYER,
+        'visibility',
+        labelMode === 'hidden' ? 'none' : 'visible',
+      );
+    }
+    return true;
   } catch {
-    // Ignore disposed map style
+    return false;
   }
 }
 
@@ -425,7 +609,6 @@ export function PlaceMarkers({
   journeyPlaceIds = null,
   journeyFocusMode = false,
 }: PlaceMarkersProps) {
-  const markersRef = useRef<Map<string, MarkerEntry>>(new Map());
   const onSelectRef = useRef(onSelectPlace);
   const selectedIdRef = useRef(selectedPlaceId);
   const labelScaleRef = useRef(labelScale);
@@ -433,11 +616,15 @@ export function PlaceMarkers({
   const journeyIdsRef = useRef(journeyPlaceIds);
   const journeyFocusRef = useRef(journeyFocusMode);
   const placesRef = useRef(places);
-  const declutterRafRef = useRef<number | null>(null);
-  const declutterTimerRef = useRef<number | null>(null);
-  const lastDeclutterAtRef = useRef(0);
+  const placesByIdRef = useRef<Map<string, BiblePlace>>(new Map());
+  const registeredLabelsRef = useRef<Set<string>>(new Set());
+  const lastModeScaleRef = useRef<string>(`${labelMode}|${labelScale}`);
+  const selectedMarkerRef = useRef<Marker | null>(null);
+  const selectedMarkerKeyRef = useRef<string>('');
+  const hoverMarkerRef = useRef<Marker | null>(null);
+  const hoverPlaceIdRef = useRef<string | null>(null);
+  const lastClickEventRef = useRef<Event | null>(null);
   const terrainSyncRafRef = useRef<number | null>(null);
-  const terrainDirtyRef = useRef(false);
 
   onSelectRef.current = onSelectPlace;
   selectedIdRef.current = selectedPlaceId;
@@ -447,290 +634,320 @@ export function PlaceMarkers({
   journeyFocusRef.current = journeyFocusMode;
   placesRef.current = places;
 
-  const scheduleDeclutter = useRef<() => void>(() => {});
-  scheduleDeclutter.current = () => {
-    if (!map) return;
-    if (declutterRafRef.current !== null) return;
-
-    declutterRafRef.current = window.requestAnimationFrame(() => {
-      declutterRafRef.current = null;
-      lastDeclutterAtRef.current = performance.now();
-      const entries = Array.from(markersRef.current.values());
-      if (entries.length === 0) return;
-
-      const scale = labelScaleRef.current;
-      const fontSizePx = scale === 'xl' ? 13.5 : scale === 'lg' ? 12 : 11;
-      const labelHeight = fontSizePx + 8;
-      const pinOffsetBottom = 35; // stem + pin height above [lng, lat]
-      const padX = 5;
-      const padY = 4;
-      const hideOutside =
-        journeyFocusRef.current &&
-        journeyIdsRef.current !== null &&
-        journeyIdsRef.current.size > 0;
-
-      // Sort: selected first, then well-known priority landmarks
-      entries.sort((a, b) => {
-        const aSelected = a.place.id === selectedIdRef.current ? 0 : 1;
-        const bSelected = b.place.id === selectedIdRef.current ? 0 : 1;
-        if (aSelected !== bSelected) return aSelected - bSelected;
-        const aPrio = LABEL_PRIORITY_MAP.get(a.place.id) ?? 999;
-        const bPrio = LABEL_PRIORITY_MAP.get(b.place.id) ?? 999;
-        return aPrio - bPrio;
-      });
-
-      const placed: Array<{ l: number; r: number; t: number; b: number }> = [];
-
-      for (const entry of entries) {
-        const isSelected = entry.place.id === selectedIdRef.current;
-        if (hideOutside && !isSelected && !journeyIdsRef.current!.has(entry.place.id)) {
-          entry.root.style.display = 'none';
-          continue;
-        }
-        entry.root.style.display = 'inline-flex';
-        if (labelModeRef.current === 'hidden' && !isSelected) {
-          entry.label.dataset.decluttered = 'true';
-          entry.label.style.opacity = '0';
-          entry.label.style.pointerEvents = 'none';
-          entry.root.style.zIndex = '6';
-          continue;
-        }
-        const pt = map.project([entry.place.lng, entry.place.lat]);
-        const width = estimateLabelWidth(
-          getLabelText(entry.place, labelModeRef.current),
-          fontSizePx,
-        );
-        const box = {
-          l: pt.x - width / 2 - padX,
-          r: pt.x + width / 2 + padX,
-          t: pt.y - pinOffsetBottom - labelHeight - padY,
-          b: pt.y - pinOffsetBottom + padY,
-        };
-
-        const overlaps =
-          !isSelected &&
-          placed.some(
-            (p) => !(box.r < p.l || box.l > p.r || box.b < p.t || box.t > p.b),
-          );
-
-        if (overlaps) {
-          entry.label.dataset.decluttered = 'true';
-          entry.label.style.opacity = '0';
-          entry.label.style.pointerEvents = 'none';
-          entry.root.style.zIndex = '5';
-        } else {
-          const prio = LABEL_PRIORITY_MAP.get(entry.place.id) ?? 19;
-          entry.label.dataset.decluttered = 'false';
-          entry.label.style.opacity = '1';
-          entry.label.style.pointerEvents = 'auto';
-          entry.root.style.zIndex = isSelected ? '30' : String(Math.max(6, 25 - prio));
-          placed.push(box);
+  const ensureSprites = (targetMap: MapLibreMap, forceRedrawLabels = false) => {
+    try {
+      if (!targetMap.getStyle()) return;
+      for (const cat of CATEGORIES) {
+        const pinId = getPinImageId(cat);
+        if (!targetMap.hasImage(pinId)) {
+          targetMap.addImage(pinId, renderPinSprite(cat), { pixelRatio: 2 });
         }
       }
-    });
+
+      const mode = labelModeRef.current;
+      const scale = labelScaleRef.current;
+      const nextModeScale = `${mode}|${scale}`;
+      if (nextModeScale !== lastModeScaleRef.current) {
+        for (const oldId of registeredLabelsRef.current) {
+          if (targetMap.hasImage(oldId)) {
+            targetMap.removeImage(oldId);
+          }
+        }
+        registeredLabelsRef.current.clear();
+        lastModeScaleRef.current = nextModeScale;
+      }
+
+      if (mode === 'hidden') return;
+
+      for (const place of placesRef.current) {
+        const imgId = getLabelImageId(place.id, mode, scale);
+        const exists = targetMap.hasImage(imgId);
+        if (forceRedrawLabels && exists) {
+          targetMap.updateImage(imgId, renderLabelPillSprite(getLabelText(place, mode), scale));
+          registeredLabelsRef.current.add(imgId);
+        } else if (!exists) {
+          targetMap.addImage(
+            imgId,
+            renderLabelPillSprite(getLabelText(place, mode), scale),
+            { pixelRatio: 2 },
+          );
+          registeredLabelsRef.current.add(imgId);
+        }
+      }
+    } catch {
+      // Ignore disposed style
+    }
   };
 
-  // Clear all markers and ground-anchor layer when map instance changes or unmounts (StrictMode safe)
-  useEffect(() => {
-    const entries = markersRef.current;
-    return () => {
-      if (declutterRafRef.current !== null) {
-        window.cancelAnimationFrame(declutterRafRef.current);
-        declutterRafRef.current = null;
-      }
-      if (terrainSyncRafRef.current !== null) {
-        window.cancelAnimationFrame(terrainSyncRafRef.current);
-        terrainSyncRafRef.current = null;
-      }
-      for (const entry of entries.values()) {
-        entry.marker.remove();
-      }
-      entries.clear();
-      if (map) {
-        try {
-          if (map.getLayer(GROUND_ANCHOR_LAYER)) map.removeLayer(GROUND_ANCHOR_LAYER);
-          if (map.getSource(GROUND_ANCHOR_SRC)) map.removeSource(GROUND_ANCHOR_SRC);
-        } catch {
-          // Ignore disposed map style
-        }
-      }
-    };
-  }, [map]);
+  const syncSelectedDomMarker = (targetMap: MapLibreMap) => {
+    const selId = selectedIdRef.current;
+    const hideOutside =
+      journeyFocusRef.current &&
+      journeyIdsRef.current !== null &&
+      journeyIdsRef.current.size > 0;
+    const selPlace = selId ? placesByIdRef.current.get(selId) ?? null : null;
+    const shouldShow =
+      selPlace !== null &&
+      (!hideOutside || selPlace.id === selId || journeyIdsRef.current!.has(selPlace.id));
 
-  // Re-run label collision decluttering & keep DOM pins tightly glued to latest DEM tile elevation
+    if (!shouldShow || !selPlace) {
+      if (selectedMarkerRef.current) {
+        selectedMarkerRef.current.remove();
+        selectedMarkerRef.current = null;
+        selectedMarkerKeyRef.current = '';
+      }
+      return;
+    }
+
+    const key = `${selPlace.id}|${labelModeRef.current}|${labelScaleRef.current}`;
+    if (selectedMarkerRef.current && selectedMarkerKeyRef.current === key) {
+      selectedMarkerRef.current.setLngLat([selPlace.lng, selPlace.lat]);
+      return;
+    }
+
+    if (selectedMarkerRef.current) {
+      selectedMarkerRef.current.remove();
+      selectedMarkerRef.current = null;
+    }
+
+    const el = createSelectedMarkerElement(
+      selPlace,
+      labelScaleRef.current,
+      labelModeRef.current,
+      () => onSelectRef.current(selPlace),
+    );
+    selectedMarkerRef.current = new maplibregl.Marker({
+      element: el,
+      anchor: 'bottom',
+      subpixelPositioning: true,
+    })
+      .setLngLat([selPlace.lng, selPlace.lat])
+      .addTo(targetMap);
+    selectedMarkerKeyRef.current = key;
+  };
+
+  const syncSourceData = (targetMap: MapLibreMap) => {
+    if (!ensureLayers(targetMap, labelModeRef.current)) return;
+    ensureSprites(targetMap);
+    const fc = buildMarkersGeoJson(
+      placesRef.current,
+      selectedIdRef.current,
+      labelModeRef.current,
+      labelScaleRef.current,
+      journeyIdsRef.current,
+      journeyFocusRef.current,
+    );
+    try {
+      (targetMap.getSource(PLACE_MARKERS_SRC) as GeoJSONSource | undefined)?.setData(fc);
+    } catch {
+      // Ignore disposed style
+    }
+    syncSelectedDomMarker(targetMap);
+  };
+
+  // Lifecycle: wire map events, fonts refresh, and full cleanup on unmount/map change
   useEffect(() => {
     if (!map) return;
+    let disposed = false;
 
-    const syncMarkerElevations = () => {
-      for (const entry of markersRef.current.values()) {
-        if (entry.root.style.display === 'none') continue;
-        const internal = entry.marker as unknown as { _update?: () => void };
-        if (typeof internal._update === 'function') {
-          internal._update();
-        } else {
-          entry.marker.setLngLat(entry.marker.getLngLat());
-        }
-      }
+    const syncSelectedElevation = () => {
+      const m = selectedMarkerRef.current;
+      if (!m) return;
+      const internal = m as unknown as { _update?: () => void };
+      if (typeof internal._update === 'function') internal._update();
+      else m.setLngLat(m.getLngLat());
     };
 
-    const scheduleTerrainSync = () => {
+    const scheduleSelectedSync = () => {
       if (terrainSyncRafRef.current !== null) return;
       terrainSyncRafRef.current = window.requestAnimationFrame(() => {
         terrainSyncRafRef.current = null;
-        terrainDirtyRef.current = false;
-        syncMarkerElevations();
+        if (!disposed) syncSelectedElevation();
       });
     };
 
     const handleSourceData = (e: { sourceId?: string }) => {
-      if (e.sourceId === AWS_TERRARIUM_SOURCE_ID) {
-        terrainDirtyRef.current = true;
-        scheduleTerrainSync();
+      if (e.sourceId === AWS_TERRARIUM_SOURCE_ID && selectedMarkerRef.current) {
+        scheduleSelectedSync();
       }
     };
 
     const handleStyleData = () => {
       try {
-        if (map.getStyle() && !map.getSource(GROUND_ANCHOR_SRC)) {
-          syncGroundAnchors(
-            map,
-            placesRef.current,
-            selectedIdRef.current,
-            journeyIdsRef.current,
-            journeyFocusRef.current,
-          );
+        if (map.getStyle() && !map.getSource(PLACE_MARKERS_SRC)) {
+          syncSourceData(map);
         }
       } catch {
-        // Ignore disposed map style
+        // Ignore disposed style
       }
     };
 
-    const handleRender = () => {
-      if (markersRef.current.size === 0) return;
-      if (map.isMoving() || terrainDirtyRef.current) {
-        scheduleTerrainSync();
+    const handleStyleImageMissing = (e: { id?: string }) => {
+      const id = e.id;
+      if (!id) return;
+      try {
+        if (id.startsWith('pin-')) {
+          const cat = id.slice(4) as PlaceCategory;
+          if (CATEGORIES.includes(cat) && !map.hasImage(id)) {
+            map.addImage(id, renderPinSprite(cat), { pixelRatio: 2 });
+          }
+          return;
+        }
+        if (id.startsWith('lbl|')) {
+          const parts = id.split('|');
+          const mode = parts[1] as LabelMode;
+          const scale = parts[2] as FontScale;
+          const placeId = parts.slice(3).join('|');
+          const place = placesByIdRef.current.get(placeId);
+          if (place && mode !== 'hidden' && !map.hasImage(id)) {
+            map.addImage(
+              id,
+              renderLabelPillSprite(getLabelText(place, mode), scale),
+              { pixelRatio: 2 },
+            );
+            registeredLabelsRef.current.add(id);
+          }
+        }
+      } catch {
+        // Ignore
       }
     };
 
-    const handleIdle = () => {
-      terrainDirtyRef.current = false;
-      syncMarkerElevations();
-      scheduleDeclutter.current();
+    const hideHover = () => {
+      hoverPlaceIdRef.current = null;
+      map.getCanvas().style.cursor = '';
+      if (hoverMarkerRef.current) {
+        hoverMarkerRef.current.remove();
+        hoverMarkerRef.current = null;
+      }
     };
 
-    const onMoveThrottled = () => {
-      const elapsed = performance.now() - lastDeclutterAtRef.current;
-      if (elapsed >= 110) {
-        scheduleDeclutter.current();
-      } else if (declutterTimerRef.current === null) {
-        declutterTimerRef.current = window.setTimeout(() => {
-          declutterTimerRef.current = null;
-          scheduleDeclutter.current();
-        }, Math.max(0, 110 - elapsed));
+    const handleFeatureHover = (e: MapLayerMouseEvent) => {
+      const id = e.features?.[0]?.properties?.id as string | undefined;
+      if (!id || id === selectedIdRef.current) {
+        hideHover();
+        return;
       }
-    };
-    const onSettle = () => {
-      if (declutterTimerRef.current !== null) {
-        window.clearTimeout(declutterTimerRef.current);
-        declutterTimerRef.current = null;
+      const place = placesByIdRef.current.get(id);
+      if (!place) {
+        hideHover();
+        return;
       }
-      syncMarkerElevations();
-      scheduleDeclutter.current();
+      map.getCanvas().style.cursor = 'pointer';
+      if (hoverPlaceIdRef.current === id && hoverMarkerRef.current) return;
+      hoverPlaceIdRef.current = id;
+      if (!hoverMarkerRef.current) {
+        hoverMarkerRef.current = new maplibregl.Marker({
+          element: createHoverPillElement(),
+          anchor: 'bottom',
+          offset: [0, -34],
+          subpixelPositioning: true,
+        });
+      }
+      const el = hoverMarkerRef.current.getElement();
+      el.textContent = getLabelText(place, labelModeRef.current === 'ko-en' ? 'ko-en' : 'ko');
+      el.style.fontSize = `${getLabelFontSizePx(labelScaleRef.current)}px`;
+      hoverMarkerRef.current.setLngLat([place.lng, place.lat]).addTo(map);
     };
-    map.on('move', onMoveThrottled);
-    map.on('zoom', onMoveThrottled);
-    map.on('moveend', onSettle);
-    map.on('zoomend', onSettle);
-    map.on('resize', onSettle);
+
+    const handleFeatureClick = (e: MapLayerMouseEvent) => {
+      if (e.originalEvent && lastClickEventRef.current === e.originalEvent) return;
+      if (e.originalEvent) lastClickEventRef.current = e.originalEvent;
+      const id = e.features?.[0]?.properties?.id as string | undefined;
+      if (!id) return;
+      const place = placesByIdRef.current.get(id);
+      if (!place) return;
+      hideHover();
+      onSelectRef.current(place);
+    };
+
+    const handleSettle = () => {
+      syncSelectedElevation();
+    };
+
     map.on('sourcedata', handleSourceData);
     map.on('styledata', handleStyleData);
-    map.on('render', handleRender);
-    map.on('idle', handleIdle);
+    map.on('styleimagemissing', handleStyleImageMissing);
+    map.on('moveend', handleSettle);
+    map.on('idle', handleSettle);
+    map.on('click', PLACE_PINS_LAYER, handleFeatureClick);
+    map.on('click', PLACE_LABELS_LAYER, handleFeatureClick);
+    map.on('mousemove', PLACE_PINS_LAYER, handleFeatureHover);
+    map.on('mousemove', PLACE_LABELS_LAYER, handleFeatureHover);
+    map.on('mouseleave', PLACE_PINS_LAYER, hideHover);
+    map.on('mouseleave', PLACE_LABELS_LAYER, hideHover);
+
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!disposed && map.getStyle()) {
+          ensureSprites(map, true);
+        }
+      });
+    }
+
     return () => {
-      if (declutterTimerRef.current !== null) {
-        window.clearTimeout(declutterTimerRef.current);
-        declutterTimerRef.current = null;
-      }
+      disposed = true;
       if (terrainSyncRafRef.current !== null) {
         window.cancelAnimationFrame(terrainSyncRafRef.current);
         terrainSyncRafRef.current = null;
       }
-      map.off('move', onMoveThrottled);
-      map.off('zoom', onMoveThrottled);
-      map.off('moveend', onSettle);
-      map.off('zoomend', onSettle);
-      map.off('resize', onSettle);
+      if (selectedMarkerRef.current) {
+        selectedMarkerRef.current.remove();
+        selectedMarkerRef.current = null;
+        selectedMarkerKeyRef.current = '';
+      }
+      if (hoverMarkerRef.current) {
+        hoverMarkerRef.current.remove();
+        hoverMarkerRef.current = null;
+        hoverPlaceIdRef.current = null;
+      }
       map.off('sourcedata', handleSourceData);
       map.off('styledata', handleStyleData);
-      map.off('render', handleRender);
-      map.off('idle', handleIdle);
+      map.off('styleimagemissing', handleStyleImageMissing);
+      map.off('moveend', handleSettle);
+      map.off('idle', handleSettle);
+      map.off('click', PLACE_PINS_LAYER, handleFeatureClick);
+      map.off('click', PLACE_LABELS_LAYER, handleFeatureClick);
+      map.off('mousemove', PLACE_PINS_LAYER, handleFeatureHover);
+      map.off('mousemove', PLACE_LABELS_LAYER, handleFeatureHover);
+      map.off('mouseleave', PLACE_PINS_LAYER, hideHover);
+      map.off('mouseleave', PLACE_LABELS_LAYER, hideHover);
+      try {
+        map.getCanvas().style.cursor = '';
+        if (map.getLayer(PLACE_LABELS_LAYER)) map.removeLayer(PLACE_LABELS_LAYER);
+        if (map.getLayer(PLACE_PINS_LAYER)) map.removeLayer(PLACE_PINS_LAYER);
+        if (map.getLayer(GROUND_ANCHOR_LAYER)) map.removeLayer(GROUND_ANCHOR_LAYER);
+        if (map.getSource(PLACE_MARKERS_SRC)) map.removeSource(PLACE_MARKERS_SRC);
+        for (const cat of CATEGORIES) {
+          const pinId = getPinImageId(cat);
+          if (map.hasImage(pinId)) map.removeImage(pinId);
+        }
+        for (const imgId of registeredLabelsRef.current) {
+          if (map.hasImage(imgId)) map.removeImage(imgId);
+        }
+      } catch {
+        // Ignore disposed map style
+      }
+      registeredLabelsRef.current.clear();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
 
-  // Synchronize marker set when places or map change
+  // Synchronize source data, sprites, and single selected DOM pulse marker
   useEffect(() => {
-    if (!map) return;
+    const byId = new Map<string, BiblePlace>();
+    for (const p of places) byId.set(p.id, p);
+    placesByIdRef.current = byId;
 
-    const entries = markersRef.current;
-    const nextIds = new Set(places.map((place) => place.id));
-
-    for (const [id, entry] of entries.entries()) {
-      if (!nextIds.has(id)) {
-        entry.marker.remove();
-        entries.delete(id);
-      }
+    if (!map || !map.getStyle()) return;
+    if (hoverPlaceIdRef.current && hoverPlaceIdRef.current === selectedPlaceId && hoverMarkerRef.current) {
+      hoverMarkerRef.current.remove();
+      hoverMarkerRef.current = null;
+      hoverPlaceIdRef.current = null;
     }
-
-    for (const place of places) {
-      const existing = entries.get(place.id);
-      if (existing) {
-        existing.place = place;
-        existing.marker.setLngLat([place.lng, place.lat]);
-        applyMarkerVisualState(
-          existing,
-          place.id === selectedIdRef.current,
-          labelScaleRef.current,
-          labelModeRef.current,
-        );
-      } else {
-        const entry = createMarkerEntry(
-          place,
-          (clickedPlace) => onSelectRef.current(clickedPlace),
-          labelScaleRef.current,
-          labelModeRef.current,
-        );
-        entry.marker.addTo(map);
-        applyMarkerVisualState(
-          entry,
-          place.id === selectedIdRef.current,
-          labelScaleRef.current,
-          labelModeRef.current,
-        );
-        entries.set(place.id, entry);
-      }
-    }
-    if (map.getStyle()) {
-      syncGroundAnchors(
-        map,
-        places,
-        selectedIdRef.current,
-        journeyIdsRef.current,
-        journeyFocusRef.current,
-      );
-    }
-    scheduleDeclutter.current();
-  }, [map, places]);
-
-  // Update visual selection, label scale, label mode & journey focus filter in place
-  useEffect(() => {
-    for (const [id, entry] of markersRef.current.entries()) {
-      applyMarkerVisualState(entry, id === selectedPlaceId, labelScale, labelMode);
-    }
-    if (map && map.getStyle()) {
-      syncGroundAnchors(map, placesRef.current, selectedPlaceId, journeyPlaceIds, journeyFocusMode);
-    }
-    scheduleDeclutter.current();
-  }, [map, selectedPlaceId, labelScale, labelMode, journeyPlaceIds, journeyFocusMode]);
+    syncSourceData(map);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [map, places, selectedPlaceId, labelScale, labelMode, journeyPlaceIds, journeyFocusMode]);
 
   return null;
 }

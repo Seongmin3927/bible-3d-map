@@ -44,6 +44,16 @@ import {
 import { disposeObject3D } from './sharedGeometry';
 
 export type ShellQuality = 'standard' | 'cinematic';
+type RenderPreset = 'eco' | 'standard' | 'cinematic';
+
+function detectDefaultRenderPreset(): RenderPreset {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'standard';
+  const lowCores = (navigator.hardwareConcurrency ?? 8) <= 4;
+  const isMobileTouch =
+    window.innerWidth < 768 &&
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+  return lowCores || isMobileTouch ? 'eco' : 'standard';
+}
 
 export interface SceneTerrainLabel {
   id: string;
@@ -240,6 +250,7 @@ export function SceneViewerShell({
   minDistance = 12,
   maxDistance = 2600,
 }: SceneViewerShellProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const hotspotRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const terrainLabelRefs = useRef<Map<string, HTMLSpanElement>>(new Map());
@@ -287,7 +298,8 @@ export function SceneViewerShell({
     applyAtmo: (key: AtmospherePreset) => void;
   } | null>(null);
 
-  const [quality, setQuality] = useState<ShellQuality>('standard');
+  const [renderPreset, setRenderPreset] = useState<RenderPreset>(detectDefaultRenderPreset);
+  const quality: ShellQuality = renderPreset === 'cinematic' ? 'cinematic' : 'standard';
   const [contextRestoreKey, setContextRestoreKey] = useState(0);
   const [renderStats, setRenderStats] = useState({ triangles: 0, drawCalls: 0 });
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -301,8 +313,9 @@ export function SceneViewerShell({
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [eraMenuOpen, setEraMenuOpen] = useState(false);
-  const [isOrbiting, setIsOrbiting] = useState(false);
   const orbitEndTimerRef = useRef<number | null>(null);
+  const markSceneActiveRef = useRef<(() => void) | null>(null);
+  const projectionDirtyRef = useRef(true);
   const lastGpuCallsRef = useRef(-1);
   const lastGpuCallUpdateMsRef = useRef(0);
   const prevBaseEraRef = useRef(worldKey.split(':')[0]);
@@ -438,17 +451,17 @@ export function SceneViewerShell({
 
     let renderer: THREE.WebGLRenderer;
     try {
+      const dpr = window.devicePixelRatio || 1;
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
-        powerPreference: 'high-performance',
+        antialias: renderPreset !== 'eco' || dpr < 1.5,
+        powerPreference: renderPreset === 'eco' ? 'default' : 'high-performance',
       });
     } catch {
       setLoadError('WebGL을 초기화할 수 없습니다.');
       return;
     }
-    renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, quality === 'cinematic' ? 2.0 : 1.5),
-    );
+    const maxDpr = renderPreset === 'cinematic' ? 2.0 : renderPreset === 'eco' ? 1.0 : 1.5;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = initialAtmo.exposure;
@@ -476,13 +489,24 @@ export function SceneViewerShell({
     controls.maxDistance = maxDistance;
     controls.update();
 
+    let lastActiveMs = performance.now();
+    const markActive = () => {
+      lastActiveMs = performance.now();
+      projectionDirtyRef.current = true;
+    };
+    markSceneActiveRef.current = markActive;
+
     const handleOrbitStart = () => {
       flyAnimRef.current = null;
+      markActive();
       if (orbitEndTimerRef.current !== null) {
         window.clearTimeout(orbitEndTimerRef.current);
         orbitEndTimerRef.current = null;
       }
-      setIsOrbiting(true);
+      sectionRef.current?.setAttribute('data-scene-orbiting', 'true');
+    };
+    const handleOrbitChange = () => {
+      markActive();
     };
     const handleOrbitEnd = () => {
       if (orbitEndTimerRef.current !== null) {
@@ -490,11 +514,15 @@ export function SceneViewerShell({
       }
       orbitEndTimerRef.current = window.setTimeout(() => {
         orbitEndTimerRef.current = null;
-        if (!disposed) setIsOrbiting(false);
+        sectionRef.current?.removeAttribute('data-scene-orbiting');
       }, 220);
     };
     controls.addEventListener('start', handleOrbitStart);
+    controls.addEventListener('change', handleOrbitChange);
     controls.addEventListener('end', handleOrbitEnd);
+    renderer.domElement.addEventListener('pointerdown', markActive, { passive: true });
+    renderer.domElement.addEventListener('wheel', markActive, { passive: true });
+    renderer.domElement.addEventListener('touchstart', markActive, { passive: true });
 
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
@@ -653,8 +681,16 @@ export function SceneViewerShell({
     const rightVec = new THREE.Vector3();
     const startMs = performance.now();
     let lastTs = startMs;
+    let lastRenderMs = 0;
     let lastOcclusionCheckMs = 0;
     const occlusionMap = new Map<string, boolean>();
+    const lastCamPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+    const lastCamQuat = new THREE.Quaternion();
+    let lastViewW = 0;
+    let lastViewH = 0;
+    let lastProjStateKey = '';
+    const hotspotCache = new Map<string, { visible: boolean; x: number; y: number }>();
+    const terrainLabelCache = new Map<string, { visible: boolean; x: number; y: number }>();
     let rafId: number | null = null;
 
     const isLineOccluded = (
@@ -676,12 +712,28 @@ export function SceneViewerShell({
     const animate = (ts: number) => {
       if (disposed) return;
       rafId = window.requestAnimationFrame(animate);
+      if (typeof document !== 'undefined' && document.hidden) return;
+
+      const activeWorld = engineRef.current?.world;
+      const hasEventLight = Boolean(activeWorld?.eventLight && activeWorld.eventLight.intensity > 0);
+      const isSceneActive =
+        flyAnimRef.current !== null ||
+        keysPressedRef.current.size > 0 ||
+        hasEventLight ||
+        renderer.shadowMap.needsUpdate ||
+        ts - lastActiveMs < 1200;
+
+      // Adaptive idle throttle: ~15fps when camera & events are idle (saves ~75% GPU!)
+      if (!isSceneActive && ts - lastRenderMs < 66) {
+        return;
+      }
+      lastRenderMs = ts;
+
       const dt = Math.min(0.06, (ts - lastTs) / 1000);
       const elapsedSec = (ts - startMs) / 1000;
       lastTs = ts;
 
       sharedUniforms.uTime.value = elapsedSec;
-      const activeWorld = engineRef.current?.world;
       if (activeWorld) {
         activeWorld.onFrame?.(elapsedSec, dt);
         if (activeWorld.eventLight && activeWorld.eventLight.intensity > 0) {
@@ -704,6 +756,7 @@ export function SceneViewerShell({
 
       const fly = flyAnimRef.current;
       if (fly) {
+        markActive();
         const rawT = Math.min(1, (ts - fly.startTime) / fly.duration);
         const eased = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
         camera.position.lerpVectors(fly.fromPos, fly.toPos, eased);
@@ -718,6 +771,7 @@ export function SceneViewerShell({
       // Distance-adaptive WASD / arrow movement
       const keys = keysPressedRef.current;
       if (keys.size > 0 && !flyAnimRef.current) {
+        markActive();
         const distToTarget = camera.position.distanceTo(controls.target);
         const speed = Math.max(40, Math.min(340, distToTarget * 0.85)) * dt;
         camera.getWorldDirection(forwardVec);
@@ -772,9 +826,28 @@ export function SceneViewerShell({
 
       const viewW = container.clientWidth || window.innerWidth;
       const viewH = container.clientHeight || window.innerHeight;
+      const projStateKey = `${hudHiddenRef.current ? 1 : 0}|${showHotspotsRef.current ? 1 : 0}|${showTerrainLabelsRef.current ? 1 : 0}|${activeHotspotIdRef.current ?? ''}|${hotspotsDataRef.current.length}`;
+      const camMoved =
+        lastCamPos.distanceToSquared(camera.position) > 1e-4 ||
+        Math.abs(lastCamQuat.dot(camera.quaternion)) < 0.999999;
+      const needsProjection =
+        projectionDirtyRef.current ||
+        camMoved ||
+        viewW !== lastViewW ||
+        viewH !== lastViewH ||
+        projStateKey !== lastProjStateKey;
+
+      if (!needsProjection) return;
+      projectionDirtyRef.current = false;
+      lastCamPos.copy(camera.position);
+      lastCamQuat.copy(camera.quaternion);
+      lastViewW = viewW;
+      lastViewH = viewH;
+      lastProjStateKey = projStateKey;
+
       const placedBoxes: Array<{ l: number; r: number; t: number; b: number }> = [];
 
-      // Project hotspots first (higher priority)
+      // Project hotspots first (higher priority, dirty-checked per node)
       if (!hudHiddenRef.current && showHotspotsRef.current) {
         const currentHs = hotspotsDataRef.current;
         for (const hs of currentHs) {
@@ -792,19 +865,29 @@ export function SceneViewerShell({
             placedBoxes.some(
               (b) => !(box.r < b.l || box.l > b.r || box.b < b.t || box.t > b.b),
             );
-          if (off || overlaps) {
-            el.style.opacity = '0';
-            el.style.visibility = 'hidden';
-            el.style.pointerEvents = 'none';
-            el.tabIndex = -1;
-            el.setAttribute('aria-hidden', 'true');
+          const visible = !off && !overlaps;
+          const prev = hotspotCache.get(hs.id);
+          if (!visible) {
+            if (!prev || prev.visible) {
+              el.style.opacity = '0';
+              el.style.visibility = 'hidden';
+              el.style.pointerEvents = 'none';
+              el.tabIndex = -1;
+              el.setAttribute('aria-hidden', 'true');
+              hotspotCache.set(hs.id, { visible: false, x: -9999, y: -9999 });
+            }
           } else {
-            el.style.opacity = '1';
-            el.style.visibility = 'visible';
-            el.style.pointerEvents = 'auto';
-            el.tabIndex = 0;
-            el.setAttribute('aria-hidden', 'false');
-            el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+            if (!prev || !prev.visible) {
+              el.style.opacity = '1';
+              el.style.visibility = 'visible';
+              el.style.pointerEvents = 'auto';
+              el.tabIndex = 0;
+              el.setAttribute('aria-hidden', 'false');
+            }
+            if (!prev || !prev.visible || Math.abs(x - prev.x) >= 0.5 || Math.abs(y - prev.y) >= 0.5) {
+              el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -100%)`;
+              hotspotCache.set(hs.id, { visible: true, x, y });
+            }
             placedBoxes.push(box);
           }
         }
@@ -834,13 +917,23 @@ export function SceneViewerShell({
           const overlaps = placedBoxes.some(
             (b) => !(box.r < b.l || box.l > b.r || box.b < b.t || box.t > b.b),
           );
-          if (!inFront || occluded || overlaps || x < 40 || x > viewW - 40 || y < 64 || y > viewH - 125) {
-            el.style.opacity = '0';
-            el.style.visibility = 'hidden';
+          const visible = inFront && !occluded && !overlaps && x >= 40 && x <= viewW - 40 && y >= 64 && y <= viewH - 125;
+          const prev = terrainLabelCache.get(lbl.id);
+          if (!visible) {
+            if (!prev || prev.visible) {
+              el.style.opacity = '0';
+              el.style.visibility = 'hidden';
+              terrainLabelCache.set(lbl.id, { visible: false, x: -9999, y: -9999 });
+            }
           } else {
-            el.style.opacity = '0.86';
-            el.style.visibility = 'visible';
-            el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+            if (!prev || !prev.visible) {
+              el.style.opacity = '0.86';
+              el.style.visibility = 'visible';
+            }
+            if (!prev || !prev.visible || Math.abs(x - prev.x) >= 0.5 || Math.abs(y - prev.y) >= 0.5) {
+              el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+              terrainLabelCache.set(lbl.id, { visible: true, x, y });
+            }
             placedBoxes.push(box);
           }
         }
@@ -860,7 +953,13 @@ export function SceneViewerShell({
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost, false);
       renderer.domElement.removeEventListener('webglcontextrestored', handleContextRestored, false);
       controls.removeEventListener('start', handleOrbitStart);
+      controls.removeEventListener('change', handleOrbitChange);
       controls.removeEventListener('end', handleOrbitEnd);
+      renderer.domElement.removeEventListener('pointerdown', markActive);
+      renderer.domElement.removeEventListener('wheel', markActive);
+      renderer.domElement.removeEventListener('touchstart', markActive);
+      sectionRef.current?.removeAttribute('data-scene-orbiting');
+      markSceneActiveRef.current = null;
       if (orbitEndTimerRef.current !== null) {
         window.clearTimeout(orbitEndTimerRef.current);
         orbitEndTimerRef.current = null;
@@ -888,7 +987,7 @@ export function SceneViewerShell({
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quality, contextRestoreKey]);
+  }, [renderPreset, contextRestoreKey]);
 
   // Atomic world swap on `worldKey` / `quality` / `contextRestoreKey`:
   // Build NEW -> attach -> adjust camera Y delta -> applyAtmo -> shadow update -> dispose OLD!
@@ -939,15 +1038,18 @@ export function SceneViewerShell({
       setRenderStats(nextWorld.stats);
       setLoadError(null);
       setActiveHotspotId(null);
+      projectionDirtyRef.current = true;
+      markSceneActiveRef.current?.();
       eng.applyAtmo(atmoRef.current);
     } catch (err) {
       console.error('SceneViewerShell world build failed:', err);
       setLoadError('3D 장면 생성 중 오류가 발생했습니다.');
     }
-  }, [worldKey, quality, contextRestoreKey]);
+  }, [worldKey, renderPreset, contextRestoreKey]);
 
   // Live atmosphere switch
   useEffect(() => {
+    markSceneActiveRef.current?.();
     engineRef.current?.applyAtmo(atmosphere);
   }, [atmosphere]);
 
@@ -1000,7 +1102,7 @@ export function SceneViewerShell({
   }, [hudHidden, activeHotspotId, captionExpanded, settingsOpen, eraMenuOpen, viewpoints, onExit]);
 
   const transMeta = TRANSLATION_META[caption.translation];
-  const fadeActive = isOrbiting && !settingsOpen && !eraMenuOpen && !captionExpanded;
+  const sceneFadeAllowed = !settingsOpen && !eraMenuOpen && !captionExpanded;
   const activeEraOpt = eraTimeline
     ? eraTimeline.options.find((o) => o.id === eraTimeline.activeId) ?? eraTimeline.options[0]
     : null;
@@ -1061,24 +1163,34 @@ export function SceneViewerShell({
         <div
           role="group"
           aria-label="렌더링 화질 선택"
-          className="seg-track grid grid-cols-2 gap-0.5"
+          className="seg-track grid grid-cols-3 gap-0.5"
         >
           <button
             type="button"
-            onClick={() => setQuality('standard')}
-            aria-pressed={quality === 'standard'}
+            onClick={() => setRenderPreset('eco')}
+            aria-pressed={renderPreset === 'eco'}
             className={`h-8 cursor-pointer rounded-[9px] text-[11.5px] font-medium transition ${
-              quality === 'standard' ? 'seg-active' : 'text-[#a1a1a6]'
+              renderPreset === 'eco' ? 'seg-active' : 'text-[#a1a1a6]'
+            }`}
+          >
+            쾌적
+          </button>
+          <button
+            type="button"
+            onClick={() => setRenderPreset('standard')}
+            aria-pressed={renderPreset === 'standard'}
+            className={`h-8 cursor-pointer rounded-[9px] text-[11.5px] font-medium transition ${
+              renderPreset === 'standard' ? 'seg-active' : 'text-[#a1a1a6]'
             }`}
           >
             표준
           </button>
           <button
             type="button"
-            onClick={() => setQuality('cinematic')}
-            aria-pressed={quality === 'cinematic'}
+            onClick={() => setRenderPreset('cinematic')}
+            aria-pressed={renderPreset === 'cinematic'}
             className={`h-8 cursor-pointer rounded-[9px] text-[11.5px] font-medium transition ${
-              quality === 'cinematic' ? 'seg-active text-[#f0d095]' : 'text-[#a1a1a6]'
+              renderPreset === 'cinematic' ? 'seg-active text-[#f0d095]' : 'text-[#a1a1a6]'
             }`}
           >
             고화질
@@ -1229,6 +1341,8 @@ export function SceneViewerShell({
 
   return (
     <section
+      ref={sectionRef}
+      data-scene-fade-allowed={sceneFadeAllowed ? 'true' : 'false'}
       aria-label={`${titleKo} 3D 현장 뷰어`}
       className="relative h-full w-full overflow-hidden bg-[#0c0c0f] text-[#f5f5f7]"
     >
@@ -1238,7 +1352,7 @@ export function SceneViewerShell({
       {!loadError && showHotspots && !hudHidden && (
         <div
           className={`chrome-fade-target pointer-events-none absolute inset-0 z-10 overflow-hidden ${
-            settingsOpen || eraMenuOpen ? 'opacity-0' : fadeActive ? 'chrome-fade-active' : ''
+            settingsOpen || eraMenuOpen ? 'opacity-0' : ''
           }`}
         >
           {hotspots.map((hs) => {
@@ -1265,12 +1379,11 @@ export function SceneViewerShell({
                   top: 0,
                   opacity: 0,
                   visibility: 'hidden',
-                  willChange: 'transform',
                 }}
-                className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap shadow-lg backdrop-blur-xl transition-opacity [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-3.5 ${
+                className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap shadow-lg transition-opacity [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-3.5 ${
                   selected
-                    ? 'border-[#e5b869]/80 bg-[#141418]/90 text-[#f5f5f7] ring-1 ring-[#e5b869]/40'
-                    : 'border-white/20 bg-[#121216]/68 text-[#f5f5f7]/95 hover:border-white/40 hover:bg-[#141418]/85'
+                    ? 'border-[#e5b869]/80 bg-[#141418]/94 text-[#f5f5f7] ring-1 ring-[#e5b869]/40'
+                    : 'border-white/20 bg-[#121216]/88 text-[#f5f5f7]/95 hover:border-white/40 hover:bg-[#141418]/94'
                 }`}
               >
                 <span
@@ -1350,9 +1463,7 @@ export function SceneViewerShell({
       {/* Minimal Single-Row Top HUD */}
       {!hudHidden && !loadError && (
         <div
-          className={`chrome-fade-target pt-safe pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-30 flex flex-nowrap items-center justify-between gap-2 sm:top-3.5 sm:right-4 sm:left-4 ${
-            fadeActive ? 'chrome-fade-active' : ''
-          }`}
+          className="chrome-fade-target pt-safe pointer-events-none absolute top-2.5 right-2.5 left-2.5 z-30 flex flex-nowrap items-center justify-between gap-2 sm:top-3.5 sm:right-4 sm:left-4"
         >
           {/* Left: Back + Title + Era Dropdown */}
           <div className="glass-island pointer-events-auto relative flex h-10 min-w-0 shrink items-center gap-1.5 rounded-full px-1.5 pr-3">
@@ -1538,9 +1649,7 @@ export function SceneViewerShell({
         <div
           role="status"
           aria-label="고증 확실성 범례"
-          className={`chrome-fade-target glass-island pointer-events-auto absolute top-[58px] left-3 z-25 flex items-center gap-2 rounded-full px-2.5 py-1 text-[10px] font-medium text-[#e4e4e7] sm:left-4 ${
-            fadeActive ? 'chrome-fade-active' : ''
-          }`}
+          className="chrome-fade-target glass-island pointer-events-auto absolute top-[58px] left-3 z-25 flex items-center gap-2 rounded-full px-2.5 py-1 text-[10px] font-medium text-[#e4e4e7] sm:left-4"
         >
           <span className="inline-flex items-center gap-1">
             <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" aria-hidden="true" />
@@ -1560,9 +1669,7 @@ export function SceneViewerShell({
       {/* Bottom Thumb-Zone: Compact Viewpoints + 1-Line Expandable Scripture Pill */}
       {!hudHidden && !loadError && (
         <div
-          className={`chrome-fade-target pb-safe pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 z-30 flex flex-col items-center gap-1.5 sm:right-4 sm:bottom-3.5 sm:left-4 ${
-            fadeActive ? 'chrome-fade-active' : ''
-          }`}
+          className="chrome-fade-target pb-safe pointer-events-none absolute right-2.5 bottom-2.5 left-2.5 z-30 flex flex-col items-center gap-1.5 sm:right-4 sm:bottom-3.5 sm:left-4"
         >
           <div
             role="group"

@@ -399,24 +399,39 @@ export function buildBibleMapStyle(
       [WATER_POLYGONS_SOURCE_ID]: {
         type: 'geojson',
         data: '/data/geography/water-polygons.geojson',
+        maxzoom: 11,
+        tolerance: 0.45,
+        buffer: 64,
         attribution: 'Water & Coastlines: Natural Earth (Public Domain)',
       },
       [BIOMES_SOURCE_ID]: {
         type: 'geojson',
         data: '/data/geography/biomes.geojson',
+        maxzoom: 9,
+        tolerance: 0.6,
+        buffer: 64,
       },
       [BASE_RIVERS_SOURCE_ID]: {
         type: 'geojson',
         data: '/data/geography/ne-rivers.geojson',
+        maxzoom: 11,
+        tolerance: 0.45,
+        buffer: 64,
         attribution: 'Rivers: Natural Earth 1:10m (Public Domain) & OpenStreetMap (ODbL 1.0)',
       },
       [BIBLICAL_RIVERS_SOURCE_ID]: {
         type: 'geojson',
         data: '/data/geography/waterways.geojson',
+        maxzoom: 12,
+        tolerance: 0.35,
+        buffer: 64,
       },
       [RIVER_POLYGONS_SOURCE_ID]: {
         type: 'geojson',
         data: '/data/geography/river-polygons.geojson',
+        maxzoom: 12,
+        tolerance: 0.35,
+        buffer: 64,
       },
     },
     layers: [
@@ -463,16 +478,17 @@ export function buildBibleMapStyle(
         id: BIOMES_FEATHER_LAYER_ID,
         type: 'line',
         source: BIOMES_SOURCE_ID,
+        maxzoom: 11.5,
         paint: {
           'line-color': buildBiomeColorExpression(preset.relief.biomes, false),
-          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 44, 6, 84, 9, 140],
-          'line-blur': ['interpolate', ['linear'], ['zoom'], 3, 38, 6, 72, 9, 120],
-          'line-opacity': 0.22,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 22, 6, 36, 9, 48],
+          'line-blur': ['interpolate', ['linear'], ['zoom'], 3, 18, 6, 28, 9, 36],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 3, 0.22, 8.5, 0.2, 11, 0.04],
         } as {
           'line-color': ExpressionSpecification;
           'line-width': DataDrivenPropertyValueSpecification<number>;
           'line-blur': DataDrivenPropertyValueSpecification<number>;
-          'line-opacity': number;
+          'line-opacity': DataDrivenPropertyValueSpecification<number>;
         },
       },
       {
@@ -504,8 +520,8 @@ export function buildBibleMapStyle(
         },
         paint: {
           'line-color': preset.relief.biomes.riparianHalo,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 4, 5, 7, 11, 10, 20, 12, 32],
-          'line-blur': ['interpolate', ['linear'], ['zoom'], 4, 4, 8, 9, 12, 14],
+          'line-width': ['interpolate', ['linear'], ['zoom'], 4, 4, 7, 9, 10, 15, 12, 20],
+          'line-blur': ['interpolate', ['linear'], ['zoom'], 4, 3, 8, 6, 12, 9],
           'line-opacity': 0.26,
         } as {
           'line-color': string;

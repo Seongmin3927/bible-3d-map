@@ -245,8 +245,9 @@ function BibleMapApp() {
   const { fullscreenSupported, isFullscreen, toggleFullscreen: handleToggleFullscreen } =
     useFullscreen();
   const { canInstall, isStandalone, promptInstall } = useInstallPrompt();
-  const [isMapInteracting, setIsMapInteracting] = useState(false);
+  const mainContainerRef = useRef<HTMLElement | null>(null);
   const mapMoveEndTimerRef = useRef<number | null>(null);
+  const lastSlopeSampleRef = useRef<{ at: number; slopePct: number }>({ at: 0, slopePct: 0 });
   const [tileError, setTileError] = useState<string | null>(null);
   const [dismissedTileError, setDismissedTileError] = useState<string | null>(
     null,
@@ -360,7 +361,7 @@ function BibleMapApp() {
 
   useEffect(() => {
     if (!mapInstance) {
-      setIsMapInteracting(false);
+      mainContainerRef.current?.removeAttribute('data-map-interacting');
       return;
     }
     const handleMoveStart = () => {
@@ -368,7 +369,7 @@ function BibleMapApp() {
         window.clearTimeout(mapMoveEndTimerRef.current);
         mapMoveEndTimerRef.current = null;
       }
-      setIsMapInteracting(true);
+      mainContainerRef.current?.setAttribute('data-map-interacting', 'true');
     };
     const handleMoveEnd = () => {
       if (mapMoveEndTimerRef.current !== null) {
@@ -376,7 +377,7 @@ function BibleMapApp() {
       }
       mapMoveEndTimerRef.current = window.setTimeout(() => {
         mapMoveEndTimerRef.current = null;
-        setIsMapInteracting(false);
+        mainContainerRef.current?.removeAttribute('data-map-interacting');
       }, 180);
     };
     mapInstance.on('movestart', handleMoveStart);
@@ -384,6 +385,7 @@ function BibleMapApp() {
     return () => {
       mapInstance.off('movestart', handleMoveStart);
       mapInstance.off('moveend', handleMoveEnd);
+      mainContainerRef.current?.removeAttribute('data-map-interacting');
       if (mapMoveEndTimerRef.current !== null) {
         window.clearTimeout(mapMoveEndTimerRef.current);
         mapMoveEndTimerRef.current = null;
@@ -921,9 +923,15 @@ function BibleMapApp() {
       const nextZoom = curZoom + (targetZoom - curZoom) * alpha;
       const nextBearing = lerpAngleDeg(curBearing, frame.bearingDeg, alpha);
 
-      // Compute slope-reactive pitch from live DEM ahead of marker (descent tilts down into valley!)
-      let slopePct = 0;
-      if (!frame.isSea && typeof map.queryTerrainElevation === 'function') {
+      // Compute slope-reactive pitch from live DEM ahead of marker (sampled at 10Hz to avoid main-thread stalls)
+      let slopePct = lastSlopeSampleRef.current.slopePct;
+      if (frame.isSea) {
+        slopePct = 0;
+        lastSlopeSampleRef.current = { at: now, slopePct: 0 };
+      } else if (
+        (frame.progress === 0 || now - lastSlopeSampleRef.current.at >= 100) &&
+        typeof map.queryTerrainElevation === 'function'
+      ) {
         try {
           const exag = map.getTerrain?.()?.exaggeration ?? 1;
           const div = exag > 0 ? exag : 1;
@@ -937,10 +945,13 @@ function BibleMapApp() {
             Number.isFinite(eAhead)
           ) {
             slopePct = Math.max(-25, Math.min(25, ((eAhead - eHere) / div / 1500) * 100));
+          } else {
+            slopePct = 0;
           }
         } catch {
           slopePct = 0;
         }
+        lastSlopeSampleRef.current = { at: now, slopePct };
       }
       const targetPitch = computeSlopeReactivePitch(slopePct, frame.isSea);
       const nextPitch = curPitch + (targetPitch - curPitch) * alpha;
@@ -1713,8 +1724,7 @@ function BibleMapApp() {
   const showFirstPersonMinimap =
     showTourPlayer && Boolean(activeTour) && journeyViewMode === 'first-person' && !is2DMode;
   const hasBottomOverlay = showTourPlayer || showCompareDrawer || showBuilderDrawer || showSubtitleBar;
-  const fadeMapChrome =
-    isMapInteracting &&
+  const canFadeMapChrome =
     !sidebarOpen &&
     !showDetailPanel &&
     !hasBottomOverlay &&
@@ -1947,7 +1957,11 @@ function BibleMapApp() {
   }
 
   return (
-    <main className="relative h-full w-full overflow-hidden bg-[#0c0c0f] font-sans text-[#f5f5f7]">
+    <main
+      ref={mainContainerRef}
+      data-chrome-fade-allowed={canFadeMapChrome ? 'true' : 'false'}
+      className="relative h-full w-full overflow-hidden bg-[#0c0c0f] font-sans text-[#f5f5f7]"
+    >
       <Map3DView
         initialCamera={lastMapCameraRef.current}
         targetCamera={targetCamera}
@@ -2155,8 +2169,6 @@ function BibleMapApp() {
             ) : (
               <div
                 className={`chrome-fade-target pt-safe pointer-events-auto absolute left-3 z-20 flex items-center gap-2 sm:left-4 ${
-                  fadeMapChrome ? 'chrome-fade-active' : ''
-                } ${
                   sermonMode || isPlannedRegion || visibleTileError
                     ? 'top-[58px] md:top-4'
                     : 'top-3 sm:top-4'
@@ -2189,9 +2201,7 @@ function BibleMapApp() {
             {/* Single top-right Sermon Mode trigger (permanently anchored — never jumps on city click!) */}
             {!sermonMode && (
               <div
-                className={`chrome-fade-target pt-safe pointer-events-auto absolute top-3 right-3 z-25 sm:top-4 sm:right-4 ${
-                  fadeMapChrome ? 'chrome-fade-active' : ''
-                }`}
+                className="chrome-fade-target pt-safe pointer-events-auto absolute top-3 right-3 z-25 sm:top-4 sm:right-4"
               >
                 <button
                   type="button"
@@ -2454,8 +2464,6 @@ function BibleMapApp() {
             {/* Permanently anchored floating map controls (PC & Tablet NEVER jump on city click!) */}
             <div
               className={`chrome-fade-target pb-safe pointer-events-auto absolute right-3 z-20 transition-opacity duration-200 sm:top-auto sm:right-4 sm:bottom-4 ${
-                fadeMapChrome ? 'chrome-fade-active' : ''
-              } ${
                 showDetailPanel || hasBottomOverlay
                   ? sermonMode || isPlannedRegion || visibleTileError
                     ? 'top-[58px]'
@@ -2513,8 +2521,6 @@ function BibleMapApp() {
                 type="button"
                 onClick={() => setAttributionOpen(true)}
                 className={`chrome-fade-target glass-island pointer-events-auto absolute bottom-3 z-10 hidden cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[9.5px] whitespace-nowrap text-[#a1a1a6]/80 transition hover:text-[#f5f5f7] ${
-                  fadeMapChrome ? 'chrome-fade-active' : ''
-                } ${
                   sidebarOpen ? 'left-[312px] lg:inline-flex' : 'left-4 md:inline-flex'
                 }`}
               >

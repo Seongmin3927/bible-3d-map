@@ -51,6 +51,29 @@ export const HEROD_PALACE_MAX_Z = 460;
 export const HEROD_PALACE_CENTER_X = (HEROD_PALACE_MIN_X + HEROD_PALACE_MAX_X) * 0.5;
 export const HEROD_PALACE_CENTER_Z = (HEROD_PALACE_MIN_Z + HEROD_PALACE_MAX_Z) * 0.5;
 
+/**
+ * Level building pads cut into the AD 30 hillside so both Upper City plazas sit flush with
+ * the ground instead of standing on tall podiums. `rot` follows Three.js rotation.y.
+ */
+export interface HerodPlazaPad {
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  rot: number;
+  /** Levelled terrain height; paving sits `HEROD_PLAZA_FLOOR_LIFT_M` above it. */
+  groundY: number;
+  blendM: number;
+}
+export const HEROD_PLAZA_FLOOR_LIFT_M = 0.6;
+/** Flush with the palace's southern terrace (146 + 1.2 m paving) across the east face x = -581. */
+export const HEROD_FORECOURT: HerodPlazaPad = {
+  x: -548, z: 335, w: 64, d: 86, rot: 0, groundY: 146.6, blendM: 17,
+};
+export const HEROD_MARKET: HerodPlazaPad = {
+  x: -220, z: 360, w: 30, d: 30, rot: TEMPLE_MOUNT_SKEW_RAD, groundY: 98.6, blendM: 14,
+};
+
 export const KIDRON_TOMBS_X = 336;
 export const KIDRON_TOMBS_Z = 138;
 
@@ -274,6 +297,21 @@ export function createJerusalemHeightfield(era: JerusalemEraId) {
       const bDist = Math.sqrt(bDx * bDx + bDz * bDz);
       const bBlend = 1 - smoothstep(50, 92, bDist);
       h = h * (1 - bBlend * 0.88) + BETHESDA_TERRACE_Y * (bBlend * 0.88);
+
+      // Upper City plaza pads (local footprint + blend only; every golden sample stays untouched)
+      for (const pad of [HEROD_FORECOURT, HEROD_MARKET]) {
+        const pdx = x - pad.x;
+        const pdz = z - pad.z;
+        const reach = (pad.w + pad.d) * 0.5 + pad.blendM + 8;
+        if (Math.abs(pdx) > reach || Math.abs(pdz) > reach) continue;
+        const pc = Math.cos(pad.rot);
+        const ps = Math.sin(pad.rot);
+        const plx = pdx * pc - pdz * ps;
+        const plz = pdx * ps + pdz * pc;
+        const box = Math.max(Math.abs(plx) - pad.w * 0.5 - 2, Math.abs(plz) - pad.d * 0.5 - 2);
+        const padBlend = 1 - smoothstep(0, pad.blendM, box);
+        h = h * (1 - padBlend) + pad.groundY * padBlend;
+      }
     } else if (era === 'solomon' || era === 'hezekiah' || era === 'nehemiah') {
       // Smaller pre-Herodian Temple Mount platform (no +8 deg Herod southern/western extension)
       const halfW = era === 'solomon' ? 90 : 95;

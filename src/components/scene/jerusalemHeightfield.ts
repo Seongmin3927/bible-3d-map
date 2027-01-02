@@ -8,12 +8,38 @@ import {
 export * from './jerusalemMath';
 
 /**
+ * Grid lines for `buildTerrainGeometry` that spend `innerShare` of the cells on `[lo, hi]`,
+ * so the rendered mesh tracks the analytic heightfield closely where buildings stand.
+ */
+export function createFocusedTerrainAxis(
+  segments: number,
+  lo: number,
+  hi: number,
+  innerShare: number,
+): Float64Array {
+  const inner = Math.round(segments * innerShare);
+  const leftLen = lo + TERRAIN_HALF_EXTENT_M;
+  const rightLen = TERRAIN_HALF_EXTENT_M - hi;
+  const left = Math.max(1, Math.round(((segments - inner) * leftLen) / (leftLen + rightLen)));
+  const right = segments - inner - left;
+  const out = new Float64Array(segments + 1);
+  for (let i = 0; i <= segments; i += 1) {
+    if (i <= left) out[i] = -TERRAIN_HALF_EXTENT_M + (leftLen * i) / left;
+    else if (i <= left + inner) out[i] = lo + ((hi - lo) * (i - left)) / inner;
+    else out[i] = hi + (rightLen * (i - left - inner)) / right;
+  }
+  return out;
+}
+
+/**
  * Builds the terrain mesh geometry with smooth analytical normals and a deep
  * geological skirt around all 4 diorama edges.
  */
 export function buildTerrainGeometry(
   segments = 192,
   heightFn: (x: number, z: number) => number = getTerrainHeight,
+  /** Optional non-uniform grid lines (`segments + 1` ascending values spanning the full extent). */
+  axes?: { x: ArrayLike<number>; z: ArrayLike<number> },
 ): THREE.BufferGeometry {
   const n = segments + 1;
   const vertCount = n * n;
@@ -22,10 +48,10 @@ export function buildTerrainGeometry(
 
   for (let iz = 0; iz < n; iz += 1) {
     const v = iz / segments;
-    const z = -TERRAIN_HALF_EXTENT_M + v * TERRAIN_EXTENT_M;
+    const z = axes ? axes.z[iz] : -TERRAIN_HALF_EXTENT_M + v * TERRAIN_EXTENT_M;
     for (let ix = 0; ix < n; ix += 1) {
       const u = ix / segments;
-      const x = -TERRAIN_HALF_EXTENT_M + u * TERRAIN_EXTENT_M;
+      const x = axes ? axes.x[ix] : -TERRAIN_HALF_EXTENT_M + u * TERRAIN_EXTENT_M;
       const idx = iz * n + ix;
       positions[idx * 3] = x;
       positions[idx * 3 + 1] = heightFn(x, z);

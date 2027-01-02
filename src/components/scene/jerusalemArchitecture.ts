@@ -5,6 +5,8 @@ import {
   BETHESDA_CENTER_X,
   BETHESDA_CENTER_Z,
   BETHESDA_TERRACE_Y,
+  HEROD_FORECOURT,
+  HEROD_MARKET,
   HEROD_PALACE_CENTER_X,
   HEROD_PALACE_MAX_X,
   HEROD_PALACE_MAX_Z,
@@ -24,6 +26,7 @@ import {
   TEMPLE_MOUNT_SKEW_RAD,
   TEMPLE_SANCT_X,
   buildTerrainGeometry,
+  createFocusedTerrainAxis,
   fbm2D,
   getTerrainHeight,
   sampleKidronPathPoints,
@@ -36,7 +39,23 @@ import {
   createTempleVeilTexture,
   createTerracottaTextureSet,
 } from './jerusalemTextures';
+import {
+  HEROD_STREETS,
+  HEROD_STREET_HALF_WIDTH_M,
+  addHerodPalaceDetails,
+  addHerodPlazas,
+  addOuterLandscape,
+  addWesternWallShops,
+  fillCityPockets,
+  getHerodTreeGroundY,
+  isInsidePad,
+  subdivideStreet,
+  type CityPocket,
+  type HerodDetailContext,
+  type PlazaRecord,
+} from './jerusalem/herodCityDetails';
 import { addTreeGroves } from './shared/sharedEffects';
+import { createWorldScaledBoxGeometry as createOpenBottomBoxGeometry } from './shared/sharedGeometry';
 import { StaticBoxBatcher } from './shared/sharedGeometry';
 import {
   createUrbanGroundMaskTexture,
@@ -94,6 +113,8 @@ export interface HuldaApproachMetrics {
 }
 
 export interface JerusalemWorld {
+  /** Emitted plaza shells and the use given to every leftover pocket (read by the AD 30 gates). */
+  urban: { plazas: PlazaRecord[]; pockets: CityPocket[] };
   group: THREE.Group;
   sharedUniforms: ShaderLightingUniforms;
   skyMat: THREE.ShaderMaterial;
@@ -148,14 +169,17 @@ function createWorldScaledBoxGeometry(
   return geo;
 }
 
-/** Builds a detailed fluted column geometry (real entasis & concave flutes, heightSegments >= 8). */
+/**
+ * Fluted column with entasis. 28 radial segments land exactly on the 14 flute ridges and hollows,
+ * so the profile stays crisp at a sixth of the former 1,008 triangles; ends are hidden by plinth/capital.
+ */
 function createFlutedColumnGeometry(
   radius = 1.15,
   height = 16,
-  radialSegments = 56,
-  heightSegments = 8,
+  radialSegments = 28,
+  heightSegments = 3,
 ): THREE.BufferGeometry {
-  const geo = new THREE.CylinderGeometry(radius * 0.87, radius, height, radialSegments, heightSegments);
+  const geo = new THREE.CylinderGeometry(radius * 0.87, radius, height, radialSegments, heightSegments, true);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i += 1) {
     const px = pos.getX(i);
@@ -293,19 +317,23 @@ export function buildJerusalemWorld(
   }
 
   // 2. Infinite-Detail Triplanar Judean Limestone Terrain
-  const terrainSegs = quality === 'cinematic' ? 220 : 156;
-  const terrainGeo = buildTerrainGeometry(terrainSegs);
-  const terrainMat = createLimestoneTerrainMaterial(shared);
+  const terrainSegs = quality === 'cinematic' ? 200 : 160;
+  // ~10 m cells across the city and Kidron so rendered ground matches the heights used for seating
+  const terrainGeo = buildTerrainGeometry(terrainSegs, getTerrainHeight, {
+    x: createFocusedTerrainAxis(terrainSegs, -780, 480, 0.77),
+    z: createFocusedTerrainAxis(terrainSegs, -500, 920, 0.8),
+  });
+  const terrainMat = createLimestoneTerrainMaterial(shared, 1.0, undefined, { valleyFill: 0.34, urbanPale: 0.62 });
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
   terrainMesh.castShadow = false;
   group.add(terrainMesh);
 
   // 3. Shared Procedural Masonry & Architecture Materials (realistic Herodian block scale!)
-  const mAshlar = createHerodianAshlarMaterial('#cbb694', '#86745b', 4.2, 1.65, shared, 115, 0.56);
+  const mAshlar = createHerodianAshlarMaterial('#cbb694', '#86745b', 4.2, 1.65, shared, 115, 0.56, 0.7);
   const mWhitewash = createHerodianAshlarMaterial('#ebe4d6', '#c8bfa8', 3.2, 1.6, shared, 175, 0.2);
-  const mWall = createHerodianAshlarMaterial('#a89578', '#6f604b', 3.6, 1.45, shared, 65, 0.48);
-  const mCourtyard = createHerodianAshlarMaterial('#d5c7af', '#ab9b82', 3.2, 3.2, shared, 165, 0.28);
+  const mWall = createHerodianAshlarMaterial('#a89578', '#6f604b', 3.6, 1.45, shared, 65, 0.48, 0.7);
+  const mCourtyard = createHerodianAshlarMaterial('#d5c7af', '#ab9b82', 3.2, 3.2, shared, 165, 0.28, 0.45);
   const marbleTex = createMarbleTextureSet(1, 1);
   const mMarble = new THREE.MeshStandardMaterial({
     color: '#f3ede0',
@@ -392,7 +420,7 @@ export function buildJerusalemWorld(
     color: '#d9c8a2',
     roughness: 0.88,
   });
-  const mRock = createNaturalQuarryRockMaterial(shared);
+  const mRock = createNaturalQuarryRockMaterial(shared, '#eceae4');
   const mWater = createSiloamWaterMaterial(shared);
   const mEmber = new THREE.MeshStandardMaterial({
     color: '#ff962e',
@@ -411,6 +439,8 @@ export function buildJerusalemWorld(
   const siloamStepMatrices: THREE.Matrix4[] = [];
   const roadSlabMatrices: THREE.Matrix4[] = [];
   const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+  // Walls and paving sink into the ground, so their undersides are never drawn
+  const groundedBoxGeo = createOpenBottomBoxGeometry(1, 1, 1, 1, true);
 
   const pushColumn = (
     worldX: number,
@@ -659,6 +689,34 @@ export function buildJerusalemWorld(
   addBoxMesh(tmGroup, 3.8, 16, 43, womenMaxX, tmTop + 10.8, courtZ + 32.5, mAshlar);
   addBoxMesh(tmGroup, womenW + 1.5, 1.6, 4.8, womenCenterX, tmTop + 19.2, courtZ - 52, mMarble);
   addBoxMesh(tmGroup, womenW + 1.5, 1.6, 4.8, womenCenterX, tmTop + 19.2, courtZ + 52, mMarble);
+
+  // Gilded inner-court gates, three on each long side (Josephus, War 5.201-206)
+  for (const gxLocal of [courtX - 48, courtX - 8, courtX + 32]) {
+    for (const side of [-1, 1]) {
+      const fz = courtZ + side * 54.4;
+      addBoxMesh(tmGroup, 13, 21, 2.2, gxLocal, tmTop + 12, fz, mMarble);
+      addBoxMesh(tmGroup, 7.2, 13, 0.8, gxLocal, tmTop + 8.6, fz + side * 1.2, mGold, 0, false, true);
+      addBoxMesh(tmGroup, 9.4, 1.1, 1.0, gxLocal, tmTop + 15.8, fz + side * 1.2, mGold, 0, false, true);
+      addBoxMesh(tmGroup, 14.4, 1.6, 3.4, gxLocal, tmTop + 23.2, fz, mMarble);
+    }
+  }
+  // Sanctuary flank pilasters, high windows and roof parapet
+  for (let b = 0; b <= 6; b += 1) {
+    for (const side of [-1, 1]) {
+      const pxLocal = TEMPLE_SANCT_X - 26 + b * 7.8;
+      addBoxMesh(tmGroup, 1.5, 21, 1.0, pxLocal, courtY + 41.8, courtZ + side * 18.3, mMarble);
+      addBoxMesh(tmGroup, 1.5, 24, 1.0, pxLocal, courtY + 17.4, courtZ + side * 22.3, mAshlar);
+      if (b < 6) addBoxMesh(tmGroup, 1.7, 5.5, 0.4, pxLocal + 3.9, courtY + 42, courtZ + side * 18.1, mDarkInterior, 0, false, false);
+    }
+  }
+  // Royal Stoa: outer pilaster order and clerestory windows
+  for (let lx = -129; lx <= 129; lx += 12.9) {
+    addBoxMesh(tmGroup, 2.2, 20, 1.0, lx, tmTop + 11, stoaZ + 18.4, mMarble);
+    if (Math.abs(lx) < 96) {
+      for (const side of [-1, 1]) addBoxMesh(tmGroup, 3.2, 4.6, 0.4, lx + 3, tmTop + stoaH + 11.5, stoaZ + side * 8.1, mDarkInterior, 0, false, false);
+    }
+    if (lx < 125) addBoxMesh(tmGroup, 2.6, 6, 0.4, lx + 6.45, tmTop + 12.5, stoaZ + 18.1, mDarkInterior, 0, false, false);
+  }
 
   // 4 Corner Chambers inside the Court of Women (Nazarites, Wood, Lepers, Oils)
   for (const [cx, cz] of [
@@ -979,6 +1037,25 @@ export function buildJerusalemWorld(
     addBoxMesh(antoniaGroup, 4.6, 3.2, 0.4, dx + 2.3, towerTop + 10.5, dz, mRomanRed);
   }
 
+  // String courses, loopholes and battlements give the garrison fortress human scale
+  for (const k of [0, 11]) addBoxMesh(antoniaGroup, 93.2, 1.1, 61.2, 0, afBodyTop - 1.2 - k, 0, mMarble, 0, false, true);
+  const afMerlon = (x: number, y: number, z: number, along: boolean) =>
+    addBoxMesh(antoniaGroup, along ? 2.2 : 1.3, 1.9, along ? 1.3 : 2.2, x, y + 0.95, z, mAshlar);
+  for (let x = -28; x <= 28; x += 4) {
+    afMerlon(x, afBodyTop, -29.2, true);
+    afMerlon(x, afBodyTop, 29.2, true);
+    if (x % 8 === 0) {
+      for (const side of [-1, 1]) addBoxMesh(antoniaGroup, 1.1, 3.4, 0.4, x, afBodyTop - 6.4, side * 30.05, mDarkInterior, 0, false, false);
+    }
+  }
+  for (let z = -12; z <= 12; z += 4) {
+    afMerlon(-45.2, afBodyTop, z, false);
+    afMerlon(45.2, afBodyTop, z, false);
+    if (z % 8 === 0) {
+      for (const side of [-1, 1]) addBoxMesh(antoniaGroup, 0.4, 3.4, 1.1, side * 46.05, afBodyTop - 6.4, z, mDarkInterior, 0, false, false);
+    }
+  }
+
   // =========================================================================
   // C. 1ST-CENTURY CITY WALLS (Golgotha clearly OUTSIDE the western wall!)
   // =========================================================================
@@ -1120,7 +1197,7 @@ export function buildJerusalemWorld(
     ribbonGeo.setIndex(rIdx);
     ribbonGeo.computeVertexNormals();
     // Fresh material linked to `shared` uniforms (clone() would deep-copy and freeze daytime lighting!)
-    const ribbonMat = createHerodianAshlarMaterial('#a89578', '#6f604b', 3.6, 1.45, shared, 65, 0.48);
+    const ribbonMat = createHerodianAshlarMaterial('#a89578', '#6f604b', 3.6, 1.45, shared, 65, 0.48, 0.7);
     ribbonMat.side = THREE.DoubleSide;
     const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
     ribbonMesh.castShadow = true;
@@ -1215,7 +1292,7 @@ export function buildJerusalemWorld(
   // wallMatrices is finalized after Gethsemane adds its slope-hugging segments (0 extra draw calls)
   // Merge towerMatrices (empty) & gateOpenMatrices directly into existing batches (-2 dc!)
   void towerMatrices;
-  group.add(makeInstanced(unitBoxGeo, mAshlar, merlonMatrices, false, true));
+  group.add(makeInstanced(groundedBoxGeo, mAshlar, merlonMatrices, false, true));
   if (gateOpenMatrices.length > 0) {
     for (const gm of gateOpenMatrices) {
       const gBox = unitBoxGeo.clone();
@@ -1302,34 +1379,12 @@ export function buildJerusalemWorld(
   const gx = -545;
   const gz = -55;
   const gy = getTerrainHeight(gx, gz);
-  const golgDetail = quality === 'cinematic' ? 4 : 3;
+  const golgDetail = quality === 'cinematic' ? 6 : 5;
 
-  const mainQuarry = new THREE.Mesh(
-    createQuarryRockGeometry(46, 22, 38, 1.3, golgDetail),
-    mRock,
-  );
-  mainQuarry.position.set(gx, gy - 6.5, gz);
-  mainQuarry.castShadow = true;
-  mainQuarry.receiveShadow = true;
-  group.add(mainQuarry);
-
-  const subLedgeA = new THREE.Mesh(
-    createQuarryRockGeometry(30, 15, 25, 4.7, 2),
-    mRock,
-  );
-  subLedgeA.position.set(gx - 28, gy - 9, gz - 14);
-  subLedgeA.castShadow = true;
-  subLedgeA.receiveShadow = true;
-  group.add(subLedgeA);
-
-  const subLedgeB = new THREE.Mesh(
-    createQuarryRockGeometry(26, 13, 22, 9.2, 2),
-    mRock,
-  );
-  subLedgeB.position.set(gx + 26, gy - 10, gz + 12);
-  subLedgeB.castShadow = true;
-  subLedgeB.receiveShadow = true;
-  group.add(subLedgeB);
+  // All rock shares one static batch (same material, single draw call)
+  batcher.add(group, createQuarryRockGeometry(46, 22, 38, 1.3, golgDetail), gx, gy - 6.5, gz, mRock);
+  batcher.add(group, createQuarryRockGeometry(30, 15, 25, 4.7, 3), gx - 28, gy - 9, gz - 14, mRock);
+  batcher.add(group, createQuarryRockGeometry(26, 13, 22, 9.2, 3), gx + 26, gy - 10, gz + 12, mRock);
 
   // Three detailed timber crosses with mortised wedges & inscribed titulus
   const crossSpecs = [
@@ -1341,40 +1396,35 @@ export function buildJerusalemWorld(
     const cx = gx + cs.dx;
     const cz = gz + cs.dz;
     const cy = getTerrainHeight(cx, cz) + 7.5;
-    const cg = new THREE.Group();
-    cg.position.set(cx, cy, cz);
-    cg.rotation.y = cs.rot;
+    const addCrossBox = (w: number, h: number, d: number, ly: number, lz: number, mat: THREE.Material) => {
+      const geo = createWorldScaledBoxGeometry(w, h, d, 10);
+      geo.translate(0, ly, lz);
+      batcher.add(group, geo, cx, cy, cz, mat, cs.rot);
+    };
     // Vertical beam
-    addBoxMesh(cg, 1.35, cs.h + 8, 1.35, 0, cs.h * 0.5 - 4, 0, mCrossWood);
+    addCrossBox(1.35, cs.h + 8, 1.35, cs.h * 0.5 - 4, 0, mCrossWood);
     // Horizontal crossbeam (patibulum)
-    addBoxMesh(cg, cs.arm, 1.35, 1.15, 0, cs.h * 0.72, 0.85, mCrossWood);
+    addCrossBox(cs.arm, 1.35, 1.15, cs.h * 0.72, 0.85, mCrossWood);
     // Stone base wedge mound
-    addBoxMesh(cg, 4.4, 2.2, 4.4, 0, -0.2, 0, mRock);
+    addCrossBox(4.4, 2.2, 4.4, -0.2, 0, mRock);
     // Titulus signboard on the center cross
     if (cs.isCenter) {
-      addBoxMesh(cg, 4.0, 1.5, 0.35, 0, cs.h * 0.89, 0.82, mTitulus);
+      addCrossBox(4.0, 1.5, 0.35, cs.h * 0.89, 0.82, mTitulus);
     }
-    group.add(cg);
   }
 
   // Rock-cut Garden Tomb nearby with arched alcove & circular rolling stone!
   const tx = gx - 42;
   const tz = gz + 38;
   const ty = getTerrainHeight(tx, tz);
-  const tombRock = new THREE.Mesh(createQuarryRockGeometry(16, 10.5, 13, 15.6, 3), mRock);
-  tombRock.position.set(tx, ty + 3.0, tz);
-  tombRock.castShadow = true;
-  tombRock.receiveShadow = true;
-  group.add(tombRock);
+  batcher.add(group, createQuarryRockGeometry(16, 10.5, 13, 15.6, 4), tx, ty + 3.0, tz, mRock);
   // Recessed dark arched doorway facing SW toward camera
   addBoxMesh(group, 5.4, 6.8, 3.2, tx - 3.5, ty + 2.8, tz + 10.4, mDarkInterior, -0.45, false, false);
   const stoneY = getTerrainHeight(tx + 2.2, tz + 11.4);
-  const rollingStone = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 1.4, 20), mAshlar);
-  rollingStone.rotation.x = Math.PI / 2;
-  rollingStone.rotation.z = 0.45; // matches doorway -0.45 rad yaw after X=PI/2 roll
-  rollingStone.position.set(tx + 2.2, stoneY + 3.2, tz + 11.4);
-  rollingStone.castShadow = true;
-  group.add(rollingStone);
+  const rollingGeo = new THREE.CylinderGeometry(3.4, 3.4, 1.4, 20);
+  rollingGeo.rotateX(Math.PI / 2);
+  // Yaw matches the doorway (-0.45 rad)
+  batcher.add(group, rollingGeo, tx + 2.2, stoneY + 3.2, tz + 11.4, mAshlar, -0.45);
 
   // =========================================================================
   // E. POOL OF SILOAM (Trapezoidal 5-Step + Esplanade + 5-Step + Gihon Spillway!)
@@ -1431,7 +1481,7 @@ export function buildJerusalemWorld(
   let inset = 0;
   for (let st = 0; st < 10; st += 1) {
     const isLanding = st === 4;
-    const stepTopY = st < 5 ? 3.6 - st * 0.34 : 1.72 - (st - 5) * 0.32;
+    const stepTopY = st === 0 ? 3.5 : st < 5 ? 3.6 - st * 0.34 : 1.72 - (st - 5) * 0.32;
     const stepH = Math.max(0.4, stepTopY - -0.2);
     const stepCenterY = -0.2 + stepH * 0.5;
     const tread = isLanding ? 4.2 : 1.9;
@@ -1474,7 +1524,7 @@ export function buildJerusalemWorld(
   poolGroup.add(makeInstanced(unitBoxGeo, mMarble, siloamStepMatrices, true, true));
 
   // South retaining parapet dam wall closing the trapezoidal basin
-  addBoxMesh(poolGroup, southW + 18, 3.8, 4.2, 0, 1.7, halfL + 1.8, mAshlar, 0, true, true);
+  addBoxMesh(poolGroup, southW + 18, 4.5, 4.2, 0, 2.05, halfL + 1.8, mAshlar, 0, true, true);
 
   // Matching trapezoidal wet stone basin floor & GLSL animated water (terrain carved -2.6m below -> 0 clipping!)
   const bedGeo = createTrapezoidPlaneGeometry(northW + 2, southW + 2, poolL + 2, 16, 12);
@@ -1729,8 +1779,15 @@ export function buildJerusalemWorld(
   // Multi-Switchback Kidron Valley Trail: rendered seamlessly via city-fitted `uUrbanMaskTex` dirt path (no hard-edged 3D strip!)
   const kidronPts = sampleKidronPathPoints();
   const kidronPairs: Array<[number, number]> = kidronPts.map((p) => [p.x, p.z]);
+  // Secondary Herodian streets: terrain-stepped paving in the same slab batch (0 extra draw calls)
+  for (const street of HEROD_STREETS) {
+    const pts = subdivideStreet(street);
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      pushRoadSlab(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], HEROD_STREET_HALF_WIDTH_M * 2, 0.9, 0.16);
+    }
+  }
   // Finalize Pilgrimage Road (road curbs merged into extStepMatrices -> -1 dc!)
-  group.add(makeInstanced(unitBoxGeo, mCourtyard, roadSlabMatrices, false, true));
+  group.add(makeInstanced(groundedBoxGeo, mCourtyard, roadSlabMatrices, false, true));
   void roadCurbMatrices;
 
   // =========================================================================
@@ -1814,13 +1871,38 @@ export function buildJerusalemWorld(
   for (const [txp, tw, th, td] of palaceTowers) {
     addBoxMesh(group, tw, th, td, txp, hpNorthTop + th * 0.5, 228, mAshlar);
     addBoxMesh(group, tw + 2.0, 2.6, td + 2.0, txp, hpNorthTop + th + 1.3, 228, mMarble);
-    addBoxMesh(group, tw + 0.6, 2.4, td + 0.6, txp, hpNorthTop + th + 3.8, 228, mTerracotta);
   }
   // Colonnaded courtyard front piers (push before column InstancedMesh finalization!)
   for (let px = -34; px <= 34; px += 17) {
     pushColumn(hpCx + px, hpNorthTop + 1.2, 315, 18, 1.15, 0);
     pushColumn(hpCx + px, hpSouthTop + 1.2, 402, 16, 1.1, 0);
   }
+
+  const oliveCoords: Array<[number, number, number]> = [];
+  const cypressCoords: Array<[number, number, number]> = [];
+  const detailCtx: HerodDetailContext = {
+    group,
+    batcher,
+    mats: {
+      ashlar: mAshlar,
+      courtyard: mCourtyard,
+      marble: mMarble,
+      terracotta: mTerracotta,
+      dark: mDarkInterior,
+      wood: mCrossWood,
+      awning: mAwning,
+      earth: mAwning,
+      poolBed: mPoolBed,
+      rock: mRock,
+    },
+    rng: mulberry32(3030),
+    wallMatrices,
+    olives: oliveCoords,
+    cypresses: cypressCoords,
+  };
+  addHerodPalaceDetails(detailCtx, hpNorthTop, hpSouthTop, pushColumn);
+  addWesternWallShops(detailCtx);
+  const plazas = addHerodPlazas(detailCtx);
 
   // =========================================================================
   // E4. KIDRON VALLEY TOMBS (Monument of Absalom & Tomb of Benei Hezir, Mt 23:29)
@@ -1831,15 +1913,8 @@ export function buildJerusalemWorld(
   const absTop = getTerrainHeight(absX, absZ) + 12;
   addBoxMesh(group, 10.5, absTop - absBot, 10.5, absX, (absTop + absBot) * 0.5, absZ, mMarble);
   addBoxMesh(group, 11.4, 1.8, 11.4, absX, absTop + 0.9, absZ, mAshlar);
-  const absDrum = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 5.5, 16), mMarble);
-  absDrum.position.set(absX, absTop + 4.5, absZ);
-  absDrum.castShadow = true;
-  absDrum.receiveShadow = true;
-  group.add(absDrum);
-  const absCone = new THREE.Mesh(new THREE.ConeGeometry(4.4, 10.5, 16), mMarble);
-  absCone.position.set(absX, absTop + 12.5, absZ);
-  absCone.castShadow = true;
-  group.add(absCone);
+  batcher.add(group, new THREE.CylinderGeometry(4.2, 4.6, 5.5, 16), absX, absTop + 4.5, absZ, mMarble);
+  batcher.add(group, new THREE.ConeGeometry(4.4, 10.5, 16), absX, absTop + 12.5, absZ, mMarble);
 
   // Tomb of Benei Hezir rock-cut façade (columns stand clearly in front of dark porch recess)
   const bhX = 338;
@@ -1852,7 +1927,7 @@ export function buildJerusalemWorld(
   pushColumn(bhX - 5.8, bhTop - 9.4, bhZ + 2.6, 8.5, 0.72, 0);
 
   // Finalize all fluted columns, plinth bases & Corinthian capitals (3 draw calls total!)
-  group.add(makeInstanced(createFlutedColumnGeometry(1.15, 16), mMarble, colMatrices, true, true));
+  group.add(makeInstanced(createFlutedColumnGeometry(1.15, 16, 28, quality === 'cinematic' ? 6 : 3), mMarble, colMatrices, true, true));
   group.add(makeInstanced(createCorinthianCapitalGeometry(1.15), mMarble, capMatrices, false, true));
   group.add(makeInstanced(new THREE.BoxGeometry(2.8, 1.8, 2.8), mMarble, baseMatrices, false, true));
 
@@ -1860,92 +1935,176 @@ export function buildJerusalemWorld(
   // F. 1ST-CENTURY LANE-AND-LOT CONTIGUOUS URBAN FABRIC (shared with BC eras!)
   // =========================================================================
   const herodWallPoly: ReadonlyArray<[number, number]> = [...wallPath, wallPath[0]];
-  const herodStreets: ReadonlyArray<ReadonlyArray<[number, number]>> = [
-    pilgrimPts.map((p): [number, number] => [p.x, p.z]),
-  ];
+  // Coarse centre line (every 8th sample) keeps lot clearance checks fast; deviation stays < 0.3 m
+  const pilgrimLine = pilgrimPts
+    .filter((_, i) => i % 8 === 0 || i === pilgrimPts.length - 1)
+    .map((p): [number, number] => [p.x, p.z]);
+  const herodStreets: ReadonlyArray<ReadonlyArray<[number, number]>> = [pilgrimLine, ...HEROD_STREETS];
+  // Circles hug each landmark (exact oriented footprints are enforced in `isReserved`), so lots and
+  // lanes reach right up to the precincts instead of leaving broad bare halos around them.
   const herodExclusions = [
-    { x: 0, z: 0, radiusM: 185 },
-    { x: sx, z: sz, radiusM: 64 },
-    { x: gx, z: gz, radiusM: 118 },
-    { x: BETHESDA_CENTER_X, z: BETHESDA_CENTER_Z, radiusM: 88 },
-    {
-      x: (HEROD_PALACE_MIN_X + HEROD_PALACE_MAX_X) * 0.5,
-      z: (HEROD_PALACE_MIN_Z + HEROD_PALACE_MAX_Z) * 0.5,
-      radiusM: Math.hypot(HEROD_PALACE_MAX_X - HEROD_PALACE_MIN_X, HEROD_PALACE_MAX_Z - HEROD_PALACE_MIN_Z) * 0.5 + 10,
-    },
+    ...[-125, 0, 125].map((lz) => {
+      const [x, , z] = templeMountToWorld(0, 0, lz);
+      return { x, z, radiusM: 126 };
+    }),
+    { x: sx, z: sz, radiusM: 62 },
+    ...[250, 295, 340, 385, 425].map((z) => ({ x: HEROD_PALACE_CENTER_X, z, radiusM: 60 })),
+    { x: HEROD_FORECOURT.x, z: HEROD_FORECOURT.z - 22, radiusM: 34 },
+    { x: HEROD_FORECOURT.x, z: HEROD_FORECOURT.z + 22, radiusM: 34 },
+    { x: HEROD_MARKET.x, z: HEROD_MARKET.z, radiusM: 20 },
   ];
-  const herodBounds = { minX: -720, maxX: 132, minZ: -265, maxZ: 885 };
-  const herodAlleys = generateAlleyNetwork(herodWallPoly, wallPath, herodBounds, herodStreets, herodExclusions, {
-    gridAngle: TEMPLE_MOUNT_SKEW_RAD,
-    rowSpacingM: 21.0,
-    crossSpacingM: 60.0,
-    wallClearanceM: 10.5,
-    streetClearanceM: 8.5,
-  });
+  const siloamCos = Math.cos(SILOAM_ROT_Y);
+  const siloamSin = Math.sin(SILOAM_ROT_Y);
+  const isReserved = (hx: number, hz: number, pad: number): boolean => {
+    const [lx, lz] = worldToTempleMount(hx, hz);
+    // Temple Mount + western-wall shops, Robinson's Arch pier, Hulda forecourt terraces
+    if (lx > -151 - pad && lx < 152 + pad && lz > -300 - pad && lz < 232 + pad) return true;
+    if (lx > -181 - pad && lx < -138 && lz > 166 - pad && lz < 190 + pad) return true;
+    if (lx > -84 - pad && lx < 108 + pad && lz > 220 && lz < 270 + pad) return true;
+    if (
+      hx > HEROD_PALACE_MIN_X - 4 - pad && hx < HEROD_PALACE_MAX_X + 4 + pad &&
+      hz > HEROD_PALACE_MIN_Z - 4 - pad && hz < HEROD_PALACE_MAX_Z + 4 + pad
+    ) return true;
+    const px = hx - sx;
+    const pz = hz - sz;
+    if (
+      Math.abs(px * siloamCos - pz * siloamSin) < 62 + pad &&
+      px * siloamSin + pz * siloamCos > -52 - pad && px * siloamSin + pz * siloamCos < 46 + pad
+    ) return true;
+    return isInsidePad(HEROD_FORECOURT, hx, hz, 1.5 + pad) || isInsidePad(HEROD_MARKET, hx, hz, 1.5 + pad);
+  };
+  const isUpperCity = (x: number, z: number) => z > 196 && x < -212 - (z - 196) * 0.03;
 
-  // Warm weathered Herodian plaster & matte mud-plaster roof (ZERO cobbled roofs or bright white cubes!)
-  const mHerodPlaster = createMasonryMaterial('plaster', quality, { tintHex: '#cfc0a6' });
+  // Limewashed Upper City walls, warmer mud plaster below; matte roofs (ZERO cobbled roofs!)
+  const mHerodPlaster = createMasonryMaterial('plaster', quality, { tintHex: '#d3c5ab' });
   const mHerodPlasterAlt = mHerodPlaster.clone();
-  mHerodPlasterAlt.color.set('#c2b196');
+  mHerodPlasterAlt.color.set('#bfad90');
+  const mVillaPlaster = mHerodPlaster.clone();
+  // Linear values above 1 lift the tan plaster map to fresh limewash
+  mVillaPlaster.color.setRGB(1.5, 1.45, 1.32);
   const mHerodRoof = new THREE.MeshStandardMaterial({
-    color: '#9c8669',
+    color: '#a8937a',
     roughness: 0.96,
     metalness: 0.01,
     envMapIntensity: 0.25,
   });
-  const houseDomeMats: THREE.Matrix4[] = [];
 
-  const placedHouses = populateWalledCityFabric(group, batcher, {
-    wallPoly: herodWallPoly,
-    wallPath,
-    bounds: herodBounds,
-    streetPaths: herodStreets,
-    alleyPaths: herodAlleys,
-    streetHalfWidthM: 4.8,
-    exclusions: herodExclusions,
-    extraExclude: (hx, hz, pad) => {
-      // Keep Temple Mount (+8°) & Hulda forecourt/west terrace clear
-      const [hTmX, hTmZ] = worldToTempleMount(hx, hz);
-      if (hTmX > -152 - pad && hTmX < 152 + pad && hTmZ > -236 - pad && hTmZ < 248 + pad) return true;
-      if (hTmX > -96 - pad && hTmX < 112 + pad && hTmZ > 246 - pad && hTmZ < 296 + pad) return true;
-      if (hx > HEROD_PALACE_MIN_X - 10 - pad && hx < HEROD_PALACE_MAX_X + 10 + pad && hz > HEROD_PALACE_MIN_Z - 10 - pad && hz < HEROD_PALACE_MAX_Z + 10 + pad) return true;
-      return false;
+  const herodAlleys: Array<Array<[number, number]>> = [];
+  const placedHouses: PlacedHouseRecord[] = [];
+  const houseBudget = quality === 'cinematic' ? 2300 : 2180;
+  const districts = [
+    {
+      // Upper City: broad courtyard villas with tiled reception wings
+      inDistrict: isUpperCity,
+      bounds: { minX: -745, maxX: -205, minZ: 196, maxZ: 800 },
+      rowSpacingM: 29.5,
+      crossSpacingM: 52,
+      lotWidthRange: [13, 18.5] as [number, number],
+      lotDepthRange: [10.6, 12.6] as [number, number],
+      heightRange: [5.6, 9.4] as [number, number],
+      heroShare: 0.5,
+      priorityCenters: [[-480, 335], [-330, 362], [-240, 480]] as Array<[number, number]>,
+      wall: mVillaPlaster,
+      wallAlt: mHerodPlaster,
+      tiled: true,
+      seed: 2002,
     },
-    targetHouses: quality === 'cinematic' ? 1980 : 1620,
-    heroCompactCap: quality === 'cinematic' ? 235 : 180,
-    priorityCenters: [[45, 420], [-20, 560], [-40, 680], [-180, 260], [-240, 480], [-370, 385]],
-    treeCount: 0,
-    clearanceM: 11.5,
-    gridAngle: TEMPLE_MOUNT_SKEW_RAD,
-    lotWidthRange: [9.8, 13.5],
-    lotDepthRange: [8.4, 10.4],
-    heightRange: [4.8, 8.6],
-    style: 'herodian',
-    emitStreets: false,
-    emitTrees: false,
-    seed: 2002,
-    getH: getTerrainHeight,
-    mats: {
-      basement: mWall,
+    {
+      // Lower City, Tyropoeon and the northern quarter: tight party-wall rows
+      inDistrict: (x: number, z: number) => !isUpperCity(x, z),
+      bounds: { minX: -450, maxX: 142, minZ: -265, maxZ: 900 },
+      rowSpacingM: 24.4,
+      crossSpacingM: 58,
+      lotWidthRange: [9.8, 14.2] as [number, number],
+      lotDepthRange: [8.8, 10.4] as [number, number],
+      heightRange: [4.4, 7.6] as [number, number],
+      heroShare: 0.5,
+      priorityCenters: [[92, 560], [-20, 560], [-40, 680], [-160, 410], [-166, 520], [-230, 20]] as Array<[number, number]>,
       wall: mHerodPlaster,
       wallAlt: mHerodPlasterAlt,
-      trim: mAshlar,
-      roof: mHerodRoof,
-      wood: mCrossWood,
-      dark: mDarkInterior,
-      awning: mAwning,
-      terracotta: mTerracotta,
-      dome: mMarble,
+      tiled: false,
+      seed: 2033,
     },
-    paveMat: mCourtyard,
-    domeMatrices: houseDomeMats,
-  });
-
-  if (houseDomeMats.length > 0) {
-    group.add(
-      makeInstanced(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mMarble, houseDomeMats, false, true),
+  ];
+  const detailedCap = quality === 'cinematic' ? 300 : 150;
+  for (const dist of districts) {
+    const lanes: Array<Array<[number, number]>> = [];
+    for (const lane of generateAlleyNetwork(herodWallPoly, wallPath, dist.bounds, herodStreets, herodExclusions, {
+      gridAngle: TEMPLE_MOUNT_SKEW_RAD,
+      rowSpacingM: dist.rowSpacingM,
+      crossSpacingM: dist.crossSpacingM,
+      wallClearanceM: 10.5,
+      streetClearanceM: 8.5,
+    })) {
+      // Clip each lane to its own district so the two street grids meet instead of overlapping
+      let run: Array<[number, number]> = [];
+      for (const pt of [...lane, null]) {
+        if (pt && dist.inDistrict(pt[0], pt[1]) && !isReserved(pt[0], pt[1], 1)) run.push(pt);
+        else {
+          if (run.length >= 2) lanes.push(run);
+          run = [];
+        }
+      }
+    }
+    herodAlleys.push(...lanes);
+    placedHouses.push(
+      ...populateWalledCityFabric(group, batcher, {
+        wallPoly: herodWallPoly,
+        wallPath,
+        bounds: dist.bounds,
+        streetPaths: herodStreets,
+        alleyPaths: lanes,
+        streetHalfWidthM: 4.8,
+        exclusions: herodExclusions,
+        extraExclude: (hx, hz, pad) => {
+          if (isReserved(hx, hz, pad * 0.78)) return true;
+          // Royal park west and north of the palace stays planted, not built over (War 5.180-181)
+          if (hz > 150 && hx < -455 && (hz < 214 || (hx < HEROD_PALACE_MIN_X && hz < 470))) return true;
+          // Keep the full footprint on this side of the district line
+          return !dist.inDistrict(hx - pad, hz) || !dist.inDistrict(hx + pad, hz) || !dist.inDistrict(hx, hz - pad) || !dist.inDistrict(hx, hz + pad);
+        },
+        targetHouses: houseBudget - placedHouses.length,
+        heroCompactCap: Math.round(detailedCap * dist.heroShare),
+        priorityCenters: dist.priorityCenters,
+        treeCount: 0,
+        clearanceM: 11.5,
+        gridAngle: TEMPLE_MOUNT_SKEW_RAD,
+        lotWidthRange: dist.lotWidthRange,
+        lotDepthRange: dist.lotDepthRange,
+        heightRange: dist.heightRange,
+        style: 'herodian',
+        emitStreets: false,
+        emitTrees: false,
+        seed: dist.seed,
+        getH: getTerrainHeight,
+        mats: {
+          basement: mWall,
+          wall: dist.wall,
+          wallAlt: dist.wallAlt,
+          trim: mAshlar,
+          roof: mHerodRoof,
+          wood: mCrossWood,
+          dark: mDarkInterior,
+          awning: mAwning,
+          // Roof tiles mark elite villas; ordinary homes keep flat parapeted roofs (Deut 22:8)
+          terracotta: dist.tiled ? mTerracotta : undefined,
+        },
+        paveMat: mCourtyard,
+      }),
     );
   }
+
+  const pockets = fillCityPockets(detailCtx, {
+    wallPoly: herodWallPoly,
+    wallPath,
+    houses: placedHouses,
+    streets: [
+      { path: pilgrimLine, halfWidthM: 5.2 },
+      ...HEROD_STREETS.map((path) => ({ path, halfWidthM: HEROD_STREET_HALF_WIDTH_M + 0.4 })),
+    ],
+    isReserved: (x, z) => isReserved(x, z, 0),
+    maxTrees: quality === 'cinematic' ? 120 : 84,
+  });
 
   // Apply crisp city-fitted 256×256 trodden-earth urban ground & alley + Kidron trail mask (0 extra draw calls!)
   const oldMask = terrainMat.uniforms.uUrbanMaskTex?.value as THREE.Texture | undefined;
@@ -1966,9 +2125,6 @@ export function buildJerusalemWorld(
   // =========================================================================
   // G. UNIFIED MEDITERRANEAN OLIVE & CYPRESS GROVES (ez-tree GLB + fallback)
   // =========================================================================
-  const oliveCoords: Array<[number, number, number]> = [];
-  const cypressCoords: Array<[number, number, number]> = [];
-
   // Gethsemane 4-sided slope-hugging walled olive garden (merged into wallMatrices -> 0 extra draw calls!)
   const [gethX, , gethZ] = JERUSALEM_LANDMARKS.gethsemane;
   const gethHalf = 48;
@@ -2012,8 +2168,18 @@ export function buildJerusalemWorld(
       wallMatrices.push(dummy.matrix.clone());
     }
   }
+  addOuterLandscape(detailCtx, {
+    wallPoly: herodWallPoly,
+    kidronPath: kidronPairs,
+    gethsemane: [gethX, gethZ],
+    golgotha: [gx, gz],
+    rockGeometry: (rx, ry, rz, seed) => createQuarryRockGeometry(rx, ry, rz, seed, 1),
+    terraceRuns: quality === 'cinematic' ? 84 : 66,
+    slopeTrees: quality === 'cinematic' ? 90 : 46,
+    ledges: 22,
+  });
   // Finalize city + Gethsemane walls in a single InstancedMesh draw call
-  group.add(makeInstanced(unitBoxGeo, mWall, wallMatrices, true, true));
+  group.add(makeInstanced(groundedBoxGeo, mWall, wallMatrices, true, true));
 
   // Ancient stone olive press basin & millstone wheel grounded to exact local terrain height
   const pressX = gethX - 10;
@@ -2044,52 +2210,8 @@ export function buildJerusalemWorld(
     oliveCoords.push([ox, oz, 1.15 + rng() * 0.45]);
     gethTreesPlaced += 1;
   }
-  // Intentional Upper City plazas, courtyard walls & gardens (0 extra draw calls via batcher!)
-  const addGroundedPlaza = (px: number, pz: number, pw: number, pd: number) => {
-    const corners = [
-      getTerrainHeight(px - pw * 0.5, pz - pd * 0.5),
-      getTerrainHeight(px + pw * 0.5, pz - pd * 0.5),
-      getTerrainHeight(px - pw * 0.5, pz + pd * 0.5),
-      getTerrainHeight(px + pw * 0.5, pz + pd * 0.5),
-      getTerrainHeight(px, pz),
-    ];
-    const minY = Math.min(...corners);
-    const maxY = Math.max(...corners);
-    const baseY = minY - 2.4;
-    const topY = maxY + 0.35;
-    const h = Math.max(2.6, topY - baseY);
-    batcher.add(group, new THREE.BoxGeometry(pw, h, pd), px, baseY + h * 0.5, pz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD);
-    // Low perimeter dwarf ashlar walls framing the plaza intentionally
-    const wallH = 1.65;
-    batcher.add(group, new THREE.BoxGeometry(pw, wallH, 1.15), px, topY + wallH * 0.5, pz - pd * 0.5 + 0.58, mAshlar, TEMPLE_MOUNT_SKEW_RAD);
-    batcher.add(group, new THREE.BoxGeometry(pw, wallH, 1.15), px, topY + wallH * 0.5, pz + pd * 0.5 - 0.58, mAshlar, TEMPLE_MOUNT_SKEW_RAD);
-  };
-  // Herod Palace Eastern Forecourt Plaza
-  addGroundedPlaza(-548, 335, 42, 86);
-  // Upper City Market Courtyard
-  addGroundedPlaza(-220, 360, 28, 28);
-
-  // Garden trees framing Herod's Palace forecourt & Upper City plaza
-  for (const [tx, tz, kind, sc] of [
-    [-532, 298, 'cypress', 1.1],
-    [-532, 372, 'cypress', 1.05],
-    [-564, 305, 'olive', 0.95],
-    [-564, 365, 'olive', 1.0],
-    [-548, 285, 'olive', 0.9],
-    [-548, 385, 'olive', 0.95],
-    [-524, 322, 'olive', 0.85],
-    [-524, 348, 'olive', 0.9],
-    [-232, 348, 'olive', 0.9],
-    [-208, 348, 'olive', 0.92],
-    [-232, 372, 'olive', 0.88],
-    [-208, 372, 'olive', 0.9],
-  ] as const) {
-    if (kind === 'cypress') cypressCoords.push([tx, tz, sc]);
-    else oliveCoords.push([tx, tz, sc]);
-  }
-
   // Mount of Olives ridge groves (calibrated for ez-tree GLB 324 tris/olive within <=450k budget!)
-  const ridgeTrees = quality === 'cinematic' ? 185 : 54;
+  const ridgeTrees = quality === 'cinematic' ? 80 : 30;
   for (let i = 0; i < ridgeTrees; i += 1) {
     const ox = 330 + rng() * 760;
     const oz = -820 + rng() * 1640;
@@ -2107,8 +2229,8 @@ export function buildJerusalemWorld(
     if (i % 3 === 0) cypressCoords.push([tx, tz, sc]);
     else oliveCoords.push([tx, tz, sc]);
   }
-  addTreeGroves(group, oliveCoords, getTerrainHeight, 'olive');
-  addTreeGroves(group, cypressCoords, getTerrainHeight, 'cypress');
+  addTreeGroves(group, oliveCoords, getHerodTreeGroundY, 'olive');
+  addTreeGroves(group, cypressCoords, getHerodTreeGroundY, 'cypress');
 
   // Flush all batched static box geometries into single draw calls per (parent, material, shadow)
   batcher.flush();
@@ -2138,6 +2260,7 @@ export function buildJerusalemWorld(
     skyMat,
     altarParticleMat: altarParticles.material,
     placedHouses,
+    urban: { plazas, pockets },
     huldaMetrics: {
       doubleFootY,
       doubleFootMaxTerrainY,

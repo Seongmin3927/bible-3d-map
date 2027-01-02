@@ -160,6 +160,8 @@ export function createLimestoneTerrainMaterial(
   shared: ShaderLightingUniforms,
   golgothaMaskStrength = 1.0,
   urbanMaskTex?: THREE.DataTexture,
+  /** Opt-in tonal controls; the zero defaults reproduce the original look exactly. */
+  tone: { valleyFill?: number; urbanPale?: number } = {},
 ): THREE.ShaderMaterial {
   const maskTex =
     urbanMaskTex ??
@@ -188,6 +190,8 @@ export function createLimestoneTerrainMaterial(
           (urbanMaskTex?.userData?.bounds as THREE.Vector4 | undefined)?.clone() ??
           new THREE.Vector4(-1300, -1300, 1300, 1300),
       },
+      uValleyFill: { value: tone.valleyFill ?? 0 },
+      uUrbanPale: { value: tone.urbanPale ?? 0 },
       uTunnelCutaway: { value: 0.0 },
       uTunnelPts: {
         value: Array.from({ length: 10 }, () => new THREE.Vector3()),
@@ -230,6 +234,8 @@ export function createLimestoneTerrainMaterial(
       uniform float uGolgothaMaskStrength;
       uniform sampler2D uUrbanMaskTex;
       uniform vec4 uUrbanMaskBounds;
+      uniform float uValleyFill;
+      uniform float uUrbanPale;
       uniform float uTunnelCutaway;
       uniform vec3 uTunnelPts[10];
 
@@ -335,6 +341,9 @@ export function createLimestoneTerrainMaterial(
               srgbToLin(vec3(0.43, 0.37, 0.28)),
               flagstones * 0.55 + cobble * 0.45
             );
+            // Crushed-limestone dust of the Herodian city (opt-in)
+            urbanDirt = mix(urbanDirt, srgbToLin(mix(vec3(0.55, 0.48, 0.38), vec3(0.70, 0.63, 0.51), cobble)), uUrbanPale);
+            alleyStone = mix(alleyStone, srgbToLin(mix(vec3(0.50, 0.45, 0.37), vec3(0.74, 0.68, 0.57), flagstones)), uUrbanPale);
             albedo = mix(albedo, urbanDirt, clamp(urbanMask.r * (1.0 - rockMask * 0.35) * 0.78, 0.0, 0.82));
             albedo = mix(albedo, alleyStone, clamp(urbanMask.g * 0.72, 0.0, 0.76));
           }
@@ -372,7 +381,14 @@ export function createLimestoneTerrainMaterial(
         vec3 skyTerm = uAmbientColor * uAmbientIntensity * (0.52 + 0.48 * max(Np.y, 0.0)) * 0.72;
         vec3 bounceTerm = srgbToLin(vec3(0.28, 0.20, 0.14)) * max(-Np.y, 0.0) * 0.35;
 
-        vec3 color = albedo * (sunTerm + skyTerm + bounceTerm + getEventLight(vWorldPos, Np));
+        // Low-sun valley light (opt-in): the lit opposite slope and sky glow reach shaded ground,
+        // weighted by the perturbed normal so terraces, paths and gullies keep their relief.
+        float lowSun = 1.0 - smoothstep(0.30, 0.52, uSunDir.y);
+        float fillFacing = 0.45 + 0.55 * max(dot(Np, normalize(vec3(-uSunDir.x, 0.85, -uSunDir.z))), 0.0);
+        float valley = 1.0 - smoothstep(70.0, 190.0, vWorldPos.y);
+        vec3 fillTerm = uSunColor * uSunIntensity * uValleyFill * lowSun * fillFacing * (0.45 + 0.55 * valley) * (1.0 - 0.75 * shadow * ndl);
+
+        vec3 color = albedo * (sunTerm + skyTerm + bounceTerm + fillTerm + getEventLight(vWorldPos, Np));
 
         // Exponential distance haze synced with atmospheric sky
         float fogAmt = 1.0 - exp(-pow(vViewDist * uFogDensity, 1.65));
@@ -395,6 +411,8 @@ export function createHerodianAshlarMaterial(
   shared: ShaderLightingUniforms,
   weatheringBaseY = 0,
   mortarStrength = 0.58,
+  /** Opt-in block-to-block colour variety (0 = original uniform masonry). */
+  toneVariation = 0,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     lights: true,
@@ -405,6 +423,7 @@ export function createHerodianAshlarMaterial(
       uBlockSize: { value: new THREE.Vector2(blockWidth, blockHeight) },
       uWeatherBaseY: { value: weatheringBaseY },
       uMortarStrength: { value: mortarStrength },
+      uToneVariation: { value: toneVariation },
       uSunDir: shared.uSunDir,
       uSunColor: shared.uSunColor,
       uSunIntensity: shared.uSunIntensity,
@@ -454,6 +473,7 @@ export function createHerodianAshlarMaterial(
       uniform vec2 uBlockSize;
       uniform float uWeatherBaseY;
       uniform float uMortarStrength;
+      uniform float uToneVariation;
       uniform vec3 uSunDir;
       uniform vec3 uSunColor;
       uniform float uSunIntensity;
@@ -499,6 +519,11 @@ export function createHerodianAshlarMaterial(
         float dustGrime = (1.0 - smoothstep(uWeatherBaseY, uWeatherBaseY + 26.0, vWorldPos.y)) * 0.18;
 
         vec3 stoneCol = uBaseColor * (0.94 + stoneVar * 0.11 + (fine - 0.5) * 0.14);
+        // Mixed meleke/mizzi courses plus broad rain staining break up the repeating grid
+        float warmCool = hash21(id + 17.3) - 0.5;
+        float stain = fbm3(vec2(uv.x * 0.045, uv.y * 0.016) + 3.7) - 0.5;
+        stoneCol *= 1.0 + uToneVariation * (stoneVar * 0.26 + stain * 0.42);
+        stoneCol *= mix(vec3(1.0), vec3(1.0 + warmCool * 0.10, 1.0, 1.0 - warmCool * 0.16), uToneVariation);
         stoneCol *= (0.95 + 0.05 * marginBevel);
         stoneCol = mix(stoneCol, uMortarColor * (0.92 + 0.14 * fine), mortar);
         stoneCol *= (1.0 - dustGrime);

@@ -141,16 +141,20 @@ export function createSteppedStoneTerraceMesh(
   };
 
   // True 1:1 meter-based world UVs on every axis (kills ~4x horizontal plank stretching!)
+  // Loop #6: irregular tier offsets, scalloped flanks, darker riser-under-lip AO & retaining ribs
+  // so the Stepped Stone Structure reads as rugged Iron Age cyclopean terracing, not tiled roofs!
   const uvTile = 6.0;
   for (let t = 0; t < tiers; t += 1) {
     const f0 = t / tiers;
     const f1 = (t + 1) / tiers;
-    const baseX0 = xStart + (xEnd - xStart) * f0;
-    const baseX1 = xStart + (xEnd - xStart) * f1;
-    const halfZ = zSpan * 0.5 * (1 - f0 * 0.16);
+    const depthWave0 = t === 0 ? 0 : (hash2(t * 13 + 1, 5) - 0.5) * 1.15;
+    const depthWave1 = t === tiers - 1 ? 0 : (hash2(t * 13 + 14, 5) - 0.5) * 1.15;
+    const baseX0 = xStart + (xEnd - xStart) * f0 + depthWave0;
+    const baseX1 = xStart + (xEnd - xStart) * f1 + depthWave1;
+    const halfZ = zSpan * 0.5 * (1 - f0 * 0.16) + (hash2(t * 19, 11) - 0.5) * 2.6;
     rows.push(t);
     const jitterAt = (ti: number, zi: number) =>
-      zi === 0 || zi === zSegs ? 0 : (hash2(ti * 17 + 3, zi * 31 + 7) - 0.5) * 1.24;
+      zi === 0 || zi === zSegs ? 0 : (hash2(ti * 17 + 3, zi * 31 + 7) - 0.5) * 1.55;
     for (let iz = 0; iz < zSegs; iz += 1) {
       const z0 = centerZ - halfZ + (iz / zSegs) * halfZ * 2;
       const z1 = centerZ - halfZ + ((iz + 1) / zSegs) * halfZ * 2;
@@ -162,11 +166,12 @@ export function createSteppedStoneTerraceMesh(
       const gBack1 = getH(x0b, z1);
       const gFront0 = getH(x1a, z0);
       const gFront1 = getH(x1b, z1);
-      const top0 = Math.max(gBack0, gFront0) + 2.8 - t * 0.12;
-      const top1 = Math.max(gBack1, gFront1) + 2.8 - t * 0.12;
-      const bot0 = Math.min(gFront0, top0 - 2.4) - 2.6;
-      const bot1 = Math.min(gFront1, top1 - 2.4) - 2.6;
-      // Top terrace tread: 1:1 meter UV + crisp step AO (0.66 inner back vs 0.98 outer lip!)
+      const courseDrop = (hash2(t * 7 + iz * 3, 29) - 0.5) * 0.42;
+      const top0 = Math.max(gBack0, gFront0) + 2.8 - t * 0.1 + courseDrop;
+      const top1 = Math.max(gBack1, gFront1) + 2.8 - t * 0.1 + courseDrop * 0.6;
+      const bot0 = Math.min(gFront0, top0 - 2.6) - 2.8;
+      const bot1 = Math.min(gFront1, top1 - 2.6) - 2.8;
+      // Top terrace tread: 1:1 meter UV + strong step-shadow AO (0.48 inner back vs 0.96 outer lip!)
       emitQuad(
         [x0a, top0, z0],
         [x0b, top1, z1],
@@ -176,8 +181,8 @@ export function createSteppedStoneTerraceMesh(
         [z1 / uvTile, x0b / uvTile],
         [z1 / uvTile, x1b / uvTile],
         [z0 / uvTile, x1a / uvTile],
-        0.66,
-        0.98,
+        0.48,
+        0.96,
       );
       // Battered stone riser facing +X outward toward Kidron (CCW winding -> normal.x > 0!)
       emitQuad(
@@ -189,8 +194,8 @@ export function createSteppedStoneTerraceMesh(
         [z0 / uvTile, bot0 / uvTile],
         [z0 / uvTile, top0 / uvTile],
         [z1 / uvTile, top1 / uvTile],
-        0.58,
-        0.96,
+        0.42,
+        0.92,
       );
     }
     // Side closure skirts (north & south) with meter-based X/Y UVs

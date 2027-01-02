@@ -279,19 +279,25 @@ export function createLimestoneTerrainMaterial(
         float kidronMask = exp(-(kd * kd));
         albedo = mix(albedo, wadiBed, kidronMask * 0.58);
 
-        // Trodden-earth urban neighborhood ground & worn alley cobble mask (0 extra draw calls!)
+        // Trodden-earth urban neighborhood ground & crisp worn alley cobble mask (0 extra draw calls!)
         vec2 urbanUv = clamp((vWorldPos.xz + 1300.0) / 2600.0, 0.0, 1.0);
         vec2 urbanMask = texture2D(uUrbanMaskTex, urbanUv).rg;
         if (urbanMask.r > 0.01 || urbanMask.g > 0.01) {
-          float cobble = fbm3(vWorldPos.xz * 0.34) * 0.6 + micro * 0.4;
+          float gritFine = vnoise(vWorldPos.xz * 1.85);
+          float cobble = fbm3(vWorldPos.xz * 0.58) * 0.52 + micro * 0.28 + gritFine * 0.20;
+          float flagstones = smoothstep(0.42, 0.62, vnoise(vWorldPos.xz * 0.95));
           vec3 urbanDirt = mix(
-            srgbToLin(vec3(0.42, 0.35, 0.25)),
-            srgbToLin(vec3(0.54, 0.45, 0.33)),
+            srgbToLin(vec3(0.39, 0.32, 0.23)),
+            srgbToLin(vec3(0.51, 0.43, 0.31)),
             cobble
           );
-          vec3 alleyStone = srgbToLin(vec3(0.37, 0.31, 0.23)) * (0.86 + 0.28 * cobble);
-          albedo = mix(albedo, urbanDirt, clamp(urbanMask.r * (1.0 - rockMask * 0.4) * 0.72, 0.0, 0.78));
-          albedo = mix(albedo, alleyStone, clamp(urbanMask.g * 0.58, 0.0, 0.65));
+          vec3 alleyStone = mix(
+            srgbToLin(vec3(0.31, 0.26, 0.19)),
+            srgbToLin(vec3(0.44, 0.38, 0.29)),
+            flagstones * 0.55 + cobble * 0.45
+          );
+          albedo = mix(albedo, urbanDirt, clamp(urbanMask.r * (1.0 - rockMask * 0.35) * 0.78, 0.0, 0.82));
+          albedo = mix(albedo, alleyStone, clamp(urbanMask.g * 0.72, 0.0, 0.76));
         }
 
         // Micro pebble & soil darkening (stays razor-sharp when zoomed in!)

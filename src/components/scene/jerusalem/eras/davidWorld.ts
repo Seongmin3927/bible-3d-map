@@ -14,12 +14,14 @@ import {
 } from '../../shared/sharedGeometry';
 import {
   createUrbanGroundMaskTexture,
+  generateAlleyNetwork,
   populateWalledCityFabric,
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
 import { createMasonryMaterial } from '../../shared/sharedMasonry';
 import {
   createQuarryRockGeometry,
+  createRubbleSkirtInstanced,
   createSteppedStoneTerraceMesh,
 } from '../../shared/sharedRocks';
 import {
@@ -85,8 +87,15 @@ export function buildDavidWorld(
     { x: 4, z: 356, radiusM: 18 },
     { x: 64, z: 315, radiusM: 22 },
   ];
+  const davidBounds = { minX: -56, maxX: 56, minZ: 332, maxZ: 625 };
+  const davidAlleys = generateAlleyNetwork(DAVID_WALL_PATH, DAVID_WALL_PATH, davidBounds, davidStreets, davidExclusions, {
+    rowSpacingM: 18.5,
+    crossSpacingM: 42.0,
+    wallClearanceM: 8.5,
+    streetClearanceM: 4.5,
+  });
   const segs = quality === 'cinematic' ? 176 : 128;
-  const urbanMaskTex = createUrbanGroundMaskTexture(DAVID_WALL_PATH, davidStreets, davidExclusions, 128);
+  const urbanMaskTex = createUrbanGroundMaskTexture(DAVID_WALL_PATH, davidStreets, davidExclusions, 384, davidAlleys);
   const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
   const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
   terrainMesh.receiveShadow = true;
@@ -143,6 +152,30 @@ export function buildDavidWorld(
   // Slope-hugging Stepped Stone Structure (Millo candidate — 12 shallow courses, 1:1 meter UVs!)
   const steppedMesh = createSteppedStoneTerraceMesh(315, 36, 52, 86, 12, getH, mFieldstoneAO);
   group.add(steppedMesh);
+  // Rough stone rubble apron & limestone bedrock outcrops grounding flanks of the Stepped Stone Structure
+  const sssRubble: Array<[number, number]> = [];
+  for (let i = 0; i < 16; i += 1) {
+    const rz = 294 + (i / 15) * 42;
+    const rx = i % 3 === 0 ? 50 + (i % 5) * 1.4 : 84.5 + (i % 4) * 1.6;
+    sssRubble.push([rx, rz]);
+  }
+  for (const rz of [295, 335]) {
+    for (let k = 0; k < 5; k += 1) sssRubble.push([54 + k * 7.2, rz + (rz < 315 ? -1.8 : 1.8)]);
+  }
+  group.add(createRubbleSkirtInstanced(sssRubble, (rx, rz) => getH(rx, rz) - 0.35, mBasement, 10042, [0.9, 1.95]));
+  const sssRockMat = createMasonryMaterial('limestone-rock', quality, { normalScale: 1.15 });
+  for (const [rx, rz, sx, sy, sz, sd] of [
+    [88.5, 304, 4.4, 3.6, 5.2, 3.1],
+    [89.5, 326, 4.8, 3.8, 5.6, 4.7],
+    [72, 294.5, 4.6, 3.0, 3.6, 6.2],
+    [70, 336.5, 4.4, 2.8, 3.8, 7.9],
+  ] as const) {
+    const rock = new THREE.Mesh(createQuarryRockGeometry(sx, sy, sz, sd, 1, true), sssRockMat);
+    rock.position.set(rx, getH(rx, rz) + 0.4, rz);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    group.add(rock);
+  }
   if (showCertainty) {
     addCertaintyBeacon(group, 68, getH(68, 315), 315, 24, 'disputed', getH);
   }
@@ -268,18 +301,20 @@ export function buildDavidWorld(
     addCertaintyBeacon(group, palX, palMaxY, palZ, 28, 'disputed', getH);
   }
 
-  // Dense City of David AA hillside compounds + stepped ridge spine street + courtyard trees!
+  // Dense City of David lane-and-lot party-wall compounds + stepped ridge spine street + courtyard trees!
   const placedHouses = populateWalledCityFabric(group, batcher, {
     wallPoly: DAVID_WALL_PATH,
     wallPath: DAVID_WALL_PATH,
-    bounds: { minX: -56, maxX: 56, minZ: 332, maxZ: 625 },
+    bounds: davidBounds,
     streetPaths: davidStreets,
+    alleyPaths: davidAlleys,
     exclusions: davidExclusions,
-    targetHouses: 115,
-    instancedInteriorCap: 95,
-    treeCount: 34,
+    targetHouses: 230,
+    heroCompactCap: 105,
+    treeCount: 30,
     clearanceM: 10.5,
-    houseSpacingM: 10.5,
+    lotWidthRange: [7.0, 9.4],
+    lotDepthRange: [6.4, 8.6],
     seed: 1000,
     getH,
     mats: {

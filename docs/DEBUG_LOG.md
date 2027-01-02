@@ -431,3 +431,16 @@
   - `src/components/common/AttributionModal.tsx` · `src/App.tsx`: `AWMC / Barrington Atlas (ODbL 1.0)` 출처 표기 추가.
 - **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **18/18 파일 · 93/93 테스트** — `routePathing.test.ts` 16/16 실측 AWMC 4개 경로 `< 150ms` + 갈릴리 호수 내부 관통 0건, `tsc --noEmit` 0오류, Vite 빌드 + SEO 68페이지). 브라우저 QA 3종(`예루살렘→여리고` 실측 와디 켈트 로마 가도 `가파른 내리막 -8.9%`, `요단강→가버나움` 90° 호수 관통 제거, `고대 도로` 레이어) 모두 콘솔/WebGL/GLSL/4xx/5xx 오류 **0건**(`read_file` 직접 검수).
 - **시각 메모**: 기본 광역 줌의 사막 지형 위에서는 보조 AWMC 선(`#d9b578`, `opacity: 0.42`)이 다소 은은하므로 필요 시 추후 대비를 높일 수 있음.
+
+
+## [DBG-039] M27.5 Loop #6 + `ez-tree` GLB 수목 통일 · 골목/필지 도시 엔진 v5 & Opus 5.6 감사 (2027-01-02)
+- **조치 (로컬 커밋, 미푸시)**:
+  - **`@dgreenheck/ez-tree` 경량 수목 GLB**: `scripts/generate-tree-assets.mjs` → `public/models/trees/olive.glb` (`24.6 KB`, `324 tris`), `public/models/trees/cypress.glb` (`14.0 KB`, `174 tris`). `sharedEffects.ts`는 즉시 렌더링용 절차적 병합 폴백(Node/Vitest 결정적) + 브라우저 비동기 `GLTFLoader` 캐시 스왑 적용. 헤롯(`jerusalemArchitecture.ts`) 밝은 초록 블롭 트리 삭제 후 전 시대 통합 `addTreeGroves('olive'|'cypress')`.
+  - **연속 도시 조직 v5 & P2 개선**: `sharedHouseKit.ts` (`generateAlleyNetwork`, 바운딩박스 컬링 `384×384` `createUrbanGroundMaskTexture`, 전 계층 전면 지반 기준 문턱+계단, 따뜻한 흙미장 지붕 슬래브, `StaticBoxBatcher`+`createWorldScaledBoxGeometry` 통합으로 스케일 `BoxGeometry(1,1,1)` 인스턴스 가옥 전폐, 4코너 회전 풋프린트 이격 검사), `jerusalemShaders.ts`(도시 지표 잔입자·자갈 노이즈), `sharedMasonry.ts`(`flagstone` 월드 좌표 다주파수 풍화 `onBeforeCompile`), `sharedWaterFeatures.ts`·`jerusalemMath.ts`(기혼 5×5 내부 최대치 & BC 전용 평탄 선반 — 헤롯 골든 스냅샷 불변), `hezekiahWorld.ts`(S자 실로암 터널 + 암반 절개 슬리브 + 시안 방향 셰브런 + 4부재 중공 포털 프레임), `sharedRocks.ts`·`davidWorld.ts`(계단식 석조 구조 불규칙 켜/깊은 AO `0.42`/잡석·암석), `jerusalemArchitecture.ts`(훌다 5문 필라스터 간섭 제거, 헤롯 외성벽 16패스 평탄화+경사 코핑, 기드론 오솔길 암갈색·경사 피치·마스크 혼합, 중복 `StaticBoxBatcher` 제거 및 병합으로 `< 80 dc` 유지), `SceneViewerShell.tsx`(`worldKey` 전환 시 `lastGpuCallsRef` 즉시 리셋).
+  - **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **18/18 파일 · 93/93 테스트**, `tsc --noEmit` 0오류, Vite 빌드 + SEO 68페이지). `1280×800` 10장(`olive.glb`·`cypress.glb` HTTP 200, 콘솔/WebGL/GLSL/4xx/5xx **0건**, `qa_6` 실측 `54 dc` 정상 표기).
+- **Opus 5.6 Loop #6 (`33dd92cc-5135-43a7-8b8f-18293c60dd5e`) 결과**: `VERDICT: FAIL`, **7.86 / 10** (+0.26, Loop #1 `5.95` → #2 `6.56` → #3 `6.98` → #4 `7.27` → #5 `7.60` → #6 `7.86`), **0 P0 · 2 P1 · 10 P2**.
+  - **종결(`FIXED`)**: 문턱 이탈(#1), 자갈 지붕(#2), 스트레치 인스턴스 가옥(#3), 풋프린트 도로 이격(#4), 기혼 수면 쐐기(#5), 통합 `ez-tree` 수목(#10), 실시간 HUD `dc`(#13).
+  - **핵심 잔여 P1 2건 (Loop #7 최우선 목표)**:
+    1. **훌다 순례길 계단 종점 인덱스 버그 (`jerusalemArchitecture.ts:1537-1539`)**: `pilgrimPts[0]`(실로암 `z=768`, `y≈22m`) 대신 **`pilgrimPts[pilgrimPts.length - 1]`**(성전산 남측 시점)을 사용해야 함 + 높이차 `<= 0.35m`·수평 갭 테스트 추가.
+    2. **골목 필지 생성기 누락 (`sharedHouseKit.ts:95, 747-750, 758-787, 902-916`)**: 10m 세그먼트마다 `cursor`/`prev` 리셋, 과도한 대각선 겹침 기각, 열 간격 협소, 인필 골목 미검사, 순례길 단구간 스킵 → 연속 폴리라인 순회 + OBB 겹침 판정 + 전 5시대 점유율 테스트.
+  - **주요 잔여 P2**: 헤롯 GLB 포함 실측 삼각형 `454,112` vs `450k` 한도(`sharedEffects.ts` 스왑 후 재집계), 히스기야 수직 갱도-S자 터널 좌표 정렬(≈21m/8m 오차) 및 `depthTest` 표현, `mPave = mFlagstone.clone()` `onBeforeCompile` 유실, `rawPadExposedM`/훌다 포털·발높이 실측 테스트 보강, `qa_7` `1280×800` 재촬영, 헤롯 외성벽 `14.5m` 하한·기드론 오솔길 대비, 계단식 석조 구조/암석 자연화, 골목 마스크 해상도, 히스기야 가옥 다양성(`heroCompactCap`).

@@ -11,6 +11,7 @@ import {
 } from '../../shared/sharedGeometry';
 import {
   createUrbanGroundMaskTexture,
+  generateAlleyNetwork,
   populateWalledCityFabric,
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
@@ -75,8 +76,15 @@ export function buildSolomonWorld(
     { x: 0, z: 101, radiusM: 62 },
     { x: 0, z: -25, radiusM: 92 },
   ];
+  const solBounds = { minX: -62, maxX: 62, minZ: 195, maxZ: 645 };
+  const solAlleys = generateAlleyNetwork(SOLOMON_WALL_POLY, SOLOMON_WALL_PATH, solBounds, solStreets, solExclusions, {
+    rowSpacingM: 19.5,
+    crossSpacingM: 44.0,
+    wallClearanceM: 8.5,
+    streetClearanceM: 4.5,
+  });
   const segs = quality === 'cinematic' ? 176 : 128;
-  const urbanMaskTex = createUrbanGroundMaskTexture(SOLOMON_WALL_POLY, solStreets, solExclusions, 128);
+  const urbanMaskTex = createUrbanGroundMaskTexture(SOLOMON_WALL_POLY, solStreets, solExclusions, 384, solAlleys);
   const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
   const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
   terrainMesh.receiveShadow = true;
@@ -141,18 +149,20 @@ export function buildSolomonWorld(
   });
   group.add(fortification.group);
 
-  // Dense City of David AA hillside compounds + Ophel processional stepped street + trees!
+  // Dense City of David lane-and-lot party-wall compounds + Ophel processional stepped street + trees!
   const placedHouses = populateWalledCityFabric(group, batcher, {
     wallPoly: SOLOMON_WALL_POLY,
     wallPath: SOLOMON_WALL_PATH,
-    bounds: { minX: -62, maxX: 62, minZ: 195, maxZ: 645 },
+    bounds: solBounds,
     streetPaths: solStreets,
+    alleyPaths: solAlleys,
     exclusions: solExclusions,
-    targetHouses: 145,
-    instancedInteriorCap: 120,
-    treeCount: 40,
+    targetHouses: 430,
+    heroCompactCap: 130,
+    treeCount: 36,
     clearanceM: 11.0,
-    houseSpacingM: 10.5,
+    lotWidthRange: [7.4, 9.8],
+    lotDepthRange: [6.8, 8.8],
     seed: 950,
     getH,
     mats: {

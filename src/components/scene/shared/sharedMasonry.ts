@@ -331,10 +331,9 @@ export function createMasonryTextureSet(
         }
       }
 
-      // Bake crevice AO right into albedo near mortar joints (+ organic weathering cloud on courts!)
+      // Bake crevice AO right into albedo near mortar joints (weathering moved to world-space shader!)
       const ao = 0.68 + 0.32 * bevelCurve;
-      const cloudMod = cfg.weatherCloud ? 0.84 + 0.28 * tileableNoise(u, v, 2, cfg.seed + 77) : 1.0;
-      const grainMod = (0.88 + macro * 0.2 + (micro - 0.5) * 0.08) * cloudMod;
+      const grainMod = 0.88 + macro * 0.2 + (micro - 0.5) * 0.08;
       const mr = cfg.mortarRgb[0] * (0.85 + micro * 0.3);
       const mg = cfg.mortarRgb[1] * (0.85 + micro * 0.3);
       const mb = cfg.mortarRgb[2] * (0.85 + micro * 0.3);
@@ -432,7 +431,7 @@ export function createMasonryMaterial(
       `rgb(${cfg.baseRgb[0]},${cfg.baseRgb[1]},${cfg.baseRgb[2]})`,
   );
   const ns = options.normalScale ?? (quality === 'cinematic' ? 1.15 : 0.9);
-  return new THREE.MeshStandardMaterial({
+  const mat = new THREE.MeshStandardMaterial({
     color: tex.map ? (options.tintHex ? new THREE.Color(options.tintHex) : 0xffffff) : fallbackColor,
     vertexColors: options.vertexColors ?? false,
     roughness: options.roughness ?? 0.94,
@@ -441,4 +440,38 @@ export function createMasonryMaterial(
     ...(tex.normalMap ? { normalMap: tex.normalMap, normalScale: new THREE.Vector2(ns, ns) } : {}),
     ...(tex.roughnessMap ? { roughnessMap: tex.roughnessMap } : {}),
   });
+  if (cfg.weatherCloud) {
+    // Non-repeating world-space weathering modulation (preserves MeshStandardMaterial shadows & PMREM!)
+    mat.customProgramCacheKey = () => 'masonry-world-weather-v1';
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying vec3 vWorldPosMasonry;',
+        )
+        .replace(
+          '#include <worldpos_vertex>',
+          '#include <worldpos_vertex>\nvWorldPosMasonry = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+varying vec3 vWorldPosMasonry;
+float mwHash(vec2 p){p=fract(p*vec2(127.1,311.7));p+=dot(p,p+34.5);return fract(p.x*p.y);}
+float mwNoise(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.0-2.0*f);return mix(mix(mwHash(i),mwHash(i+vec2(1,0)),u.x),mix(mwHash(i+vec2(0,1)),mwHash(i+vec2(1,1)),u.x),u.y);}`,
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+float mwLo = mwNoise(vWorldPosMasonry.xz * 0.017);
+float mwMid = mwNoise(vWorldPosMasonry.xz * 0.055 + 4.3);
+float mwHi = mwNoise(vWorldPosMasonry.xz * 0.16 - 2.1);
+float mwDrift = 0.78 + 0.24 * mwLo + 0.12 * mwMid + 0.07 * (mwHi - 0.5);
+vec3 mwDust = mix(vec3(0.96, 0.93, 0.87), vec3(1.04, 1.01, 0.96), mwMid);
+diffuseColor.rgb *= mwDrift * mwDust;`,
+        );
+    };
+  }
+  return mat;
 }

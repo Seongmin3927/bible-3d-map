@@ -303,6 +303,8 @@ export function SceneViewerShell({
   const [eraMenuOpen, setEraMenuOpen] = useState(false);
   const [isOrbiting, setIsOrbiting] = useState(false);
   const orbitEndTimerRef = useRef<number | null>(null);
+  const lastGpuCallsRef = useRef(-1);
+  const lastGpuCallUpdateMsRef = useRef(0);
   const settingsRef = useRef<HTMLDivElement | null>(null);
   const eraMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -645,8 +647,6 @@ export function SceneViewerShell({
     const startMs = performance.now();
     let lastTs = startMs;
     let lastOcclusionCheckMs = 0;
-    let lastGpuCalls = -1;
-    let lastGpuCallUpdateMs = 0;
     const occlusionMap = new Map<string, boolean>();
     let rafId: number | null = null;
 
@@ -753,11 +753,11 @@ export function SceneViewerShell({
         !didShadowPass &&
         gpuCalls > 0 &&
         activeWorld &&
-        gpuCalls !== lastGpuCalls &&
-        ts - lastGpuCallUpdateMs >= 1000
+        gpuCalls !== lastGpuCallsRef.current &&
+        ts - lastGpuCallUpdateMsRef.current >= (lastGpuCallsRef.current < 0 ? 0 : 1000)
       ) {
-        lastGpuCalls = gpuCalls;
-        lastGpuCallUpdateMs = ts;
+        lastGpuCallsRef.current = gpuCalls;
+        lastGpuCallUpdateMsRef.current = ts;
         setRenderStats((prev) =>
           prev.drawCalls === gpuCalls ? prev : { ...prev, drawCalls: gpuCalls },
         );
@@ -912,6 +912,8 @@ export function SceneViewerShell({
         disposeObject3D(prevWorld.group, prevWorld.skipDisposeMaterials);
       }
 
+      lastGpuCallsRef.current = -1;
+      lastGpuCallUpdateMsRef.current = 0;
       setRenderStats(nextWorld.stats);
       setLoadError(null);
       setActiveHotspotId(null);

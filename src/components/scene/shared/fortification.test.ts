@@ -12,6 +12,7 @@ import {
 import { createSteppedStoneTerraceMesh } from './sharedRocks';
 import { createSharedUniforms, type SceneAtmosphereParams } from './sharedShaders';
 import { buildJerusalemWorld } from '../jerusalemArchitecture';
+import { getTerrainHeight, templeMountToWorld } from '../jerusalemHeightfield';
 import {
   DAVID_WALL_PATH,
   buildDavidWorld,
@@ -234,7 +235,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
           minDistToPolyline(h.x, h.z, c.path),
           `${c.name} house (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) wall clearance`,
         ).toBeGreaterThanOrEqual(7.5);
-        // Non-tautological door-sill vs max(realTerrain, emittedPadTopY) + shallow pad check (NO wedges!)
+        // Non-tautological door-sill vs max(realTerrain, emittedPadTopY) + tight front-grade check!
         const realDoorG = c.getH(h.doorWX, h.doorWZ);
         const effGround = Math.max(realDoorG, h.padTopY);
         expect(
@@ -243,18 +244,18 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
         ).toBeGreaterThanOrEqual(effGround + 0.1);
         expect(
           h.doorSillY,
-          `${c.name} door sill (${h.doorWX.toFixed(1)}, ${h.doorWZ.toFixed(1)}) not sky-high`,
-        ).toBeLessThanOrEqual(realDoorG + 3.8);
+          `${c.name} door sill (${h.doorWX.toFixed(1)}, ${h.doorWZ.toFixed(1)}) tight front grade (no raised doors!)`,
+        ).toBeLessThanOrEqual(realDoorG + 1.85);
         expect(
-          h.padExposedM,
-          `${c.name} house pad (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) no inverted wedge`,
+          h.rawPadExposedM,
+          `${c.name} house emitted raw pad (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) no inverted wedge`,
         ).toBeLessThanOrEqual(1.55);
       }
       disposeObject3D(c.group);
     }
   });
 
-  it('M27.5: eliminates stretched 0-1 unitBox InstancedMeshes on fortification towers, buttresses & merlons', () => {
+  it('M27.5: eliminates stretched 0-1 unitBox InstancedMeshes across ALL 4 BC worlds (forts, houses & props)', () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const worlds = [
       { name: 'david', w: buildDavidWorld('standard', shared) },
@@ -264,7 +265,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     ];
     for (const { name, w } of worlds) {
       let boxInstancedCount = 0;
-      w.fortification.group.traverse((obj) => {
+      w.group.traverse((obj) => {
         if (obj instanceof THREE.InstancedMesh && obj.geometry instanceof THREE.BoxGeometry) {
           boxInstancedCount += 1;
         }
@@ -298,10 +299,19 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
 
     // Verify Herod Hulda stairs share MEASURED built terrace elevations & open parapet portal gap
     const herod = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
+    const [tx, , tz] = templeMountToWorld(70, 0, 256);
+    const [dblX, , dblZ] = templeMountToWorld(-36, 0, 256);
     expect(Math.abs(herod.huldaMetrics.tripleFootY - herod.huldaMetrics.t4TopY)).toBeLessThanOrEqual(0.5);
-    expect(herod.huldaMetrics.tripleFootY).toBeGreaterThanOrEqual(herod.huldaMetrics.tripleFootMaxTerrainY);
-    expect(herod.huldaMetrics.doubleFootY).toBeGreaterThanOrEqual(herod.huldaMetrics.doubleFootMaxTerrainY);
+    expect(herod.huldaMetrics.tripleFootY).toBeGreaterThanOrEqual(getTerrainHeight(tx, tz));
+    expect(herod.huldaMetrics.doubleFootY).toBeGreaterThanOrEqual(getTerrainHeight(dblX, dblZ));
     expect(herod.huldaMetrics.roadPortalGapM).toBeGreaterThanOrEqual(10.0);
+    for (const h of herod.placedHouses) {
+      const realDoorG = getTerrainHeight(h.doorWX, h.doorWZ);
+      const effGround = Math.max(realDoorG, h.padTopY);
+      expect(h.doorSillY).toBeGreaterThanOrEqual(effGround + 0.1);
+      expect(h.doorSillY).toBeLessThanOrEqual(realDoorG + 1.85);
+      expect(h.rawPadExposedM).toBeLessThanOrEqual(1.55);
+    }
     disposeObject3D(herod.group);
 
     // Unified Siloam coordinates across Hezekiah & Nehemiah (zero 140m teleportation!)
@@ -310,8 +320,39 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     const hez = buildHezekiahWorld('standard', shared);
     expect(hez.siloamMetrics.rimTop - hez.siloamMetrics.outerMinY).toBeLessThanOrEqual(1.25);
     expect(hez.siloamMetrics.waterY).toBeLessThan(hez.siloamMetrics.rimTop - 0.8);
-    expect(hez.placedHouses.length).toBeGreaterThanOrEqual(500);
+    // Urban ground coverage & nearest-neighbor edge gap (Loop #6 P1 gate — replaces simple house count!)
+    const hezFootArea = hez.placedHouses.reduce((sum, h) => sum + h.w * h.d, 0);
+    // Hezekiah wall area ≈ 315,897 m² -> assert >= 22% total walled-city footprint coverage!
+    expect(hezFootArea / 315897).toBeGreaterThanOrEqual(0.22);
+    const hezGaps = hez.placedHouses.map((a, i) => {
+      let best = Infinity;
+      for (let j = 0; j < hez.placedHouses.length; j += 1) {
+        if (i === j) continue;
+        const b = hez.placedHouses[j];
+        const d = Math.hypot(a.x - b.x, a.z - b.z) - (Math.min(a.w, a.d) + Math.min(b.w, b.d)) * 0.5;
+        if (d < best) best = d;
+      }
+      return Math.max(0, best);
+    }).sort((a, b) => a - b);
+    const hezMedianGap = hezGaps[Math.floor(hezGaps.length * 0.5)];
+    expect(hezMedianGap).toBeLessThanOrEqual(2.5);
     disposeObject3D(hez.group);
+
+    // Herod AD 30 unified lane-and-lot urban gate (no random scatter, tight doors, median gap <= 2.5m!)
+    const herodUrban = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
+    expect(herodUrban.placedHouses.length).toBeGreaterThanOrEqual(550);
+    const herodGaps = herodUrban.placedHouses.map((a, i) => {
+      let best = Infinity;
+      for (let j = 0; j < herodUrban.placedHouses.length; j += 1) {
+        if (i === j) continue;
+        const b = herodUrban.placedHouses[j];
+        const d = Math.hypot(a.x - b.x, a.z - b.z) - (Math.min(a.w, a.d) + Math.min(b.w, b.d)) * 0.5;
+        if (d < best) best = d;
+      }
+      return Math.max(0, best);
+    }).sort((a, b) => a - b);
+    expect(herodGaps[Math.floor(herodGaps.length * 0.5)]).toBeLessThanOrEqual(2.5);
+    disposeObject3D(herodUrban.group);
 
     const neh = buildNehemiahWorld('standard', shared);
     expect(neh.siloamMetrics.rimTop - neh.siloamMetrics.outerMinY).toBeLessThanOrEqual(1.25);

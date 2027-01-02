@@ -673,3 +673,135 @@ None.
 **Best order of work:** start with the P1 as a lot-based layout change. Raising house counts again will not fix it. P2 #1–#4 are in the same file and should be done in the same pass. Urban fabric alone cannot lift the score to 8.5; materials, massing and water also need to improve.
 
 VERDICT: FAIL
+
+
+---
+
+## Loop #6 — Local working tree (`ez-tree` GLBs + lane-and-lot urban v5) (VERDICT: FAIL · 7.86 / 10 · 0 P0 · 2 P1 · 10 P2)
+
+> `SESSION_ID: 33dd92cc-5135-43a7-8b8f-18293c60dd5e` · `DURATION: 2m55s`
+
+# M27.5 Loop #6 audit: local working tree
+
+**Result: FAIL, 7.86 / 10 (up from 7.60), with 0 P0, 2 P1 and 10 P2.** The BC cities improved most this loop. Two things block a pass: the lot generator still drops houses it should attach, and Herod's Hulda road stair drops to the wrong end of the route.
+
+**Limits of this audit**
+- It is read-only. I did not run `npm run check`, so the test results are yours.
+- Values marked "≈" are hand calculations from the code.
+- **`qa_7` is not a 1280×800 capture.** It displays at 1024×858, while the other nine display at 1024×640. Its stats pill is also missing, and that pill only shows at ≥1280 px (`SceneViewerShell.tsx:1415`). I can't confirm your 160,738 tris / 42 dc for it.
+
+## 1. Per-screenshot visual inspection log
+
+1. **`qa_1` David palace**
+   - **Improved:** Roofs are clean plaster, doors sit at grade, and the stair is readable.
+   - **Defects:** Houses are separate cubes with sand between them. The palace half of the city is bare, and no alleys are visible.
+2. **`qa_extra` palace landing**
+   - **Improved:** No hanging doors, and there is a coherent western row.
+   - **Defects:** Gaps remain between most houses. Roofs are blank, pale lids.
+3. **`qa_3` David slope**
+   - **Improved:** The best David frame, with a dense ridge.
+   - **Defects:** The Stepped Stone Structure still looks like wavy shingles. Its outcrops look like pale eggs set on sand.
+4. **`qa_2` Herod SE**
+   - **Improved:** Gethsemane's olives look good, and the green blobs are gone.
+   - **Defects:** The city is separate strips on bare hillside. The trail is still a thin pale zigzag.
+5. **`qa_extra` Hulda**
+   - **Improved:** All five portals are clear, and the main stairs are readable.
+   - **Defects:** The road stair plunges into the ground as a steep white chute, and the road ends beside it, unconnected. Houses are isolated, and the SE wall still descends in large blocks.
+6. **`qa_4` Solomon Gihon**
+   - **Improved:** The city is a compact mass.
+   - **Defects:** Gihon is a speck, so this frame can't prove a "full open pool". The foreground terrain is smeared and blotchy.
+7. **`qa_8` Solomon Temple**
+   - **Improved:** Still the strongest hero frame, with subtler paving variation.
+   - **Defects:** The paving grid still dominates. The inner court has a hard rectangular colour edge.
+8. **`qa_5` Hezekiah, tunnel off**
+   - **Improved:** The biggest gain of this loop. It finally reads as a crowded capital.
+   - **Defects:** Bare strips separate the rows, and the houses look uniform.
+9. **`qa_6` Hezekiah, tunnel on**
+   - **Improved:** Real street rows, a full Gihon pool, and clear chevrons and S-curve.
+   - **Defects:** The tunnel is a ribbon painted over the city wall. Its shafts float away from it, and I can't make out the portal frames.
+10. **`qa_7` Nehemiah**
+    - **Improved:** The ridge is densely filled.
+    - **Defects:** The terrain ends in a hard corner against the sky, in a default viewpoint. Houses are identical cubes.
+
+## 2. Loop #5 closure
+
+### P1
+
+| Item | Status | Code evidence | Visual evidence |
+|---|---|---|---|
+| Continuous urban fabric | **PARTIAL (P1)** | The lane generator exists and `scatterHouses` is gone, but lot placement is flawed (see P1 #1) | `qa_5` and `qa_6` are much better; `qa_1`, `qa_2` and the Hulda close-up are not continuous |
+
+### P2 items and HUD: 7 fixed, 6 partial
+
+| # | Item | Status | Note |
+|---|---|---|---|
+| 1 | Raised doors | **FIXED** | `sharedHouseKit.ts:351-370`, on all tiers |
+| 2 | Cobbled roofs | **FIXED** | `:372-376`, `:475`; confirmed on screen |
+| 3 | Stretched houses | **FIXED** | Batched world-scaled boxes; the test covers BC worlds only |
+| 4 | Footprint clearance | **FIXED** | `:758-787`, for walls, primary streets and exclusions; alleys are unchecked (P1 #1) |
+| 5 | Gihon water | **FIXED** | `sharedWaterFeatures.ts:31-42`; confirmed in `qa_6` |
+| 6 | Tunnel | **PARTIAL** | Good curve and chevrons, no real cutaway |
+| 7 | Court weathering | **PARTIAL** | Works on courts (`sharedMasonry.ts:443-472`), but is lost on cloned street paving |
+| 8 | Tests that cannot fail | **PARTIAL** | Gap and coverage checks are real; pad and portal checks are not |
+| 9 | Herod wall and trail | **PARTIAL** | Coping added; steps and a pale trail remain |
+| 10 | Trees | **FIXED** | Shared GLBs at `jerusalemArchitecture.ts:1981-1982` |
+| 11 | Hulda finish | **PARTIAL (now P1)** | Portals fixed; the road join is broken |
+| 12 | Stepped Stone Structure | **PARTIAL** | Irregular in code, still shingle-like |
+| 13 | HUD `dc` | **FIXED** | `SceneViewerShell.tsx:751-764, 915-917` |
+
+## 3. Scorecard
+
+| Category | Weight | Loop #1 | Loop #2 | Loop #3 | Loop #4 | Loop #5 | Loop #6 | Reason |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| 1. Grounding and terrain | 15% | 6.0 | 6.3 | 7.2 | 7.2 | 7.9 | **8.0** | Doors fixed; Hulda road stair broken |
+| 2. Silhouette and massing | 15% | 5.8 | 6.8 | 7.0 | 7.1 | 7.4 | **7.6** | Better city mass, still uniform cubes |
+| 3. UV and materials | 15% | 6.0 | 6.9 | 7.0 | 7.7 | 7.8 | **8.0** | Clean roofs; blurry terrain |
+| 4. Urban fabric and props | 15% | 5.0 | 6.6 | 6.0 | 6.5 | 6.9 | **7.6** | Hezekiah much better; Herod fragmented |
+| 5. Water and rock | 10% | 5.0 | 5.7 | 6.8 | 7.1 | 7.4 | **7.8** | Gihon fixed; weak outcrops |
+| 6. Historical fidelity | 10% | 7.0 | 7.3 | 7.4 | 7.5 | 7.7 | **8.0** | Credible refugee capital |
+| 7. Polish and readability | 10% | 5.8 | 6.5 | 6.9 | 7.2 | 7.6 | **7.8** | Better trees and portals; world edge visible |
+| 8. Code, performance and tests | 10% | 7.5 | 7.7 | 7.9 | 8.1 | 8.3 | **8.2** | Better metrics, but tests miss both P1 causes |
+
+**Weighted Overall Score: 7.86 / 10**
+
+## 4. Remaining findings
+
+### P0
+None.
+
+### P1
+
+1. **The lot generator drops or isolates houses it should attach** (`qa_1`, `qa_2`, `qa_extra` Hulda)
+   - **Rows restart every 10 m:** Alleys are sampled at 10 m (`sharedHouseKit.ts:95`), and `cursor` and `prev` reset on each segment (`:902-916`). Most segments therefore fit one house per side, so alley rows are rarely attached and rarely get yard walls.
+   - **The overlap test rejects valid neighbours:** It compares centre distance with 0.68 × the summed half-diagonals (`:747-750`), not the real footprints. An average Herod pair needs ≈10.4 m but sits ≈10 m apart.
+   - **Rows are too close together:** Two average Hezekiah rows need ≈22.7 m, but the spacing is 22 m (`hezekiahWorld.ts:110`). David, Solomon and Herod have the same problem. Back rows get rejected, which explains the bare strips.
+   - **Infill can block alleys:** Placement never checks `alleyPaths` (`:758-787`, `:982-986`).
+   - **The Pilgrimage Road has little frontage:** Segments under ≈8.1 m are skipped (`:907`), and this road is split at every 0.45 m of rise (`jerusalemMath.ts:415`).
+   - **Coverage is only tested for Hezekiah:** Herod's 960-house cap gives at most ≈16% of its ≈69 ha walled area, including the Temple Mount.
+   - **Fix:** Walk each lane as one continuous length, use an oriented-box overlap test, and set row spacing from lot depth. Reserve the alleys, and test coverage in all five eras.
+
+2. **Herod's Hulda road stair targets the height at Siloam** (`qa_extra` Hulda)
+   - **Cause:** `roadJoinY` uses `pilgrimPts[0]` (`jerusalemArchitecture.ts:1537-1539`). That list starts at Siloam, z = 768 (`jerusalemMath.ts:409-413`), and the filter at `:1465` keeps the order.
+   - **Effect:** The stair drops to about Siloam's height (≈22 m) within 13.5 m. The landing "bridge" goes to the same wrong height (`:1564-1566`).
+   - **Why it is P1:** It breaks the main pilgrim route in its own close-up, and the code comment claims "ZERO break".
+   - **Fix:** Use the last point of `pilgrimPts`. Test that the last stair step and the road slab differ by ≤0.35 m in height and have no horizontal gap.
+
+### P2
+
+1. **Triangle budget misses the shipped trees:** The Herod HUD shows 454,112, over the 450k standard limit (`jerusalemEras.test.ts:68`). Standard is the default quality, but I can't see which was used. Node tests use the fallback olive (≈244 tris), not the GLB (324). The HUD count also doesn't update after the GLB swap (`sharedEffects.ts:1100-1108`).
+2. **Tunnel:** `depthTest: false` still draws it over the wall (`hezekiahWorld.ts:270, 281`). The two shafts miss the curve by ≈21 m and ≈8 m (`:254-259` vs `:343`).
+3. **Tests that still cannot fail:**
+   - `rawPadExposedM` is computed from a value already capped at 1.25 (`sharedHouseKit.ts:812-817`).
+   - The portal gap is always 11.0 (`jerusalemArchitecture.ts:1507-1511`).
+   - Foot heights still derive from the terrain maximum (`:479-484`).
+4. **Herod SE wall:** the 14.5 m minimum height overrides the smoothing, and each segment has a flat top (`:1030`, `:1042-1064`).
+5. **Kidron trail:** still reads as a pale, hard-edged line (`:1596-1640`).
+6. **Stepped Stone Structure:** shingle-like courses and egg-shaped outcrops (`sharedRocks.ts:147-199`; `davidWorld.ts:167-178`).
+7. **Lost weathering:** `mPave = mFlagstone.clone()` does not copy `onBeforeCompile`, so the streets lose the effect (`hezekiahWorld.ts:138`, `solomonWorld.ts:109`, `nehemiahWorld.ts:158`).
+8. **Alley mask:** texels are ≈6.8 m wide, close to the 9.8 m lane width, so alleys blur away (`sharedHouseKit.ts:150, 231`).
+9. **Terrain presentation:** the world edge shows in `qa_7`, and the foreground in `qa_4` is smeared.
+10. **House variety:** most houses use the plain `lot` tier. Hezekiah allows only 150 detailed houses out of 1,280 (`hezekiahWorld.ts:362-363`).
+
+**Best order of work:** fix P1 #2 first, because it is a one-line index error plus a test. Then rework lot placement for P1 #1. Recapture `qa_7` at 1280×800 before Loop #7. Closing both P1s will not reach 8.5 alone; house variety, terrain and the tunnel also need to improve.
+
+VERDICT: FAIL

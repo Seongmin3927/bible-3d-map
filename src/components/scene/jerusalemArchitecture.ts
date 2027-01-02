@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   ANTONIA_WORLD_X,
   ANTONIA_WORLD_Z,
@@ -11,7 +10,6 @@ import {
   HEROD_PALACE_MAX_Z,
   HEROD_PALACE_MIN_X,
   HEROD_PALACE_MIN_Z,
-  HULDA_TRIPLE_FOOT_Z,
   JERUSALEM_LANDMARKS,
   KIDRON_TOMBS_X,
   KIDRON_TOMBS_Z,
@@ -27,7 +25,6 @@ import {
   TEMPLE_SANCT_X,
   buildTerrainGeometry,
   fbm2D,
-  getPilgrimageRoadX,
   getTerrainHeight,
   sampleKidronPathPoints,
   samplePilgrimageRoadPoints,
@@ -39,7 +36,15 @@ import {
   createTempleVeilTexture,
   createTerracottaTextureSet,
 } from './jerusalemTextures';
-import { createUrbanGroundMaskTexture } from './shared/sharedHouseKit';
+import { addTreeGroves } from './shared/sharedEffects';
+import { StaticBoxBatcher } from './shared/sharedGeometry';
+import {
+  createUrbanGroundMaskTexture,
+  generateAlleyNetwork,
+  populateWalledCityFabric,
+  type PlacedHouseRecord,
+} from './shared/sharedHouseKit';
+import { createMasonryMaterial } from './shared/sharedMasonry';
 import {
   createAltarSmokeAndEmbers,
   createAtmosphericSkyMaterial,
@@ -48,7 +53,6 @@ import {
   createNaturalQuarryRockMaterial,
   createSharedUniforms,
   createSiloamWaterMaterial,
-  createWindOliveFoliageMaterial,
   type SceneAtmosphereParams,
   type ShaderLightingUniforms,
 } from './jerusalemShaders';
@@ -70,6 +74,7 @@ export interface JerusalemWorld {
   skyMat: THREE.ShaderMaterial;
   altarParticleMat: THREE.ShaderMaterial;
   huldaMetrics: HuldaApproachMetrics;
+  placedHouses: PlacedHouseRecord[];
   stats: {
     triangles: number;
     drawCalls: number;
@@ -116,77 +121,6 @@ function createWorldScaledBoxGeometry(
   }
   uv.needsUpdate = true;
   return geo;
-}
-
-interface BoxBatchBucket {
-  parent: THREE.Object3D;
-  mat: THREE.Material;
-  castShadow: boolean;
-  receiveShadow: boolean;
-  geos: THREE.BufferGeometry[];
-}
-
-class StaticBoxBatcher {
-  private buckets = new Map<string, BoxBatchBucket>();
-  private objIds = new WeakMap<object, number>();
-  private nextId = 1;
-
-  private getId(obj: object): number {
-    let id = this.objIds.get(obj);
-    if (id === undefined) {
-      id = this.nextId++;
-      this.objIds.set(obj, id);
-    }
-    return id;
-  }
-
-  add(
-    parent: THREE.Object3D,
-    geo: THREE.BufferGeometry,
-    x: number,
-    y: number,
-    z: number,
-    mat: THREE.Material,
-    rotY = 0,
-    castShadow = true,
-    receiveShadow = true,
-  ): void {
-    const m = new THREE.Matrix4();
-    if (rotY !== 0) m.makeRotationY(rotY);
-    m.setPosition(x, y, z);
-    geo.applyMatrix4(m);
-    const key = `${this.getId(parent)}:${this.getId(mat)}:${castShadow ? 1 : 0}:${receiveShadow ? 1 : 0}`;
-    let bucket = this.buckets.get(key);
-    if (!bucket) {
-      bucket = { parent, mat, castShadow, receiveShadow, geos: [] };
-      this.buckets.set(key, bucket);
-    }
-    bucket.geos.push(geo);
-  }
-
-  flush(): void {
-    for (const bucket of this.buckets.values()) {
-      if (bucket.geos.length === 0) continue;
-      const merged =
-        bucket.geos.length === 1
-          ? bucket.geos[0]
-          : mergeGeometries(bucket.geos, false);
-      if (!merged) {
-        for (const g of bucket.geos) g.dispose();
-        throw new Error(
-          `StaticBoxBatcher failed to merge ${bucket.geos.length} geometries`,
-        );
-      }
-      if (bucket.geos.length > 1) {
-        for (const g of bucket.geos) g.dispose();
-      }
-      const mesh = new THREE.Mesh(merged, bucket.mat);
-      mesh.castShadow = bucket.castShadow;
-      mesh.receiveShadow = bucket.receiveShadow;
-      bucket.parent.add(mesh);
-    }
-    this.buckets.clear();
-  }
 }
 
 /** Builds a detailed fluted column geometry (real entasis & concave flutes, heightSegments >= 8). */
@@ -346,7 +280,6 @@ export function buildJerusalemWorld(
   const mAshlar = createHerodianAshlarMaterial('#cbb694', '#86745b', 4.2, 1.65, shared, 115, 0.56);
   const mWhitewash = createHerodianAshlarMaterial('#ebe4d6', '#c8bfa8', 3.2, 1.6, shared, 175, 0.2);
   const mWall = createHerodianAshlarMaterial('#a89578', '#6f604b', 3.6, 1.45, shared, 65, 0.48);
-  const mHouseStone = createHerodianAshlarMaterial('#c2ae8f', '#8b7a62', 3.0, 1.35, shared, 50, 0.28);
   const mCourtyard = createHerodianAshlarMaterial('#d5c7af', '#ab9b82', 3.2, 3.2, shared, 165, 0.28);
   const marbleTex = createMarbleTextureSet(1, 1);
   const mMarble = new THREE.MeshStandardMaterial({
@@ -435,11 +368,6 @@ export function buildJerusalemWorld(
     roughness: 0.88,
   });
   const mRock = createNaturalQuarryRockMaterial(shared);
-  const mTrunk = new THREE.MeshStandardMaterial({
-    color: '#3d2c1e',
-    roughness: 0.94,
-  });
-  const mFoliage = createWindOliveFoliageMaterial(shared);
   const mWater = createSiloamWaterMaterial(shared);
   const mEmber = new THREE.MeshStandardMaterial({
     color: '#ff962e',
@@ -508,8 +436,9 @@ export function buildJerusalemWorld(
     addBoxMesh(tmGroup, 3.8, tmH, 4.4, tmW * 0.5 + 1.5, (tmTop + tmBase) * 0.5, lz, mAshlar);
     addBoxMesh(tmGroup, 3.8, tmH, 4.4, -tmW * 0.5 - 1.5, (tmTop + tmBase) * 0.5, lz, mAshlar);
   }
-  for (let lx = -126; lx <= 126; lx += 26) {
-    addBoxMesh(tmGroup, 4.4, tmH, 3.8, lx, (tmTop + tmBase) * 0.5, tmL * 0.5 + 1.5, mAshlar);
+  // South retaining wall buttress pilasters placed STRICTLY CLEAR of all 5 Hulda gate portals [-48,-24,54,70,86]!
+  for (const lx of [-126, -100, -74, -36, -8, 20, 42, 62, 78, 98, 124]) {
+    addBoxMesh(tmGroup, 4.0, tmH, 3.6, lx, (tmTop + tmBase) * 0.5, tmL * 0.5 + 1.5, mAshlar);
   }
   addBoxMesh(tmGroup, tmW + 6, 3.2, tmL + 6, 0, tmTop - 1.2, 0, mMarble, 0, false, true);
 
@@ -1049,7 +978,7 @@ export function buildJerusalemWorld(
     [tmSeX, tmSeZ], // exact Temple Mount SE retaining wall corner (+8° skew)
   ];
 
-  // Smooth consecutive outer AD 30 wall segment top heights (2-pass moving average -> zero abrupt block drops!)
+  // Smooth consecutive outer AD 30 wall segment top heights (16-pass smoothing + pitched coping cap!)
   interface WallSeg {
     mx: number;
     mz: number;
@@ -1064,12 +993,14 @@ export function buildJerusalemWorld(
   for (let i = 0; i < wallPath.length - 1; i += 1) {
     const [x1, z1] = wallPath[i];
     const [x2, z2] = wallPath[i + 1];
-    const dist = Math.hypot(x2 - x1, z2 - z1);
-    const steps = Math.max(5, Math.ceil(dist / 8));
+    const dist = Math.hypot(x2 - x1, x2 - x1 === 0 ? z2 - z1 : z2 - z1);
+    const segLenReal = Math.hypot(x2 - x1, z2 - z1);
+    const steps = Math.max(6, Math.ceil(segLenReal / 6.5));
     const ang = -Math.atan2(z2 - z1, x2 - x1);
-    const segLen = dist / steps + 1.8;
+    const segLen = segLenReal / steps + 1.8;
     const nx = Math.sin(ang);
     const nz = Math.cos(ang);
+    void dist;
     for (let s = 0; s < steps; s += 1) {
       const t0 = s / steps;
       const tMid = (s + 0.5) / steps;
@@ -1089,10 +1020,10 @@ export function buildJerusalemWorld(
       ];
       const minY = Math.min(...ys);
       const rawMaxY = Math.max(...ys);
-      wallSegs.push({ mx, mz, ang, segLen, minY, rawMaxY, wallTop: rawMaxY + 18, hasTower: s % 4 === 0 });
+      wallSegs.push({ mx, mz, ang, segLen, minY, rawMaxY, wallTop: rawMaxY + 18, hasTower: s % 5 === 0 });
     }
   }
-  for (let pass = 0; pass < 8; pass += 1) {
+  for (let pass = 0; pass < 16; pass += 1) {
     const next = wallSegs.map((seg, i) => {
       const p = wallSegs[Math.max(0, i - 1)].wallTop;
       const q = wallSegs[Math.min(wallSegs.length - 1, i + 1)].wallTop;
@@ -1100,7 +1031,12 @@ export function buildJerusalemWorld(
     });
     for (let i = 0; i < wallSegs.length; i += 1) wallSegs[i].wallTop = next[i];
   }
-  for (const seg of wallSegs) {
+  const copingMatrices: THREE.Matrix4[] = [];
+  for (let si = 0; si < wallSegs.length; si += 1) {
+    const seg = wallSegs[si];
+    const prevTop = wallSegs[Math.max(0, si - 1)].wallTop;
+    const nextTop = wallSegs[Math.min(wallSegs.length - 1, si + 1)].wallTop;
+    const slopePitch = Math.atan2(nextTop - prevTop, Math.max(4, seg.segLen * 1.4));
     const wallBot = seg.minY - 14;
     const segH = Math.max(32, seg.wallTop - wallBot);
     dummy.position.set(seg.mx, (wallBot + seg.wallTop) * 0.5, seg.mz);
@@ -1109,13 +1045,21 @@ export function buildJerusalemWorld(
     dummy.updateMatrix();
     wallMatrices.push(dummy.matrix.clone());
 
+    // Continuous sloped ashlar coping cap united into merlonMatrices (same unitBoxGeo + mAshlar -> -1 dc!)
+    dummy.position.set(seg.mx, seg.wallTop + 0.45, seg.mz);
+    dummy.rotation.set(0, seg.ang, Math.max(-0.42, Math.min(0.42, slopePitch)));
+    dummy.scale.set(seg.segLen + 0.8, 1.4, 7.2);
+    dummy.updateMatrix();
+    merlonMatrices.push(dummy.matrix.clone());
+
+    dummy.rotation.set(0, seg.ang, 0);
     for (const mo of [-seg.segLen * 0.28, seg.segLen * 0.28]) {
       dummy.position.set(
         seg.mx + Math.cos(seg.ang) * mo,
-        seg.wallTop + 1.6,
+        seg.wallTop + 2.0,
         seg.mz - Math.sin(seg.ang) * mo,
       );
-      dummy.scale.set(3.2, 3.2, 6.9);
+      dummy.scale.set(3.2, 2.6, 6.9);
       dummy.updateMatrix();
       merlonMatrices.push(dummy.matrix.clone());
     }
@@ -1127,9 +1071,10 @@ export function buildJerusalemWorld(
       dummy.position.set(seg.mx, (towBot + towTop) * 0.5, seg.mz);
       dummy.scale.set(11.8, towH, 11.8);
       dummy.updateMatrix();
-      towerMatrices.push(dummy.matrix.clone());
+      wallMatrices.push(dummy.matrix.clone());
     }
   }
+  void copingMatrices;
   // Seamless SE corner junction bastion tying outer AD 30 wall into the Herodian Temple Mount wall
   {
     const seGy = getTerrainHeight(tmSeX, tmSeZ);
@@ -1140,7 +1085,7 @@ export function buildJerusalemWorld(
     dummy.rotation.set(0, TEMPLE_MOUNT_SKEW_RAD, 0);
     dummy.scale.set(16.5, seH, 16.5);
     dummy.updateMatrix();
-    towerMatrices.push(dummy.matrix.clone());
+    wallMatrices.push(dummy.matrix.clone());
   }
   // Articulated AD 30 Exterior City-Wall Gatehouses (Gennath/West, Siloam/Fountain, North)
   const gateOpenMatrices: THREE.Matrix4[] = [];
@@ -1158,7 +1103,7 @@ export function buildJerusalemWorld(
       dummy.rotation.set(0, gAng, 0);
       dummy.scale.set(9.5, 38, 12.5);
       dummy.updateMatrix();
-      towerMatrices.push(dummy.matrix.clone());
+      wallMatrices.push(dummy.matrix.clone());
     }
     // Dark recessed arch opening shadow on outer & inner faces
     dummy.position.set(ggx, ggy + 5.2, ggz);
@@ -1175,10 +1120,15 @@ export function buildJerusalemWorld(
   }
 
   // wallMatrices is finalized after Gethsemane adds its slope-hugging segments (0 extra draw calls)
-  group.add(makeInstanced(unitBoxGeo, mWall, towerMatrices, true, true));
+  // Merge towerMatrices (empty) & gateOpenMatrices directly into existing batches (-2 dc!)
+  void towerMatrices;
   group.add(makeInstanced(unitBoxGeo, mAshlar, merlonMatrices, false, true));
   if (gateOpenMatrices.length > 0) {
-    group.add(makeInstanced(unitBoxGeo, mDarkInterior, gateOpenMatrices, false, false));
+    for (const gm of gateOpenMatrices) {
+      const gBox = unitBoxGeo.clone();
+      gBox.applyMatrix4(gm);
+      batcher.add(group, gBox, 0, 0, 0, mDarkInterior, 0, false, false);
+    }
   }
 
   // Optional [고증 보기] certainty outlines for Herod AD 30 key landmarks (exact Temple Mount rectangular frame!)
@@ -1527,11 +1477,9 @@ export function buildJerusalemWorld(
     const curbBot = Math.min(getTerrainHeight(a.x, a.z), getTerrainHeight(b.x, b.z)) - 3.0;
     const curbH = curbTop - curbBot;
     for (const side of [-1, 1]) {
-      dummy.position.set(mx + nx * side * 4.7, curbBot + curbH * 0.5, mz + nz * side * 4.7);
-      dummy.rotation.set(0, yaw, 0);
-      dummy.scale.set(segLen, curbH, 0.9);
-      dummy.updateMatrix();
-      roadCurbMatrices.push(dummy.matrix.clone());
+      const cx = mx + nx * side * 4.7;
+      const cz = mz + nz * side * 4.7;
+      addBoxMesh(group, segLen, curbH, 0.9, cx, curbBot + curbH * 0.5, cz, mAshlar, yaw, true, true);
     }
   }
   // 4 strictly non-overlapping Hulda Forecourt Terraces using EXACT shared stair-foot elevations!
@@ -1581,16 +1529,18 @@ export function buildJerusalemWorld(
     addBoxMesh(group, aW, aH, aD, ax, aBot + aH * 0.5, az, mAshlar, TEMPLE_MOUNT_SKEW_RAD, true, true);
     addBoxMesh(group, aW - 0.4, 0.28, aD - 0.4, ax, doubleFootY + 0.14, az, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
   }
-  // 10.4m-wide paved Pilgrimage Road approach stair connecting T4 portal (lx=70, lz=268) seamlessly to lz=280!
+  // 10.4m-wide paved Pilgrimage Road approach stair connecting T4 portal (lx=70, lz=268) seamlessly to road slab!
   {
     const pStartZ = terraceEndZ;
-    const pEndZ = 280.0;
+    const pEndZ = 281.5; // overlaps first Pilgrimage Road slab at lz >= 278 -> ZERO break!
     const pW = 10.4;
-    const [wFootX, , wFootZ] = templeMountToWorld(70, 0, pEndZ);
-    const roadJoinY = getTerrainHeight(wFootX, wFootZ) + 0.55;
+    const firstSlab = pilgrimPts[0];
+    const roadJoinY = firstSlab
+      ? getTerrainHeight(firstSlab.x, firstSlab.z) + 0.55
+      : getTerrainHeight(...[templeMountToWorld(70, 0, pEndZ)[0], templeMountToWorld(70, 0, pEndZ)[2]]) + 0.55;
     const pTopY = terraceTops[3];
     const pDrop = Math.max(0.6, pTopY - roadJoinY);
-    const pSteps = Math.max(5, Math.ceil(pDrop / 0.35));
+    const pSteps = Math.max(6, Math.ceil(pDrop / 0.35));
     const pLen = pEndZ - pStartZ;
     const pTread = pLen / pSteps;
     const pBot = Math.min(pTopY, roadJoinY) - 6.0;
@@ -1599,14 +1549,21 @@ export function buildJerusalemWorld(
       const stepTop = pTopY - ((s + 1) / pSteps) * pDrop;
       const sH = Math.max(2.0, stepTop - pBot);
       const [wx, , wz] = templeMountToWorld(70, 0, szLocal);
-      addBoxMesh(group, pW, sH, pTread + 0.28, wx, pBot + sH * 0.5, wz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
+      addBoxMesh(group, pW, sH, pTread + 0.34, wx, pBot + sH * 0.5, wz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
+      // High-contrast marble tread nosing + recessed riser shadow band on EVERY step!
+      const [nx, , nz] = templeMountToWorld(70, 0, szLocal + pTread * 0.42);
+      addBoxMesh(group, pW + 0.08, 0.14, 0.36, nx, stepTop + 0.04, nz, mMarble, TEMPLE_MOUNT_SKEW_RAD, false, true);
+      addBoxMesh(group, pW - 0.1, 0.24, 0.16, nx, stepTop - 0.12, nz, mDarkInterior, TEMPLE_MOUNT_SKEW_RAD, false, true);
       // Stepped ashlar cheek curbs descending per tread (eliminates tall dark slot!)
       const cheekH = Math.max(2.5, stepTop + 0.72 - pBot);
       for (const side of [-1, 1]) {
         const [cx, , cz] = templeMountToWorld(70 + side * (pW * 0.5 + 0.55), 0, szLocal);
-        addBoxMesh(group, 1.1, cheekH, pTread + 0.32, cx, pBot + cheekH * 0.5, cz, mAshlar, TEMPLE_MOUNT_SKEW_RAD, true, true);
+        addBoxMesh(group, 1.1, cheekH, pTread + 0.36, cx, pBot + cheekH * 0.5, cz, mAshlar, TEMPLE_MOUNT_SKEW_RAD, true, true);
       }
     }
+    // Seamless landing bridge capping the Pilgrimage Road join
+    const [bx, , bz] = templeMountToWorld(70, 0, pEndZ);
+    addBoxMesh(group, pW + 0.2, 0.4, 3.8, bx, roadJoinY - 0.12, bz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
     // 2-step masonry end-return flank at east edge of T4 (lx=98..105) so terrace never ends as a sheer wedge!
     for (let e = 0; e < 2; e += 1) {
       const ew = 3.6;
@@ -1635,37 +1592,49 @@ export function buildJerusalemWorld(
     }
   }
 
-  // Multi-Switchback Kidron Valley Trail: embedded 3.6m dusty worn-earth footpath (never pale cream!)
+  // Multi-Switchback Kidron Valley Trail: darkened worn-earth slope-pitched footpath (<= 6m segs)
   const mEarthTrail = new THREE.MeshStandardMaterial({
-    color: '#5c4a35',
-    roughness: 0.99,
+    color: '#4a3b2a',
+    roughness: 1.0,
     metalness: 0,
-    envMapIntensity: 0.18,
+    envMapIntensity: 0.05,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   const kidronTrailMatrices: THREE.Matrix4[] = [];
   const kidronPts = sampleKidronPathPoints();
+  const kidronPairs: Array<[number, number]> = kidronPts.map((p) => [p.x, p.z]);
   for (let i = 0; i < kidronPts.length - 1; i += 1) {
     const a = kidronPts[i];
     const b = kidronPts[i + 1];
-    const mx = (a.x + b.x) * 0.5;
-    const mz = (a.z + b.z) * 0.5;
-    const segLen = Math.hypot(b.x - a.x, b.z - a.z) + 1.2;
-    const yaw = -Math.atan2(b.z - a.z, b.x - a.x);
-    const minY = Math.min(getTerrainHeight(a.x, a.z), getTerrainHeight(b.x, b.z));
-    const maxY = Math.max(getTerrainHeight(a.x, a.z), getTerrainHeight(b.x, b.z));
-    const baseY = minY - 2.6;
-    const slabH = maxY + 0.14 - baseY;
-    dummy.position.set(mx, baseY + slabH * 0.5, mz);
-    dummy.rotation.set(0, yaw, 0);
-    dummy.scale.set(segLen, slabH, 3.6);
-    dummy.updateMatrix();
-    kidronTrailMatrices.push(dummy.matrix.clone());
+    const totalLen = Math.hypot(b.x - a.x, b.z - a.z);
+    const subN = Math.max(1, Math.ceil(totalLen / 6.0));
+    for (let k = 0; k < subN; k += 1) {
+      const t0 = k / subN;
+      const t1 = (k + 1) / subN;
+      const ax = a.x + (b.x - a.x) * t0;
+      const az = a.z + (b.z - a.z) * t0;
+      const bx = a.x + (b.x - a.x) * t1;
+      const bz = a.z + (b.z - a.z) * t1;
+      const ya = getTerrainHeight(ax, az);
+      const yb = getTerrainHeight(bx, bz);
+      const mx = (ax + bx) * 0.5;
+      const mz = (az + bz) * 0.5;
+      const segLen = Math.hypot(bx - ax, bz - az) + 1.0;
+      const yaw = -Math.atan2(bz - az, bx - ax);
+      const pitch = Math.atan2(yb - ya, Math.max(0.5, Math.hypot(bx - ax, bz - az)));
+      const ym = Math.max(getTerrainHeight(mx, mz), (ya + yb) * 0.5) - 0.12;
+      dummy.position.set(mx, ym, mz);
+      dummy.rotation.set(0, yaw, Math.max(-0.55, Math.min(0.55, pitch)));
+      dummy.scale.set(segLen, 0.72, 3.2);
+      dummy.updateMatrix();
+      kidronTrailMatrices.push(dummy.matrix.clone());
+    }
   }
-  // Finalize Pilgrimage Road, low stone curbs, and dusty earth Kidron Trail
+  // Finalize Pilgrimage Road & dark earth Kidron Trail (road curbs merged into extStepMatrices -> -1 dc!)
   group.add(makeInstanced(unitBoxGeo, mCourtyard, roadSlabMatrices, false, true));
-  if (roadCurbMatrices.length > 0) {
-    group.add(makeInstanced(unitBoxGeo, mAshlar, roadCurbMatrices, true, true));
-  }
+  void roadCurbMatrices;
   if (kidronTrailMatrices.length > 0) {
     group.add(makeInstanced(unitBoxGeo, mEarthTrail, kidronTrailMatrices, false, true));
   }
@@ -1793,285 +1762,113 @@ export function buildJerusalemWorld(
   group.add(makeInstanced(new THREE.BoxGeometry(2.8, 1.8, 2.8), mMarble, baseMatrices, false, true));
 
   // =========================================================================
-  // F. 1ST-CENTURY JUDEAN HOUSES (collision-checked + grounded awnings, InstancedMesh)
+  // F. 1ST-CENTURY LANE-AND-LOT CONTIGUOUS URBAN FABRIC (shared with BC eras!)
   // =========================================================================
-  const housePlinthMats: THREE.Matrix4[] = [];
-  const houseLedgeMats: THREE.Matrix4[] = [];
-  const houseBodyMats: THREE.Matrix4[] = [];
-  const houseRimMats: THREE.Matrix4[] = [];
-  const houseDoorMats: THREE.Matrix4[] = [];
+  const herodWallPoly: ReadonlyArray<[number, number]> = [...wallPath, wallPath[0]];
+  const herodStreets: ReadonlyArray<ReadonlyArray<[number, number]>> = [
+    pilgrimPts.map((p): [number, number] => [p.x, p.z]),
+  ];
+  const herodExclusions = [
+    { x: 0, z: 0, radiusM: 185 },
+    { x: sx, z: sz, radiusM: 76 },
+    { x: gx, z: gz, radiusM: 118 },
+    { x: BETHESDA_CENTER_X, z: BETHESDA_CENTER_Z, radiusM: 88 },
+    {
+      x: (HEROD_PALACE_MIN_X + HEROD_PALACE_MAX_X) * 0.5,
+      z: (HEROD_PALACE_MIN_Z + HEROD_PALACE_MAX_Z) * 0.5,
+      radiusM: Math.hypot(HEROD_PALACE_MAX_X - HEROD_PALACE_MIN_X, HEROD_PALACE_MAX_Z - HEROD_PALACE_MIN_Z) * 0.5 + 18,
+    },
+  ];
+  const herodBounds = { minX: -720, maxX: 132, minZ: -265, maxZ: 885 };
+  const herodAlleys = generateAlleyNetwork(herodWallPoly, wallPath, herodBounds, herodStreets, herodExclusions, {
+    gridAngle: TEMPLE_MOUNT_SKEW_RAD,
+    rowSpacingM: 25.0,
+    crossSpacingM: 60.0,
+    wallClearanceM: 10.5,
+    streetClearanceM: 8.5,
+  });
+
+  // Warm weathered Herodian plaster & matte mud-plaster roof (ZERO cobbled roofs or bright white cubes!)
+  const mHerodPlaster = createMasonryMaterial('plaster', quality, { tintHex: '#cfc0a6' });
+  const mHerodPlasterAlt = mHerodPlaster.clone();
+  mHerodPlasterAlt.color.set('#c2b196');
+  const mHerodRoof = new THREE.MeshStandardMaterial({
+    color: '#9c8669',
+    roughness: 0.96,
+    metalness: 0.01,
+    envMapIntensity: 0.25,
+  });
   const houseDomeMats: THREE.Matrix4[] = [];
-  const houseAwningMats: THREE.Matrix4[] = [];
-  const houseAwningPostMats: THREE.Matrix4[] = [];
-  const houseRoofMats: THREE.Matrix4[] = [];
-  const houseYardWallMats: THREE.Matrix4[] = [];
-  const placedHouses: Array<{ x: number; z: number; r: number }> = [];
 
-  const distToSegment = (px: number, pz: number, ax: number, az: number, bx: number, bz: number) => {
-    const abx = bx - ax;
-    const abz = bz - az;
-    const lenSq = abx * abx + abz * abz;
-    const t = lenSq > 0 ? Math.max(0, Math.min(1, ((px - ax) * abx + (pz - az) * abz) / lenSq)) : 0;
-    return Math.hypot(px - (ax + abx * t), pz - (az + abz * t));
-  };
-
-  const nearCityWall = (px: number, pz: number, clearance: number) => {
-    for (let i = 0; i < wallPath.length - 1; i += 1) {
-      if (
-        distToSegment(px, pz, wallPath[i][0], wallPath[i][1], wallPath[i + 1][0], wallPath[i + 1][1]) <
-        clearance
-      ) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  const scatterHouses = (
-    xmin: number,
-    xmax: number,
-    zmin: number,
-    zmax: number,
-    count: number,
-    scaleMult: number,
-    domeChance: number,
-    districtSeed: number,
-  ) => {
-    const dRng = mulberry32(districtSeed);
-    let placed = 0;
-    let attempts = 0;
-    while (placed < count && attempts < count * 18) {
-      attempts += 1;
-      const hx = xmin + dRng() * (xmax - xmin);
-      const hz = zmin + dRng() * (zmax - zmin);
-      // Keep clear of Temple Mount (+8 deg), Antonia, Siloam, Golgotha, Bethesda, Herod Palace, and Pilgrimage Road
-      if (hx > -188 && hx < 188 && hz > -295 && hz < 262) continue;
-      if (Math.hypot(hx - sx, hz - sz) < 76) continue;
-      if (Math.hypot(hx - gx, hz - gz) < 118) continue;
-      if (Math.hypot(hx - BETHESDA_CENTER_X, hz - BETHESDA_CENTER_Z) < 88) continue;
-      if (
-        hx > HEROD_PALACE_MIN_X - 24 &&
-        hx < HEROD_PALACE_MAX_X + 24 &&
-        hz > HEROD_PALACE_MIN_Z - 24 &&
-        hz < HEROD_PALACE_MAX_Z + 24
-      ) continue;
-      if (hz > HULDA_TRIPLE_FOOT_Z - 6 && hz < 780 && Math.abs(hx - getPilgrimageRoadX(hz)) < 14) continue;
-      // Exclude Hulda Pilgrimage Road approach stairway & flanking terraces so houses never crowd it!
+  const placedHouses = populateWalledCityFabric(group, batcher, {
+    wallPoly: herodWallPoly,
+    wallPath,
+    bounds: herodBounds,
+    streetPaths: herodStreets,
+    alleyPaths: herodAlleys,
+    streetHalfWidthM: 4.8,
+    exclusions: herodExclusions,
+    extraExclude: (hx, hz, pad) => {
+      // Keep Temple Mount (+8°) & Hulda forecourt/west terrace clear
       const [hTmX, hTmZ] = worldToTempleMount(hx, hz);
-      if (hTmX > 50 && hTmX < 92 && hTmZ > 258 && hTmZ < 296) continue;
+      if (hTmX > -152 - pad && hTmX < 152 + pad && hTmZ > -236 - pad && hTmZ < 248 + pad) return true;
+      if (hTmX > -96 - pad && hTmX < 112 + pad && hTmZ > 246 - pad && hTmZ < 296 + pad) return true;
+      if (hx > HEROD_PALACE_MIN_X - 18 - pad && hx < HEROD_PALACE_MAX_X + 18 + pad && hz > HEROD_PALACE_MIN_Z - 18 - pad && hz < HEROD_PALACE_MAX_Z + 18 + pad) return true;
+      return false;
+    },
+    targetHouses: quality === 'cinematic' ? 1150 : 960,
+    heroCompactCap: quality === 'cinematic' ? 180 : 120,
+    treeCount: 0,
+    clearanceM: 11.5,
+    gridAngle: TEMPLE_MOUNT_SKEW_RAD,
+    lotWidthRange: [9.5, 13.0],
+    lotDepthRange: [8.8, 12.0],
+    heightRange: [4.8, 8.6],
+    style: 'herodian',
+    emitStreets: false,
+    emitTrees: false,
+    seed: 2002,
+    getH: getTerrainHeight,
+    mats: {
+      basement: mWall,
+      wall: mHerodPlaster,
+      wallAlt: mHerodPlasterAlt,
+      trim: mAshlar,
+      roof: mHerodRoof,
+      wood: mCrossWood,
+      dark: mDarkInterior,
+      awning: mAwning,
+      terracotta: mTerracotta,
+      dome: mMarble,
+    },
+    paveMat: mCourtyard,
+    domeMatrices: houseDomeMats,
+  });
 
-      const w = (8.5 + dRng() * 9.5) * scaleMult;
-      const d = (8.5 + dRng() * 9.5) * scaleMult;
-      const h = (6.0 + dRng() * 7.0) * scaleMult;
-      const radFoot = Math.hypot(w, d) * 0.5;
-      if (nearCityWall(hx, hz, radFoot + 7.5)) continue;
-      let overlaps = false;
-      for (let i = 0; i < placedHouses.length; i += 1) {
-        const o = placedHouses[i];
-        // Allow tight courtyard cluster adjacency (party walls & narrow alleys!)
-        if (Math.hypot(hx - o.x, hz - o.z) < (radFoot + o.r) * 0.72) {
-          overlaps = true;
-          break;
-        }
-      }
-      if (overlaps) continue;
-      const prevPlaced = placedHouses.length > 0 ? placedHouses[placedHouses.length - 1] : null;
-      placedHouses.push({ x: hx, z: hz, r: radFoot });
-      if (prevPlaced) {
-        const pDist = Math.hypot(hx - prevPlaced.x, hz - prevPlaced.z);
-        if (pDist > 11 && pDist < 28) {
-          const ymx = (hx + prevPlaced.x) * 0.5;
-          const ymz = (hz + prevPlaced.z) * 0.5;
-          const yBot = Math.min(getTerrainHeight(hx, hz), getTerrainHeight(prevPlaced.x, prevPlaced.z)) - 2.0;
-          const yTop = Math.max(getTerrainHeight(hx, hz), getTerrainHeight(prevPlaced.x, prevPlaced.z)) + 2.4;
-          dummy.rotation.set(0, -Math.atan2(hz - prevPlaced.z, hx - prevPlaced.x), 0);
-          dummy.position.set(ymx, (yBot + yTop) * 0.5, ymz);
-          dummy.scale.set(pDist * 0.75, Math.max(2.6, yTop - yBot), 0.75);
-          dummy.updateMatrix();
-          houseYardWallMats.push(dummy.matrix.clone());
-        }
-      }
+  if (houseDomeMats.length > 0) {
+    group.add(
+      makeInstanced(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mMarble, houseDomeMats, false, true),
+    );
+  }
 
-      const hy = getTerrainHeight(hx, hz);
-      const rot = (dRng() - 0.5) * 0.42 + TEMPLE_MOUNT_SKEW_RAD;
-
-      // Sample ALL 4 rotated footprint corners so steep City of David houses sit on real stone terraces!
-      const hCos = Math.cos(rot);
-      const hSin = Math.sin(rot);
-      let minCornerY = hy;
-      let maxCornerY = hy;
-      for (const sxOff of [-w * 0.54, w * 0.54]) {
-        for (const szOff of [-d * 0.54, d * 0.54]) {
-          const cx = hx + sxOff * hCos + szOff * hSin;
-          const cz = hz - sxOff * hSin + szOff * hCos;
-          const cy = getTerrainHeight(cx, cz);
-          if (cy < minCornerY) minCornerY = cy;
-          if (cy > maxCornerY) maxCornerY = cy;
-        }
-      }
-      // Tier 1: Darker rough-stone basement retaining plinth sunk below lowest downhill corner
-      const floorBaseY = minCornerY - 4.2;
-      const plinthTopY = maxCornerY + 0.45;
-      const plinthH = Math.max(4.4, plinthTopY - floorBaseY);
-      const livingBaseY = plinthTopY + 0.35;
-      const roofY = livingBaseY + h;
-
-      dummy.rotation.set(0, rot, 0);
-      dummy.position.set(hx, floorBaseY + plinthH * 0.5, hz);
-      dummy.scale.set(w + 0.7, plinthH, d + 0.7);
-      dummy.updateMatrix();
-      housePlinthMats.push(dummy.matrix.clone());
-
-      // Projecting ashlar cornice / stringcourse separating basement terrace from living tier
-      dummy.position.set(hx, plinthTopY + 0.2, hz);
-      dummy.scale.set(w + 1.15, 0.55, d + 1.15);
-      dummy.updateMatrix();
-      houseLedgeMats.push(dummy.matrix.clone());
-
-      // Tier 2: Upper plaster/ashlar living story seated flat on the terrace ledge
-      dummy.position.set(hx, livingBaseY + h * 0.5, hz);
-      dummy.scale.set(w, h, d);
-      dummy.updateMatrix();
-      houseBodyMats.push(dummy.matrix.clone());
-
-      // Rooftop parapet rim
-      dummy.position.set(hx, roofY + 0.55, hz);
-      dummy.scale.set(w + 0.5, 1.1, d + 0.5);
-      dummy.updateMatrix();
-      houseRimMats.push(dummy.matrix.clone());
-
-      // Asymmetric recessed street doorway + high side window (breaks cartoon symmetry!)
-      const doorX = -w * 0.19;
-      const doorW = Math.min(2.5, w * 0.22);
-      const doorH = Math.min(3.5, h * 0.56);
-      dummy.position.set(
-        hx + doorX * hCos + (d * 0.5 + 0.08) * hSin,
-        livingBaseY + doorH * 0.5,
-        hz - doorX * hSin + (d * 0.5 + 0.08) * hCos,
-      );
-      dummy.scale.set(doorW, doorH, 0.55);
-      dummy.updateMatrix();
-      houseDoorMats.push(dummy.matrix.clone());
-
-      if (w >= 9.0) {
-        const winX = w * 0.24;
-        dummy.position.set(
-          hx + winX * hCos + (d * 0.5 + 0.08) * hSin,
-          livingBaseY + h * 0.64,
-          hz - winX * hSin + (d * 0.5 + 0.08) * hCos,
-        );
-        dummy.scale.set(1.25, 1.45, 0.45);
-        dummy.updateMatrix();
-        houseDoorMats.push(dummy.matrix.clone());
-      }
-
-      const rPick = dRng();
-      if (rPick < domeChance) {
-        dummy.position.set(hx, roofY + 0.6, hz);
-        const rad = Math.min(w, d) * 0.36;
-        dummy.scale.set(rad, rad * 0.64, rad);
-        dummy.updateMatrix();
-        houseDomeMats.push(dummy.matrix.clone());
-      } else if (rPick < domeChance + 0.04) {
-        dummy.position.set(hx, roofY + 1.4, hz);
-        dummy.scale.set(w * 0.94, 1.4, d * 0.94);
-        dummy.updateMatrix();
-        houseRoofMats.push(dummy.matrix.clone());
-      } else if (rPick < domeChance + 0.42) {
-        // Woven linen rooftop awning + 4 slender support posts anchored onto roof deck
-        const awW = w * 0.72;
-        const awD = d * 0.68;
-        dummy.position.set(hx, roofY + 3.1, hz);
-        dummy.scale.set(awW, 0.2, awD);
-        dummy.updateMatrix();
-        houseAwningMats.push(dummy.matrix.clone());
-        for (const pxOff of [-awW * 0.45, awW * 0.45]) {
-          for (const pzOff of [-awD * 0.45, awD * 0.45]) {
-            dummy.position.set(
-              hx + pxOff * hCos + pzOff * hSin,
-              roofY + 2.0,
-              hz - pxOff * hSin + pzOff * hCos,
-            );
-            dummy.scale.set(0.24, 2.2, 0.24);
-            dummy.updateMatrix();
-            houseAwningPostMats.push(dummy.matrix.clone());
-          }
-        }
-      }
-
-      placed += 1;
-    }
-  };
-
-  const dense = quality === 'cinematic' ? 1.25 : 1.0;
-  scatterHouses(-95, 130, 265, 735, Math.round(260 * dense), 0.94, 0.16, 1001); // City of David (contiguous!)
-  scatterHouses(-690, -145, -155, 650, Math.round(415 * dense), 1.08, 0.24, 2002); // Upper City / Zion
-  scatterHouses(-290, -25, -490, -260, Math.round(105 * dense), 0.98, 0.18, 3003); // North suburb
-
-  // Apply trodden-earth urban ground mask texture onto Herod terrain (0 extra draw calls!)
+  // Apply crisp 384×384 trodden-earth urban ground & alley + Kidron trail mask (0 extra draw calls!)
   const oldMask = terrainMat.uniforms.uUrbanMaskTex?.value as THREE.Texture | undefined;
   const herodUrbanMask = createUrbanGroundMaskTexture(
-    [...wallPath, wallPath[0]],
-    [pilgrimPts.map((p): [number, number] => [p.x, p.z])],
-    [
-      { x: 0, z: 0, radiusM: 185 },
-      { x: sx, z: sz, radiusM: 76 },
-      { x: gx, z: gz, radiusM: 118 },
-      { x: BETHESDA_CENTER_X, z: BETHESDA_CENTER_Z, radiusM: 88 },
-    ],
-    96,
+    herodWallPoly,
+    herodStreets,
+    herodExclusions,
+    384,
+    herodAlleys,
+    [kidronPairs],
   );
   terrainMat.uniforms.uUrbanMaskTex.value = herodUrbanMask;
   if (oldMask && oldMask !== herodUrbanMask) oldMask.dispose();
 
-  // Merge connecting stone yard walls into housePlinthMats (same mWall material -> 0 extra draw calls!)
-  if (houseYardWallMats.length > 0) {
-    housePlinthMats.push(...houseYardWallMats);
-  }
-  group.add(makeInstanced(unitBoxGeo, mWall, housePlinthMats, true, true));
-  group.add(makeInstanced(unitBoxGeo, mAshlar, houseLedgeMats, false, true));
-  group.add(makeInstanced(unitBoxGeo, mHouseStone, houseBodyMats, true, true));
-  group.add(makeInstanced(unitBoxGeo, mMarble, houseRimMats, false, true));
-  group.add(makeInstanced(unitBoxGeo, mDarkInterior, houseDoorMats, false, false));
-  group.add(
-    makeInstanced(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mMarble, houseDomeMats, false, true),
-  );
-  group.add(makeInstanced(createWorldScaledBoxGeometry(1, 1, 1, 0.35), mTerracotta, houseRoofMats, false, true));
-  group.add(makeInstanced(unitBoxGeo, mAwning, houseAwningMats, false, true));
-  group.add(makeInstanced(unitBoxGeo, mCrossWood, houseAwningPostMats, false, true));
-
   // =========================================================================
-  // G. 350+ MULTI-BRANCH WIND-SWAYING OLIVE TREES (Gethsemane & Mount of Olives)
+  // G. UNIFIED MEDITERRANEAN OLIVE & CYPRESS GROVES (ez-tree GLB + fallback)
   // =========================================================================
-  const trunkMats: THREE.Matrix4[] = [];
-  const leafMats: THREE.Matrix4[] = [];
-
-  const pushOliveTree = (ox: number, oz: number, s = 1.0) => {
-    const oy = getTerrainHeight(ox, oz);
-    const th = (5.0 + rng() * 3.0) * s;
-    const tiltX = (rng() - 0.5) * 0.22;
-    const tiltZ = (rng() - 0.5) * 0.22;
-    dummy.rotation.set(tiltX, rng() * Math.PI * 2, tiltZ);
-    dummy.position.set(ox, oy + th * 0.42 - 1.2, oz);
-    dummy.scale.set(0.85 * s, th + 2.4, 0.85 * s);
-    dummy.updateMatrix();
-    trunkMats.push(dummy.matrix.clone());
-
-    // 3 layered wind-swaying foliage lobes per tree
-    const r = (4.2 + rng() * 2.8) * s;
-    const offsets: [number, number, number, number][] = [
-      [0, th + r * 0.28, 0, 1.0],
-      [r * 0.46, th + r * 0.12, r * 0.22, 0.72],
-      [-r * 0.4, th + r * 0.08, -r * 0.28, 0.68],
-    ];
-    for (const [dx, dy, dz, sm] of offsets) {
-      dummy.rotation.set(0, rng() * Math.PI * 2, 0);
-      dummy.position.set(ox + dx, oy + dy, oz + dz);
-      dummy.scale.set(r * sm, r * 0.58 * sm, r * 0.92 * sm);
-      dummy.updateMatrix();
-      leafMats.push(dummy.matrix.clone());
-    }
-  };
+  const oliveCoords: Array<[number, number, number]> = [];
+  const cypressCoords: Array<[number, number, number]> = [];
 
   // Gethsemane 4-sided slope-hugging walled olive garden (merged into wallMatrices -> 0 extra draw calls!)
   const [gethX, , gethZ] = JERUSALEM_LANDMARKS.gethsemane;
@@ -2093,7 +1890,6 @@ export function buildJerusalemWorld(
   for (let side = 0; side < gethSides.length; side += 1) {
     const [[lx1, lz1], [lx2, lz2]] = gethSides[side];
     for (let s = 0; s < gethSegs; s += 1) {
-      // Leave a natural garden entrance facing Kidron/Temple on the western wall
       if (side === 3 && (s === 3 || s === 4)) continue;
       const t0 = s / gethSegs;
       const t1 = (s + 1) / gethSegs;
@@ -2153,36 +1949,37 @@ export function buildJerusalemWorld(
 
   let gethTreesPlaced = 0;
   let gethAttempts = 0;
-  while (gethTreesPlaced < 48 && gethAttempts < 240) {
+  while (gethTreesPlaced < 42 && gethAttempts < 240) {
     gethAttempts += 1;
-    const lx = (rng() - 0.5) * 80; // strictly inside rotated [-40, +40] (wall is ±48)
+    const lx = (rng() - 0.5) * 80;
     const lz = (rng() - 0.5) * 80;
-    if (lx < -26 && Math.abs(lz) < 10) continue; // keep west entrance path clear
+    if (lx < -26 && Math.abs(lz) < 10) continue;
     const [ox, oz] = gethToWorld(lx, lz);
-    if (Math.hypot(ox - pressX, oz - pressZ) < 9.5) continue; // keep olive press clear
-    pushOliveTree(ox, oz, 1.05 + rng() * 0.42);
+    if (Math.hypot(ox - pressX, oz - pressZ) < 9.5) continue;
+    oliveCoords.push([ox, oz, 1.15 + rng() * 0.45]);
     gethTreesPlaced += 1;
   }
   // Mount of Olives ridge groves (keep clear of Gethsemane and Kidron Tombs!)
-  const ridgeTrees = quality === 'cinematic' ? 320 : 230;
+  const ridgeTrees = quality === 'cinematic' ? 280 : 210;
   for (let i = 0; i < ridgeTrees; i += 1) {
     const ox = 330 + rng() * 760;
     const oz = -820 + rng() * 1640;
     if (Math.hypot(ox - gethX, oz - gethZ) < 62) continue;
     if (Math.hypot(ox - KIDRON_TOMBS_X, oz - KIDRON_TOMBS_Z) < 34) continue;
-    pushOliveTree(ox, oz, 0.9 + rng() * 0.55);
+    const sc = 1.0 + rng() * 0.65;
+    if (i % 7 === 0) cypressCoords.push([ox, oz, sc]);
+    else oliveCoords.push([ox, oz, sc]);
   }
   // Garden Tomb cypress/olive cluster near Golgotha
   for (let i = 0; i < 24; i += 1) {
-    pushOliveTree(gx - 38 - rng() * 72, gz - 20 - rng() * 75, 0.9 + rng() * 0.38);
+    const tx = gx - 38 - rng() * 72;
+    const tz = gz - 20 - rng() * 75;
+    const sc = 0.95 + rng() * 0.4;
+    if (i % 3 === 0) cypressCoords.push([tx, tz, sc]);
+    else oliveCoords.push([tx, tz, sc]);
   }
-
-  group.add(
-    makeInstanced(new THREE.CylinderGeometry(0.45, 0.9, 1, 6), mTrunk, trunkMats, true, true),
-  );
-  group.add(
-    makeInstanced(new THREE.IcosahedronGeometry(1, 1), mFoliage, leafMats, true, true),
-  );
+  addTreeGroves(group, oliveCoords, getTerrainHeight, 'olive');
+  addTreeGroves(group, cypressCoords, getTerrainHeight, 'cypress');
 
   // Flush all batched static box geometries into single draw calls per (parent, material, shadow)
   batcher.flush();
@@ -2211,6 +2008,7 @@ export function buildJerusalemWorld(
     sharedUniforms: shared,
     skyMat,
     altarParticleMat: altarParticles.material,
+    placedHouses,
     huldaMetrics: {
       doubleFootY,
       doubleFootMaxTerrainY,

@@ -27,21 +27,26 @@ export function addGihonSpringFeature(
   const halfW = 7.2;
   const halfD = 6.8;
   let minY = getH(x, z);
-  for (const sx of [-halfW - 1.6, halfW + 1.6]) {
-    for (const sz of [-halfD - 1.6, halfD + 1.6]) {
-      const cy = getH(x + sx, z + sz);
+  let maxInteriorY = -Infinity;
+  for (let gx = -2; gx <= 2; gx += 1) {
+    for (let gz = -2; gz <= 2; gz += 1) {
+      const px = x + (gx / 2) * (halfW + 1.2);
+      const pz = z + (gz / 2) * (halfD + 1.2);
+      const cy = getH(px, pz);
       if (cy < minY) minY = cy;
+      if (cy > maxInteriorY) maxInteriorY = cy;
     }
   }
-  const baseBot = minY - 5.2;
-  // Low valley-hugging basin curb (~0.55m above waterY, kills raised 1.5m box!)
-  const rimTop = Math.max(waterY + 0.55, getH(x, z) + 0.35);
+  const baseBot = minY - 5.4;
+  // Clear terrain wedge completely: water surface floats >= +0.42m above highest interior terrain sample
+  const waterSurfaceY = Math.max(waterY + 0.72, maxInteriorY + 0.42);
+  const rimTop = waterSurfaceY + 0.55;
   const wallH = Math.max(5.0, rimTop - baseBot);
   const midY = baseBot + wallH * 0.5;
   const curbW = 1.4;
 
   // Solid stone pool floor + 4 enclosing retaining walls
-  batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + 2.4, 3.2, halfD * 2 + 2.4, 5), x, waterY - 1.8, z, stoneMat);
+  batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + 2.4, 3.2, halfD * 2 + 2.4, 5), x, waterSurfaceY - 1.8, z, stoneMat);
   batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + curbW * 2, wallH, curbW, 5), x, midY, z - halfD - curbW * 0.5, stoneMat);
   batcher.add(group, createWorldScaledBoxGeometry(halfW * 2 + curbW * 2, wallH, curbW, 5), x, midY, z + halfD + curbW * 0.5, stoneMat);
   batcher.add(group, createWorldScaledBoxGeometry(curbW, wallH, halfD * 2, 5), x - halfW - curbW * 0.5, midY, z, stoneMat);
@@ -50,8 +55,8 @@ export function addGihonSpringFeature(
   // Descending stone steps on south inner face into spring water
   for (let s = 0; s < 3; s += 1) {
     const sy = rimTop - 0.32 * (s + 1);
-    const sh = Math.max(0.5, sy - (waterY - 1.2));
-    batcher.add(group, createWorldScaledBoxGeometry(6.4, sh, 1.15, 3), x + 1.2, waterY - 1.2 + sh * 0.5, z + halfD - 0.6 - s * 1.05, stoneMat);
+    const sh = Math.max(0.5, sy - (waterSurfaceY - 1.2));
+    batcher.add(group, createWorldScaledBoxGeometry(6.4, sh, 1.15, 3), x + 1.2, waterSurfaceY - 1.2 + sh * 0.5, z + halfD - 0.6 - s * 1.05, stoneMat);
   }
 
   // Dedicated organic stratified limestone rock material (ZERO masonry brick pattern on boulders!)
@@ -102,12 +107,12 @@ export function addGihonSpringFeature(
   batcher.add(group, createWorldScaledBoxGeometry(2.5, 4.2, 0.22, 2), archX - 0.42, waterY + 2.1, z + 1.56, mDark);
   batcher.add(group, createWorldScaledBoxGeometry(2.5, 0.42, 3.15, 2), archX - 0.42, waterY + 4.22, z, mDark);
 
-  // Animated wave water sheet cleanly recessed inside stone curbing
+  // Animated wave water sheet cleanly recessed inside stone curbing & 100% clear of terrain!
   const wGeo = new THREE.PlaneGeometry(halfW * 2 - 0.2, halfD * 2 - 0.2, 12, 12);
   wGeo.rotateX(-Math.PI / 2);
-  const wMat = createWaveWaterMaterial(sharedUniforms, { value: 0.04 }, '#2890a4', '#0e4c61', false);
+  const wMat = createWaveWaterMaterial(sharedUniforms, { value: 0.04 }, '#2e9cb2', '#0e4f66', false);
   const waterMesh = new THREE.Mesh(wGeo, wMat);
-  waterMesh.position.set(x, waterY + 0.18, z);
+  waterMesh.position.set(x, waterSurfaceY, z);
   group.add(waterMesh);
 
   // Spring-side muted sage shrub clusters (replaces bright lime cubes!)

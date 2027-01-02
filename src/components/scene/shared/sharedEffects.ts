@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   StaticBoxBatcher,
   createWorldScaledBoxGeometry,
@@ -839,8 +841,138 @@ export function addPitchedTent(
   batcher.add(group, createWorldScaledBoxGeometry(0.18, 0.18, d + 0.5, 2), x, y + h, z, poleMat, rotY);
 }
 
+type TreeAssetPair = { bark: THREE.BufferGeometry; foliage: THREE.BufferGeometry };
+const treeAssetCache = new Map<'olive' | 'cypress', TreeAssetPair>();
+const treeAssetPromises = new Map<'olive' | 'cypress', Promise<TreeAssetPair | null>>();
+
+function loadTreeAsset(kind: 'olive' | 'cypress'): Promise<TreeAssetPair | null> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return Promise.resolve(null);
+  const cached = treeAssetCache.get(kind);
+  if (cached) return Promise.resolve(cached);
+  const existing = treeAssetPromises.get(kind);
+  if (existing) return existing;
+  const loader = new GLTFLoader();
+  const promise = loader
+    .loadAsync(`/models/trees/${kind}.glb`)
+    .then((gltf) => {
+      let bark: THREE.BufferGeometry | null = null;
+      let foliage: THREE.BufferGeometry | null = null;
+      gltf.scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          if (obj.name === 'bark') bark = obj.geometry.clone();
+          else if (obj.name === 'foliage') foliage = obj.geometry.clone();
+        }
+      });
+      gltf.scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => m.dispose());
+        }
+      });
+      if (bark && foliage) {
+        const pair = { bark, foliage };
+        treeAssetCache.set(kind, pair);
+        return pair;
+      }
+      return null;
+    })
+    .catch(() => null);
+  treeAssetPromises.set(kind, promise);
+  return promise;
+}
+
+function isTreeGroupAttached(obj: THREE.Object3D): boolean {
+  let cur: THREE.Object3D | null = obj;
+  while (cur) {
+    if (cur instanceof THREE.Scene) return true;
+    cur = cur.parent;
+  }
+  return false;
+}
+
+function buildProceduralOliveGeos(): TreeAssetPair {
+  const mkNorm = (g: THREE.BufferGeometry) => {
+    const out = g.index ? g.toNonIndexed() : g.clone();
+    for (const k of Object.keys(out.attributes)) {
+      if (k !== 'position' && k !== 'normal') out.deleteAttribute(k);
+    }
+    if (!out.attributes.normal) out.computeVertexNormals();
+    return out;
+  };
+  const parts: THREE.BufferGeometry[] = [];
+  const main = new THREE.CylinderGeometry(0.28, 0.5, 4.0, 6);
+  main.translate(0, 1.65, 0);
+  parts.push(mkNorm(main));
+  main.dispose();
+  for (const side of [-1, 1]) {
+    const limb = new THREE.CylinderGeometry(0.16, 0.28, 2.35, 5);
+    limb.rotateZ(-0.52 * side);
+    limb.translate(side * 0.62, 3.4, 0);
+    parts.push(mkNorm(limb));
+    limb.dispose();
+  }
+  const bark = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+
+  const lobeSpecs: Array<[number, number, number, number, number, number]> = [
+    [0.0, 4.8, 0.0, 2.35, 1.45, 2.15],
+    [1.45, 4.4, 0.75, 1.65, 1.18, 1.55],
+    [-1.35, 4.3, -0.65, 1.68, 1.12, 1.52],
+    [0.45, 5.5, -1.05, 1.48, 1.05, 1.44],
+    [-0.55, 5.2, 1.1, 1.4, 1.02, 1.38],
+  ];
+  const lobeParts: THREE.BufferGeometry[] = [];
+  for (let li = 0; li < lobeSpecs.length; li += 1) {
+    const [lx, ly, lz, sx, sy, sz] = lobeSpecs[li];
+    const g = new THREE.DodecahedronGeometry(1.0, 0);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let vi = 0; vi < p.count; vi += 1) {
+      const px = p.getX(vi);
+      const py = p.getY(vi);
+      const pz = p.getZ(vi);
+      const jitter = 0.86 + 0.22 * Math.sin(px * 3.1 + pz * 2.3 + li) * Math.cos(py * 2.7);
+      p.setXYZ(vi, px * sx * jitter + lx, py * sy * jitter + ly, pz * sz * jitter + lz);
+    }
+    g.computeVertexNormals();
+    lobeParts.push(mkNorm(g));
+    g.dispose();
+  }
+  const foliage = mergeGeometries(lobeParts, false);
+  lobeParts.forEach((p) => p.dispose());
+  return { bark, foliage };
+}
+
+function buildProceduralCypressGeos(): TreeAssetPair {
+  const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 3.0, 5);
+  trunkGeo.translate(0, 1.2, 0);
+  const leafGeo = new THREE.CylinderGeometry(0.18, 1.45, 11.5, 9, 7);
+  const lPos = leafGeo.attributes.position as THREE.BufferAttribute;
+  for (let vi = 0; vi < lPos.count; vi += 1) {
+    const px = lPos.getX(vi);
+    const py = lPos.getY(vi);
+    const pz = lPos.getZ(vi);
+    const t = (py + 5.75) / 11.5;
+    const baseEnv = Math.sin(Math.pow(Math.max(0.0, t), 0.72) * Math.PI * 0.94 + 0.12);
+    const tier = 0.84 + 0.2 * Math.sin(t * Math.PI * 6.0);
+    const ang = Math.atan2(pz, px);
+    const ruffle = 0.88 + 0.2 * Math.sin(ang * 3.0 + t * 9.0);
+    const rTarget = 1.42 * baseEnv * tier * ruffle;
+    const curR = Math.hypot(px, pz);
+    if (curR > 1e-3) {
+      const s = rTarget / curR;
+      lPos.setXYZ(vi, px * s, py, pz * s);
+    }
+  }
+  leafGeo.translate(0, 7.2, 0);
+  leafGeo.computeVertexNormals();
+  return { bark: trunkGeo, foliage: leafGeo };
+}
+
 /**
- * Instanced Mediterranean Olive / Oak or slender Cypress trees (2 draw calls total!).
+ * Instanced Mediterranean Olive / Oak, Cypress, or Palm groves (2 draw calls total!).
+ * Olive & Cypress use ez-tree baked binary GLBs (`/models/trees/*.glb`) asynchronously
+ * with synchronous merged low-poly fallbacks so Node/Vitest & first-frame render stay instant.
  */
 export function addTreeGroves(
   group: THREE.Group,
@@ -851,59 +983,57 @@ export function addTreeGroves(
   if (coords.length === 0) return;
   const dummy = new THREE.Object3D();
   const mTrunk = new THREE.MeshStandardMaterial({
-    color: kind === 'palm' ? '#6b4c30' : '#4f3a26',
-    roughness: 0.94,
-  });
-  const mLeaf = new THREE.MeshStandardMaterial({
-    color: kind === 'cypress' ? '#24331a' : kind === 'palm' ? '#3b662c' : '#4a6035',
-    roughness: 0.92,
-    envMapIntensity: 0.25,
+    color: kind === 'palm' ? '#6b4c30' : '#4a3726',
+    roughness: 0.95,
+    envMapIntensity: 0.18,
   });
 
   if (kind === 'cypress') {
-    const trunkGeo = new THREE.CylinderGeometry(0.22, 0.34, 3.0, 5);
-    // Sculpted irregular multi-tiered Mediterranean cypress spindle (replaces plain faceted cone!)
-    const leafGeo = new THREE.CylinderGeometry(0.18, 1.45, 11.5, 9, 8);
-    const lPos = leafGeo.attributes.position as THREE.BufferAttribute;
-    for (let vi = 0; vi < lPos.count; vi += 1) {
-      const px = lPos.getX(vi);
-      const py = lPos.getY(vi); // -5.75..+5.75
-      const pz = lPos.getZ(vi);
-      const t = (py + 5.75) / 11.5; // 0 bottom .. 1 tip
-      const baseEnv = Math.sin(Math.pow(Math.max(0.0, t), 0.72) * Math.PI * 0.94 + 0.12);
-      const tier = 0.84 + 0.2 * Math.sin(t * Math.PI * 6.0);
-      const ang = Math.atan2(pz, px);
-      const ruffle = 0.88 + 0.2 * Math.sin(ang * 3.0 + t * 9.0);
-      const rTarget = 1.42 * baseEnv * tier * ruffle;
-      const curR = Math.hypot(px, pz);
-      if (curR > 1e-3) {
-        const s = rTarget / curR;
-        lPos.setXYZ(vi, px * s, py, pz * s);
-      }
-    }
-    leafGeo.computeVertexNormals();
-    const trunks = new THREE.InstancedMesh(trunkGeo, mTrunk, coords.length);
-    const leaves = new THREE.InstancedMesh(leafGeo, mLeaf, coords.length);
+    const mCypress = new THREE.MeshStandardMaterial({
+      color: '#25341c',
+      roughness: 0.93,
+      metalness: 0.01,
+      envMapIntensity: 0.2,
+    });
+    const cached = treeAssetCache.get('cypress');
+    const geos = cached ? { bark: cached.bark.clone(), foliage: cached.foliage.clone() } : buildProceduralCypressGeos();
+    const trunks = new THREE.InstancedMesh(geos.bark, mTrunk, coords.length);
+    const leaves = new THREE.InstancedMesh(geos.foliage, mCypress, coords.length);
+    trunks.castShadow = true;
     leaves.castShadow = true;
     leaves.receiveShadow = true;
     coords.forEach(([x, z, sc], i) => {
       const y = getH(x, z);
-      dummy.position.set(x, y + 1.2 * sc, z);
-      dummy.rotation.set(0, 0, 0);
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(0, (i * 1.13) % (Math.PI * 2), 0);
       dummy.scale.set(sc, sc, sc);
       dummy.updateMatrix();
       trunks.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(x, y + 7.2 * sc, z);
-      dummy.updateMatrix();
       leaves.setMatrixAt(i, dummy.matrix);
     });
     trunks.instanceMatrix.needsUpdate = true;
     leaves.instanceMatrix.needsUpdate = true;
     group.add(trunks, leaves);
+    if (!cached) {
+      void loadTreeAsset('cypress').then((pair) => {
+        if (!pair || !isTreeGroupAttached(trunks)) return;
+        const oldB = trunks.geometry;
+        const oldF = leaves.geometry;
+        trunks.geometry = pair.bark.clone();
+        leaves.geometry = pair.foliage.clone();
+        oldB.dispose();
+        oldF.dispose();
+      });
+    }
     return;
   }
 
   if (kind === 'palm') {
+    const mLeaf = new THREE.MeshStandardMaterial({
+      color: '#3b662c',
+      roughness: 0.92,
+      envMapIntensity: 0.22,
+    });
     const trunkGeo = new THREE.CylinderGeometry(0.28, 0.48, 10.0, 6);
     const frondGeo = new THREE.BoxGeometry(0.85, 0.16, 4.6);
     frondGeo.translate(0, 0, 2.2);
@@ -934,81 +1064,49 @@ export function addTreeGroves(
     return;
   }
 
-  // Olive / Oak gnarled forked trunk + 5 irregular muted sage-green foliage lobes
+  // Olive / Oak gnarled multi-branch trunk + muted dusty Mediterranean olive-sage canopy
   const mOliveLeaf = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     roughness: 0.96,
     metalness: 0.01,
-    envMapIntensity: 0.22,
+    envMapIntensity: 0.2,
   });
-  const trunkGeo = new THREE.CylinderGeometry(0.28, 0.5, 4.0, 6);
-  const canopyGeo = new THREE.DodecahedronGeometry(1.9, 0);
-  const cPos = canopyGeo.attributes.position as THREE.BufferAttribute;
-  for (let vi = 0; vi < cPos.count; vi += 1) {
-    const px = cPos.getX(vi);
-    const py = cPos.getY(vi);
-    const pz = cPos.getZ(vi);
-    const jitter = 0.86 + 0.24 * Math.sin(px * 3.1 + pz * 2.3) * Math.cos(py * 2.7);
-    cPos.setXYZ(vi, px * jitter, py * jitter * 0.68, pz * jitter);
-  }
-  canopyGeo.computeVertexNormals();
-
-  const limbsPer = 3; // main trunk + 2 forked limbs
-  const lobesPer = 5;
-  const trunks = new THREE.InstancedMesh(trunkGeo, mTrunk, coords.length * limbsPer);
-  const canopies = new THREE.InstancedMesh(canopyGeo, mOliveLeaf, coords.length * lobesPer);
+  const cached = treeAssetCache.get('olive');
+  const geos = cached ? { bark: cached.bark.clone(), foliage: cached.foliage.clone() } : buildProceduralOliveGeos();
+  const trunks = new THREE.InstancedMesh(geos.bark, mTrunk, coords.length);
+  const canopies = new THREE.InstancedMesh(geos.foliage, mOliveLeaf, coords.length);
   trunks.castShadow = true;
   canopies.castShadow = true;
   canopies.receiveShadow = true;
-  const palette = ['#4a4c2d', '#585735', '#3f4226', '#615e3c'].map((hex) => new THREE.Color(hex));
+  const palette = ['#494e30', '#565836', '#3e4427', '#5e603d'].map((hex) => new THREE.Color(hex));
   const tmpCol = new THREE.Color();
-  const lobeSpecs: Array<[number, number, number, number, number, number]> = [
-    [0.0, 4.8, 0.0, 1.35, 0.86, 1.2],
-    [1.45, 4.4, 0.75, 0.92, 0.72, 0.88],
-    [-1.35, 4.3, -0.65, 0.95, 0.68, 0.86],
-    [0.45, 5.5, -1.05, 0.82, 0.64, 0.82],
-    [-0.55, 5.2, 1.1, 0.78, 0.62, 0.78],
-  ];
-  let ti = 0;
-  let ci = 0;
   coords.forEach(([x, z, sc], i) => {
     const y = getH(x, z);
-    const yaw = i * 1.37;
-    const cs = Math.cos(yaw);
-    const sn = Math.sin(yaw);
-    // Main trunk
-    dummy.position.set(x, y + 1.65 * sc, z);
-    dummy.rotation.set(0.08 * Math.sin(i), yaw, 0.08 * Math.cos(i));
-    dummy.scale.set(sc, sc * 0.95, sc);
+    const yaw = (i * 1.37) % (Math.PI * 2);
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0.05 * Math.sin(i), yaw, 0.05 * Math.cos(i));
+    dummy.scale.set(sc, sc, sc);
     dummy.updateMatrix();
-    trunks.setMatrixAt(ti++, dummy.matrix);
-    // 2 forked upper limbs
-    for (const side of [-1, 1]) {
-      dummy.position.set(x + side * 0.62 * sc * cs, y + 3.4 * sc, z - side * 0.62 * sc * sn);
-      dummy.rotation.set(0.16 * side, yaw, -0.52 * side);
-      dummy.scale.set(sc * 0.56, sc * 0.58, sc * 0.56);
-      dummy.updateMatrix();
-      trunks.setMatrixAt(ti++, dummy.matrix);
-    }
-    // 5 irregular muted olive lobes
-    for (let li = 0; li < lobesPer; li += 1) {
-      const [lx, ly, lz, sx, sy, sz] = lobeSpecs[li];
-      const wx = x + (lx * cs + lz * sn) * sc;
-      const wz = z + (-lx * sn + lz * cs) * sc;
-      dummy.position.set(wx, y + ly * sc, wz);
-      dummy.rotation.set(0.15 * li, yaw + li * 0.9, -0.1 * li);
-      dummy.scale.set(sc * sx, sc * sy, sc * sz);
-      dummy.updateMatrix();
-      canopies.setMatrixAt(ci, dummy.matrix);
-      tmpCol.copy(palette[(i + li) % palette.length]);
-      canopies.setColorAt(ci, tmpCol);
-      ci += 1;
-    }
+    trunks.setMatrixAt(i, dummy.matrix);
+    canopies.setMatrixAt(i, dummy.matrix);
+    tmpCol.copy(palette[i % palette.length]);
+    canopies.setColorAt(i, tmpCol);
   });
   trunks.instanceMatrix.needsUpdate = true;
   canopies.instanceMatrix.needsUpdate = true;
   if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
   group.add(trunks, canopies);
+  if (!cached) {
+    void loadTreeAsset('olive').then((pair) => {
+      if (!pair || !isTreeGroupAttached(trunks)) return;
+      const oldB = trunks.geometry;
+      const oldF = canopies.geometry;
+      trunks.geometry = pair.bark.clone();
+      canopies.geometry = pair.foliage.clone();
+      oldB.dispose();
+      oldF.dispose();
+    });
+  }
 }
 
 /**

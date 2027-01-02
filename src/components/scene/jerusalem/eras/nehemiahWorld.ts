@@ -13,6 +13,7 @@ import {
 } from '../../shared/sharedGeometry';
 import {
   createUrbanGroundMaskTexture,
+  generateAlleyNetwork,
   populateWalledCityFabric,
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
@@ -98,8 +99,15 @@ export function buildNehemiahWorld(
     { x: 0, z: -25, radiusM: 96 },
     { x: NEHEMIAH_SILOAM_X, z: NEHEMIAH_SILOAM_Z, radiusM: 36 },
   ];
+  const nehBounds = { minX: -72, maxX: 78, minZ: 105, maxZ: 630 };
+  const nehAlleys = generateAlleyNetwork(NEHEMIAH_WALL_PATH, NEHEMIAH_WALL_PATH, nehBounds, nehStreets, nehExclusions, {
+    rowSpacingM: 20.5,
+    crossSpacingM: 46.0,
+    wallClearanceM: 8.5,
+    streetClearanceM: 4.5,
+  });
   const segs = quality === 'cinematic' ? 176 : 128;
-  const urbanMaskTex = createUrbanGroundMaskTexture(NEHEMIAH_WALL_PATH, nehStreets, nehExclusions, 128);
+  const urbanMaskTex = createUrbanGroundMaskTexture(NEHEMIAH_WALL_PATH, nehStreets, nehExclusions, 384, nehAlleys);
   const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
   const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
   terrainMesh.receiveShadow = true;
@@ -185,18 +193,20 @@ export function buildNehemiahWorld(
   batcher.add(group, createWorldScaledBoxGeometry(8.8, 3.8, 8.8, 4), altarX, floorY + 1.9, cz, mStonePatch);
   batcher.add(group, createWorldScaledBoxGeometry(6.2, 1.5, 3.4, 3), altarX + 6.8, floorY + 0.75, cz, mStonePatch);
 
-  // Repopulated eastern-ridge AA hillside compounds + stepped street + interior courtyard trees!
+  // Repopulated eastern-ridge lane-and-lot party-wall compounds + stepped street + interior courtyard trees!
   const placedHouses = populateWalledCityFabric(group, batcher, {
     wallPoly: NEHEMIAH_WALL_PATH,
     wallPath: NEHEMIAH_WALL_PATH,
-    bounds: { minX: -72, maxX: 78, minZ: 105, maxZ: 630 },
+    bounds: nehBounds,
     streetPaths: nehStreets,
+    alleyPaths: nehAlleys,
     exclusions: nehExclusions,
-    targetHouses: 115,
-    instancedInteriorCap: 120,
+    targetHouses: 600,
+    heroCompactCap: 120,
     treeCount: 34,
     clearanceM: 11.0,
-    houseSpacingM: 10.2,
+    lotWidthRange: [7.8, 10.2],
+    lotDepthRange: [7.0, 9.2],
     seed: 445,
     getH,
     mats: {

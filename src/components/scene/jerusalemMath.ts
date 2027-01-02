@@ -310,6 +310,17 @@ export function createJerusalemHeightfield(era: JerusalemEraId) {
     }
     // 'david': pure natural Mt. Moriah hilltop (no artificial Temple Mount, Golgotha, Siloam, or Bethesda)
 
+    if (era !== 'herod') {
+      // All BC eras (including David): ensure flat Gihon spring basin shelf (Herod snapshot untouched!)
+      const gx = x - GIHON_SPRING_X;
+      const gz = z - GIHON_SPRING_Z;
+      const gDist = Math.hypot(gx, gz);
+      if (gDist < 46) {
+        const shelf = 1 - smoothstep(20, 46, gDist);
+        h = h * (1 - shelf) + GIHON_WATER_Y * shelf;
+      }
+    }
+
     return Math.max(6, Math.min(310, h));
   };
 

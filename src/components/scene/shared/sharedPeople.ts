@@ -1,0 +1,118 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+/**
+ * Low-poly robed figures for scale and storytelling at middle distance.
+ * One instanced draw call per pose; faces are deliberately left plain.
+ */
+export type FigurePose = 'stand' | 'raise' | 'carry';
+
+export interface FigureSpec {
+  x: number;
+  z: number;
+  /** Facing; 0 looks toward +Z. */
+  rot: number;
+  pose?: FigurePose;
+  /** Robe colour. */
+  color?: string;
+  scale?: number;
+  /** Extra height above `getH` (platforms, steps). */
+  lift?: number;
+}
+
+const ROBES = ['#8c7355', '#a58a66', '#6f5b45', '#b7a583', '#7a4a3a', '#5d6670', '#94764e', '#c2b495'];
+
+function paint(geo: THREE.BufferGeometry, hex: string | null): THREE.BufferGeometry {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  if (g !== geo) geo.dispose();
+  g.deleteAttribute('uv');
+  const c = new THREE.Color(hex ?? '#ffffff');
+  const n = g.attributes.position.count;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 1) col.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+function limb(from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number): THREE.BufferGeometry {
+  const dir = to.clone().sub(from);
+  const g = new THREE.CylinderGeometry(r1, r0, dir.length(), 5, 1, true);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize()));
+  const mid = from.clone().add(to).multiplyScalar(0.5);
+  g.translate(mid.x, mid.y, mid.z);
+  return g;
+}
+
+export function createFigureGeometry(pose: FigurePose): THREE.BufferGeometry {
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const robe = new THREE.LatheGeometry(
+    [[0.3, 0], [0.27, 0.35], [0.2, 0.95], [0.235, 1.25], [0.2, 1.4], [0.07, 1.47]].map(([r, y]) => new THREE.Vector2(r, y)),
+    8,
+  );
+  robe.scale(1.08, 1, 0.82);
+  const head = new THREE.SphereGeometry(0.115, 7, 5);
+  head.translate(0, 1.58, 0.02);
+  const cloth = new THREE.SphereGeometry(0.145, 7, 4, 0, Math.PI * 2, 0, Math.PI * 0.55);
+  cloth.translate(0, 1.58, -0.015);
+  const fall = new THREE.CylinderGeometry(0.11, 0.17, 0.26, 6, 1, true, Math.PI * 0.5, Math.PI);
+  fall.translate(0, 1.48, -0.03);
+  const parts = [paint(robe, null), paint(head, '#8a5d3e'), paint(cloth, '#d9ccb0'), paint(fall, '#d9ccb0')];
+  const hands: THREE.Vector3[] = [];
+  for (const s of [-1, 1]) {
+    const shoulder = V(s * 0.2, 1.36, 0);
+    const elbow = pose === 'raise' ? V(s * 0.36, 1.5, 0.12) : V(s * 0.3, 1.08, pose === 'carry' ? 0.12 : 0.03);
+    const hand = pose === 'raise' ? V(s * 0.34, 1.86, 0.16) : pose === 'carry' ? V(s * 0.17, 1.08, 0.36) : V(s * 0.24, 0.84, 0.13);
+    parts.push(paint(limb(shoulder, elbow, 0.085, 0.09), null), paint(limb(elbow, hand, 0.08, 0.055), null));
+    hands.push(hand);
+  }
+  if (pose === 'carry') {
+    const load = new THREE.BoxGeometry(0.44, 0.28, 0.3);
+    load.translate(0, 1.16, 0.42);
+    parts.push(paint(load, '#b9a98b'));
+  } else {
+    for (const h of hands) {
+      const g = new THREE.OctahedronGeometry(0.055, 0);
+      g.translate(h.x, h.y, h.z);
+      parts.push(paint(g, '#8a5d3e'));
+    }
+  }
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  if (!merged) throw new Error('createFigureGeometry failed to merge');
+  return merged;
+}
+
+/** Adds the figures and returns their world foot positions (used by grounding tests). */
+export function addFigures(
+  group: THREE.Group,
+  figures: ReadonlyArray<FigureSpec>,
+  getH: (x: number, z: number) => number,
+): Array<[number, number, number]> {
+  const feet: Array<[number, number, number]> = [];
+  if (figures.length === 0) return feet;
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, envMapIntensity: 0.4 });
+  const d = new THREE.Object3D();
+  const c = new THREE.Color();
+  for (const pose of ['stand', 'raise', 'carry'] as const) {
+    const list = figures.filter((f) => (f.pose ?? 'stand') === pose);
+    if (list.length === 0) continue;
+    const im = new THREE.InstancedMesh(createFigureGeometry(pose), mat, list.length);
+    im.castShadow = true;
+    im.receiveShadow = true;
+    list.forEach((f, i) => {
+      const y = getH(f.x, f.z) + (f.lift ?? 0);
+      const s = f.scale ?? 0.94 + ((i * 37) % 11) * 0.012;
+      d.position.set(f.x, y, f.z);
+      d.rotation.set(0, f.rot, 0);
+      d.scale.setScalar(s);
+      d.updateMatrix();
+      im.setMatrixAt(i, d.matrix);
+      im.setColorAt(i, c.set(f.color ?? ROBES[(i * 5 + 3) % ROBES.length]));
+      feet.push([f.x, y, f.z]);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    group.add(im);
+  }
+  return feet;
+}

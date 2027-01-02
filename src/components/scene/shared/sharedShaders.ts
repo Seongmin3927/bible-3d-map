@@ -14,9 +14,15 @@ export {
   createAltarSmokeAndEmbers,
   type ShaderLightingUniforms,
   type SceneAtmosphereParams,
+  type LandscapeDetailOptions,
 } from '../jerusalemShaders';
 import * as THREE from 'three';
-import type { ShaderLightingUniforms } from '../jerusalemShaders';
+import {
+  LANDSCAPE_DETAIL_GLSL,
+  createLandscapeDetailUniforms,
+  type LandscapeDetailOptions,
+  type ShaderLightingUniforms,
+} from '../jerusalemShaders';
 
 export interface BiomeTerrainOptions {
   soilWarm: string;
@@ -27,6 +33,8 @@ export interface BiomeTerrainOptions {
   vegMinY?: number;
   vegStrength?: number;
   noiseScale?: number;
+  /** Opt-in terraces, shrubs and bedrock (all 0 by default). */
+  landscape?: LandscapeDetailOptions;
 }
 
 /**
@@ -61,6 +69,7 @@ export function createBiomeTerrainMaterial(
       uVegMinY: { value: opts.vegMinY ?? -1000 },
       uVegStrength: { value: opts.vegStrength ?? 0.35 },
       uNoiseScale: { value: opts.noiseScale ?? 0.008 },
+      ...createLandscapeDetailUniforms(opts.landscape),
     },
     vertexShader: /* glsl */ `
       #include <common>
@@ -138,6 +147,7 @@ export function createBiomeTerrainMaterial(
         }
         return v;
       }
+      ${LANDSCAPE_DETAIL_GLSL}
       float getDirShadow() {
         float shadow = 1.0;
         #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -188,6 +198,8 @@ export function createBiomeTerrainMaterial(
         float vegNoise = smoothstep(0.35, 0.78, macro * 0.7 + med * 0.3);
         float vegAlt = smoothstep(uVegMinY, uVegMinY + 6.0, vWorldPos.y);
         albedo = mix(albedo, uVegColor, vegNoise * vegAlt * (1.0 - rockMask) * uVegStrength);
+
+        albedo = applyLandscapeDetail(albedo, vWorldPos, slope, vViewDist, uSunDir);
 
         float nearFade = 1.0 - smoothstep(140.0, 750.0, vViewDist);
         albedo *= mix(0.94 + 0.12 * med, 0.82 + 0.30 * micro, nearFade * 0.8);

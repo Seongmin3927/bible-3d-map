@@ -31,18 +31,27 @@ import {
   type SiloamBasinMetrics,
 } from '../../shared/sharedWaterFeatures';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
+import { addFigures } from '../../shared/sharedPeople';
+import { BC_LANDSCAPE, addBcGroves, addRockLedges, createCityTerrainAxes } from './bcLandscape';
+import {
+  HEZEKIAH_SILOAM_X,
+  HEZEKIAH_SILOAM_Z,
+  createHezekiahHeightfield,
+  createTunnelCurve,
+  createTunnelSectionMesh,
+  sampleTunnel,
+  type TunnelStation,
+} from './hezekiahTunnel';
 import {
   GIHON_SPRING_X,
   GIHON_SPRING_Z,
   GIHON_WATER_Y,
   SILOAM_TERRACE_Y,
-  createJerusalemHeightfield,
 } from '../../jerusalemMath';
 import { addFirstTempleComplex } from './solomonTemple';
 
 export const BROAD_WALL_POS = { x: -370, z: 255, thicknessM: 7.0, lengthM: 120 } as const;
-export const HEZEKIAH_SILOAM_X = -42;
-export const HEZEKIAH_SILOAM_Z = 782;
+export { HEZEKIAH_SILOAM_X, HEZEKIAH_SILOAM_Z };
 
 export const HEZEKIAH_WALL_PATH: ReadonlyArray<[number, number]> = [
   [-76, 62],
@@ -80,6 +89,7 @@ export interface HezekiahWorldResult extends BuiltSceneWorld {
   placedHouses: PlacedHouseRecord[];
   siloamMetrics: SiloamBasinMetrics;
   tunnelYProfile: number[];
+  tunnelStations: TunnelStation[];
 }
 
 export function buildHezekiahWorld(
@@ -89,8 +99,7 @@ export function buildHezekiahWorld(
   showCertainty = false,
   showTunnel = false,
 ): HezekiahWorldResult {
-  const heightfield = createJerusalemHeightfield('hezekiah');
-  const getH = heightfield.getHeight;
+  const getH = createHezekiahHeightfield();
   const group = new THREE.Group();
   const batcher = new StaticBoxBatcher();
 
@@ -105,7 +114,7 @@ export function buildHezekiahWorld(
     { x: 0, z: 101, radiusM: 64 },
     { x: 0, z: -25, radiusM: 94 },
     { x: HEZEKIAH_SILOAM_X, z: HEZEKIAH_SILOAM_Z, radiusM: 36 },
-    { x: BROAD_WALL_POS.x + 25, z: BROAD_WALL_POS.z + 36, radiusM: 46 },
+    { x: BROAD_WALL_POS.x + 25, z: BROAD_WALL_POS.z + 36, radiusM: 36 },
   ];
   const hezBounds = { minX: -455, maxX: 65, minZ: 185, maxZ: 825 };
   const hezAlleys = generateAlleyNetwork(HEZEKIAH_WALL_POLY, HEZEKIAH_WALL_PATH, hezBounds, hezStreets, hezExclusions, {
@@ -116,8 +125,8 @@ export function buildHezekiahWorld(
   });
   const segs = quality === 'cinematic' ? 176 : 128;
   const urbanMaskTex = createUrbanGroundMaskTexture(HEZEKIAH_WALL_POLY, hezStreets, hezExclusions, 256, hezAlleys);
-  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
-  const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
+  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex, { landscape: BC_LANDSCAPE, valleyFill: 0.22 });
+  const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH, createCityTerrainAxes(segs, -520, 170, -140, 870)), terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
@@ -186,9 +195,11 @@ export function buildHezekiahWorld(
 
   // Demolished Iron Age house foundations cleanly INSIDE the 7m Broad Wall (Isa 22:10!)
   const demolRubble: Array<[number, number]> = [];
-  for (let i = 0; i < 6; i += 1) {
-    const dx = BROAD_WALL_POS.x - 16 + i * 16;
-    const dz = BROAD_WALL_POS.z + 34 + (i % 2) * 8;
+  for (let i = 0; i < 23; i += 1) {
+    const row = Math.floor(i / 5);
+    const west = i >= 15; // second belt behind the corner wall
+    const dx = west ? -414 + (i % 2) * 15 - Math.floor((i - 15) / 2) * 3 : BROAD_WALL_POS.x - 12 + (i % 5) * 14.5 + row * 5;
+    const dz = west ? 298 + Math.floor((i - 15) / 2) * 15 : BROAD_WALL_POS.z + 23 + row * 15 + (i % 2) * 3;
     const dy = Math.min(getH(dx, dz), getH(dx + 4, dz + 3));
     batcher.add(group, createWorldScaledBoxGeometry(9.5, 2.8, 1.4, 3), dx, dy + 0.9, dz, mats.limestoneDark, 0.35);
     batcher.add(group, createWorldScaledBoxGeometry(1.4, 2.6, 7.2, 3), dx + 4.1, dy + 0.8, dz + 2.9, mats.limestoneDark, 0.35);
@@ -224,218 +235,33 @@ export function buildHezekiahWorld(
     mats.limestone,
   );
 
-  // Shared S-curved Siloam Tunnel spline with STRICTLY monotonically descending water gradient (Gihon -> Siloam!)
-  const yStart = GIHON_WATER_Y;
-  const yEnd = Math.min(GIHON_WATER_Y - 0.34, siloamMetrics.waterY);
-  const lerpY = (f: number) => yStart + (yEnd - yStart) * f;
-  const tunnelPts = [
-    new THREE.Vector3(GIHON_SPRING_X - 5.0, lerpY(0.0), GIHON_SPRING_Z),
-    new THREE.Vector3(68, lerpY(0.18), 602),
-    new THREE.Vector3(48, lerpY(0.38), 646),
-    new THREE.Vector3(8, lerpY(0.58), 672),
-    new THREE.Vector3(-14, lerpY(0.80), 718),
-    new THREE.Vector3(HEZEKIAH_SILOAM_X + 10.0, lerpY(1.0), HEZEKIAH_SILOAM_Z - 14.0),
-  ];
-  const tunnelCurve = new THREE.CatmullRomCurve3(tunnelPts, false, 'centripetal', 0.5);
-  const tunnelYProfile: number[] = [];
-  for (let i = 0; i < 32; i += 1) {
-    tunnelYProfile.push(tunnelCurve.getPointAt(i / 31).y);
+  // Siloam Tunnel: one falling gradient from Gihon to the pool, entirely inside the ridge
+  const tunnelCurve = createTunnelCurve(siloamMetrics.waterY);
+  const tunnelStations = sampleTunnel(tunnelCurve, getH);
+  const tunnelYProfile = Array.from({ length: 32 }, (_, i) => tunnelCurve.getPointAt(i / 31).y);
+
+  // The one vertical shaft known on the real tunnel lies near its southern end
+  const shaft = tunnelStations[Math.round(tunnelStations.length * 0.8)];
+  {
+    const [wx, wz] = [shaft.x, shaft.z];
+    let lo = getH(wx, wz);
+    let hi = lo;
+    for (const ax of [-2.2, 2.2]) {
+      for (const az of [-2.2, 2.2]) {
+        lo = Math.min(lo, getH(wx + ax, wz + az));
+        hi = Math.max(hi, getH(wx + ax, wz + az));
+      }
+    }
+    const padTop = hi + 0.18;
+    batcher.add(group, createWorldScaledBoxGeometry(4.6, padTop - lo + 2, 4.6, 4), wx, (padTop + lo - 2) * 0.5, wz, mats.flagstone);
+    for (const [ox, oz, w, d] of [[0, -0.95, 2.5, 0.6], [0, 0.95, 2.5, 0.6], [-0.95, 0, 0.6, 1.3], [0.95, 0, 0.6, 1.3]] as const) {
+      batcher.add(group, createWorldScaledBoxGeometry(w, 0.75, d, 2), wx + ox, padTop + 0.37, wz + oz, mats.limestoneDark);
+    }
+    batcher.add(group, createWorldScaledBoxGeometry(1.3, 0.06, 1.3, 2), wx, padTop + 0.12, wz, mDark);
+    batcher.add(group, createWorldScaledBoxGeometry(2.9, 0.16, 0.16, 2), wx, padTop + 0.84, wz + 0.2, mats.cedar);
   }
-  const wellPtA = tunnelCurve.getPointAt(0.36);
-  const wellPtB = tunnelCurve.getPointAt(0.72);
-  const wellCoords: Array<[number, number, THREE.Vector3]> = [
-    [wellPtA.x, wellPtA.z, wellPtA],
-    [wellPtB.x, wellPtB.z, wellPtB],
-  ];
 
-  // Two enriched grounded stone wellheads snapped EXACTLY over the S-curved tunnel spline!
-  const mRope = new THREE.MeshStandardMaterial({ color: '#b59c72', roughness: 0.96 });
-  for (const [wx, wz] of wellCoords) {
-    const wy = getH(wx, wz);
-    let minA = wy;
-    for (const ax of [-3.1, 3.1]) {
-      for (const az of [-3.1, 3.1]) {
-        const cy = getH(wx + ax, wz + az);
-        if (cy < minA) minA = cy;
-      }
-    }
-    const baseY = minA - 2.6;
-    const apronH = Math.max(2.6, wy + 0.35 - baseY);
-    batcher.add(group, createWorldScaledBoxGeometry(6.2, apronH, 6.2, 4), wx, baseY + apronH * 0.5, wz, mats.flagstone);
-    const curbH = 2.4;
-    batcher.add(group, createWorldScaledBoxGeometry(3.6, curbH, 3.6, 3), wx, wy + 0.35 + curbH * 0.5, wz, mats.limestoneDark);
-    batcher.add(group, createWorldScaledBoxGeometry(4.1, 0.45, 4.1, 3), wx, wy + 2.85, wz, mats.limestone);
-    batcher.add(group, createWorldScaledBoxGeometry(2.1, 0.5, 2.1, 2), wx, wy + 2.95, wz, mDark);
-    // Twin timber uprights + horizontal cedar windlass beam + hanging rope & wooden bucket
-    for (const dx of [-1.45, 1.45]) {
-      batcher.add(group, createWorldScaledBoxGeometry(0.32, 2.8, 0.32, 2), wx + dx, wy + 4.15, wz, mats.cedar);
-    }
-    batcher.add(group, createWorldScaledBoxGeometry(3.6, 0.34, 0.34, 3), wx, wy + 5.4, wz, mats.cedar);
-    batcher.add(group, createWorldScaledBoxGeometry(0.08, 1.85, 0.08, 1), wx + 0.15, wy + 4.35, wz, mRope);
-    batcher.add(group, createWorldScaledBoxGeometry(0.62, 0.68, 0.62, 1), wx + 0.15, wy + 3.42, wz, mats.cedar);
-  }
-  // Optional [터널 투시] true terrain-sliced OPEN U-shaped rock-cut channel + unoccluded cyan water ribbon!
-  if (showTunnel) {
-    terrainMat.uniforms.uTunnelCutaway.value = 1.0;
-    const tArr = terrainMat.uniforms.uTunnelPts.value as THREE.Vector3[];
-    for (let i = 0; i < 10; i += 1) {
-      tArr[i].copy(tunnelCurve.getPointAt(i / 9));
-    }
-
-    // Build OPEN-TOP U-shaped rock-cut trough with lowered front cutaway lip (water 100% readable!)
-    const uSegs = 48;
-    const profile: Array<[number, number]> = [
-      [-3.1, 2.3],
-      [-2.5, -1.0],
-      [0.0, -1.2],
-      [2.5, -1.0],
-      [3.0, 1.15],
-    ];
-    const tPos: number[] = [];
-    const tUv: number[] = [];
-    const tIdx: number[] = [];
-    const upVec = new THREE.Vector3(0, 1, 0);
-    for (let si = 0; si <= uSegs; si += 1) {
-      const t = si / uSegs;
-      const p = tunnelCurve.getPointAt(t);
-      const tan = tunnelCurve.getTangentAt(t).normalize();
-      const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
-      for (let pi = 0; pi < profile.length; pi += 1) {
-        const [rx, ry] = profile[pi];
-        tPos.push(p.x + right.x * rx, p.y + ry, p.z + right.z * rx);
-        tUv.push(t * 24.0, pi / (profile.length - 1));
-      }
-      if (si < uSegs) {
-        const baseA = si * profile.length;
-        const baseB = (si + 1) * profile.length;
-        for (let pi = 0; pi < profile.length - 1; pi += 1) {
-          tIdx.push(baseA + pi, baseB + pi, baseB + pi + 1);
-          tIdx.push(baseA + pi, baseB + pi + 1, baseA + pi + 1);
-        }
-      }
-    }
-    const troughGeo = new THREE.BufferGeometry();
-    troughGeo.setAttribute('position', new THREE.Float32BufferAttribute(tPos, 3));
-    troughGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tUv, 2));
-    troughGeo.setIndex(tIdx);
-    troughGeo.computeVertexNormals();
-    const troughMat = cloneMasonryMaterial(mats.limestoneDark, '#8d7d65');
-    troughMat.side = THREE.DoubleSide;
-    troughMat.roughness = 0.94;
-    const troughMesh = new THREE.Mesh(troughGeo, troughMat);
-    troughMesh.receiveShadow = true;
-    troughMesh.renderOrder = 19;
-    group.add(troughMesh);
-
-    // Vivid animated directional cyan chevron water ribbon seated inside the OPEN U-channel (100% unoccluded!)
-    const wPos: number[] = [];
-    const wUv: number[] = [];
-    const wIdx: number[] = [];
-    const halfW = 2.2;
-    for (let si = 0; si <= uSegs; si += 1) {
-      const t = si / uSegs;
-      const p = tunnelCurve.getPointAt(t);
-      const tan = tunnelCurve.getTangentAt(t).normalize();
-      const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
-      const wy = p.y - 0.55;
-      wPos.push(p.x - right.x * halfW, wy, p.z - right.z * halfW);
-      wPos.push(p.x + right.x * halfW, wy, p.z + right.z * halfW);
-      wUv.push(t, 0.0, t, 1.0);
-      if (si < uSegs) {
-        const b = si * 2;
-        wIdx.push(b, b + 2, b + 3, b, b + 3, b + 1);
-      }
-    }
-    const waterRibbonGeo = new THREE.BufferGeometry();
-    waterRibbonGeo.setAttribute('position', new THREE.Float32BufferAttribute(wPos, 3));
-    waterRibbonGeo.setAttribute('uv', new THREE.Float32BufferAttribute(wUv, 2));
-    waterRibbonGeo.setIndex(wIdx);
-    waterRibbonGeo.computeVertexNormals();
-
-    const makeStreamMat = (
-      depthTest: boolean,
-      opacityScale: number,
-      depthFunc: THREE.DepthModes = THREE.LessEqualDepth,
-    ) =>
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        depthTest,
-        depthFunc,
-        side: THREE.DoubleSide,
-        blending: THREE.NormalBlending,
-        uniforms: {
-          uColor: { value: new THREE.Color('#0c7ca0') },
-          uTime: sharedUniforms.uTime,
-          uOpacityScale: { value: opacityScale },
-        },
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          void main() {
-            vUv = uv;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uColor;
-          uniform float uTime;
-          uniform float uOpacityScale;
-          varying vec2 vUv;
-          void main() {
-            // Crisp directional chevrons traveling along +vUv.x (Gihon -> Siloam)
-            float chev = fract(vUv.x * 28.0 - uTime * 1.15 - abs(vUv.y - 0.5) * 1.8);
-            float chevronMask = smoothstep(0.08, 0.22, chev) * (1.0 - smoothstep(0.32, 0.50, chev));
-            float edgeFoam = smoothstep(0.38, 0.50, abs(vUv.y - 0.5));
-            float portal = max(1.0 - smoothstep(0.0, 0.14, vUv.x), smoothstep(0.86, 1.0, vUv.x));
-            vec3 col = mix(uColor, vec3(0.54, 0.96, 1.0), chevronMask * 0.92 + edgeFoam * 0.35 + portal * 0.22);
-            float alpha = (mix(0.76, 0.98, max(chevronMask, portal * 0.7)) + edgeFoam * 0.1) * uOpacityScale;
-            gl_FragColor = vec4(col, clamp(alpha, 0.18, 0.98));
-          }
-        `,
-      });
-    const waterRibbonMesh = new THREE.Mesh(waterRibbonGeo, makeStreamMat(true, 1.0));
-    waterRibbonMesh.renderOrder = 20;
-    group.add(waterRibbonMesh);
-
-    // Subtle translucent X-ray guide rendering ONLY where occluded underground or beneath the city wall!
-    const ghostGeo = new THREE.TubeGeometry(tunnelCurve, 48, 0.48, 6, false);
-    const ghostMat = makeStreamMat(true, 0.24, THREE.GreaterDepth);
-    const ghostMesh = new THREE.Mesh(ghostGeo, ghostMat);
-    ghostMesh.renderOrder = 21;
-    group.add(ghostMesh);
-
-    // Wide bright dressed-ashlar hollow 4-piece portal arch frames clearly framing the open U-channel!
-    const mkPortalFrame = (pos: THREE.Vector3, tangent: THREE.Vector3) => {
-      const yaw = Math.atan2(tangent.x, tangent.z);
-      const frame = new THREE.Group();
-      frame.position.copy(pos);
-      frame.rotation.y = yaw;
-      const addPart = (w: number, h: number, d: number, px: number, py: number, pz: number, mat: THREE.Material) => {
-        const m = new THREE.Mesh(createWorldScaledBoxGeometry(w, h, d, 3), mat);
-        m.position.set(px, py, pz);
-        frame.add(m);
-      };
-      addPart(1.6, 6.8, 2.4, -3.35, 2.2, 0, mats.limestone);       // wide bright left jamb
-      addPart(1.6, 6.8, 2.4, 3.35, 2.2, 0, mats.limestone);        // wide bright right jamb
-      addPart(8.4, 1.45, 2.6, 0, 5.75, 0, mats.limestone);         // wide bright lintel
-      addPart(1.6, 1.85, 2.9, 0, 5.95, 0.25, mats.limestoneDark);  // contrast keystone
-      addPart(5.2, 5.6, 0.65, 0, 1.95, -0.55, mDark);              // deep recessed dark throat
-      group.add(frame);
-    };
-    mkPortalFrame(tunnelPts[0], tunnelCurve.getTangent(0.01));
-    mkPortalFrame(tunnelPts[tunnelPts.length - 1], tunnelCurve.getTangent(0.99));
-
-    // Vertical cutaway shafts snapped EXACTLY onto wellPtA/wellPtB (0.00m horizontal offset!)
-    for (const [sx, sz, pt] of wellCoords) {
-      const topY = getH(sx, sz) + 2.6;
-      const botY = pt.y;
-      const shH = Math.max(2.0, topY - botY);
-      const shaftMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, shH, 8), ghostMat);
-      shaftMesh.position.set(sx, botY + shH * 0.5, sz);
-      shaftMesh.renderOrder = 21;
-      group.add(shaftMesh);
-    }
-  }
+  if (showTunnel) group.add(createTunnelSectionMesh(tunnelStations, shaft.s, sharedUniforms));
 
   // Dense lane-and-lot party-wall refugee city fabric strictly INSIDE `HEZEKIAH_WALL_POLY`!
   const placedHouses = populateWalledCityFabric(group, batcher, {
@@ -444,10 +270,10 @@ export function buildHezekiahWorld(
     bounds: hezBounds,
     streetPaths: hezStreets,
     alleyPaths: hezAlleys,
-    exclusions: hezExclusions,
-    targetHouses: 1215,
-    heroCompactCap: 235,
-    treeCount: 64,
+    exclusions: [...hezExclusions, { x: shaft.x, z: shaft.z, radiusM: 5 }],
+    targetHouses: 1190,
+    heroCompactCap: 80,
+    treeCount: 46,
     clearanceM: 12.0,
     lotWidthRange: [8.8, 11.4],
     lotDepthRange: [7.8, 10.2],
@@ -467,25 +293,49 @@ export function buildHezekiahWorld(
     paveMat: mPave,
   });
 
-  // Foreground hillside boulders & dry-stone terrace walls outside western/eastern walls (0 extra dc!)
+  // Farmed slopes outside the walls: terraces, bedrock ledges and olive groves
   const hezHillRng = mulberry32(7019);
-  const hezBoulders: Array<[number, number]> = [];
   for (const [tx, tz, len, ang] of [
-    [-510, 520, 44, 1.35],
-    [-490, 620, 38, 1.42],
-    [138, 480, 42, 1.52],
-    [145, 610, 36, 1.48],
-    [-280, 895, 42, 0.12],
+    [-510, 520, 44, 1.35], [-490, 620, 38, 1.42], [138, 480, 42, 1.52], [145, 610, 36, 1.48], [-280, 895, 42, 0.12],
+    [-470, 330, 52, 1.2], [-500, 420, 46, 1.4], [150, 700, 40, 1.35],
   ] as const) {
     addSegmentedTerraceWall(group, batcher, tx, tz, len, ang, getH, mBasement, 6.5);
   }
-  for (let b = 0; b < 32; b += 1) {
-    const bx = b < 16 ? -620 + hezHillRng() * 190 : 120 + hezHillRng() * 210;
-    const bz = 260 + hezHillRng() * 540;
-    hezBoulders.push([bx, bz]);
+  const hezBoulders: Array<[number, number]> = [];
+  for (let b = 0; b < 40; b += 1) {
+    const bx = b < 22 ? -620 + hezHillRng() * 170 : 112 + hezHillRng() * 150;
+    hezBoulders.push([bx, 250 + hezHillRng() * 560]);
   }
   const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#eceae4');
-  group.add(createRubbleSkirtInstanced(hezBoulders, (bx, bz) => getH(bx, bz) - 0.35, mSlopeRock, 70177, [1.2, 2.8]));
+  group.add(createRubbleSkirtInstanced(hezBoulders, (bx, bz) => getH(bx, bz) - 0.35, mSlopeRock, 70177, [0.7, 1.9]));
+  addRockLedges(
+    group,
+    [
+      [-470, 250, 9, 3.2, 3.2, 1], [-505, 360, 8, 3, 3, 2], [-540, 470, 10, 3.4, 3.4, 3], [104, 620, 8, 2.8, 2.6, 4],
+      [112, 410, 9, 3, 3, 5], [96, 712, 8, 2.8, 2.6, 6], [-420, 205, 8, 3, 2.8, 7], [-330, 840, 9, 3, 3, 8],
+    ].map(([x, z, length, depth, height, seed]) => ({ x, z, length, depth, height, seed })),
+    getH,
+    sharedUniforms,
+  );
+  addBcGroves(group, getH, {
+    rng: hezHillRng,
+    wallPath: HEZEKIAH_WALL_PATH,
+    groves: [[-545, 420, 62, 10], [-560, 560, 60, 9], [205, 560, 66, 11], [190, 380, 60, 8], [-470, 170, 50, 6], [330, 250, 90, 8]],
+    avoid: (x, z) => Math.hypot(x - GIHON_SPRING_X, z - GIHON_SPRING_Z) < 22,
+  });
+  addFigures(
+    group,
+    [
+      { x: BROAD_WALL_POS.x + 18, z: BROAD_WALL_POS.z + 31, rot: 2.6, pose: 'carry' },
+      { x: BROAD_WALL_POS.x + 24, z: BROAD_WALL_POS.z + 35, rot: 2.4, pose: 'carry' },
+      { x: BROAD_WALL_POS.x + 9, z: BROAD_WALL_POS.z + 29, rot: 0.6 },
+      { x: BROAD_WALL_POS.x + 38, z: BROAD_WALL_POS.z + 30, rot: -2.2, pose: 'carry' },
+      { x: shaft.x + 3.4, z: shaft.z + 1.2, rot: -1.6 },
+      { x: HEZEKIAH_SILOAM_X + 22, z: HEZEKIAH_SILOAM_Z - 8, rot: -1.8 },
+      { x: HEZEKIAH_SILOAM_X - 23, z: HEZEKIAH_SILOAM_Z + 4, rot: 1.5 },
+    ],
+    getH,
+  );
 
   // Distant Assyrian siege camp pitched tents + campfires (NW ridge outside Broad Wall)
   const rng = mulberry32(702);
@@ -519,6 +369,7 @@ export function buildHezekiahWorld(
     placedHouses,
     siloamMetrics,
     tunnelYProfile,
+    tunnelStations,
     eventLight: getSiegeHighlight()
       ? { position: [-665, siegeCampY + 40, -200], color: '#ff6b35', radius: 340, intensity: 1.6 }
       : null,

@@ -156,12 +156,98 @@ export function createSharedUniforms(p: SceneAtmosphereParams): ShaderLightingUn
   };
 }
 
+/** Opt-in ground cover for terrain shaders; every control defaults to 0 (original look). */
+export interface LandscapeDetailOptions {
+  /** Contour-following dry-stone farm terraces. */
+  terraces?: number;
+  /** Individual low shrubs with their own shade. */
+  scrub?: number;
+  /** Bedrock breaking through the soil. */
+  outcrop?: number;
+  scrubHex?: string;
+  stoneHex?: string;
+}
+
+export function createLandscapeDetailUniforms(opts: LandscapeDetailOptions = {}) {
+  return {
+    uLandscape: {
+      value: new THREE.Vector3(opts.terraces ?? 0, opts.scrub ?? 0, opts.outcrop ?? 0),
+    },
+    uScrubColor: { value: new THREE.Color(opts.scrubHex ?? '#4a5230') },
+    uOutcropColor: { value: new THREE.Color(opts.stoneHex ?? '#b5a68c') },
+  };
+}
+
+export const LANDSCAPE_DETAIL_GLSL = /* glsl */ `
+  uniform vec3 uLandscape;
+  uniform vec3 uScrubColor;
+  uniform vec3 uOutcropColor;
+  float ldHash(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.5);
+    return fract(p.x * p.y);
+  }
+  float ldNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(ldHash(i), ldHash(i + vec2(1.0, 0.0)), u.x), mix(ldHash(i + vec2(0.0, 1.0)), ldHash(i + vec2(1.0)), u.x), u.y);
+  }
+  vec3 applyLandscapeDetail(vec3 albedo, vec3 wp, float slope, float viewDist, vec3 sunDir) {
+    if (uLandscape.x + uLandscape.y + uLandscape.z <= 0.001) return albedo;
+    float region = ldNoise(wp.xz * 0.0065 + 7.3);
+    // Dry-stone terraces: a pale wall face with a shaded foot every 3.4 m of rise
+    float tanS = sqrt(max(1.0 - (1.0 - slope) * (1.0 - slope), 0.0)) / max(1.0 - slope, 0.05);
+    float hgt = (wp.y + (ldNoise(wp.xz * 0.045) - 0.5) * 2.6) / 3.4;
+    float aa = max(fwidth(hgt), 1e-4);
+    float band = fract(hgt);
+    float wallW = clamp(1.15 * tanS / 3.4, 0.05, 0.4);
+    float onSlope = smoothstep(0.004, 0.022, slope) * (1.0 - smoothstep(0.24, 0.42, slope));
+    float farmed = smoothstep(0.34, 0.50, region) * onSlope * uLandscape.x * (1.0 - smoothstep(0.22, 0.6, aa));
+    float wall = 1.0 - smoothstep(wallW, wallW + aa * 1.5, band);
+    float foot = smoothstep(1.0 - wallW * 1.1 - aa, 1.0 - aa * 0.4, band);
+    float plot = ldHash(vec2(floor(hgt), floor(ldNoise(wp.xz * 0.02) * 7.0)));
+    albedo *= mix(1.0, 0.86 + 0.24 * plot, farmed * 0.8);
+    float gap = smoothstep(0.24, 0.40, ldNoise(wp.xz * 0.075 + 3.1));
+    vec3 stone = uOutcropColor * (0.66 + 0.46 * ldNoise(wp.xz * 1.1 + wp.y));
+    albedo = mix(albedo, stone, wall * farmed * gap * 0.72);
+    albedo *= 1.0 - foot * farmed * gap * 0.5;
+    // Bedrock shelves
+    float chip = ldNoise(wp.xz * 0.62) * 0.55 + ldNoise(wp.xz * 1.9) * 0.45;
+    float rk = ldNoise(wp.xz * 0.047 + 11.0) * 0.5 + ldNoise(wp.xz * 0.17) * 0.3 + chip * 0.34 + slope * 0.3;
+    float rockM = smoothstep(0.66, 0.86, rk) * uLandscape.z * (1.0 - farmed * 0.7);
+    float fissure = smoothstep(0.03, 0.10, abs(ldNoise(wp.xz * 0.34 + wp.y * 0.2) - 0.5));
+    albedo = mix(albedo, uOutcropColor * (0.58 + 0.50 * chip) * (0.72 + 0.28 * fissure), rockM * 0.72);
+    // Shrubs: one jittered bush per cell, cast shade on the side away from the sun
+    float scrubFade = 1.0 - smoothstep(260.0, 900.0, viewDist);
+    float density = smoothstep(0.28, 0.72, 1.0 - region * 0.55 + (ldNoise(wp.xz * 0.02 + 5.0) - 0.5) * 0.9);
+    albedo = mix(albedo, uScrubColor, density * uLandscape.y * (1.0 - scrubFade) * 0.30);
+    if (scrubFade > 0.01) {
+      for (int k = 0; k < 2; k++) {
+        float cell = k == 0 ? 6.3 : 3.1;
+        vec2 cp = wp.xz / cell + float(k) * 17.0;
+        vec2 id = floor(cp);
+        float hs = ldHash(id + 0.37);
+        vec2 c = id + 0.5 + (vec2(ldHash(id + 4.1), ldHash(id + 9.7)) - 0.5) * 0.46;
+        float rad = (0.13 + 0.15 * ldHash(id + 2.2)) * (k == 0 ? 1.0 : 0.8);
+        vec2 dv = cp - c;
+        float wob = 0.62 + 0.76 * ldNoise(wp.xz * 1.7 + float(k) * 5.0);
+        float keep = step(1.0 - density * 0.62 * uLandscape.y, hs) * scrubFade * (1.0 - smoothstep(0.35, 0.6, slope));
+        float shade = 1.0 - smoothstep(rad * 0.7, rad * 1.25, length(dv + normalize(sunDir.xz + 1e-3) * rad * 0.75) * wob);
+        albedo *= 1.0 - shade * keep * 0.3;
+        float bush = 1.0 - smoothstep(rad * 0.45, rad, length(dv) * wob);
+        float lit = 0.72 + 0.55 * clamp(dot(dv / rad, normalize(sunDir.xz + 1e-3)) * 0.5 + 0.5, 0.0, 1.0);
+        albedo = mix(albedo, uScrubColor * lit * (0.8 + 0.5 * ldHash(id + 6.6)), bush * keep * 0.72);
+      }
+    }
+    return albedo;
+  }
+`;
+
 export function createLimestoneTerrainMaterial(
   shared: ShaderLightingUniforms,
   golgothaMaskStrength = 1.0,
   urbanMaskTex?: THREE.DataTexture,
   /** Opt-in tonal controls; the zero defaults reproduce the original look exactly. */
-  tone: { valleyFill?: number; urbanPale?: number } = {},
+  tone: { valleyFill?: number; urbanPale?: number; landscape?: LandscapeDetailOptions } = {},
 ): THREE.ShaderMaterial {
   const maskTex =
     urbanMaskTex ??
@@ -192,6 +278,7 @@ export function createLimestoneTerrainMaterial(
       },
       uValleyFill: { value: tone.valleyFill ?? 0 },
       uUrbanPale: { value: tone.urbanPale ?? 0 },
+      ...createLandscapeDetailUniforms(tone.landscape),
       uTunnelCutaway: { value: 0.0 },
       uTunnelPts: {
         value: Array.from({ length: 10 }, () => new THREE.Vector3()),
@@ -245,6 +332,8 @@ export function createLimestoneTerrainMaterial(
 
       ${NOISE_GLSL}
       ${DIR_SHADOW_HELPER_GLSL}
+
+      ${LANDSCAPE_DETAIL_GLSL}
 
       float segDistXZ(vec2 p, vec2 a, vec2 b) {
         vec2 ab = b - a;
@@ -322,6 +411,8 @@ export function createLimestoneTerrainMaterial(
         float kd = (vWorldPos.x - kidronX) / 56.0;
         float kidronMask = exp(-(kd * kd));
         albedo = mix(albedo, wadiBed, kidronMask * 0.58);
+
+        albedo = applyLandscapeDetail(albedo, vWorldPos, slope, vViewDist, uSunDir);
 
         // Trodden-earth urban neighborhood ground & crisp city-fitted alley cobble mask (0 extra draw calls!)
         vec2 urbanUv = (vWorldPos.xz - uUrbanMaskBounds.xy) / max(vec2(1.0), uUrbanMaskBounds.zw - uUrbanMaskBounds.xy);

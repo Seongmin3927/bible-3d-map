@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BookOpen, Globe, Layers, MapPin, Mountain, X } from 'lucide-react';
+import { BookOpen, Globe, Layers, MapPin, Mountain, Route, X } from 'lucide-react';
 
 export interface AttributionModalProps {
   open: boolean;
@@ -34,6 +34,13 @@ const DATA_SOURCES = [
     detail:
       '이스라엘·중동 핵심 성경 지명 좌표 큐레이션 기준 데이터.',
     license: 'CC BY 4.0',
+  },
+  {
+    icon: Route,
+    title: 'AWMC / Barrington Atlas 고대 로마·팔레스타인 도로망',
+    detail:
+      'Ancient World Mapping Center (UNC Chapel Hill) geodata derived from Barrington Atlas of the Greek and Roman World & OpenStreetMap.',
+    license: 'ODbL 1.0',
   },
   {
     icon: BookOpen,

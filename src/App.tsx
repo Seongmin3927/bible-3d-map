@@ -2515,7 +2515,7 @@ function BibleMapApp() {
                 }`}
               >
                 <Compass className="h-3 w-3 text-[#e5b869]/75" />
-                <span>Esri · EOX · AWS · OpenBible</span>
+                <span>Esri · EOX · AWS · AWMC · OpenBible</span>
               </button>
             )}
           </>

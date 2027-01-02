@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   buildSnappedLegPath,
@@ -225,5 +227,55 @@ describe('M28.5 routePathing', () => {
     expect(computeSlopeReactivePitch(-20, false)).toBe(58);
     expect(computeSlopeReactivePitch(20, false)).toBe(68);
     expect(computeSlopeReactivePitch(-10, true)).toBe(64);
+  });
+
+  it('ships authentic AWMC Barrington Atlas road network (>= 1000 polylines, < 200 kB)', () => {
+    const rawPath = join(process.cwd(), 'public', 'data', 'geography', 'awmc-roads-network.json');
+    const raw = readFileSync(rawPath, 'utf8');
+    expect(Buffer.byteLength(raw, 'utf8')).toBeLessThan(200 * 1024);
+
+    const json = JSON.parse(raw) as { license: string; lines: [number, number][][] };
+    expect(json.license).toBe('ODbL-1.0');
+    expect(json.lines.length).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('routes key biblical walk legs via AWMC spatial-grid A* in < 150ms without crossing Galilee interior', () => {
+    const rawPath = join(process.cwd(), 'public', 'data', 'geography', 'awmc-roads-network.json');
+    const json = JSON.parse(readFileSync(rawPath, 'utf8')) as { lines: [number, number][][] };
+    const awmcRoads: AncientRoadLine[] = json.lines.map((coords, idx) => ({
+      id: `awmc-${idx}`,
+      coords,
+    }));
+
+    const pathLen = (coords: [number, number][]) => {
+      let sum = 0;
+      for (let i = 0; i < coords.length - 1; i += 1) {
+        sum += scaledDist(coords[i], coords[i + 1]);
+      }
+      return sum;
+    };
+
+    const t0 = performance.now();
+    const cases: Array<{ name: string; a: [number, number]; b: [number, number]; maxRatio: number }> = [
+      { name: 'Jerusalem -> Jericho', a: [35.235, 31.778], b: [35.444, 31.871], maxRatio: 1.5 },
+      { name: 'Jordan -> Capernaum', a: [35.547, 31.838], b: [35.575, 32.881], maxRatio: 1.4 },
+      { name: 'Bethlehem -> Nazareth', a: [35.202, 31.705], b: [35.303, 32.702], maxRatio: 1.9 },
+      { name: 'Sinai -> Beersheba', a: [33.975, 28.539], b: [34.841, 31.245], maxRatio: 1.6 },
+    ];
+
+    for (const c of cases) {
+      const path = buildSnappedLegPath(c.a, c.b, 'walk', awmcRoads);
+      expect(path.length, c.name).toBeGreaterThanOrEqual(4);
+      const ratio = pathLen(path) / scaledDist(c.a, c.b);
+      expect(ratio, c.name).toBeLessThanOrEqual(c.maxRatio);
+
+      // Zero vertices inside open Sea of Galilee interior
+      for (const [lng, lat] of path) {
+        const inGalilee = lng > 35.535 && lng < 35.625 && lat > 32.725 && lat < 32.865;
+        expect(inGalilee, `${c.name} crossed Galilee at ${lng},${lat}`).toBe(false);
+      }
+    }
+    const elapsed = performance.now() - t0;
+    expect(elapsed).toBeLessThan(150);
   });
 });

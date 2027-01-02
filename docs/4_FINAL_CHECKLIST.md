@@ -196,3 +196,9 @@
 - [x] **PC·태블릿 좌측 도킹 & 우측 툴바 영구 고정**: `PlaceDetailPanel` `sm:`(`>= 640px`) 좌측 도킹, `MapControls`·`설교` 버튼 고정(`key` 리마운트 제거), 모바일 3단 시트 + 우측 상단 툴바
 - [x] **현장감 & 3D↔2D 전환**: `FirstPersonMinimap`(North-Up Canvas 레이더, WebGL 추가 0개), 실시간 고도 스파크라인·경사%·도보 시간 HUD(React 리렌더링 0회), 경사 연동 1인칭 시선(`58°..68°`) + 지형 과장 `>= 2.2x`, Esri `World_Shaded_Relief` 기반 `2D` 평면 지형도 1클릭 전환(`zoom <= 10.8` 선명화)
 - [x] **검증**: `npm run check` 통과(**18/18 파일 · 91/91 테스트**, `tsc --noEmit` 0오류, Vite 빌드 + SEO 68페이지), PC(`1280×800`)·태블릿(`768×1024`)·모바일(`390×844`) 시각 검수 콘솔/WebGL/GLSL/4xx/5xx 오류 **0건** *(모바일 미니맵-플레이어 `33px` 여백 확보)*.
+
+## 4.20 M28.7 — AWMC / Barrington Atlas 실측 고대 도로망(`ODbL 1.0`) & 공간 그리드 A* 라우터 *(로컬 체크포인트 — 푸시 승인 대기)*
+- [x] **재현 가능 추출 스크립트**: `scripts/build-awmc-road-network.mjs` → `public/data/geography/awmc-roads-network.json`(**1,446개 폴리라인 · 7,190개 정점 · 127.8 kB**, **ODbL 1.0**)
+- [x] **공간 그리드 이진 힙 A* 라우터**: `src/utils/routePathing.ts` (`AWMC + ancient-roads.geojson` 통합 캐시, 갈릴리·사해 내수면 관통 방지, `2.25x` 우회 가드, 4개 핵심 경로 `< 150ms`)
+- [x] **고대 도로 오버레이 & 출처 표기**: `GeographyOverlayLayer.tsx` 보조 도로망 렌더링 + `AttributionModal.tsx` / 하단 출처 바 `AWMC (ODbL 1.0)` 추가
+- [x] **검증**: `npm run check` 통과(**18/18 파일 · 93/93 테스트**), 브라우저 QA 3종(`예루살렘→여리고`, `갈릴리/가버나움` 90° 꺾임 해소, `고대 도로` 레이어) 콘솔/WebGL/GLSL/4xx/5xx 오류 **0건**.

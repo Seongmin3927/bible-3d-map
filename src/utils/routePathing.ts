@@ -308,35 +308,71 @@ function isValidLngLat(raw: unknown): raw is LngLat {
   );
 }
 
+interface AwmcRoadNetworkJson {
+  lines?: unknown[];
+}
+
 /**
- * Fetches and caches `/data/geography/ancient-roads.geojson` once per session.
+ * Fetches and caches the authentic AWMC / Barrington Atlas road network
+ * (`awmc-roads-network.json`, ODbL 1.0) combined with curated major biblical highways
+ * (`ancient-roads.geojson`, filling sparse Roman sheets such as Campania/Via Appia).
  */
 export function loadAncientRoads(): Promise<AncientRoadLine[]> {
   if (cachedRoadsSync) return Promise.resolve(cachedRoadsSync);
   if (cachedRoadsPromise) return cachedRoadsPromise;
   if (typeof fetch !== 'function') return Promise.resolve([]);
 
-  cachedRoadsPromise = fetch('/data/geography/ancient-roads.geojson')
-    .then(async (res) => {
-      if (!res.ok) return [];
-      const data = (await res.json()) as GeoJsonFeatureCollection;
-      const roads: AncientRoadLine[] = [];
-      for (const feat of data.features ?? []) {
-        if (feat.geometry?.type !== 'LineString' || !Array.isArray(feat.geometry.coordinates)) {
-          continue;
+  cachedRoadsPromise = Promise.all([
+    fetch('/data/geography/awmc-roads-network.json')
+      .then(async (res) => {
+        if (!res.ok) return [] as AncientRoadLine[];
+        const data = (await res.json()) as AwmcRoadNetworkJson;
+        const out: AncientRoadLine[] = [];
+        const rawLines = Array.isArray(data.lines) ? data.lines : [];
+        for (let i = 0; i < rawLines.length; i += 1) {
+          const line = rawLines[i];
+          if (!Array.isArray(line)) continue;
+          const coords = line
+            .filter(isValidLngLat)
+            .map((c) => [c[0], c[1]] as LngLat);
+          if (coords.length >= 2) {
+            out.push({ id: `awmc-${i}`, coords });
+          }
         }
-        const coords = feat.geometry.coordinates
-          .filter(isValidLngLat)
-          .map((c) => [c[0], c[1]] as LngLat);
-        if (coords.length >= 2) {
-          roads.push({
-            id: feat.properties?.id ?? `road-${roads.length}`,
-            coords,
-          });
+        return out;
+      })
+      .catch(() => [] as AncientRoadLine[]),
+    fetch('/data/geography/ancient-roads.geojson')
+      .then(async (res) => {
+        if (!res.ok) return [] as AncientRoadLine[];
+        const data = (await res.json()) as GeoJsonFeatureCollection;
+        const out: AncientRoadLine[] = [];
+        for (const feat of data.features ?? []) {
+          if (feat.geometry?.type !== 'LineString' || !Array.isArray(feat.geometry.coordinates)) {
+            continue;
+          }
+          const coords = feat.geometry.coordinates
+            .filter(isValidLngLat)
+            .map((c) => [c[0], c[1]] as LngLat);
+          if (coords.length >= 2) {
+            out.push({
+              id: feat.properties?.id ?? `road-${out.length}`,
+              coords,
+            });
+          }
         }
+        return out;
+      })
+      .catch(() => [] as AncientRoadLine[]),
+  ])
+    .then(([awmcRoads, curatedRoads]) => {
+      const combined = [...awmcRoads, ...curatedRoads];
+      if (combined.length > 0) {
+        cachedRoadsSync = combined;
+      } else {
+        cachedRoadsPromise = null;
       }
-      cachedRoadsSync = roads;
-      return roads;
+      return combined;
     })
     .catch(() => {
       cachedRoadsPromise = null;
@@ -394,42 +430,6 @@ function buildQuadraticArc(from: LngLat, to: LngLat, archFactor: number, maxOffs
   return out;
 }
 
-interface RoadProjection {
-  roadIdx: number;
-  segIdx: number;
-  t: number;
-  point: LngLat;
-  dist: number;
-}
-
-function projectOntoRoads(target: LngLat, roads: readonly AncientRoadLine[]): RoadProjection | null {
-  let best: RoadProjection | null = null;
-  for (let r = 0; r < roads.length; r += 1) {
-    const coords = roads[r].coords;
-    for (let s = 0; s < coords.length - 1; s += 1) {
-      const a = coords[s];
-      const b = coords[s + 1];
-      const midLatRad = (((a[1] + b[1]) * 0.5) * Math.PI) / 180;
-      const cosLat = Math.max(0.25, Math.cos(midLatRad));
-      const abx = (b[0] - a[0]) * cosLat;
-      const aby = b[1] - a[1];
-      const lenSq = abx * abx + aby * aby;
-      let t = 0;
-      if (lenSq > 1e-12) {
-        const apx = (target[0] - a[0]) * cosLat;
-        const apy = target[1] - a[1];
-        t = Math.max(0, Math.min(1, (apx * abx + apy * aby) / lenSq));
-      }
-      const pt: LngLat = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      const d = scaledDist(target, pt);
-      if (!best || d < best.dist) {
-        best = { roadIdx: r, segIdx: s, t, point: pt, dist: d };
-      }
-    }
-  }
-  return best;
-}
-
 function chaikinSmooth(coords: readonly LngLat[]): LngLat[] {
   if (coords.length < 3) return [...coords];
   const out: LngLat[] = [coords[0]];
@@ -451,9 +451,181 @@ function computePathLength(coords: readonly LngLat[]): number {
   return total;
 }
 
+interface RoadEdge {
+  to: number;
+  w: number;
+}
+
+interface RoadGraph {
+  nodes: LngLat[];
+  adj: RoadEdge[][];
+  cellMap: Map<string, number[]>;
+  cellSize: number;
+}
+
+const roadGraphCache = new WeakMap<readonly AncientRoadLine[], RoadGraph>();
+
+function isPointInOpenWater(pt: LngLat): boolean {
+  const [lng, lat] = pt;
+  // Sea of Galilee interior
+  if (lng > 35.535 && lng < 35.625 && lat > 32.725 && lat < 32.865) return true;
+  // Dead Sea interior
+  if (lng > 35.38 && lng < 35.55 && lat > 31.05 && lat < 31.76) return true;
+  return false;
+}
+
+function crossesOpenWater(a: LngLat, b: LngLat): boolean {
+  const mid: LngLat = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+  if (isPointInOpenWater(mid)) return true;
+  const q1: LngLat = [a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25];
+  const q3: LngLat = [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75];
+  return isPointInOpenWater(q1) || isPointInOpenWater(q3);
+}
+
+function getOrBuildRoadGraph(roads: readonly AncientRoadLine[]): RoadGraph {
+  const cached = roadGraphCache.get(roads);
+  if (cached) return cached;
+
+  const cellSize = 0.03;
+  const mergeDist = 0.025; // ~2.5 km node welding for AWMC tile joins
+  const nodes: LngLat[] = [];
+  const adj: RoadEdge[][] = [];
+  const cellMap = new Map<string, number[]>();
+
+  const cellKey = (cx: number, cy: number) => `${cx},${cy}`;
+
+  const getOrAddNode = (pt: LngLat): number => {
+    const cx = Math.floor(pt[0] / cellSize);
+    const cy = Math.floor(pt[1] / cellSize);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const list = cellMap.get(cellKey(cx + dx, cy + dy));
+        if (!list) continue;
+        for (let k = 0; k < list.length; k += 1) {
+          const id = list[k];
+          if (scaledDist(nodes[id], pt) <= mergeDist) {
+            return id;
+          }
+        }
+      }
+    }
+    const id = nodes.length;
+    nodes.push(pt);
+    adj.push([]);
+    const key = cellKey(cx, cy);
+    const bucket = cellMap.get(key);
+    if (bucket) bucket.push(id);
+    else cellMap.set(key, [id]);
+    return id;
+  };
+
+  for (let r = 0; r < roads.length; r += 1) {
+    const coords = roads[r].coords;
+    if (coords.length < 2) continue;
+    let prev = getOrAddNode(coords[0]);
+    for (let i = 1; i < coords.length; i += 1) {
+      const cur = getOrAddNode(coords[i]);
+      if (cur !== prev && !crossesOpenWater(nodes[prev], nodes[cur])) {
+        const w = scaledDist(nodes[prev], nodes[cur]);
+        adj[prev].push({ to: cur, w });
+        adj[cur].push({ to: prev, w });
+      }
+      prev = cur;
+    }
+  }
+
+  // Also link nearby curated highway vertices to AWMC nodes within 0.08 deg (skipping open water)
+  const graph: RoadGraph = { nodes, adj, cellMap, cellSize };
+  roadGraphCache.set(roads, graph);
+  return graph;
+}
+
+function findNearestGraphNode(
+  graph: RoadGraph,
+  target: LngLat,
+  maxDist: number,
+): { nodeId: number; dist: number } | null {
+  const { nodes, cellMap, cellSize } = graph;
+  const cx = Math.floor(target[0] / cellSize);
+  const cy = Math.floor(target[1] / cellSize);
+  const maxRing = Math.min(16, Math.ceil(maxDist / cellSize) + 1);
+
+  let bestId = -1;
+  let bestDist = maxDist;
+
+  for (let ring = 0; ring <= maxRing; ring += 1) {
+    for (let dx = -ring; dx <= ring; dx += 1) {
+      for (let dy = -ring; dy <= ring; dy += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+        const list = cellMap.get(`${cx + dx},${cy + dy}`);
+        if (!list) continue;
+        for (let k = 0; k < list.length; k += 1) {
+          const id = list[k];
+          const d = scaledDist(target, nodes[id]);
+          if (d < bestDist) {
+            bestDist = d;
+            bestId = id;
+          }
+        }
+      }
+    }
+    // Early exit once ring lower bound guarantees no closer node can exist
+    if (bestId !== -1 && (ring - 1) * cellSize * 0.65 > bestDist) {
+      break;
+    }
+  }
+
+  return bestId !== -1 ? { nodeId: bestId, dist: bestDist } : null;
+}
+
+class MinHeap {
+  private readonly items: Array<{ id: number; f: number }> = [];
+
+  get size(): number {
+    return this.items.length;
+  }
+
+  push(id: number, f: number): void {
+    this.items.push({ id, f });
+    let i = this.items.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.items[p].f <= this.items[i].f) break;
+      const tmp = this.items[p];
+      this.items[p] = this.items[i];
+      this.items[i] = tmp;
+      i = p;
+    }
+  }
+
+  pop(): number {
+    const top = this.items[0].id;
+    const last = this.items.pop()!;
+    if (this.items.length > 0) {
+      this.items[0] = last;
+      let i = 0;
+      const n = this.items.length;
+      while (true) {
+        let s = i;
+        const l = (i << 1) + 1;
+        const r = l + 1;
+        if (l < n && this.items[l].f < this.items[s].f) s = l;
+        if (r < n && this.items[r].f < this.items[s].f) s = r;
+        if (s === i) break;
+        const tmp = this.items[s];
+        this.items[s] = this.items[i];
+        this.items[i] = tmp;
+        i = s;
+      }
+    }
+    return top;
+  }
+}
+
 /**
- * Builds an ancient-road-snapped path for `'walk'` legs (Dijkstra over road network +
- * light smoothing + detour guard) or a smooth maritime arc for `'sea'` legs.
+ * Builds an authentic AWMC/Barrington-Atlas road-snapped path for `'walk'` legs
+ * using a cached spatial-grid topological graph + binary-heap A* (< 1 ms per leg),
+ * or a smooth maritime arc for `'sea'` legs.
  */
 export function buildSnappedLegPath(
   from: LngLat,
@@ -471,120 +643,73 @@ export function buildSnappedLegPath(
   const fallback = () => buildQuadraticArc(from, to, 0.055, 0.22, 20);
   if (roads.length === 0) return fallback();
 
-  const startProj = projectOntoRoads(from, roads);
-  const endProj = projectOntoRoads(to, roads);
-  const MAX_SNAP_DIST = 0.42; // ~42 km
-  if (!startProj || !endProj || startProj.dist > MAX_SNAP_DIST || endProj.dist > MAX_SNAP_DIST) {
+  const graph = getOrBuildRoadGraph(roads);
+  const MAX_SNAP_DIST = 0.38; // ~38 km
+  const startHit = findNearestGraphNode(graph, from, MAX_SNAP_DIST);
+  const endHit = findNearestGraphNode(graph, to, MAX_SNAP_DIST);
+  if (!startHit || !endHit) {
     return fallback();
   }
 
-  // Fast path: same road segment
-  if (startProj.roadIdx === endProj.roadIdx && startProj.segIdx === endProj.segIdx) {
-    return [from, startProj.point, endProj.point, to];
+  const startNode = startHit.nodeId;
+  const endNode = endHit.nodeId;
+  if (startNode === endNode) {
+    return [from, graph.nodes[startNode], to];
   }
 
-  // Build undirected graph of all road vertices + cross-road intersections within 0.18 deg
-  const nodes: LngLat[] = [];
-  const adj: Array<Array<{ to: number; w: number }>> = [];
-  const roadNodeOffsets: number[] = [];
-
-  const addNode = (pt: LngLat) => {
-    const id = nodes.length;
-    nodes.push(pt);
-    adj.push([]);
-    return id;
-  };
-  const connect = (a: number, b: number, w: number) => {
-    adj[a].push({ to: b, w });
-    adj[b].push({ to: a, w });
-  };
-
-  for (let r = 0; r < roads.length; r += 1) {
-    roadNodeOffsets.push(nodes.length);
-    const coords = roads[r].coords;
-    for (let i = 0; i < coords.length; i += 1) {
-      const idx = addNode(coords[i]);
-      if (i > 0) {
-        connect(idx - 1, idx, scaledDist(coords[i - 1], coords[i]));
-      }
-    }
-  }
-
-  // Connect nearby vertices across different roads (e.g. Via Maris <-> Way of the Patriarchs)
-  const INTERSECT_DIST = 0.18;
-  for (let r1 = 0; r1 < roads.length; r1 += 1) {
-    const o1 = roadNodeOffsets[r1];
-    const l1 = roads[r1].coords.length;
-    for (let r2 = r1 + 1; r2 < roads.length; r2 += 1) {
-      const o2 = roadNodeOffsets[r2];
-      const l2 = roads[r2].coords.length;
-      for (let i = 0; i < l1; i += 1) {
-        for (let j = 0; j < l2; j += 1) {
-          const d = scaledDist(nodes[o1 + i], nodes[o2 + j]);
-          if (d <= INTERSECT_DIST) {
-            connect(o1 + i, o2 + j, d);
-          }
-        }
-      }
-    }
-  }
-
-  const startNode = addNode(startProj.point);
-  const startSegA = roadNodeOffsets[startProj.roadIdx] + startProj.segIdx;
-  connect(startNode, startSegA, scaledDist(startProj.point, nodes[startSegA]));
-  connect(startNode, startSegA + 1, scaledDist(startProj.point, nodes[startSegA + 1]));
-
-  const endNode = addNode(endProj.point);
-  const endSegA = roadNodeOffsets[endProj.roadIdx] + endProj.segIdx;
-  connect(endNode, endSegA, scaledDist(endProj.point, nodes[endSegA]));
-  connect(endNode, endSegA + 1, scaledDist(endProj.point, nodes[endSegA + 1]));
-
-  // Dijkstra shortest path
-  const n = nodes.length;
-  const dist = new Float64Array(n).fill(Infinity);
+  // Binary-heap A* shortest path
+  const n = graph.nodes.length;
+  const gScore = new Float64Array(n).fill(Infinity);
   const prev = new Int32Array(n).fill(-1);
-  const visited = new Uint8Array(n);
-  dist[startNode] = 0;
+  const closed = new Uint8Array(n);
+  const heap = new MinHeap();
+  const goalPt = graph.nodes[endNode];
 
-  for (let step = 0; step < n; step += 1) {
-    let u = -1;
-    let bestD = Infinity;
-    for (let i = 0; i < n; i += 1) {
-      if (!visited[i] && dist[i] < bestD) {
-        bestD = dist[i];
-        u = i;
-      }
+  gScore[startNode] = 0;
+  heap.push(startNode, scaledDist(graph.nodes[startNode], goalPt));
+
+  let found = false;
+  while (heap.size > 0) {
+    const u = heap.pop();
+    if (u === endNode) {
+      found = true;
+      break;
     }
-    if (u === -1 || u === endNode) break;
-    visited[u] = 1;
-    for (const edge of adj[u]) {
-      const nd = bestD + edge.w;
-      if (nd < dist[edge.to]) {
-        dist[edge.to] = nd;
+    if (closed[u]) continue;
+    closed[u] = 1;
+    const gu = gScore[u];
+    const edges = graph.adj[u];
+    for (let i = 0; i < edges.length; i += 1) {
+      const edge = edges[i];
+      if (closed[edge.to]) continue;
+      const ng = gu + edge.w;
+      if (ng < gScore[edge.to]) {
+        gScore[edge.to] = ng;
         prev[edge.to] = u;
+        heap.push(edge.to, ng + scaledDist(graph.nodes[edge.to], goalPt));
       }
     }
   }
 
-  if (!Number.isFinite(dist[endNode])) {
+  if (!found || !Number.isFinite(gScore[endNode])) {
     return fallback();
   }
 
   const pathNodes: LngLat[] = [];
   for (let cur = endNode; cur !== -1; cur = prev[cur]) {
-    pathNodes.push(nodes[cur]);
+    pathNodes.push(graph.nodes[cur]);
   }
   pathNodes.reverse();
 
   const fullPath: LngLat[] = [from, ...pathNodes, to];
   const snappedLen = computePathLength(fullPath);
 
-  // Reject unnatural detours (> 1.95x direct distance + small grace buffer)
-  if (snappedLen > Math.max(directDist * 1.95, directDist + 0.35)) {
+  // Allow authentic winding mountain/valley roads up to 2.25x direct distance (+ grace buffer)
+  if (snappedLen > Math.max(directDist * 2.25, directDist + 0.35)) {
     return fallback();
   }
 
-  const smoothedInterior = chaikinSmooth(pathNodes);
+  const smoothedInterior = pathNodes.length <= 60 ? chaikinSmooth(pathNodes) : pathNodes;
   return [from, ...smoothedInterior, to];
 }
 

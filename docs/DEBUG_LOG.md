@@ -421,3 +421,13 @@
   2. 모바일 `390×844`에서 원형 미니맵과 `TourPlayerBar` 상단 테두리 약 `4px` 접촉 → `bottom-[180px]` → `bottom-[198px]` 조정(`33px` 여백 확보).
 - **메모(추후 개선)**: 갈릴리 북서쪽 `ancient-roads.geojson` 스냅 경로 일부가 호수 위 직각 코너로 꺾이는 지점은 2단계/M29 데이터 다듬기에서 교정 예정.
 - **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **18/18 파일 · 91/91 테스트**, `tsc --noEmit` 0오류, Vite 빌드 5.76s + SEO 68페이지). PC(`1280×800`)·태블릿(`768×1024`)·모바일(`390×844`) 7종 브라우저 QA + 2종 재검증 모두 콘솔/WebGL/GLSL/4xx/5xx 오류 **0건**(`read_file` 직접 검수 완료).
+
+## [DBG-038] M28.7 AWMC / Barrington Atlas 실측 고대 도로망(`ODbL 1.0`) & 공간 그리드 A* 라우터 (2027-01-02)
+- **배경/조치**:
+  - 기존 5대 간선도로(`ancient-roads.geojson`, 8~9개 정점)의 단순 직선/90° 꺾임을 실제 고고학 지도 기반 도로망으로 교체.
+  - `scripts/build-awmc-road-network.mjs`: UNC Ancient World Mapping Center (`AWMC/geodata`, Barrington Atlas, **ODbL 1.0**)의 `roads.geojson`을 성경 전역(`[11.5..48.5, 27.5..43.0]`)으로 클리핑·RDP 단순화(레반트 `0.004°`, 광역 `0.014°`)해 `public/data/geography/awmc-roads-network.json` 생성(**1,446개 폴리라인 · 7,190개 정점 · 127.8 kB**).
+  - `src/utils/routePathing.ts`: `loadAncientRoads()`가 AWMC 도로망 + 기존 5대 주요 도로(캄파니아/에그나티아 공백 보완)를 병렬 캐싱 로드. `WeakMap` 캐싱 공간 해시 그리드 그래프(`cellSize: 0.03°`, 병합 `0.025°`) + 갈릴리/사해 내수면 관통 방지 가드 + 이진 최소 힙 **A*** 라우터로 업그레이드(`<= 60`홉 가벼운 Chaikin 보정, 우회 가드 `2.25x`).
+  - `src/components/map/GeographyOverlayLayer.tsx`: `고대 도로` 토글 ON 시 5대 이름 있는 도로 아래에 `AWMC_ROADS_LINE` 보조 고대 도로망(`#d9b578`, `opacity: 0.42`) 함께 렌더링.
+  - `src/components/common/AttributionModal.tsx` · `src/App.tsx`: `AWMC / Barrington Atlas (ODbL 1.0)` 출처 표기 추가.
+- **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **18/18 파일 · 93/93 테스트** — `routePathing.test.ts` 16/16 실측 AWMC 4개 경로 `< 150ms` + 갈릴리 호수 내부 관통 0건, `tsc --noEmit` 0오류, Vite 빌드 + SEO 68페이지). 브라우저 QA 3종(`예루살렘→여리고` 실측 와디 켈트 로마 가도 `가파른 내리막 -8.9%`, `요단강→가버나움` 90° 호수 관통 제거, `고대 도로` 레이어) 모두 콘솔/WebGL/GLSL/4xx/5xx 오류 **0건**(`read_file` 직접 검수).
+- **시각 메모**: 기본 광역 줌의 사막 지형 위에서는 보조 AWMC 선(`#d9b578`, `opacity: 0.42`)이 다소 은은하므로 필요 시 추후 대비를 높일 수 있음.

@@ -48,8 +48,33 @@ const WATERWAYS_LABEL = 'bible-geo-waterways-lbl';
 
 const ROADS_SRC = 'bible-geo-roads-src';
 const ROADS_LINE = 'bible-geo-roads-line';
+const AWMC_ROADS_SRC = 'bible-geo-awmc-roads-src';
+const AWMC_ROADS_LINE = 'bible-geo-awmc-roads-line';
 const ROADS_LABEL_SRC = 'bible-geo-roads-lbl-src';
 const ROADS_LABEL = 'bible-geo-roads-lbl';
+
+let cachedAwmcRoadsFcPromise: Promise<GeoJSON.FeatureCollection> | null = null;
+function loadAwmcRoadWebGeoJson(): Promise<GeoJSON.FeatureCollection> {
+  if (cachedAwmcRoadsFcPromise) return cachedAwmcRoadsFcPromise;
+  cachedAwmcRoadsFcPromise = fetch('/data/geography/awmc-roads-network.json')
+    .then(async (res) => {
+      if (!res.ok) return { type: 'FeatureCollection', features: [] } as GeoJSON.FeatureCollection;
+      const data = (await res.json()) as { lines?: [number, number][][] };
+      return {
+        type: 'FeatureCollection',
+        features: (data.lines ?? []).map((coords, idx) => ({
+          type: 'Feature',
+          properties: { id: `awmc-${idx}` },
+          geometry: { type: 'LineString', coordinates: coords },
+        })),
+      } as GeoJSON.FeatureCollection;
+    })
+    .catch(() => {
+      cachedAwmcRoadsFcPromise = null;
+      return { type: 'FeatureCollection', features: [] } as GeoJSON.FeatureCollection;
+    });
+  return cachedAwmcRoadsFcPromise;
+}
 
 const PIN_RESERVE_SRC = 'bible-geo-pin-reserve-src';
 const PIN_RESERVE_LAYER = 'bible-geo-pin-reserve-lbl';
@@ -514,7 +539,11 @@ export function GeographyOverlayLayer({
     if (!map) return;
     let cancelled = false;
     if (!showAncientRoads) {
-      safeRemove(map, [ROADS_LABEL, ROADS_LINE], [ROADS_LABEL_SRC, ROADS_SRC]);
+      safeRemove(
+        map,
+        [ROADS_LABEL, ROADS_LINE, AWMC_ROADS_LINE],
+        [ROADS_LABEL_SRC, ROADS_SRC, AWMC_ROADS_SRC],
+      );
       return;
     }
 
@@ -523,6 +552,32 @@ export function GeographyOverlayLayer({
       const eras = props.eras;
       return Array.isArray(eras) && eras.includes(roadEraFilter);
     };
+
+    // Archaeological AWMC secondary road web beneath the 5 named biblical highways
+    void loadAwmcRoadWebGeoJson().then((awmcFc) => {
+      if (cancelled || !map.getStyle() || awmcFc.features.length === 0) return;
+      ensureAnchorLayers(map);
+      const awmcSrc = map.getSource(AWMC_ROADS_SRC) as GeoJSONSource | undefined;
+      if (awmcSrc) {
+        awmcSrc.setData(awmcFc);
+      } else {
+        map.addSource(AWMC_ROADS_SRC, { type: 'geojson', data: awmcFc });
+        map.addLayer(
+          {
+            id: AWMC_ROADS_LINE,
+            type: 'line',
+            source: AWMC_ROADS_SRC,
+            layout: { 'line-cap': 'round', 'line-join': 'round' },
+            paint: {
+              'line-color': '#d9b578',
+              'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.7, 9, 1.35, 13, 2.0],
+              'line-opacity': 0.42,
+            },
+          },
+          map.getLayer(ROADS_LINE) ? ROADS_LINE : 'bible-anchor-routes',
+        );
+      }
+    });
 
     void loadGeoJson('/data/geography/ancient-roads.geojson?v=1')
       .then(async (fc) => {
@@ -605,7 +660,11 @@ export function GeographyOverlayLayer({
 
     return () => {
       cancelled = true;
-      safeRemove(map, [ROADS_LABEL, ROADS_LINE], [ROADS_LABEL_SRC, ROADS_SRC]);
+      safeRemove(
+        map,
+        [ROADS_LABEL, ROADS_LINE, AWMC_ROADS_LINE],
+        [ROADS_LABEL_SRC, ROADS_SRC, AWMC_ROADS_SRC],
+      );
     };
   }, [map, showAncientRoads, roadEraFilter, onError]);
 

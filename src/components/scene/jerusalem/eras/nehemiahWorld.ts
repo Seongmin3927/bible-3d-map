@@ -18,7 +18,8 @@ import {
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
 import { cloneMasonryMaterial, createMasonryMaterial } from '../../shared/sharedMasonry';
-import { createRubbleSkirtInstanced } from '../../shared/sharedRocks';
+import { addSegmentedTerraceWall, createRubbleSkirtInstanced } from '../../shared/sharedRocks';
+import { createNaturalQuarryRockMaterial } from '../../jerusalemShaders';
 import {
   createAltarSmokeAndEmbers,
   createLimestoneTerrainMaterial,
@@ -223,8 +224,26 @@ export function buildNehemiahWorld(
     paveMat: mPave,
   });
 
-  // Dry-stone terrace walls & olive/cypress groves across Kidron & western slopes
+  // Dry-stone terrace walls, field boulders & olive/cypress groves across Kidron & western slopes
   const rng = mulberry32(446);
+  for (const [tx, tz, len, ang] of [
+    [135, 390, 36, 1.48],
+    [150, 500, 42, 1.52],
+    [165, 610, 36, 1.46],
+    [205, 455, 38, 1.54],
+    [-125, 420, 34, 1.56],
+    [-145, 540, 36, 1.48],
+  ] as const) {
+    addSegmentedTerraceWall(group, batcher, tx, tz, len, ang, getH, mBasement, 6.5);
+  }
+  const nehBoulders: Array<[number, number]> = [];
+  for (let b = 0; b < 32; b += 1) {
+    const bx = b < 18 ? 115 + rng() * 195 : -245 + rng() * 145;
+    const bz = 220 + rng() * 480;
+    nehBoulders.push([bx, bz]);
+  }
+  const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#b8a68d');
+  group.add(createRubbleSkirtInstanced(nehBoulders, (bx, bz) => getH(bx, bz) - 0.35, mSlopeRock, 44577, [1.2, 2.8]));
   const oliveCoords: Array<[number, number, number]> = [];
   const cypressCoords: Array<[number, number, number]> = [];
   for (let i = 0; i < 82; i += 1) {

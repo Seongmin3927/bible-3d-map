@@ -260,7 +260,11 @@ export function createWaveWaterMaterial(
       varying float vViewDist;
       varying float vCrest;
       void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        #else
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+        #endif
         float amp = 0.25 + uStorm * 1.95;
         float speed = 1.1 + uStorm * 1.4;
         float w1 = sin(wp.x * 0.045 + uTime * speed) * 0.45;

@@ -8,9 +8,9 @@ import {
 import {
   StaticBoxBatcher,
   computeMeshStats,
-  createWorldScaledBoxGeometry,
 } from '../../shared/sharedGeometry';
-import { createRubbleSkirtInstanced } from '../../shared/sharedRocks';
+import { addSegmentedTerraceWall, createRubbleSkirtInstanced } from '../../shared/sharedRocks';
+import { createNaturalQuarryRockMaterial } from '../../jerusalemShaders';
 import {
   createUrbanGroundMaskTexture,
   generateAlleyNetwork,
@@ -206,14 +206,15 @@ export function buildSolomonWorld(
     [-118, 390, 32, 1.56],
     [-132, 520, 34, 1.49],
   ] as const) {
-    batcher.add(group, createWorldScaledBoxGeometry(len, 3.2, 1.15, 4.5, true), tx, getH(tx, tz) - 0.1, tz, mBasement, ang);
+    addSegmentedTerraceWall(group, batcher, tx, tz, len, ang, getH, mBasement, 6.5);
   }
   for (let b = 0; b < 32; b += 1) {
     const bx = b < 18 ? 112 + solSlopeRng() * 210 : -230 + solSlopeRng() * 145;
     const bz = 220 + solSlopeRng() * 490;
     solBoulders.push([bx, bz]);
   }
-  group.add(createRubbleSkirtInstanced(solBoulders, (bx, bz) => getH(bx, bz) - 0.35, mRock, 95077, [1.2, 2.8]));
+  const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#b8a68d');
+  group.add(createRubbleSkirtInstanced(solBoulders, (bx, bz) => getH(bx, bz) - 0.35, mSlopeRock, 95077, [1.2, 2.8]));
 
   // Olive & cypress groves along Mt. of Olives & Kidron slopes
   const rng = mulberry32(951);

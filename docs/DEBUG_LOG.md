@@ -583,3 +583,27 @@
     - `전체 (137)` 권역 WebGL 핀·한글 캡슐 라벨·바이옴·강 폴리곤 정상 렌더링.
     - `바울의 2차 전도여행` `4/16` 집중/1인칭 모드 완료 경로·진행 구간·글로우 원판·미니맵·고도 텔레메트리 정상.
     - 예루살렘 3D `설정`의 `쾌적 / 표준 / 고화질` 전환 및 `헤롯 성전` 비-블러 핫스팟 클릭·비행 정상.
+
+
+## [DBG-049] 2027-01-02 — M27.5 Loop #11 (`USE_INSTANCING` · 헤롯 리본 유니폼 복원 · 분할 석축 테라스 · 솔로몬 회랑 접지 · 터널 ON `<= 250k`) & Opus 5.6 감사
+- **조치 (로컬 커밋, 미푸시)**:
+  - **P1 셰이더 수정 2건**:
+    1. `jerusalemShaders.ts`(`createNaturalQuarryRockMaterial`) 및 `sharedShaders.ts`(`createWaveWaterMaterial`)에 `#ifdef USE_INSTANCING` 분기 추가 → 다윗 사면 바위 58개 & 성전 물두멍 10개 수면 정상 렌더링 복원. (`uTint` 옵션 추가)
+    2. `jerusalemArchitecture.ts`: `mWall.clone()`(유니폼 깊은 복사) 제거 → `createHerodianAshlarMaterial(..., shared, ...)` 신규 생성으로 노을·밤·세피아 조명 완전 동기화.
+  - **P2 개선 9건**:
+    - `index.css`: `.btn-primary-apple` `background-color` 180ms transition 제거(활성 필 즉각 고대비).
+    - `SceneViewerShell.tsx`: 시대 전환 시 `flyAnimRef.current = null` 및 `markSceneActiveRef.current?.()` 호출.
+    - `jerusalemArchitecture.ts`: SE 외벽 코핑 `realSpan` 실거리 기울기 적용 및 성가퀴 경사 배치.
+    - `solomonTemple.ts`: 내뜰 남북 회랑 지붕(`courtY + 4.52`, `omitBottom = false`)을 백향목 담장 상단에 밀착 + 후면 벽기둥 추가.
+    - `sharedRocks.ts`: `addSegmentedTerraceWall`(6.5m 분할 지형 추종, `omitBottom = false`, `StaticBoxBatcher` 무추가 DC) 추가 → 다윗·솔로몬·히스기야·느헤미야 전 4시대 적용.
+    - `davidWorld.ts`: 계단식 석조 구조 잡석 `mBasement` → 석회암 재질 교체, 단일 팬케이크 암반 → 다중 각진 암반 클러스터.
+    - `hezekiahWorld.ts`: `GreaterDepth` X-ray 보조 가이드(`opacityScale: 0.34`, `r=0.65`), `uSegs: 64→48`, `targetHouses: 1280→1215`(**터널 ON `<= 250,000 tris` 테스트 통과**).
+    - `nehemiahWorld.ts`: 기드론·서부 사면 분할 석축 6개 + 바위 32개 추가.
+    - `scenes.ts` / `jerusalemEraData.ts`: `qa_2`·`qa_5`·`qa_7` 카메라 프레이밍 보정.
+  - **신규 회귀 테스트 (`jerusalemEras.test.ts`)**: 히스기야 `showTunnel = true` 예산 게이트(std `<= 250k`, cin `<= 380k`), `USE_INSTANCING` 문자열 게이트, 헤롯 `ShaderMaterial`의 `uSunDir.value === shared.uSunDir.value` 참조 일치 게이트.
+- **검증**: `validate:content` 137곳·14투어 0경고, `tsc --noEmit` 0오류, `vitest run` **18/18 파일 · 95/95 테스트 `EXIT 0`**, `vite build` 성공. 균일 `1024×858` 10장(`olive.glb`·`cypress.glb` HTTP 200, 콘솔/WebGL/GLSL/4xx/5xx **0건**) 전수 `read_file` 검수.
+- **Opus 5.6 Loop #11 (`55c11171-f563-4b80-b676-5e81ab2c8b0b`) 결과**: `VERDICT: FAIL`, **`8.43 / 10`** (+0.12, L1 `5.95` → L2 `6.56` → L3 `6.98` → L4 `7.27` → L5 `7.60` → L6 `7.86` → L7 `7.99` → L8 `8.12` → L9 `8.25` → L10 `8.31` → L11 **`8.43`**, **`8.5`까지 단 `0.07`!**), **`0 P0 · 0 P1 · 9 P2`** (**두 P1 완전 종결!**).
+  - **Loop #12 최우선 3건 (`8.5+ PASS` 돌파용)**:
+    1. 바위 `uTint` 갈색 이중 곱셈(`#b8a68d`) → 밝은 중립/쿨톤으로 교정해 주황색 바위 제거.
+    2. 히스기야 터널 Y 구배가 중간에 오르막 역전(`24.6 → ~7.5 → 23.96`) → 기혼→실로암 단조 하강 구배 + 단조 하강 테스트 + 절개부 근접 턱 낮춤.
+    3. 헤롯 SE 외벽 망대를 코너 리셋이 아닌 누적 호장 간격으로 배치 + 성가퀴 `slopePitch` 전체 기울기 반영.

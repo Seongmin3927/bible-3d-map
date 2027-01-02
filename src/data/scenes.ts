@@ -30,8 +30,8 @@ export const BIBLICAL_SCENES: BiblicalSceneConfig[] = [
         translation: 'SUMMARY',
         youthInsight:
           '해발 +800m 감람산에 서면 깊은 기드론 골짜기 너머 거대한 헤롯 성전산이 한눈에 들어옵니다. 현대 건물 하나 없는 1세기 그대로의 장엄한 풍경입니다.',
-        cameraPosition: [740, L.templeTopY + 128, 70],
-        cameraTarget: [L.temple[0] - 20, L.temple[1] - 10, L.temple[2]],
+        cameraPosition: [740, L.templeTopY + 138, 70],
+        cameraTarget: [L.temple[0] - 20, L.temple[1] + 2, L.temple[2]],
         recommendedAtmosphere: 'sunset',
       },
       {

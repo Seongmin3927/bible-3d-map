@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { disposeObject3D } from '../../shared/sharedGeometry';
 import { CYPRESS_GLB_TRIS, OLIVE_GLB_TRIS } from '../../shared/sharedEffects';
-import { createSharedUniforms } from '../../shared/sharedShaders';
+import { createSharedUniforms, createWaveWaterMaterial } from '../../shared/sharedShaders';
 import type { SceneAtmosphereParams } from '../../shared/sharedShaders';
+import { createNaturalQuarryRockMaterial } from '../../jerusalemShaders';
 import { buildJerusalemWorld } from '../../jerusalemArchitecture';
 import { GIHON_SPRING_X, GIHON_SPRING_Z, GIHON_WATER_Y } from '../../jerusalemMath';
 import { buildDavidWorld } from './davidWorld';
@@ -50,6 +51,7 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
       buildDavidWorld('standard', shared),
       buildSolomonWorld('standard', shared),
       buildHezekiahWorld('standard', shared, () => true),
+      buildHezekiahWorld('standard', shared, () => true, false, true),
       buildNehemiahWorld('standard', shared),
     ];
     for (const w of bcStd) {
@@ -99,8 +101,9 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     const davidCin = buildDavidWorld('cinematic', shared);
     const solCin = buildSolomonWorld('cinematic', shared);
     const hezCin = buildHezekiahWorld('cinematic', shared, () => true);
+    const hezTunCin = buildHezekiahWorld('cinematic', shared, () => true, false, true);
     const nehCin = buildNehemiahWorld('cinematic', shared);
-    for (const w of [davidCin, solCin, hezCin, nehCin]) {
+    for (const w of [davidCin, solCin, hezCin, hezTunCin, nehCin]) {
       expect(w.stats.drawCalls).toBeLessThan(80);
       expect(w.stats.triangles).toBeLessThanOrEqual(380000);
     }
@@ -113,8 +116,37 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     disposeObject3D(davidCin.group);
     disposeObject3D(solCin.group);
     disposeObject3D(hezCin.group);
+    disposeObject3D(hezTunCin.group);
     disposeObject3D(nehCin.group);
     disposeObject3D(herodCin.group);
+  });
+
+  it('supports USE_INSTANCING on custom rock/water shaders and keeps shared uSunDir linked across Herod meshes', () => {
+    const shared = createSharedUniforms(DAY_ATMO);
+    const rockMat = createNaturalQuarryRockMaterial(shared);
+    expect(rockMat.vertexShader).toContain('#ifdef USE_INSTANCING');
+    expect(rockMat.vertexShader).toContain('instanceMatrix');
+    rockMat.dispose();
+
+    const waterMat = createWaveWaterMaterial(shared, { value: 0 });
+    expect(waterMat.vertexShader).toContain('#ifdef USE_INSTANCING');
+    expect(waterMat.vertexShader).toContain('instanceMatrix');
+    waterMat.dispose();
+
+    const herod = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
+    let checkedSharedMats = 0;
+    herod.group.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh)) return;
+      const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of list) {
+        if (m instanceof THREE.ShaderMaterial && m.uniforms?.uSunDir) {
+          expect(m.uniforms.uSunDir.value).toBe(shared.uSunDir.value);
+          checkedSharedMats += 1;
+        }
+      }
+    });
+    expect(checkedSharedMats).toBeGreaterThan(0);
+    disposeObject3D(herod.group);
   });
 
   it('disposes real GPU resources across 10 consecutive full 5-era swap cycles (verified via dispose spies)', { timeout: 120000 }, async () => {

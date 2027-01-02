@@ -1113,7 +1113,8 @@ export function buildJerusalemWorld(
     ribbonGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
     ribbonGeo.setIndex(rIdx);
     ribbonGeo.computeVertexNormals();
-    const ribbonMat = mWall.clone();
+    // Fresh material linked to `shared` uniforms (clone() would deep-copy and freeze daytime lighting!)
+    const ribbonMat = createHerodianAshlarMaterial('#a89578', '#6f604b', 3.6, 1.45, shared, 65, 0.48);
     ribbonMat.side = THREE.DoubleSide;
     const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
     ribbonMesh.castShadow = true;
@@ -1123,10 +1124,10 @@ export function buildJerusalemWorld(
   const copingMatrices: THREE.Matrix4[] = [];
   for (let si = 0; si < wallSegs.length; si += 1) {
     const seg = wallSegs[si];
-    const prevTop = wallSegs[Math.max(0, si - 1)].wallTop;
-    const nextTop = wallSegs[Math.min(wallSegs.length - 1, si + 1)].wallTop;
-    const span = Math.max(4, seg.segLen * 2.0);
-    const slopePitch = Math.max(-0.42, Math.min(0.42, Math.atan2(nextTop - prevTop, span)));
+    const prevSeg = wallSegs[Math.max(0, si - 1)];
+    const nextSeg = wallSegs[Math.min(wallSegs.length - 1, si + 1)];
+    const realSpan = Math.max(4, Math.hypot(nextSeg.mx - prevSeg.mx, nextSeg.mz - prevSeg.mz));
+    const slopePitch = Math.max(-0.42, Math.min(0.42, Math.atan2(nextSeg.wallTop - prevSeg.wallTop, realSpan)));
 
     // Continuous sloped ashlar coping cap united into merlonMatrices (same unitBoxGeo + mAshlar -> -1 dc!)
     dummy.position.set(seg.mx, seg.wallTop + 0.45, seg.mz);
@@ -1135,17 +1136,19 @@ export function buildJerusalemWorld(
     dummy.updateMatrix();
     merlonMatrices.push(dummy.matrix.clone());
 
-    dummy.rotation.set(0, seg.ang, 0);
     for (const mo of [-seg.segLen * 0.28, seg.segLen * 0.28]) {
+      const mY = seg.wallTop + Math.tan(slopePitch) * mo + 1.85;
       dummy.position.set(
         seg.mx + Math.cos(seg.ang) * mo,
-        seg.wallTop + 2.0,
+        mY,
         seg.mz - Math.sin(seg.ang) * mo,
       );
-      dummy.scale.set(3.2, 2.6, 6.9);
+      dummy.rotation.set(0, seg.ang, slopePitch * 0.5);
+      dummy.scale.set(3.2, 3.0, 6.9);
       dummy.updateMatrix();
       merlonMatrices.push(dummy.matrix.clone());
     }
+    dummy.rotation.set(0, seg.ang, 0);
 
     if (seg.hasTower) {
       const towBot = seg.minY - 16;

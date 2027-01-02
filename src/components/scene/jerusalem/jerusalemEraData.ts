@@ -171,8 +171,8 @@ export const JERUSALEM_ERA_META: Record<
         verseText: '히스기야가 못과 수도를 만들어 물을 성 안으로 끌어들이는 일을 행했습니다.',
         translation: 'SUMMARY',
         youthInsight: '722 BC 북이스라엘 멸망 뒤 몰려든 피난민을 품기 위해 서쪽 언덕까지 성벽을 넓혔습니다.',
-        cameraPosition: [-520, 290, 560],
-        cameraTarget: [-140, 95, 280],
+        cameraPosition: [-545, 298, 575],
+        cameraTarget: [-155, 95, 265],
       },
       {
         id: 'hez-broad-wall',
@@ -234,8 +234,8 @@ export const JERUSALEM_ERA_META: Record<
         verseText: '성벽 역사가 오십이 일 만에 엘룰월 이십오일에 끝났습니다.',
         translation: 'SUMMARY',
         youthInsight: '제사장부터 금세공자까지 각자 집 앞 구간을 맡아 52일 만에 성벽을 세웠습니다.',
-        cameraPosition: [255, 190, 390],
-        cameraTarget: [0, 85, 290],
+        cameraPosition: [215, 168, 375],
+        cameraTarget: [25, 78, 305],
       },
       {
         id: 'neh-temple',

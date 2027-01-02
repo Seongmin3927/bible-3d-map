@@ -18,7 +18,8 @@ import {
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
 import { cloneMasonryMaterial, createMasonryMaterial } from '../../shared/sharedMasonry';
-import { createRubbleSkirtInstanced } from '../../shared/sharedRocks';
+import { addSegmentedTerraceWall, createRubbleSkirtInstanced } from '../../shared/sharedRocks';
+import { createNaturalQuarryRockMaterial } from '../../jerusalemShaders';
 import {
   createAltarSmokeAndEmbers,
   createLimestoneTerrainMaterial,
@@ -274,7 +275,7 @@ export function buildHezekiahWorld(
     }
 
     // Build OPEN-TOP U-shaped lit rock-cut trough along tunnelCurve (NEVER hides water inside!)
-    const uSegs = 64;
+    const uSegs = 48;
     const profile: Array<[number, number]> = [
       [-3.3, 4.2],
       [-2.7, -1.5],
@@ -343,11 +344,16 @@ export function buildHezekiahWorld(
     waterRibbonGeo.setIndex(wIdx);
     waterRibbonGeo.computeVertexNormals();
 
-    const makeStreamMat = (depthTest: boolean, opacityScale: number) =>
+    const makeStreamMat = (
+      depthTest: boolean,
+      opacityScale: number,
+      depthFunc: THREE.DepthModes = THREE.LessEqualDepth,
+    ) =>
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         depthTest,
+        depthFunc,
         side: THREE.DoubleSide,
         blending: THREE.NormalBlending,
         uniforms: {
@@ -383,9 +389,9 @@ export function buildHezekiahWorld(
     waterRibbonMesh.renderOrder = 20;
     group.add(waterRibbonMesh);
 
-    // Subtle translucent X-ray continuity guide ONLY (passes cleanly beneath eastern city wall!)
-    const ghostGeo = new THREE.TubeGeometry(tunnelCurve, 72, 1.1, 8, false);
-    const ghostMat = makeStreamMat(false, 0.52);
+    // Subtle translucent X-ray guide rendering ONLY where occluded underground or beneath the city wall!
+    const ghostGeo = new THREE.TubeGeometry(tunnelCurve, 48, 0.65, 6, false);
+    const ghostMat = makeStreamMat(true, 0.34, THREE.GreaterDepth);
     const ghostMesh = new THREE.Mesh(ghostGeo, ghostMat);
     ghostMesh.renderOrder = 21;
     group.add(ghostMesh);
@@ -431,7 +437,7 @@ export function buildHezekiahWorld(
     streetPaths: hezStreets,
     alleyPaths: hezAlleys,
     exclusions: hezExclusions,
-    targetHouses: 1280,
+    targetHouses: 1215,
     heroCompactCap: 235,
     treeCount: 64,
     clearanceM: 12.0,
@@ -463,14 +469,15 @@ export function buildHezekiahWorld(
     [145, 610, 36, 1.48],
     [-280, 895, 42, 0.12],
   ] as const) {
-    batcher.add(group, createWorldScaledBoxGeometry(len, 3.2, 1.15, 4.5, true), tx, getH(tx, tz) - 0.1, tz, mBasement, ang);
+    addSegmentedTerraceWall(group, batcher, tx, tz, len, ang, getH, mBasement, 6.5);
   }
   for (let b = 0; b < 32; b += 1) {
     const bx = b < 16 ? -620 + hezHillRng() * 190 : 120 + hezHillRng() * 210;
     const bz = 260 + hezHillRng() * 540;
     hezBoulders.push([bx, bz]);
   }
-  group.add(createRubbleSkirtInstanced(hezBoulders, (bx, bz) => getH(bx, bz) - 0.35, mRock, 70177, [1.2, 2.8]));
+  const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#b8a68d');
+  group.add(createRubbleSkirtInstanced(hezBoulders, (bx, bz) => getH(bx, bz) - 0.35, mSlopeRock, 70177, [1.2, 2.8]));
 
   // Distant Assyrian siege camp pitched tents + campfires (NW ridge outside Broad Wall)
   const rng = mulberry32(702);

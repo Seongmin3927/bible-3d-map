@@ -1324,3 +1324,122 @@ None.
 **Best order of work:** fix both P1s, the pill transition and the flight cancel first, since all four are small. Next, rebuild the terrace walls and tone down the tunnel guide. Reaching 8.5 will also need better outcrops and a cleaner SE wall crest.
 
 VERDICT: FAIL
+
+
+---
+
+## Loop #11 — Local working tree (`USE_INSTANCING`, Herod wall ribbon shared uniforms, segmented terrace walls, Nehemiah slopes, portico flush, `<= 250k` tunnel ON) (VERDICT: FAIL · 8.43 / 10 · 0 P0 · 0 P1 · 9 P2)
+
+> `SESSION_ID: 55c11171-f563-4b80-b676-5e81ab2c8b0b` · `DURATION: 2m08s` · `COST: $1.49`
+
+# M27.5 Loop #11 audit: uncommitted working tree
+
+**Result: FAIL, 8.43 / 10 (up from 8.31), with 0 P0, 0 P1 and 9 P2.** Both Loop #10 P1s are closed in code and pixels. Two problems hold the score down: the new rock tint turns every slope boulder orange-brown, and the tunnel water runs uphill to Siloam.
+
+**Limits**
+- I read all 10 PNGs, the full diff and the relevant source.
+- `vitest` and `tsc` needed approval and did not run, so the 95/95 and type-check results are yours, not mine.
+- `dist/index.html` (22:52:05) is newer than every source file I timestamped. I couldn't check the capture times.
+- "≈" marks hand estimates.
+
+## 1. Per-screenshot visual inspection log
+
+1. **`qa_1` David palace**
+   - **Improved:** The wire-cage rubble is gone. Hall, wings and podium read separately.
+   - **Defects:** The boulder at right is saturated orange-brown, like a clay lump. The roofs are flat red slabs, and one stone pattern covers podium, stairs and walls.
+2. **`qa_extra` palace landing**
+   - **Improved:** Strong low angle. Field boulders now render.
+   - **Defects:** Two upright orange blobs flank the Stepped Stone Structure and look placed, not like bedrock. The three ribs look like loose beams.
+3. **`qa_3` David slope**
+   - **Improved:** Boulders and terrace walls are visible, Gihon is clear, and the HUD is at full opacity.
+   - **Defects:** Rocks clash with the tan ground. The outer hills are still mostly bare.
+4. **`qa_2` Herod sunset**
+   - **Improved:** The wall ribbon is warm brown, with no teal panels.
+   - **Defects:** A pale tomb tip still shows above the caption (≈288, 795). The Kidron foreground is near-black, and the city houses look pale and khaki against it.
+5. **`qa_extra` Hulda overview**
+   - **Improved:** The pill is crisp. All five portals, the stairs and the road join are clear.
+   - **Defects:** The SE wall still reads as alternating upright slabs. Bare strips remain between Upper City rows.
+6. **`qa_4` Solomon overview**
+   - **Improved:** The whole city is framed, and terrace walls sit on the ground.
+   - **Defects:** From this height the terraces look like scattered sticks and the boulders like specks.
+7. **`qa_8` Solomon Temple**
+   - **Improved:** Water shows in all five near-side lavers and the far-side ones in view. The portico roof meets the wall. This is the best hero shot.
+   - **Defects:** The temple hides some far lavers, so I can't confirm all 10 by eye. The paving grid dominates, and the woodpile is mostly behind the caption card.
+8. **`qa_5` Hezekiah, tunnel off**
+   - **Improved:** The camp has a clean left margin. The pill is crisp.
+   - **Defects:** The city is small in frame, and its houses merge into one tone.
+9. **`qa_6` Hezekiah, tunnel on**
+   - **Improved:** The thick blue rope is gone, and the route is subtler.
+   - **Defects:** It now reads as a thin blue cable beside a brown picket fence. I can't make out chevrons, and the line still crosses the wall face. No viewpoint pill is active here, so this shot doesn't prove the pill fix.
+10. **`qa_7` Nehemiah**
+    - **Improved:** The slopes now have walls and boulders. Pill and caption agree.
+    - **Defects:** I can pick out about four scaffolding sites, not six, and they read as flat orange patches.
+
+## 2. Loop #10 closure
+
+### P1
+
+| Item | Status | Evidence |
+|---|---|---|
+| Instancing in rock and water shaders | **FIXED** | The branches are at `jerusalemShaders.ts:555-561` and `sharedShaders.ts:263-267`. Boulders show in `qa_3`, and laver water shows in `qa_8`. |
+| Herod ribbon lighting | **FIXED** | Fresh shared-uniform material at `jerusalemArchitecture.ts:1117`. The ribbon matches the sunset in `qa_2`. |
+
+### P2: 5 fixed, 4 partial
+
+| # | Item | Status | Evidence |
+|---|---|---|---|
+| 1 | Tunnel X-ray guide | **PARTIAL** | `GreaterDepth` is correct (`hezekiahWorld.ts:393-397`), but it also draws through the trough's own near wall. |
+| 2 | Segmented terraces | **FIXED** | `sharedRocks.ts:252-297`, used in all four BC eras. |
+| 3 | Nehemiah slopes | **FIXED** | `nehemiahWorld.ts:229-246`; visible but faint in `qa_7`. |
+| 4 | Pill transition | **FIXED** | `index.css:87`; active pills are crisp wherever one is shown. |
+| 5 | Flight cancel | **FIXED** (code only) | `SceneViewerShell.tsx:1013`. Stills can't show it. |
+| 6 | David outcrops | **PARTIAL** | The wire cages and discs are gone (`davidWorld.ts:168-209`). Colour and shape are still artificial. |
+| 7 | SE wall coping | **PARTIAL** | The real span is used (`jerusalemArchitecture.ts:1129-1130`), but the wall still looks slabbed. |
+| 8 | Court portico roof | **FIXED** | The roof underside is at ≈4.245 m and the wall top at ≈4.25 m, so they meet (`solomonTemple.ts:116`, `:137`). |
+| 9 | Tests and framing | **PARTIAL** | The new tests are in (`jerusalemEras.test.ts:54`, `:124-150`). The `qa_2` tomb tip remains. |
+
+## 3. Scorecard
+
+| Category | Weight | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | L10 | L11 | Reason |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1. Grounding and terrain | 15% | 6.0 | 6.3 | 7.2 | 7.2 | 7.9 | 8.0 | 8.2 | 8.3 | 8.4 | 8.3 | **8.5** | Terraces follow the ground |
+| 2. Silhouette and massing | 15% | 5.8 | 6.8 | 7.0 | 7.1 | 7.4 | 7.6 | 7.8 | 7.9 | 8.2 | 8.4 | **8.4** | Portico gain; SE wall and outcrops weak |
+| 3. UV and materials | 15% | 6.0 | 6.9 | 7.0 | 7.7 | 7.8 | 8.0 | 8.1 | 8.1 | 8.2 | 8.2 | **8.3** | Ribbon fixed; rocks off-colour |
+| 4. Urban fabric and props | 15% | 5.0 | 5.6 | 6.0 | 6.5 | 6.9 | 7.6 | 7.9 | 8.3 | 8.4 | 8.5 | **8.6** | Slopes populated in every BC era |
+| 5. Water and rock | 10% | 5.0 | 5.7 | 6.8 | 7.1 | 7.4 | 7.8 | 7.8 | 7.9 | 8.0 | 8.2 | **8.3** | Lavers filled; rock and tunnel weak |
+| 6. Historical fidelity | 10% | 7.0 | 7.3 | 7.4 | 7.5 | 7.7 | 8.0 | 8.0 | 8.2 | 8.3 | 8.4 | **8.3** | Uphill tunnel newly found |
+| 7. Polish and readability | 10% | 5.8 | 6.5 | 6.9 | 7.2 | 7.6 | 7.8 | 7.9 | 7.9 | 8.0 | 8.1 | **8.4** | Pills and HUD clean |
+| 8. Code, performance and tests | 10% | 7.5 | 7.7 | 7.9 | 8.1 | 8.3 | 8.2 | 8.2 | 8.3 | 8.4 | 8.3 | **8.6** | Useful new gates, as reported |
+
+**Weighted Overall Score: 8.43 / 10**
+
+## 4. Remaining findings
+
+### P0
+None.
+
+### P1
+None.
+
+### P2
+
+1. **The rock tint is applied on top of already-brown stone (`jerusalemShaders.ts:617`).**
+   - The shader's palette is already limestone and ochre. Multiplying by `#b8a68d` (≈0.48 / 0.38 / 0.27 linear) cuts brightness by more than half and nearly doubles the red-to-blue ratio.
+   - This is the likely cause of the orange rocks. It affects `davidWorld.ts:168,170`, `solomonWorld.ts:216`, `hezekiahWorld.ts:479` and `nehemiahWorld.ts:245`.
+   - **Fix:** use a near-white, slightly cool tint, then match it to the terrain by eye.
+2. **The tunnel water runs uphill (`hezekiahWorld.ts:227-234`).**
+   - The middle control points are set 3–4 m below the local ground, not on a falling gradient.
+   - By hand from `jerusalemMath.ts`, ground at (−14, 718) is ≈11 m. The curve therefore drops from 24.6 to ≈7.5, then climbs about 16 m to Siloam. Terrain noise could shrink that climb, but not remove it.
+   - The caption in `qa_6` promises 24.3 → 23.96. Earlier loops missed this.
+   - **Fix:** interpolate Y steadily from Gihon to Siloam, adjust the route or cutaway to suit, and add a test that Y never rises.
+3. **The tunnel cutaway is hard to read (`hezekiahWorld.ts:279-320`, `:393-397`).** Trough walls 4.2 m high hide the ribbon from this camera. Lower the near lip, and limit the guide to the wall crossing.
+4. **David's outcrops still look like separate lumps (`davidWorld.ts:171-209`).** Each is an 80-face distorted sphere. Use wider, lower, overlapping ledges set into the slope.
+5. **The SE wall still looks slabbed (`jerusalemArchitecture.ts:1034`, `:1139-1162`).** Towers repeat every fifth segment, restart at each path corner, and crowd the crest. Merlons also tilt at only half the slope. Space towers by distance along the whole wall.
+6. **Framing in `qa_2` and `qa_5`.** The tomb tip remains after the camera change (`scenes.ts:33-34`), and the Hezekiah city is too small in frame (`jerusalemEraData.ts:174-175`).
+7. **The `qa_2` tonal balance is off.** The valley floor is nearly black while the houses stay pale. Lift the terrain fill light slightly at sunset, and check the house materials under the same light.
+8. **Nehemiah's scaffolding reads as orange patches (`nehemiahWorld.ts:146`).** The theme of this era is the wall repair, so it needs visible poles, decks and a closer viewpoint.
+9. **Materials still repeat.** David's podium, stairs and walls share one pattern, the palace roofs are untextured (`davidWorld.ts:115`), and Solomon's paving grid is too strong.
+
+**Best order of work:** fix the rock tint first, because it is a small change that improves several shots at once. Next fix the tunnel gradient and cutaway together, then the SE tower spacing. The gap to 8.5 is only 0.07, so those three, done cleanly, could close it.
+
+VERDICT: FAIL

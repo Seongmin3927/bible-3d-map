@@ -525,11 +525,13 @@ export function createHerodianAshlarMaterial(
 /** Natural stratified Judean limestone quarry cliff shader (for Golgotha & Garden Tomb). */
 export function createNaturalQuarryRockMaterial(
   shared: ShaderLightingUniforms,
+  tintHex = '#ffffff',
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     lights: true,
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+      uTint: { value: new THREE.Color(tintHex) },
       uSunDir: shared.uSunDir,
       uSunColor: shared.uSunColor,
       uSunIntensity: shared.uSunIntensity,
@@ -550,13 +552,18 @@ export function createNaturalQuarryRockMaterial(
       varying vec3 vWorldNormal;
       varying float vViewDist;
       void main() {
-        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-        vWorldPos = worldPosition.xyz;
-        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        #ifdef USE_INSTANCING
+          vec4 worldPosition = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+        #else
+          vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        #endif
         vec3 transformedNormal = normalize(mat3(viewMatrix) * vWorldNormal);
         #ifndef HAS_NORMAL
           #define HAS_NORMAL
         #endif
+        vWorldPos = worldPosition.xyz;
         vec4 mvPosition = viewMatrix * worldPosition;
         vViewDist = -mvPosition.z;
         #include <shadowmap_vertex>
@@ -569,6 +576,7 @@ export function createNaturalQuarryRockMaterial(
       #include <packing>
       #include <shadowmap_pars_fragment>
 
+      uniform vec3 uTint;
       uniform vec3 uSunDir;
       uniform vec3 uSunColor;
       uniform float uSunIntensity;
@@ -606,7 +614,7 @@ export function createNaturalQuarryRockMaterial(
         vec3 col = mix(ochreQuarry, paleLimestone, strata * 0.68 + detail * 0.28);
         col = mix(col, darkShadowRock, fissure * 0.52 * slope);
         col = mix(col, dustTop, (1.0 - slope) * 0.55 * macro);
-        col *= (0.86 + 0.24 * micro);
+        col *= (0.86 + 0.24 * micro) * uTint;
 
         // Subtle crevice bump shading with real directional shadow reception
         vec3 Np = normalize(N + vec3((detail - 0.5) * 0.22, (strata - 0.5) * 0.28 * slope, (micro - 0.5) * 0.18));

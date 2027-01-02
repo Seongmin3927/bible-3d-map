@@ -1010,12 +1010,14 @@ export function SceneViewerShell({
         const eraChanged = curBaseEra !== prevBaseEraRef.current;
         prevBaseEraRef.current = curBaseEra;
         if (eraChanged) {
+          flyAnimRef.current = null;
           const vp = viewpoints.find((v) => v.id === defaultViewpointId) ?? viewpoints[0];
           if (vp) {
             eng.camera.position.set(...vp.cameraPosition);
             eng.controls.target.set(...vp.cameraTarget);
             eng.controls.update();
           }
+          markSceneActiveRef.current?.();
           setActiveViewpointId(defaultViewpointId);
         } else {
           const oldGround = prevWorld.getTerrainHeight(eng.controls.target.x, eng.controls.target.z);

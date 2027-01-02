@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { StaticBoxBatcher, createWorldScaledBoxGeometry } from './sharedGeometry';
 
 function hash2(ix: number, iz: number): number {
   let h = (ix * 374761393 + iz * 668265263) | 0;
@@ -242,4 +243,55 @@ export function createSteppedStoneTerraceMesh(
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/**
+ * Splits a dry-stone agricultural terrace wall into short terrain-following segments
+ * batched into `StaticBoxBatcher` (0 extra draw calls, zero floating/buried ends, underside preserved).
+ */
+export function addSegmentedTerraceWall(
+  group: THREE.Group,
+  batcher: StaticBoxBatcher,
+  cx: number,
+  cz: number,
+  totalLen: number,
+  angle: number,
+  getH: (x: number, z: number) => number,
+  mat: THREE.Material,
+  segLen = 6.5,
+): void {
+  const count = Math.max(2, Math.ceil(totalLen / segLen));
+  const pieceLen = totalLen / count;
+  const dirX = Math.cos(angle);
+  const dirZ = -Math.sin(angle);
+  const normX = Math.sin(angle);
+  const normZ = Math.cos(angle);
+  for (let i = 0; i < count; i += 1) {
+    const sMid = -totalLen * 0.5 + (i + 0.5) * pieceLen;
+    const s0 = sMid - pieceLen * 0.5;
+    const s1 = sMid + pieceLen * 0.5;
+    const px = cx + dirX * sMid;
+    const pz = cz + dirZ * sMid;
+    const samples = [
+      getH(cx + dirX * s0, cz + dirZ * s0),
+      getH(px, pz),
+      getH(cx + dirX * s1, cz + dirZ * s1),
+      getH(px + normX * 0.6, pz + normZ * 0.6),
+      getH(px - normX * 0.6, pz - normZ * 0.6),
+    ];
+    const minY = Math.min(...samples);
+    const maxY = Math.max(...samples);
+    const baseY = minY - 2.0;
+    const topY = maxY + 1.35;
+    const segH = Math.max(2.6, topY - baseY);
+    batcher.add(
+      group,
+      createWorldScaledBoxGeometry(pieceLen + 0.35, segH, 1.15, 4.5, false),
+      px,
+      baseY + segH * 0.5,
+      pz,
+      mat,
+      angle,
+    );
+  }
 }

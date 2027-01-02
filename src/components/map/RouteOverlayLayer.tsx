@@ -844,7 +844,7 @@ export function RouteOverlayLayer({
       const isSea = points[animLegIndex + 1].travelMode === 'sea';
       const legKm = approxDistanceKm([fromPt.lng, fromPt.lat], [toPt.lng, toPt.lat]);
       // M28.6: Previous 0.5x is now the default 1x pace (sermon-friendly gliding speed)
-      const baseDurationMs = Math.max(3200, Math.min(7600, 2000 + legKm * 36));
+      const baseDurationMs = Math.max(6400, Math.min(15200, 4000 + legKm * 72));
 
       const travelerMarker = ensureTravelerMarker(animPath[0], isSea);
       let smoothedBearing = samplePathAtProgress(animPath, 0.04).bearingDeg;

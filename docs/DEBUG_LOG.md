@@ -406,7 +406,7 @@
 
 ## [DBG-037] M28.6 여정 현장감 강화(실시간 고도·경사 HUD · 원형 2D 미니맵 · 경사 연동 1인칭 · 3D↔2D 지형도 전환) & UX 4건 수정 (2027-01-02)
 - **요청/조치**:
-  1. **속도 절반 조정**: `RouteOverlayLayer.tsx`의 `baseDurationMs`를 `max(1600, min(3800, 1000+km*18))` → `max(3200, min(7600, 2000+km*36))`으로 2배 연장해 기존 `0.5x`를 새 `1x`로 재설정.
+  1. **속도 절반 조정 (2회차 재조정)**: `RouteOverlayLayer.tsx`의 `baseDurationMs`를 `max(1600, min(3800, 1000+km*18))` → `max(3200, min(7600, 2000+km*36))` → `max(6400, min(15200, 4000+km*72))`으로 추가 2배 연장해 기존 `0.5x`를 새 `1x`로 재설정(`0.5x`는 12.8~30.4초, `2x`는 3.2~7.6초).
   2. **여정 중 도시 클릭 & `3D 현장` 왕복 유지**: `App.tsx`에서 `tourInspectOpen`·`resumeTourOnMapReadyRef` 도입으로 여정 중 도시 클릭/3D 현장 진입 후 복귀 시에도 진행 단계·시점 모드가 100% 유지되도록 개선 + `TourPlayerBar` 상단에 직접 **`3D 현장`** 버튼 추가.
   3. **설교 동선 빌더 검색**: `CustomJourneyBuilder.tsx`의 `<select>`를 한글·영문·별칭 실시간 검색 콤보박스(`Enter` 즉시 추가)로 교체.
   4. **PC·태블릿 좌측 도킹 & 우측 툴바 영구 고정**: `PlaceDetailPanel`을 `sm:`(`>= 640px`) 기준 좌측 상단(`top-[60px] left-4`)에 도킹하고 `MapControls`의 `key` 리마운트와 `설교` 버튼 `md:-translate-x-*` 이동을 제거해 도시 클릭·여정 중에도 우측 하단 툴바가 1px도 움직이지 않게 고정(모바일 `< 640px`은 하단 시트 + 우측 상단 툴바).

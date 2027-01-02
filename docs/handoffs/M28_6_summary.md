@@ -4,7 +4,7 @@
 - **검증 게이트**: `npm run check` 통과 (`validate:content` 60장소 0경고 · **18/18 파일, 91/91 테스트** · `tsc --noEmit` 0오류 · Vite 빌드 5.76s + SEO 68페이지)
 
 ## 변경 요약
-1. **이동 속도 절반 조정**: `RouteOverlayLayer.tsx`의 기본 이동 시간을 2배 연장해 기존 `0.5x`를 새 `1x`로 재설정.
+1. **이동 속도 절반 조정 (2회차)**: `RouteOverlayLayer.tsx`의 기본 이동 시간을 추가 2배 연장(`max(6400, min(15200, 4000 + legKm * 72))`)해 직전 `0.5x`를 새 `1x`로 재설정.
 2. **여정 중 도시 클릭 & `3D 현장` 왕복 유지**: `TourPlayerBar` 상단에 **`3D 현장`** 버튼을 추가하고, `tourInspectOpen`·`resumeTourOnMapReadyRef`로 도시 탐색·3D 현장 진입 후 복귀해도 여정 단계와 시점 모드가 그대로 유지됨.
 3. **설교 동선 만들기 지명 검색**: `CustomJourneyBuilder.tsx`의 `<select>`를 한글·영문·별칭 실시간 검색 콤보박스(`Enter` 즉시 추가)로 교체.
 4. **PC·태블릿 좌측 도킹 & 우측 툴바 고정**: `PlaceDetailPanel`을 `sm:`(`>= 640px`) 기준 좌측 상단(`top-[60px] left-4`)에 도킹하고, `MapControls`의 `key` 리마운트와 `설교` 버튼 수평 이동을 제거해 도시 클릭·여정 중에도 우측 하단 툴바가 흔들리지 않음.

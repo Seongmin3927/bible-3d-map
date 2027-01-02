@@ -54,8 +54,8 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
     verseText: '셋째 날 아침 우레와 번개와 빽빽한 구름이 산 위에 있었고, 온 산이 연기로 덮이며 크게 진동했습니다.',
     translation: 'SUMMARY',
     youthInsight: '백성은 산기슭에 둔 경계 밖에 서서 기다렸습니다. 이날은 아직 성막이 만들어지기 전입니다.',
-    cameraPosition: [60, 36, -84],
-    cameraTarget: [24, 84, 200],
+    cameraPosition: [52, 46, -150],
+    cameraTarget: [22, 66, 200],
     recommendedAtmosphere: 'dawn',
   },
 ];

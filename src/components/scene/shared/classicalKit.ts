@@ -629,6 +629,8 @@ export class ClassicalKit {
 }
 
 export interface TheatreSpec {
+  /** Metres over which the banks beside the seats meet the ground (default 7). */
+  bank?: number;
   x: number;
   z: number;
   rot: number;
@@ -658,7 +660,9 @@ export function carveTheatre(h: number, x: number, z: number, t: TheatreSpec): n
   const side = Math.max(0, off - t.half) * r;
   const seat = t.y - 0.9 + t.rise * Math.max(0, Math.min(1, (r - t.rIn) / (t.rOut - t.rIn)));
   const wr = 1 - Math.max(0, Math.min(1, (r - t.rOut - 2) / 14));
-  const inFan = Math.max(0, 1 - side / 7) * wr;
+  // Gentler banks start outside the stage building, so they never bury it
+  const bank = 7 + ((t.bank ?? 7) - 7) * Math.max(0, Math.min(1, (r - t.rIn * 1.9) / (t.rIn * 1.1)));
+  const inFan = Math.max(0, 1 - side / bank) * wr;
   const floor = t.y - 0.9;
   const inFront = r < t.rIn * 2.6 ? 1 : Math.max(0, 1 - (r - t.rIn * 2.6) / 12);
   const front = h + (floor - h) * Math.min(1, inFront) * Math.min(1, side / 7);

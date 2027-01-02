@@ -8,7 +8,7 @@ const PLAIN = 3;
  * the harbour street runs from it straight to the quay. Distances between sites are reduced.
  */
 export const EPHESUS_THEATRE: TheatreSpec = {
-  x: 96, z: 0, rot: -Math.PI / 2, y: 3.5, rIn: 13, rOut: 53, rise: 29, tiers: 26, half: 1.82, stageH: 7.5, storeys: 1,
+  x: 96, z: 0, rot: -Math.PI / 2, y: 3.5, rIn: 13, rOut: 53, rise: 29, tiers: 26, half: 1.82, stageH: 7.5, storeys: 1, bank: 30,
 };
 
 function smoothstep(edge0: number, edge1: number, x: number): number {

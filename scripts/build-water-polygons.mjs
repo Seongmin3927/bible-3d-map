@@ -20,7 +20,7 @@ if (!oceanSrc || !lakesSrc) {
   process.exit(1);
 }
 
-const isBibleCore = (lng, lat) => lng >= 10 && lng <= 54 && lat >= 12 && lat <= 46;
+const isBibleCore = (lng, lat) => lng >= -10 && lng <= 54 && lat >= 12 && lat <= 46;
 
 function roundCoord(c, prec = 3) {
   const f = Math.pow(10, prec);

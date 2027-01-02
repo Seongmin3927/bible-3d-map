@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   ChevronDown,
@@ -128,6 +128,11 @@ export const TourPlayerBar = forwardRef<LiveTelemetryDomHandle, TourPlayerBarPro
   const isFirst = clampedIndex <= 0;
   const isLast = clampedIndex >= totalSteps - 1;
   const isSeaLeg = step?.travelMode === 'sea';
+  // On Step 1 (index 0), telemetry sparkline previews the upcoming first leg (Step 1 → Step 2).
+  const telemetryIsSea =
+    clampedIndex === 0
+      ? tour.steps[Math.min(1, totalSteps - 1)]?.travelMode === 'sea'
+      : isSeaLeg;
   const transMeta = step?.verseTranslation
     ? TRANSLATION_META[step.verseTranslation]
     : null;
@@ -181,7 +186,7 @@ export const TourPlayerBar = forwardRef<LiveTelemetryDomHandle, TourPlayerBarPro
 
   const applyTelemetryToDom = (rawProgress: number) => {
     if (!legElevationSamples || legElevationSamples.length < 2 || !sparkGeometry) return;
-    const snap = interpolateLegTelemetry(legElevationSamples, rawProgress, isSeaLeg);
+    const snap = interpolateLegTelemetry(legElevationSamples, rawProgress, telemetryIsSea);
     const cx = sparkGeometry.toX(Math.max(0, Math.min(1, rawProgress)));
     const cy = sparkGeometry.toY(snap.elevationMeters);
     if (dotRef.current) {
@@ -197,14 +202,16 @@ export const TourPlayerBar = forwardRef<LiveTelemetryDomHandle, TourPlayerBarPro
       elevTextRef.current.style.color = snap.elevationMeters < 0 ? '#93c5fd' : '#f5f5f7';
     }
     if (slopeBadgeRef.current) {
-      const colors = getSlopeBadgeColors(snap.slopePercent, isSeaLeg);
-      const pct = isSeaLeg ? '' : ` ${snap.slopePercent > 0 ? '+' : ''}${snap.slopePercent.toFixed(1)}%`;
+      const colors = getSlopeBadgeColors(snap.slopePercent, telemetryIsSea);
+      const pct = telemetryIsSea
+        ? ''
+        : ` ${snap.slopePercent > 0 ? '+' : ''}${snap.slopePercent.toFixed(1)}%`;
       slopeBadgeRef.current.textContent = `${snap.slopeLabelKo}${pct}`;
       slopeBadgeRef.current.style.backgroundColor = colors.bg;
       slopeBadgeRef.current.style.color = colors.text;
     }
     if (distTextRef.current) {
-      const timeLabel = isSeaLeg
+      const timeLabel = telemetryIsSea
         ? `항해 ${snap.walkedHours.toFixed(1)}/${snap.totalWalkHours.toFixed(1)}h`
         : `도보 ${snap.walkedHours.toFixed(1)}/${snap.totalWalkHours.toFixed(1)}h`;
       distTextRef.current.textContent = `${snap.distanceKm.toFixed(1)}/${snap.totalKm.toFixed(1)}km · ${timeLabel}`;
@@ -218,15 +225,15 @@ export const TourPlayerBar = forwardRef<LiveTelemetryDomHandle, TourPlayerBarPro
     }),
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyTelemetryToDom(initialTelemetryProgress);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [legElevationSamples, initialTelemetryProgress, isSeaLeg]);
+  }, [legElevationSamples, initialTelemetryProgress, telemetryIsSea]);
 
   const initialSnap = useMemo(() => {
     if (!legElevationSamples || legElevationSamples.length < 2) return null;
-    return interpolateLegTelemetry(legElevationSamples, initialTelemetryProgress, isSeaLeg);
-  }, [legElevationSamples, initialTelemetryProgress, isSeaLeg]);
+    return interpolateLegTelemetry(legElevationSamples, initialTelemetryProgress, telemetryIsSea);
+  }, [legElevationSamples, initialTelemetryProgress, telemetryIsSea]);
 
   if (!step) return null;
 
@@ -512,33 +519,15 @@ export const TourPlayerBar = forwardRef<LiveTelemetryDomHandle, TourPlayerBarPro
             </svg>
 
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums">
-              <span
-                ref={elevTextRef}
-                className="font-semibold text-[#f5f5f7]"
-                style={{ color: initialSnap.elevationMeters < 0 ? '#93c5fd' : '#f5f5f7' }}
-              >
-                {formatElevationLabel(initialSnap.elevationMeters)}
-              </span>
+              {/* Imperative-only spans: zero React text children prevents removeChild DOMException on walk<->sea switches */}
+              <span ref={elevTextRef} className="font-semibold text-[#f5f5f7]" />
               <span
                 ref={slopeBadgeRef}
                 className="rounded-full px-1.5 py-[1px] text-[10px] font-medium whitespace-nowrap"
-                style={{
-                  backgroundColor: getSlopeBadgeColors(initialSnap.slopePercent, isSeaLeg).bg,
-                  color: getSlopeBadgeColors(initialSnap.slopePercent, isSeaLeg).text,
-                }}
-              >
-                {initialSnap.slopeLabelKo}
-                {isSeaLeg
-                  ? ''
-                  : ` ${initialSnap.slopePercent > 0 ? '+' : ''}${initialSnap.slopePercent.toFixed(1)}%`}
-              </span>
-              <span ref={distTextRef} className="truncate text-[#b4b4ba]">
-                {initialSnap.distanceKm.toFixed(1)}/{initialSnap.totalKm.toFixed(1)}km ·{' '}
-                {isSeaLeg ? '항해' : '도보'} {initialSnap.walkedHours.toFixed(1)}/
-                {initialSnap.totalWalkHours.toFixed(1)}h
-              </span>
+              />
+              <span ref={distTextRef} className="truncate text-[#b4b4ba]" />
               <span className="hidden truncate text-[#8e8e93] lg:inline">
-                · {formatKoreaElevHint(sparkGeometry.diffMeters, isSeaLeg)}
+                · {formatKoreaElevHint(sparkGeometry.diffMeters, telemetryIsSea)}
               </span>
             </div>
           </div>

@@ -24,6 +24,14 @@ export interface AtmosphereHillshadeConfig {
   illuminationDirection: number;
 }
 
+export interface AtmosphereBiomePalette {
+  sandDesert: string;
+  rockyWilderness: string;
+  fertileAlluvial: string;
+  woodland: string;
+  riparianHalo: string;
+}
+
 export interface AtmosphereReliefPalette {
   /** Elevation stops [meters, hex] for native GPU `color-relief` hypsometric parchment ramp. */
   stops: ReadonlyArray<readonly [number, string]>;
@@ -31,6 +39,7 @@ export interface AtmosphereReliefPalette {
   waterFill: string;
   coastLine: string;
   riverLine: string;
+  biomes: AtmosphereBiomePalette;
 }
 
 export interface AtmosphereConfig {
@@ -46,14 +55,23 @@ export interface AtmosphereConfig {
 
 export const AWS_TERRARIUM_SOURCE_ID = 'aws-terrain';
 export const COLOR_RELIEF_LAYER_ID = 'antique-color-relief';
+export const BIOMES_SOURCE_ID = 'natural-biomes';
+export const BIOMES_FILL_LAYER_ID = 'biomes-fill';
+export const BIOMES_FEATHER_LAYER_ID = 'biomes-feather';
 export const HILLSHADE_LAYER_ID = 'terrain-hillshade';
 export const WATER_POLYGONS_SOURCE_ID = 'ne-water-polygons';
 export const WATER_FILL_LAYER_ID = 'water-polygons-fill';
 export const WATER_LINE_LAYER_ID = 'water-polygons-line';
 export const BASE_RIVERS_SOURCE_ID = 'base-rivers';
+export const RIVER_RIPARIAN_LAYER_ID = 'river-riparian-halo';
+export const BASE_RIVERS_CASING_LAYER_ID = 'base-rivers-casing';
 export const BASE_RIVERS_LAYER_ID = 'base-rivers-line';
 export const BIBLICAL_RIVERS_SOURCE_ID = 'biblical-rivers';
+export const BIBLICAL_RIVERS_CASING_LAYER_ID = 'biblical-rivers-casing';
 export const BIBLICAL_RIVERS_LAYER_ID = 'biblical-rivers-line';
+export const RIVER_POLYGONS_SOURCE_ID = 'river-polygons';
+export const RIVER_POLYGONS_FILL_LAYER_ID = 'river-polygons-fill';
+export const RIVER_POLYGONS_LINE_LAYER_ID = 'river-polygons-line';
 export const BACKGROUND_LAYER_ID = 'background-space';
 
 export const DEFAULT_TERRAIN_EXAGGERATION = 1.8;
@@ -103,6 +121,13 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       waterFill: '#6d94a6',
       coastLine: '#486270',
       riverLine: '#63899b',
+      biomes: {
+        sandDesert: '#e3c690',
+        rockyWilderness: '#c49664',
+        fertileAlluvial: '#7da569',
+        woodland: '#8aa26e',
+        riparianHalo: '#6d965d',
+      },
     },
     backgroundColor: '#12202f',
   },
@@ -140,6 +165,13 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       waterFill: '#5c7a91',
       coastLine: '#3d5466',
       riverLine: '#5a788f',
+      biomes: {
+        sandDesert: '#cfbaa2',
+        rockyWilderness: '#b0917e',
+        fertileAlluvial: '#6e8c74',
+        woodland: '#748d75',
+        riparianHalo: '#5e7e67',
+      },
     },
     backgroundColor: '#111a2e',
   },
@@ -177,6 +209,13 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       waterFill: '#4d6a78',
       coastLine: '#334852',
       riverLine: '#52707e',
+      biomes: {
+        sandDesert: '#e0b072',
+        rockyWilderness: '#b87649',
+        fertileAlluvial: '#7c8b55',
+        woodland: '#838852',
+        riparianHalo: '#687947',
+      },
     },
     backgroundColor: '#19101f',
   },
@@ -214,6 +253,13 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       waterFill: '#182a42',
       coastLine: '#3a5578',
       riverLine: '#2c4768',
+      biomes: {
+        sandDesert: '#4b443b',
+        rockyWilderness: '#3d3533',
+        fertileAlluvial: '#2a3d38',
+        woodland: '#2c3d3b',
+        riparianHalo: '#27403a',
+      },
     },
     backgroundColor: '#050814',
   },
@@ -251,6 +297,13 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       waterFill: '#6d7b74',
       coastLine: '#4a4337',
       riverLine: '#637169',
+      biomes: {
+        sandDesert: '#d8bc8b',
+        rockyWilderness: '#b48d61',
+        fertileAlluvial: '#8c9466',
+        woodland: '#929164',
+        riparianHalo: '#788055',
+      },
     },
     backgroundColor: '#1b140d',
   },
@@ -296,6 +349,26 @@ function darkenHex(hex: string, factor: number): string {
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
 
+function buildBiomeColorExpression(
+  biomes: AtmosphereBiomePalette,
+  dimForFocus: boolean,
+): ExpressionSpecification {
+  const pick = (hex: string) => (dimForFocus ? darkenHex(hex, 0.56) : hex);
+  return [
+    'match',
+    ['get', 'biome'],
+    'sand-desert',
+    pick(biomes.sandDesert),
+    'rocky-wilderness',
+    pick(biomes.rockyWilderness),
+    'fertile-alluvial',
+    pick(biomes.fertileAlluvial),
+    'mediterranean-woodland',
+    pick(biomes.woodland),
+    pick(biomes.rockyWilderness),
+  ] as unknown as ExpressionSpecification;
+}
+
 export function getBasemapLayerId(_basemapId: BasemapId): string {
   return COLOR_RELIEF_LAYER_ID;
 }
@@ -328,6 +401,10 @@ export function buildBibleMapStyle(
         data: '/data/geography/water-polygons.geojson',
         attribution: 'Water & Coastlines: Natural Earth (Public Domain)',
       },
+      [BIOMES_SOURCE_ID]: {
+        type: 'geojson',
+        data: '/data/geography/biomes.geojson',
+      },
       [BASE_RIVERS_SOURCE_ID]: {
         type: 'geojson',
         data: '/data/geography/ne-rivers.geojson',
@@ -336,6 +413,10 @@ export function buildBibleMapStyle(
       [BIBLICAL_RIVERS_SOURCE_ID]: {
         type: 'geojson',
         data: '/data/geography/waterways.geojson',
+      },
+      [RIVER_POLYGONS_SOURCE_ID]: {
+        type: 'geojson',
+        data: '/data/geography/river-polygons.geojson',
       },
     },
     layers: [
@@ -355,6 +436,45 @@ export function buildBibleMapStyle(
           'color-relief-opacity': preset.relief.opacity,
         },
       },
+      // Soft antique-parchment biome tints BEFORE hillshade so 3D terrain shadows shine through.
+      {
+        id: BIOMES_FILL_LAYER_ID,
+        type: 'fill',
+        source: BIOMES_SOURCE_ID,
+        paint: {
+          'fill-color': buildBiomeColorExpression(preset.relief.biomes, false),
+          'fill-opacity': [
+            'match',
+            ['get', 'biome'],
+            'sand-desert',
+            0.24,
+            'rocky-wilderness',
+            0.20,
+            'fertile-alluvial',
+            0.26,
+            'mediterranean-woodland',
+            0.18,
+            0.18,
+          ],
+          'fill-antialias': true,
+        },
+      },
+      {
+        id: BIOMES_FEATHER_LAYER_ID,
+        type: 'line',
+        source: BIOMES_SOURCE_ID,
+        paint: {
+          'line-color': buildBiomeColorExpression(preset.relief.biomes, false),
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 44, 6, 84, 9, 140],
+          'line-blur': ['interpolate', ['linear'], ['zoom'], 3, 38, 6, 72, 9, 120],
+          'line-opacity': 0.22,
+        } as {
+          'line-color': ExpressionSpecification;
+          'line-width': DataDrivenPropertyValueSpecification<number>;
+          'line-blur': DataDrivenPropertyValueSpecification<number>;
+          'line-opacity': number;
+        },
+      },
       {
         id: HILLSHADE_LAYER_ID,
         type: 'hillshade',
@@ -371,8 +491,86 @@ export function buildBibleMapStyle(
           'hillshade-illumination-anchor': 'map',
         },
       },
-      // Rivers are drawn BEFORE water polygons so river mouths cleanly meet lakes/seas
-      // (Dead Sea, Sea of Galilee, Lake Hula, Mediterranean, Red Sea) with zero overlap lines.
+      // 4-tier hydrology drawn BEFORE water polygons so river mouths cleanly meet lakes/seas:
+      // (1) Riparian green valley halo -> (2) Riverbank casing -> (3) Ranked stream lines -> (4) Tapered polygons
+      {
+        id: RIVER_RIPARIAN_LAYER_ID,
+        type: 'line',
+        source: BIBLICAL_RIVERS_SOURCE_ID,
+        filter: ['==', ['get', 'kind'], 'river'],
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': preset.relief.biomes.riparianHalo,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 4, 5, 7, 11, 10, 20, 12, 32],
+          'line-blur': ['interpolate', ['linear'], ['zoom'], 4, 4, 8, 9, 12, 14],
+          'line-opacity': 0.26,
+        } as {
+          'line-color': string;
+          'line-width': DataDrivenPropertyValueSpecification<number>;
+          'line-blur': DataDrivenPropertyValueSpecification<number>;
+          'line-opacity': number;
+        },
+      },
+      {
+        id: BASE_RIVERS_CASING_LAYER_ID,
+        type: 'line',
+        source: BASE_RIVERS_SOURCE_ID,
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': preset.relief.coastLine,
+          'line-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            3,
+            ['match', ['get', 'widthClass'], 1, 2.0, 2, 1.5, 3, 1.1, 0.8],
+            6,
+            ['match', ['get', 'widthClass'], 1, 3.6, 2, 2.6, 3, 1.9, 1.3],
+            10,
+            ['match', ['get', 'widthClass'], 1, 5.8, 2, 4.2, 3, 3.0, 2.1],
+          ],
+          'line-opacity': 0.48,
+        } as {
+          'line-color': string;
+          'line-width': DataDrivenPropertyValueSpecification<number>;
+          'line-opacity': number;
+        },
+      },
+      {
+        id: BIBLICAL_RIVERS_CASING_LAYER_ID,
+        type: 'line',
+        source: BIBLICAL_RIVERS_SOURCE_ID,
+        filter: ['==', ['get', 'kind'], 'river'],
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': preset.relief.coastLine,
+          'line-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            4,
+            ['match', ['get', 'tier'], 'major', 2.6, 1.8],
+            8,
+            ['match', ['get', 'tier'], 'major', 4.6, 3.2],
+            12,
+            ['match', ['get', 'tier'], 'major', 7.4, 5.0],
+          ],
+          'line-opacity': 0.56,
+        } as {
+          'line-color': string;
+          'line-width': DataDrivenPropertyValueSpecification<number>;
+          'line-opacity': number;
+        },
+      },
       {
         id: BASE_RIVERS_LAYER_ID,
         type: 'line',
@@ -382,9 +580,19 @@ export function buildBibleMapStyle(
           'line-join': 'round',
         },
         paint: {
-          'line-color': preset.relief.riverLine,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.7, 6, 1.3, 10, 2.2],
-          'line-opacity': 0.68,
+          'line-color': preset.relief.waterFill,
+          'line-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            3,
+            ['match', ['get', 'widthClass'], 1, 1.3, 2, 0.9, 3, 0.6, 0.4],
+            6,
+            ['match', ['get', 'widthClass'], 1, 2.5, 2, 1.7, 3, 1.1, 0.7],
+            10,
+            ['match', ['get', 'widthClass'], 1, 4.2, 2, 2.9, 3, 1.9, 1.2],
+          ],
+          'line-opacity': 0.88,
         } as {
           'line-color': string;
           'line-width': DataDrivenPropertyValueSpecification<number>;
@@ -401,13 +609,43 @@ export function buildBibleMapStyle(
           'line-join': 'round',
         },
         paint: {
-          'line-color': preset.relief.riverLine,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.1, 8, 2.1, 12, 3.0],
-          'line-opacity': 0.80,
+          'line-color': preset.relief.waterFill,
+          'line-width': [
+            'interpolate',
+            ['linear'],
+            ['zoom'],
+            4,
+            ['match', ['get', 'tier'], 'major', 1.7, 1.1],
+            8,
+            ['match', ['get', 'tier'], 'major', 3.2, 2.1],
+            12,
+            ['match', ['get', 'tier'], 'major', 5.2, 3.4],
+          ],
+          'line-opacity': 0.92,
         } as {
           'line-color': string;
           'line-width': DataDrivenPropertyValueSpecification<number>;
           'line-opacity': number;
+        },
+      },
+      {
+        id: RIVER_POLYGONS_FILL_LAYER_ID,
+        type: 'fill',
+        source: RIVER_POLYGONS_SOURCE_ID,
+        paint: {
+          'fill-color': preset.relief.waterFill,
+          'fill-opacity': 0.95,
+          'fill-antialias': true,
+        },
+      },
+      {
+        id: RIVER_POLYGONS_LINE_LAYER_ID,
+        type: 'line',
+        source: RIVER_POLYGONS_SOURCE_ID,
+        paint: {
+          'line-color': preset.relief.coastLine,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.5, 8, 1.0, 12, 1.5],
+          'line-opacity': 0.68,
         },
       },
       {
@@ -463,21 +701,52 @@ export function applyBasemapColorGrading(
     );
     map.setPaintProperty(COLOR_RELIEF_LAYER_ID, 'color-relief-opacity', config.relief.opacity);
   }
+  if (map.getLayer(BIOMES_FILL_LAYER_ID)) {
+    map.setPaintProperty(
+      BIOMES_FILL_LAYER_ID,
+      'fill-color',
+      buildBiomeColorExpression(config.relief.biomes, journeyFocus),
+    );
+  }
+  if (map.getLayer(BIOMES_FEATHER_LAYER_ID)) {
+    map.setPaintProperty(
+      BIOMES_FEATHER_LAYER_ID,
+      'line-color',
+      buildBiomeColorExpression(config.relief.biomes, journeyFocus),
+    );
+  }
   const waterFill = journeyFocus ? darkenHex(config.relief.waterFill, 0.56) : config.relief.waterFill;
   const coastLine = journeyFocus ? darkenHex(config.relief.coastLine, 0.58) : config.relief.coastLine;
-  const riverLine = journeyFocus ? darkenHex(config.relief.riverLine, 0.58) : config.relief.riverLine;
+  const riparianHalo = journeyFocus
+    ? darkenHex(config.relief.biomes.riparianHalo, 0.58)
+    : config.relief.biomes.riparianHalo;
 
+  if (map.getLayer(RIVER_RIPARIAN_LAYER_ID)) {
+    map.setPaintProperty(RIVER_RIPARIAN_LAYER_ID, 'line-color', riparianHalo);
+  }
+  if (map.getLayer(BASE_RIVERS_CASING_LAYER_ID)) {
+    map.setPaintProperty(BASE_RIVERS_CASING_LAYER_ID, 'line-color', coastLine);
+  }
+  if (map.getLayer(BIBLICAL_RIVERS_CASING_LAYER_ID)) {
+    map.setPaintProperty(BIBLICAL_RIVERS_CASING_LAYER_ID, 'line-color', coastLine);
+  }
+  if (map.getLayer(BASE_RIVERS_LAYER_ID)) {
+    map.setPaintProperty(BASE_RIVERS_LAYER_ID, 'line-color', waterFill);
+  }
+  if (map.getLayer(BIBLICAL_RIVERS_LAYER_ID)) {
+    map.setPaintProperty(BIBLICAL_RIVERS_LAYER_ID, 'line-color', waterFill);
+  }
+  if (map.getLayer(RIVER_POLYGONS_FILL_LAYER_ID)) {
+    map.setPaintProperty(RIVER_POLYGONS_FILL_LAYER_ID, 'fill-color', waterFill);
+  }
+  if (map.getLayer(RIVER_POLYGONS_LINE_LAYER_ID)) {
+    map.setPaintProperty(RIVER_POLYGONS_LINE_LAYER_ID, 'line-color', coastLine);
+  }
   if (map.getLayer(WATER_FILL_LAYER_ID)) {
     map.setPaintProperty(WATER_FILL_LAYER_ID, 'fill-color', waterFill);
   }
   if (map.getLayer(WATER_LINE_LAYER_ID)) {
     map.setPaintProperty(WATER_LINE_LAYER_ID, 'line-color', coastLine);
-  }
-  if (map.getLayer(BASE_RIVERS_LAYER_ID)) {
-    map.setPaintProperty(BASE_RIVERS_LAYER_ID, 'line-color', riverLine);
-  }
-  if (map.getLayer(BIBLICAL_RIVERS_LAYER_ID)) {
-    map.setPaintProperty(BIBLICAL_RIVERS_LAYER_ID, 'line-color', riverLine);
   }
 }
 

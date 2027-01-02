@@ -519,3 +519,18 @@
   - `vitest run`: 17/18 통과(`routePathing.test.ts` 병렬 부하 타이밍 `174ms` → 단독 재실행 **16/16, 42ms** 통과).
   - `tsc --noEmit`: 0오류 / `npm run build`: 성공(`index-UPH5cLzv.js`, SEO 60+8페이지).
   - 브라우저 시각 검증(`http://localhost:4173/`, `1280×720`, 콘솔/WebGL/HTTP 4xx·5xx **0건**, 5장 전수 `read_file` 검수): 사해 단일 수면·요단강 곡류·훌라/갈릴리/야르묵·나일 삼각주·유프라테스/티그리스 하구 클리핑·1인칭 `2.1/25.6km` 이동 원판 밀착·전 핀 지형 앵커 도트 접지 모두 확인. (경미한 잔여 메모: `step_10.png`에서 `베들레헴` 라벨이 `예루살렘` 핀과 살짝 근접 중첩됨 — 추후 라벨 충돌 박스에 핀 원 반경 반영 고려.)
+
+## [DBG-046] M30 (바울 여정 크래시 수정·1~4차 분리 · 가변 폭 하천 폴리곤 · 자연 바이옴 · OpenBible 77곳 카탈로그) (2027-01-02)
+- **원인 진단 (바울 여정 크래시)**:
+  - `TourPlayerBar.tsx`의 실시간 텔레메트리 `<span>`(`elevTextRef`·`slopeBadgeRef`·`distTextRef`)이 React JSX 다중 텍스트 자식과 `textContent` 직접 DOM 덮어쓰기를 혼용하여, `도보 → 해상 항해` 전환(바울 1→2단계) 시 React `removeChild` `DOMException` → `ErrorBoundary` 크래시 발생.
+  - 기본 권역(`이스라엘 30`)에서 바울 여정 실행 시 타 권역 경유지 핀이 필터에 가려지는 부수 문제 확인.
+- **조치 (로컬 커밋, 미푸시)**:
+  - **`TourPlayerBar.tsx` / `tours.json` / `tours.ts` / `App.tsx` / `tours.test.ts`**: 3개 `ref` 스팬 내부 React 텍스트 자식 제거(`<span ref={...} />`) + `useLayoutEffect` 동기 갱신 + 1단계 `telemetryIsSea` 미리보기 보정. 기존 `paul-missionary-journeys`를 **`paul-1st-journey`(8단계)·`paul-2nd-journey`(12단계)·`paul-3rd-journey`(9단계)·`paul-voyage-to-rome`(5단계, 4차)**로 분리(레거시 URL 별칭 유지). `markerPlaces` 병합으로 기본 권역에서도 전 여정 경유지 핀 표시 보장.
+  - **`scripts/build-water-polygons.mjs` & `scripts/build-rivers.mjs` → `river-polygons.geojson` (74.3 KB, 17개 대하 폴리곤)**: 서쪽 정밀 경계를 `lng -10°`(스페인·지브롤터·다시스)까지 확장. `cos(lat)` 법선 기반 테이퍼링 버퍼(마이터 클램프, 상·하부 요단강 분리)로 나일·로제타·다미에타·유프라테스·티그리스·샤트알아랍·다뉴브·포·티베르·할리스·메안데르·과달키비르·에브로·요단·야르묵·얍복 실제 강폭 폴리곤 생성.
+  - **`scripts/build-biomes.mjs` → `biomes.geojson` (12.4 KB, 21개 권역) & `mapStyle.ts` & `Map3DView.tsx`**: 4대 자연 바이옴(`sand-desert`, `rocky-wilderness`, `fertile-alluvial`, `mediterranean-woodland`)을 `antique-color-relief`와 `terrain-hillshade` 사이에 반투명 채우기+넓은 `line-blur` 페더링으로 배치. 4단 하천 계층(녹지 범람원 halo → 강둑 casing → `widthClass`/`tier` 가변 선 → 테이퍼링 폴리곤)을 `water-polygons-fill` 아래 배치해 하구 클리핑 유지. 5개 조명 프리셋·집중 모드 색상 연동.
+  - **`scripts/prepare-openbible-places.mjs` → `docs/plans/openbible_expansion_catalog.md` & `openbible_candidates.json`**: OpenBible.info(`CC BY 4.0`)에서 구약·신약 균형 **77곳**(다시스 `37.2719, -6.9442` 포함, 누락 0건, 기존 60곳 미변경) 후보 및 M31 여정 확장 초안 정리.
+- **검증**:
+  - `validate:content`: **60장소(60 verified) · 10투어 · 55지형 · 0경고**.
+  - `vitest run`: 17/18 통과(`routePathing.test.ts` 병렬 부하 `193ms` → 단독 재실행 **16/16, 94ms**), `tours.test.ts` **4/4**(childless `ref` 스팬 계약 테스트 포함).
+  - `tsc --noEmit`: 0오류 / `npm run build`: 성공(`index-CYqQFAMH.js`, SEO 60장소·10여정 페이지).
+  - 브라우저 시각 검증(`http://localhost:4173/`, `1280×720`, 콘솔/WebGL/페이지 오류 **0건**): 기본 `이스라엘 30` 권역에서 바울 1차(1→8)·2차(1→6)·3차(1→4)·4차(1→5) 및 레거시 `/journey/paul-missionary-journeys` 모두 크래시 0건·교차 권역 핀 정상 표시. 사해/요단강·나일 삼각주(리빌드 페더링 재검수 포함)·메소포타미아·스페인(다시스) 6장 전수 `read_file` 검수. (경미한 잔여 메모: 나일 삼각주-계곡 겹침부 이중 반투명 원형 흔적 — 추후 M31에서 단일 폴리곤으로 병합 가능; 브라우저 서브에이전트가 바울 1차 1/6/7단계에서 `다음` 클릭 무반응을 보고했으나 `ArrowRight` 및 2~4차 `다음` 클릭은 모두 정상 동작.)

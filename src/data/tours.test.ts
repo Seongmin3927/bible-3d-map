@@ -1,12 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getPlaceById } from './places';
 import { STORY_TOURS, getTourById } from './tours';
 
 describe('story tours integrity', () => {
-  it('defines at least 8 unique youth-focused story tours', () => {
-    expect(STORY_TOURS.length).toBeGreaterThanOrEqual(8);
+  it('defines at least 10 unique youth-focused story tours including split Paul journeys', () => {
+    expect(STORY_TOURS.length).toBeGreaterThanOrEqual(10);
     const ids = STORY_TOURS.map((tour) => tour.id);
     expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain('paul-1st-journey');
+    expect(ids).toContain('paul-2nd-journey');
+    expect(ids).toContain('paul-3rd-journey');
+    expect(ids).toContain('paul-voyage-to-rome');
+    expect(ids).not.toContain('paul-missionary-journeys');
   });
 
   it('references only valid biblical place IDs and has complete narration steps', () => {
@@ -29,15 +36,34 @@ describe('story tours integrity', () => {
         ).toBeDefined();
         expect(step.titleKo.trim().length, `${step.id} titleKo`).toBeGreaterThan(0);
         expect(step.narration.trim().length, `${step.id} narration`).toBeGreaterThan(0);
+        if (step.travelMode !== undefined) {
+          expect(['walk', 'sea']).toContain(step.travelMode);
+        }
       }
     }
   });
 
-  it('safely looks up tours by ID', () => {
+  it('safely looks up tours by ID and preserves legacy Paul tour alias', () => {
     expect(getTourById('jesus-ministry')?.titleKo).toContain('예수님');
     expect(getTourById('  EXODUS-PROMISED-LAND ')?.id).toBe('exodus-promised-land');
+    expect(getTourById('paul-missionary-journeys')?.id).toBe('paul-1st-journey');
+    expect(getTourById('paul-1st-journey')?.steps.length).toBe(8);
+    expect(getTourById('paul-2nd-journey')?.steps.length).toBe(12);
+    expect(getTourById('paul-3rd-journey')?.steps.length).toBe(9);
+    expect(getTourById('paul-voyage-to-rome')?.steps.length).toBe(5);
     expect(getTourById('non-existent')).toBeUndefined();
     expect(getTourById('')).toBeUndefined();
     expect(getTourById(null)).toBeUndefined();
+  });
+
+  it('keeps imperative telemetry ref spans childless in TourPlayerBar to prevent removeChild crashes on walk<->sea switches', () => {
+    const src = readFileSync(
+      resolve(__dirname, '../components/panel/TourPlayerBar.tsx'),
+      'utf8',
+    );
+    expect(src).toMatch(/<span\s+ref=\{elevTextRef\}[^>]*\/>/);
+    expect(src).toMatch(/<span\s+ref=\{slopeBadgeRef\}[^>]*\/>/);
+    expect(src).toMatch(/<span\s+ref=\{distTextRef\}[^>]*\/>/);
+    expect(src).toContain('useLayoutEffect');
   });
 });

@@ -387,7 +387,9 @@ export function Map3DView({
       const isBasemapError =
         sourceId === 'ne-water-polygons' ||
         sourceId === 'base-rivers' ||
-        sourceId === 'biblical-rivers';
+        sourceId === 'biblical-rivers' ||
+        sourceId === 'river-polygons' ||
+        sourceId === 'natural-biomes';
       const isTileError = Boolean(meta.tile) || isTerrainError || isBasemapError;
 
       if (!isTileError) return;

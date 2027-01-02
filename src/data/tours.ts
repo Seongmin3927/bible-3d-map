@@ -8,9 +8,14 @@ import toursData from './journeys/tours.json';
  */
 export const STORY_TOURS: StoryTour[] = toursData as StoryTour[];
 
+const LEGACY_TOUR_ALIASES: Record<string, string> = {
+  'paul-missionary-journeys': 'paul-1st-journey',
+};
+
 export function getTourById(id: string | null | undefined): StoryTour | undefined {
   if (!id) return undefined;
   const normalized = id.trim().toLowerCase();
   if (!normalized) return undefined;
-  return STORY_TOURS.find((tour) => tour.id === normalized);
+  const resolved = LEGACY_TOUR_ALIASES[normalized] ?? normalized;
+  return STORY_TOURS.find((tour) => tour.id === resolved);
 }

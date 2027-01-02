@@ -116,7 +116,10 @@ import {
 } from './utils/urlParams';
 
 const VALID_PLACE_IDS = new Set(ALL_PLACES.map((place) => place.id));
-const VALID_TOUR_IDS = new Set(STORY_TOURS.map((tour) => tour.id));
+const VALID_TOUR_IDS = new Set([
+  ...STORY_TOURS.map((tour) => tour.id),
+  'paul-missionary-journeys',
+]);
 const DEFAULT_COMPARE_FROM = 'jerusalem';
 const DEFAULT_COMPARE_TO = 'jericho';
 
@@ -478,6 +481,22 @@ function BibleMapApp() {
   );
 
   const filteredPlaces = useFilteredPlaces(ALL_PLACES, filter);
+
+  // Ensure all stops in an active journey always render pins regardless of region filter.
+  const markerPlaces = useMemo(() => {
+    if (!activeTour) return filteredPlaces;
+    const seen = new Set(filteredPlaces.map((p) => p.id));
+    const merged = [...filteredPlaces];
+    for (const step of activeTour.steps) {
+      if (seen.has(step.placeId)) continue;
+      const place = getPlaceById(step.placeId);
+      if (place) {
+        seen.add(place.id);
+        merged.push(place);
+      }
+    }
+    return merged;
+  }, [activeTour, filteredPlaces]);
 
   const selectedPlace = useMemo(
     () => getPlaceById(selectedPlaceId) ?? null,
@@ -1949,7 +1968,7 @@ function BibleMapApp() {
           showWaterways={showWaterways}
           showAncientRoads={showAncientRoads}
           roadEraFilter={roadEraFilter}
-          visiblePlaces={filteredPlaces}
+          visiblePlaces={markerPlaces}
           onSelectFeature={handleSelectGeoFeature}
           onError={setBorderError}
         />
@@ -1980,7 +1999,7 @@ function BibleMapApp() {
 
         <PlaceMarkers
           map={mapInstance}
-          places={filteredPlaces}
+          places={markerPlaces}
           selectedPlaceId={highlightedMarkerId}
           labelScale={effectiveFontScale}
           labelMode={labelMode}

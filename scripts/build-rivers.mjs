@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const NE_RIVERS_OUT = path.resolve(__dirname, '../public/data/geography/ne-rivers.geojson');
+const RIVER_POLYGONS_OUT = path.resolve(__dirname, '../public/data/geography/river-polygons.geojson');
 const WATERWAYS_PATH = path.resolve(__dirname, '../public/data/geography/waterways.geojson');
 
 const neDir = process.argv[2];
@@ -198,14 +199,21 @@ function clipLineToBbox(pts, [minX, minY, maxX, maxY]) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Build public/data/geography/ne-rivers.geojson (full biblical world)
+// 1. Build public/data/geography/ne-rivers.geojson (full biblical world incl. Tarshish/Iberia)
 // ---------------------------------------------------------------------------
-const WORLD_BBOX = [10, 22, 52, 45];
+const WORLD_BBOX = [-10, 22, 52, 45];
 // Exclude modern canals AND coarse NE Jordan (replaced by 289-pt OSM river-jordan in waterways.geojson)
 const EXCLUDE_MODERN_RIVERS = /suez|ismailiya|canal|^jordan$/i;
 
 const neGlobal = readJson(path.join(neDir, 'ne_10m_rivers_lake_centerlines.geojson'));
 const neEurope = readJson(path.join(neDir, 'ne_10m_rivers_europe.geojson'));
+
+function getWidthClass(sr) {
+  if (sr <= 3) return 1; // great rivers (Nile, Euphrates, Danube, Shatt al Arab)
+  if (sr <= 6) return 2; // major regional (Tigris, Po, etc.)
+  if (sr <= 8) return 3; // secondary (Tiber, Maeander, Halys, etc.)
+  return 4; // tributaries & smaller streams
+}
 
 const baseFeatures = [];
 const addNeRivers = (fc, maxRank, eps) => {
@@ -231,7 +239,7 @@ const addNeRivers = (fc, maxRank, eps) => {
     if (clipped.length === 0) continue;
     baseFeatures.push({
       type: 'Feature',
-      properties: { name, scalerank: sr },
+      properties: { name, scalerank: sr, widthClass: getWidthClass(sr) },
       geometry: clipped.length === 1
         ? { type: 'LineString', coordinates: clipped[0] }
         : { type: 'MultiLineString', coordinates: clipped },
@@ -431,4 +439,224 @@ const wwPayload = JSON.stringify(waterways, null, 2);
 fs.writeFileSync(WATERWAYS_PATH, wwPayload, 'utf8');
 console.log(
   `[build-rivers] wrote ${WATERWAYS_PATH} | ${(Buffer.byteLength(wwPayload, 'utf8') / 1024).toFixed(1)} KB (limit 250 KB)`,
+);
+
+// ---------------------------------------------------------------------------
+// 3. Build tapered real-width river polygons (river-polygons.geojson)
+// ---------------------------------------------------------------------------
+const METERS_PER_DEG_LAT = 111_320;
+
+function toLocalMeters(pt, refLat) {
+  const cosLat = Math.max(0.25, Math.cos((refLat * Math.PI) / 180));
+  return [pt[0] * METERS_PER_DEG_LAT * cosLat, pt[1] * METERS_PER_DEG_LAT];
+}
+
+function fromLocalMeters(xy, refLat) {
+  const cosLat = Math.max(0.25, Math.cos((refLat * Math.PI) / 180));
+  return [xy[0] / (METERS_PER_DEG_LAT * cosLat), xy[1] / METERS_PER_DEG_LAT];
+}
+
+/**
+ * Generates a smooth tapered polygon buffer along a polyline from `startHalfM`
+ * (upstream) to `endHalfM` (downstream/mouth), with cos(lat) metric normals
+ * and miter-length clamping to prevent spikes on sharp meanders.
+ */
+function buildTaperedRiverPolygon(pts, startHalfM, endHalfM, prec = 4) {
+  if (!pts || pts.length < 2) return null;
+  // Drop consecutive identical points
+  const dedup = [pts[0]];
+  for (let i = 1; i < pts.length; i += 1) {
+    if (Math.hypot(pts[i][0] - dedup[dedup.length - 1][0], pts[i][1] - dedup[dedup.length - 1][1]) > 1e-5) {
+      dedup.push(pts[i]);
+    }
+  }
+  if (dedup.length < 2) return null;
+
+  const refLat = dedup.reduce((s, p) => s + p[1], 0) / dedup.length;
+  const xy = dedup.map((p) => toLocalMeters(p, refLat));
+
+  const cum = [0];
+  let total = 0;
+  for (let i = 1; i < xy.length; i += 1) {
+    total += Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]);
+    cum.push(total);
+  }
+  if (total < 100) return null;
+
+  const left = [];
+  const right = [];
+
+  for (let i = 0; i < xy.length; i += 1) {
+    const t = cum[i] / total;
+    // Slight smooth power curve so deltas flare naturally near mouth
+    const halfW = startHalfM + (endHalfM - startHalfM) * Math.pow(t, 1.15);
+
+    let nx = 0;
+    let ny = 0;
+    let miterScale = 1;
+
+    if (i === 0) {
+      const dx = xy[1][0] - xy[0][0];
+      const dy = xy[1][1] - xy[0][1];
+      const l = Math.hypot(dx, dy) || 1;
+      nx = -dy / l;
+      ny = dx / l;
+    } else if (i === xy.length - 1) {
+      const dx = xy[i][0] - xy[i - 1][0];
+      const dy = xy[i][1] - xy[i - 1][1];
+      const l = Math.hypot(dx, dy) || 1;
+      nx = -dy / l;
+      ny = dx / l;
+    } else {
+      const dx1 = xy[i][0] - xy[i - 1][0];
+      const dy1 = xy[i][1] - xy[i - 1][1];
+      const l1 = Math.hypot(dx1, dy1) || 1;
+      const n1x = -dy1 / l1;
+      const n1y = dx1 / l1;
+
+      const dx2 = xy[i + 1][0] - xy[i][0];
+      const dy2 = xy[i + 1][1] - xy[i][1];
+      const l2 = Math.hypot(dx2, dy2) || 1;
+      const n2x = -dy2 / l2;
+      const n2y = dx2 / l2;
+
+      const bx = n1x + n2x;
+      const by = n1y + n2y;
+      const bl = Math.hypot(bx, by);
+      if (bl < 1e-4) {
+        nx = n1x;
+        ny = n1y;
+      } else {
+        nx = bx / bl;
+        ny = by / bl;
+        const dot = nx * n1x + ny * n1y;
+        miterScale = dot > 0.25 ? Math.min(2.0, 1 / dot) : 1.5;
+      }
+      // Also prevent inner-corner foldback on tight meanders exceeding local segment length
+      const minSeg = Math.min(l1, l2);
+      if (halfW * miterScale > minSeg * 0.85 && minSeg > 10) {
+        miterScale = Math.max(0.4, (minSeg * 0.85) / halfW);
+      }
+    }
+
+    const offset = halfW * miterScale;
+    left.push(roundCoord(fromLocalMeters([xy[i][0] + nx * offset, xy[i][1] + ny * offset], refLat), prec));
+    right.push(roundCoord(fromLocalMeters([xy[i][0] - nx * offset, xy[i][1] - ny * offset], refLat), prec));
+  }
+
+  const ring = [...left, ...right.reverse()];
+  ring.push([ring[0][0], ring[0][1]]);
+  return ring.length >= 4 ? ring : null;
+}
+
+const orientTowards = (pts, endTarget) => {
+  const dStart = dist(pts[0], endTarget);
+  const dEnd = dist(pts[pts.length - 1], endTarget);
+  return dStart < dEnd ? [...pts].reverse() : pts;
+};
+
+const extractNeLines = (fc, regex, bbox = WORLD_BBOX) => {
+  const out = [];
+  for (const feat of fc.features) {
+    const p = feat.properties || {};
+    if (p.featurecla !== 'River') continue;
+    if (!regex.test(String(p.name || ''))) continue;
+    const g = feat.geometry;
+    if (!g) continue;
+    const lines = g.type === 'MultiLineString' ? g.coordinates : [g.coordinates];
+    for (const l of lines) {
+      for (const sub of clipLineToBbox(l, bbox)) {
+        if (sub.length >= 2 && lineLength(sub) >= 0.15) out.push(sub);
+      }
+    }
+  }
+  return out;
+};
+
+const polySpecs = [
+  // Great Nile & Delta branches (wider downstream toward Mediterranean)
+  { fc: neGlobal, re: /^Nile$/i, name: 'Nile', tier: 'great', mouth: [31.18, 30.18], w0: 350, w1: 1400, eps: 0.006, prec: 4 },
+  { fc: neGlobal, re: /^Rosetta Branch$/i, name: 'Rosetta Branch', tier: 'great', mouth: [30.36, 31.46], w0: 450, w1: 1150, eps: 0.005, prec: 4 },
+  { fc: neGlobal, re: /^Damietta Branch$/i, name: 'Damietta Branch', tier: 'great', mouth: [31.83, 31.54], w0: 450, w1: 1150, eps: 0.005, prec: 4 },
+  // Mesopotamia
+  { fc: neGlobal, re: /^(Firat|Al Furat|Euphrates)$/i, name: 'Euphrates', tier: 'great', mouth: [47.46, 31.0], w0: 220, w1: 1200, eps: 0.006, prec: 4 },
+  { fc: neGlobal, re: /^(Dicle|Tigris)$/i, name: 'Tigris', tier: 'great', mouth: [47.46, 31.0], w0: 200, w1: 1100, eps: 0.006, prec: 4 },
+  { fc: neGlobal, re: /^Shatt al Arab$/i, name: 'Shatt al Arab', tier: 'great', mouth: [48.55, 29.95], w0: 1000, w1: 2400, eps: 0.005, prec: 4 },
+  // Roman & Anatolian great rivers + Iberia (Tarshish / Guadalquivir & Ebro)
+  { fc: neGlobal, re: /^Danube$/i, name: 'Danube', tier: 'great', mouth: [29.7, 45.0], w0: 350, w1: 1500, eps: 0.008, prec: 3 },
+  { fc: neGlobal, re: /^Po$/i, name: 'Po', tier: 'major', mouth: [12.5, 44.95], w0: 200, w1: 850, eps: 0.008, prec: 3 },
+  { fc: neGlobal, re: /^Tevere$/i, name: 'Tiber', tier: 'major', mouth: [12.22, 41.74], w0: 160, w1: 620, eps: 0.006, prec: 4 },
+  { fc: neGlobal, re: /^Kiz.?lirmak$/i, name: 'Halys (Kizilirmak)', tier: 'major', mouth: [35.95, 41.72], w0: 200, w1: 750, eps: 0.008, prec: 3 },
+  { fc: neGlobal, re: /^Byk Menderes$/i, name: 'Maeander', tier: 'major', mouth: [27.18, 37.53], w0: 160, w1: 580, eps: 0.006, prec: 4 },
+  { fc: neGlobal, re: /^Guadalquivir$/i, name: 'Guadalquivir', tier: 'major', mouth: [-6.36, 36.79], w0: 220, w1: 1100, eps: 0.008, prec: 3 },
+  { fc: neGlobal, re: /^Ebro$/i, name: 'Ebro', tier: 'major', mouth: [0.87, 40.72], w0: 200, w1: 900, eps: 0.008, prec: 3 },
+];
+
+const riverPolyFeatures = [];
+for (const spec of polySpecs) {
+  const segs = extractNeLines(spec.fc, spec.re);
+  if (segs.length === 0) continue;
+  const chains = stitchSegments(segs, 0.14);
+  const longest = chains[0];
+  if (!longest || longest.length < 2) continue;
+  const oriented = orientTowards(cleanLine(longest, spec.eps, spec.prec), spec.mouth);
+  const ring = buildTaperedRiverPolygon(oriented, spec.w0, spec.w1, spec.prec);
+  if (!ring) continue;
+  riverPolyFeatures.push({
+    type: 'Feature',
+    properties: { name: spec.name, tier: spec.tier },
+    geometry: { type: 'Polygon', coordinates: [ring] },
+  });
+}
+
+// Add Upper & Lower Jordan polygons separately (NEVER bridging across Sea of Galilee!)
+const upperJordanPts = cleanLine(
+  jordanLine.filter((p) => p[1] >= 32.885),
+  0.0018,
+  4,
+);
+const lowerJordanPts = cleanLine(
+  jordanLine.filter((p) => p[1] <= 32.725),
+  0.0018,
+  4,
+);
+const upperJordanRing = buildTaperedRiverPolygon(orientTowards(upperJordanPts, [35.61, 32.88]), 60, 130, 4);
+if (upperJordanRing) {
+  riverPolyFeatures.push({
+    type: 'Feature',
+    properties: { name: 'Upper Jordan', tier: 'major' },
+    geometry: { type: 'Polygon', coordinates: [upperJordanRing] },
+  });
+}
+const lowerJordanRing = buildTaperedRiverPolygon(orientTowards(lowerJordanPts, [35.545, 31.762]), 110, 260, 4);
+if (lowerJordanRing) {
+  riverPolyFeatures.push({
+    type: 'Feature',
+    properties: { name: 'Lower Jordan', tier: 'major' },
+    geometry: { type: 'Polygon', coordinates: [lowerJordanRing] },
+  });
+}
+
+// Add lower Yarmouk & Jabbok ribbons so major Jordan tributaries show real canyon width
+const yarmoukRing = buildTaperedRiverPolygon(orientTowards(cleanLine(yarmoukLine, 0.002, 4), [35.56, 32.64]), 45, 135, 4);
+if (yarmoukRing) {
+  riverPolyFeatures.push({
+    type: 'Feature',
+    properties: { name: 'Yarmouk', tier: 'major' },
+    geometry: { type: 'Polygon', coordinates: [yarmoukRing] },
+  });
+}
+const jabbokRing = buildTaperedRiverPolygon(orientTowards(cleanLine(jabbokLine, 0.002, 4), [35.545, 32.107]), 45, 120, 4);
+if (jabbokRing) {
+  riverPolyFeatures.push({
+    type: 'Feature',
+    properties: { name: 'Jabbok', tier: 'major' },
+    geometry: { type: 'Polygon', coordinates: [jabbokRing] },
+  });
+}
+
+const rpPayload = JSON.stringify({ type: 'FeatureCollection', features: riverPolyFeatures });
+fs.writeFileSync(RIVER_POLYGONS_OUT, rpPayload, 'utf8');
+console.log(
+  `[build-rivers] wrote ${RIVER_POLYGONS_OUT} | ${(rpPayload.length / 1024).toFixed(1)} KB | polygons=${riverPolyFeatures.length} (${riverPolyFeatures.map((f) => f.properties.name).join(', ')})`,
 );

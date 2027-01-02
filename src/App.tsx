@@ -26,7 +26,14 @@ import {
   Map3DView,
   type MapTargetCamera,
 } from './components/map/Map3DView';
-import type { TravelSpeed } from './utils/routePathing';
+import {
+  computeFirstPersonCameraCenter,
+  computeFirstPersonZoom,
+  lerpAngleDeg,
+  type JourneyViewMode,
+  type LngLat,
+  type TravelSpeed,
+} from './utils/routePathing';
 import {
   ATMOSPHERE_IDS,
   DEFAULT_TERRAIN_EXAGGERATION,
@@ -34,7 +41,10 @@ import {
 import { PlaceMarkers, type LabelMode } from './components/map/PlaceMarkers';
 import {
   RouteOverlayLayer,
+  getFocusLegIndices,
+  type HoverAnchor,
   type RoutePoint,
+  type TravelerFrame,
 } from './components/map/RouteOverlayLayer';
 import { CinematicSubtitleBar } from './components/panel/CinematicSubtitleBar';
 import { CustomJourneyBuilder } from './components/panel/CustomJourneyBuilder';
@@ -274,13 +284,21 @@ function BibleMapApp() {
     exaggeration: number;
   } | null>(null);
 
-  // M28.5 Journey Spotlight & Ancient-Road Gliding Marker controls
-  const [journeyFocusMode, setJourneyFocusMode] = useState(true);
+  // M28.5 3-Mode Journey Viewpoints ('satellite' | 'focus' | 'first-person') & Gliding Marker
+  const [journeyViewMode, setJourneyViewMode] = useState<JourneyViewMode>('focus');
+  const [tourTransitionDir, setTourTransitionDir] = useState<'forward' | 'reverse'>('forward');
   const [travelSpeed, setTravelSpeed] = useState<TravelSpeed>(1);
   const [travelPaused, setTravelPaused] = useState(false);
   const [replaySeq, setReplaySeq] = useState(0);
-  const pendingArrivalRef = useRef<{ stepIndex: number; camera: CameraView } | null>(null);
+  const journeyViewModeRef = useRef<JourneyViewMode>(journeyViewMode);
+  const mapInstanceRef = useRef<MapLibreMap | null>(null);
+  const userDetachedCameraRef = useRef(false);
+  const hoverAnchorRef = useRef<HoverAnchor | null>(null);
   const prevTourStepRef = useRef<{ tourId: string; stepIndex: number } | null>(null);
+  const deepLinkTourFramedRef = useRef(false);
+
+  journeyViewModeRef.current = journeyViewMode;
+  mapInstanceRef.current = mapInstance;
 
   // 1-context WebGL switch: active 3D diorama scene (loaded lazily via manifest/registry)
   const [activeScenePlaceId, setActiveScenePlaceId] = useState<string | null>(null);
@@ -475,6 +493,36 @@ function BibleMapApp() {
     return new Set(activeTour.steps.map((s) => s.placeId));
   }, [activeTour]);
 
+  const activeFocusLegPair = useMemo<[BiblePlace, BiblePlace] | null>(() => {
+    if (!activeTour) return null;
+    const validPlaces: BiblePlace[] = [];
+    let mappedActiveIdx = -1;
+    activeTour.steps.forEach((step, idx) => {
+      const place = getPlaceById(step.placeId);
+      if (!place) return;
+      if (idx === tourStepIndex) mappedActiveIdx = validPlaces.length;
+      validPlaces.push(place);
+    });
+    const legIdx = getFocusLegIndices(validPlaces.length, mappedActiveIdx, tourTransitionDir);
+    if (!legIdx) return null;
+    return [validPlaces[legIdx[0]], validPlaces[legIdx[1]]];
+  }, [activeTour, tourStepIndex, tourTransitionDir]);
+
+  const visibleJourneyPlaceIds = useMemo(() => {
+    if (!activeTour) return null;
+    if (journeyViewMode === 'focus') {
+      if (activeFocusLegPair) {
+        return new Set([activeFocusLegPair[0].id, activeFocusLegPair[1].id]);
+      }
+      const single = tourCurrentPlace?.id;
+      return single ? new Set([single]) : null;
+    }
+    if (journeyViewMode === 'first-person') {
+      return journeyPlaceIds;
+    }
+    return null;
+  }, [activeTour, journeyViewMode, activeFocusLegPair, tourCurrentPlace, journeyPlaceIds]);
+
   const routeOverlay = useMemo<{
     points: RoutePoint[];
     activeStepIndex: number;
@@ -596,29 +644,219 @@ function BibleMapApp() {
     [mapInstance, sidebarOpen],
   );
 
+  const FIRST_PERSON_PITCH = 65;
+  const ZERO_PADDING = useMemo(() => ({ top: 0, bottom: 0, left: 0, right: 0 }), []);
+
+  const setMapProjectionSafe = useCallback((type: 'globe' | 'mercator') => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    try {
+      if (map.getStyle() && typeof map.setProjection === 'function') {
+        map.setProjection({ type });
+      }
+    } catch {
+      // Ignore disposed or unsupported map state
+    }
+  }, []);
+
+  // Switch to mercator strictly in 1st-person mode to eliminate MapLibre v5 globe+terrain far-plane black band
+  useEffect(() => {
+    if (!mapInstance) return;
+    const desired: 'globe' | 'mercator' =
+      activeTour && journeyViewMode === 'first-person' ? 'mercator' : 'globe';
+    setMapProjectionSafe(desired);
+  }, [mapInstance, activeTour, journeyViewMode, setMapProjectionSafe]);
+
+  const resetMapPadding = useCallback(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    try {
+      map.setPadding(ZERO_PADDING);
+    } catch {
+      // Ignore disposed map
+    }
+  }, [ZERO_PADDING]);
+
+  const frameSatelliteOverview = useCallback(
+    (tour: StoryTour) => {
+      const map = mapInstanceRef.current;
+      if (!map) return;
+      const bounds = new maplibregl.LngLatBounds();
+      let count = 0;
+      for (const step of tour.steps) {
+        const p = getPlaceById(step.placeId);
+        if (!p) continue;
+        bounds.extend([p.lng, p.lat]);
+        count += 1;
+      }
+      if (count === 0) return;
+      setMapProjectionSafe('globe');
+      resetMapPadding();
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      if (count === 1) {
+        const only = getPlaceById(tour.steps[0].placeId);
+        if (only) flyToCamera(getAerialCamera(only));
+        return;
+      }
+      map.fitBounds(bounds, {
+        padding: isMobile
+          ? { top: 76, bottom: 200, left: 32, right: 32 }
+          : { top: 90, bottom: 200, left: sidebarOpen ? 340 : 84, right: 92 },
+        pitch: 32,
+        bearing: 0,
+        maxZoom: 9.8,
+        duration: 850,
+      });
+    },
+    [flyToCamera, resetMapPadding, setMapProjectionSafe, sidebarOpen],
+  );
+
+  const frameFocusLeg = useCallback(
+    (placeA: BiblePlace, placeB: BiblePlace | null) => {
+      const map = mapInstanceRef.current;
+      if (!map) return;
+      setMapProjectionSafe('globe');
+      resetMapPadding();
+      if (!placeB || placeA.id === placeB.id) {
+        flyToCamera(getAerialCamera(placeA));
+        return;
+      }
+      const bounds = new maplibregl.LngLatBounds();
+      bounds.extend([placeA.lng, placeA.lat]);
+      bounds.extend([placeB.lng, placeB.lat]);
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      map.fitBounds(bounds, {
+        padding: isMobile
+          ? { top: 84, bottom: 220, left: 42, right: 42 }
+          : { top: 96, bottom: 220, left: sidebarOpen ? 340 : 96, right: 96 },
+        pitch: 48,
+        bearing: 0,
+        maxZoom: 11.4,
+        duration: 750,
+      });
+    },
+    [flyToCamera, resetMapPadding, setMapProjectionSafe, sidebarOpen],
+  );
+
+  const easeToFirstPersonAnchor = useCallback(
+    (anchor: HoverAnchor) => {
+      const map = mapInstanceRef.current;
+      if (!map) return;
+      setMapProjectionSafe('mercator');
+      resetMapPadding();
+      const targetZoom = computeFirstPersonZoom(anchor.legKm, anchor.isSea);
+      const viewH = typeof window !== 'undefined' ? window.innerHeight : 800;
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      const lookAheadCenter = computeFirstPersonCameraCenter(
+        anchor.point,
+        anchor.bearingDeg,
+        targetZoom,
+        FIRST_PERSON_PITCH,
+        viewH,
+        isMobile,
+      );
+      map.easeTo({
+        center: lookAheadCenter,
+        zoom: targetZoom,
+        pitch: FIRST_PERSON_PITCH,
+        bearing: anchor.bearingDeg,
+        padding: ZERO_PADDING,
+        duration: 750,
+        essential: true,
+      });
+    },
+    [ZERO_PADDING, resetMapPadding, setMapProjectionSafe],
+  );
+
+  const handleHoverAnchorChange = useCallback((anchor: HoverAnchor | null) => {
+    hoverAnchorRef.current = anchor;
+  }, []);
+
+  const handleTravelerFrame = useCallback(
+    (frame: TravelerFrame) => {
+      if (journeyViewModeRef.current !== 'first-person') return;
+      if (userDetachedCameraRef.current) return;
+      const map = mapInstanceRef.current;
+      if (!map) return;
+
+      const targetZoom = computeFirstPersonZoom(frame.legKm, frame.isSea);
+      const curZoom = map.getZoom();
+      const curPitch = map.getPitch();
+      const curBearing = map.getBearing();
+      const alpha = frame.dtSec > 0 ? 1 - Math.exp(-frame.dtSec * 6) : 0.35;
+
+      const nextZoom = curZoom + (targetZoom - curZoom) * alpha;
+      const nextPitch = curPitch + (FIRST_PERSON_PITCH - curPitch) * alpha;
+      const nextBearing = lerpAngleDeg(curBearing, frame.bearingDeg, alpha);
+      const viewH = typeof window !== 'undefined' ? window.innerHeight : 800;
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      const lookAheadCenter = computeFirstPersonCameraCenter(
+        frame.point,
+        nextBearing,
+        nextZoom,
+        nextPitch,
+        viewH,
+        isMobile,
+      );
+
+      map.jumpTo({
+        center: lookAheadCenter,
+        zoom: nextZoom,
+        pitch: nextPitch,
+        bearing: nextBearing,
+        padding: ZERO_PADDING,
+      });
+    },
+    [ZERO_PADDING],
+  );
+
+  const getTourFocusPair = useCallback(
+    (tour: StoryTour, index: number, dir: 'forward' | 'reverse'): [BiblePlace, BiblePlace | null] | null => {
+      const validPlaces: BiblePlace[] = [];
+      let mappedActiveIdx = -1;
+      tour.steps.forEach((s, idx) => {
+        const p = getPlaceById(s.placeId);
+        if (!p) return;
+        if (idx === index) mappedActiveIdx = validPlaces.length;
+        validPlaces.push(p);
+      });
+      if (validPlaces.length === 0 || mappedActiveIdx < 0) return null;
+      const legIdx = getFocusLegIndices(validPlaces.length, mappedActiveIdx, dir);
+      if (!legIdx) return [validPlaces[mappedActiveIdx], null];
+      return [validPlaces[legIdx[0]], validPlaces[legIdx[1]]];
+    },
+    [],
+  );
+
   const applyTourStep = useCallback(
     (tour: StoryTour, index: number) => {
       if (index < 0 || index >= tour.steps.length) return;
       const step = tour.steps[index];
       const place = getPlaceById(step.placeId);
       const prevTourInfo = prevTourStepRef.current;
+      const isInitialEntry =
+        prevTourInfo === null || prevTourInfo.tourId !== tour.id;
+      const isReverseLeg =
+        !isInitialEntry && prevTourInfo !== null && index === prevTourInfo.stepIndex - 1;
       const isForwardLeg =
-        prevTourInfo !== null &&
-        prevTourInfo.tourId === tour.id &&
-        index === prevTourInfo.stepIndex + 1;
-      const prevPlace = isForwardLeg
-        ? (getPlaceById(tour.steps[index - 1]?.placeId) ?? null)
-        : null;
+        !isInitialEntry && prevTourInfo !== null && index === prevTourInfo.stepIndex + 1;
+      const dir: 'forward' | 'reverse' = isReverseLeg ? 'reverse' : 'forward';
       prevTourStepRef.current = { tourId: tour.id, stepIndex: index };
 
+      // New journey ALWAYS starts in 'focus' mode (user decision #1)
+      const effectiveMode: JourneyViewMode = isInitialEntry
+        ? 'focus'
+        : journeyViewModeRef.current;
+      if (isInitialEntry) {
+        setJourneyViewMode('focus');
+        journeyViewModeRef.current = 'focus';
+        preTourStateRef.current = { atmosphere, exaggeration };
+      }
+
+      setTourTransitionDir(dir);
       setTravelPaused(false);
-      setActiveOverlay((prev) => {
-        if (prev.kind !== 'journey') {
-          preTourStateRef.current = { atmosphere, exaggeration };
-          setJourneyFocusMode(true);
-        }
-        return { kind: 'journey', tour, stepIndex: index };
-      });
+      userDetachedCameraRef.current = false;
+      setActiveOverlay({ kind: 'journey', tour, stepIndex: index });
       if (typeof window !== 'undefined' && window.innerWidth < 1440) {
         setSidebarOpen(false);
       }
@@ -636,78 +874,134 @@ function BibleMapApp() {
         if (!tour.id.startsWith('custom-')) {
           syncRouteInUrl({ tourId: tour.id });
         }
-        const destCamera: CameraView =
-          step.useEyeLevel && place.eyeLevelView
-            ? place.eyeLevelView.camera
-            : step.camera
-              ? step.camera
-              : getAerialCamera(place);
         setViewPerspective(step.useEyeLevel && place.eyeLevelView ? 'eye-level' : 'aerial');
 
-        const prefersReducedMotion =
-          typeof window !== 'undefined' &&
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-        // 2-Stage Choreography: frame leg -> glide marker along ancient road -> land at destination
-        if (isForwardLeg && prevPlace && mapInstance && !prefersReducedMotion) {
-          pendingArrivalRef.current = { stepIndex: index, camera: destCamera };
-          const curBounds = mapInstance.getBounds();
-          const alreadyVisible =
-            curBounds.contains([prevPlace.lng, prevPlace.lat]) &&
-            curBounds.contains([place.lng, place.lat]) &&
-            mapInstance.getZoom() <= 11.4;
-          if (!alreadyVisible) {
-            const legBounds = new maplibregl.LngLatBounds();
-            legBounds.extend([prevPlace.lng, prevPlace.lat]);
-            legBounds.extend([place.lng, place.lat]);
-            const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-            mapInstance.fitBounds(legBounds, {
-              padding: isMobile
-                ? { top: 88, bottom: 260, left: 40, right: 40 }
-                : { top: 96, bottom: 240, left: 96, right: 96 },
-              pitch: 46,
-              duration: 750,
-              maxZoom: 11.2,
-            });
+        if (effectiveMode === 'satellite') {
+          // Stay fixed in satellite overview on subsequent steps while marker glides
+          if (isInitialEntry) {
+            frameSatelliteOverview(tour);
           }
-        } else {
-          pendingArrivalRef.current = null;
-          flyToCamera(destCamera);
+        } else if (effectiveMode === 'focus') {
+          // Frame ONLY active A→B leg and KEEP it framed after arrival (user decision #2)
+          const pair = getTourFocusPair(tour, index, dir);
+          if (pair) {
+            frameFocusLeg(pair[0], pair[1]);
+          } else {
+            flyToCamera(getAerialCamera(place));
+          }
+        } else if (effectiveMode === 'first-person') {
+          // Adjacent forward/reverse legs are driven frame-by-frame by handleTravelerFrame!
+          if (!isForwardLeg && !isReverseLeg) {
+            const nextStep = tour.steps[index + 1];
+            const nextPlace = nextStep ? getPlaceById(nextStep.placeId) : null;
+            const prevStep = index > 0 ? tour.steps[index - 1] : null;
+            const prevPlace = prevStep ? getPlaceById(prevStep.placeId) : null;
+            const targetAnchor = hoverAnchorRef.current;
+            if (targetAnchor && Math.hypot(targetAnchor.point[0] - place.lng, targetAnchor.point[1] - place.lat) < 0.01) {
+              easeToFirstPersonAnchor(targetAnchor);
+            } else {
+              const refFrom: LngLat = nextPlace ? [place.lng, place.lat] : prevPlace ? [prevPlace.lng, prevPlace.lat] : [place.lng, place.lat];
+              const refTo: LngLat = nextPlace ? [nextPlace.lng, nextPlace.lat] : [place.lng, place.lat];
+              const dy = refTo[1] - refFrom[1];
+              const dx = (refTo[0] - refFrom[0]) * Math.max(0.25, Math.cos((place.lat * Math.PI) / 180));
+              const bearingDeg = Math.hypot(dx, dy) > 1e-6 ? (Math.atan2(dx, dy) * 180) / Math.PI : 0;
+              easeToFirstPersonAnchor({
+                point: [place.lng, place.lat],
+                bearingDeg,
+                legKm: 18,
+                isSea: (nextPlace ? nextStep?.travelMode : step.travelMode) === 'sea',
+              });
+            }
+          }
         }
       }
     },
-    [atmosphere, exaggeration, flyToCamera, mapInstance],
+    [
+      atmosphere,
+      easeToFirstPersonAnchor,
+      exaggeration,
+      flyToCamera,
+      frameFocusLeg,
+      frameSatelliteOverview,
+      getTourFocusPair,
+    ],
   );
 
-  const handleLegArrival = useCallback(
-    (stepIdx: number) => {
-      const pending = pendingArrivalRef.current;
-      if (pending && pending.stepIndex === stepIdx) {
-        pendingArrivalRef.current = null;
-        flyToCamera(pending.camera);
+  // Frame deep-linked initialTour in 'focus' A→B mode once mapInstance is ready
+  useEffect(() => {
+    if (!mapInstance || !initialTour || deepLinkTourFramedRef.current) return;
+    if (!activeTour || activeTour.id !== initialTour.id) return;
+    deepLinkTourFramedRef.current = true;
+    prevTourStepRef.current = { tourId: initialTour.id, stepIndex: tourStepIndex };
+    const pair = getTourFocusPair(initialTour, tourStepIndex, 'forward');
+    if (pair) {
+      frameFocusLeg(pair[0], pair[1]);
+    }
+  }, [mapInstance, initialTour, activeTour, tourStepIndex, getTourFocusPair, frameFocusLeg]);
+
+  const handleChangeJourneyViewMode = useCallback(
+    (nextMode: JourneyViewMode) => {
+      setJourneyViewMode(nextMode);
+      journeyViewModeRef.current = nextMode;
+      userDetachedCameraRef.current = false;
+      if (!activeTour) return;
+
+      if (nextMode === 'satellite') {
+        frameSatelliteOverview(activeTour);
+      } else if (nextMode === 'focus') {
+        const pair = getTourFocusPair(activeTour, tourStepIndex, tourTransitionDir);
+        if (pair) {
+          frameFocusLeg(pair[0], pair[1]);
+        }
+      } else if (nextMode === 'first-person') {
+        if (hoverAnchorRef.current) {
+          easeToFirstPersonAnchor(hoverAnchorRef.current);
+        } else if (tourCurrentPlace) {
+          easeToFirstPersonAnchor({
+            point: [tourCurrentPlace.lng, tourCurrentPlace.lat],
+            bearingDeg: 0,
+            legKm: 18,
+            isSea: false,
+          });
+        }
       }
     },
-    [flyToCamera],
+    [
+      activeTour,
+      easeToFirstPersonAnchor,
+      frameFocusLeg,
+      frameSatelliteOverview,
+      getTourFocusPair,
+      tourCurrentPlace,
+      tourStepIndex,
+      tourTransitionDir,
+    ],
   );
 
   const handleUserInteract = useCallback(() => {
-    pendingArrivalRef.current = null;
+    userDetachedCameraRef.current = true;
   }, []);
 
   const handleStartTour = useCallback(
     (tour: StoryTour) => {
       prevTourStepRef.current = null;
-      setJourneyFocusMode(true);
+      deepLinkTourFramedRef.current = true;
+      setJourneyViewMode('focus');
+      journeyViewModeRef.current = 'focus';
+      setTourTransitionDir('forward');
       applyTourStep(tour, 0);
     },
     [applyTourStep],
   );
 
   const handleExitTour = useCallback(() => {
-    pendingArrivalRef.current = null;
     prevTourStepRef.current = null;
+    hoverAnchorRef.current = null;
+    userDetachedCameraRef.current = false;
     setTravelPaused(false);
+    setTourTransitionDir('forward');
+    setMapProjectionSafe('globe');
+    resetMapPadding();
     setActiveOverlay({ kind: 'none' });
     syncRouteInUrl({ placeId: selectedPlaceId });
     if (preTourStateRef.current) {
@@ -715,7 +1009,7 @@ function BibleMapApp() {
       setExaggeration(preTourStateRef.current.exaggeration);
       preTourStateRef.current = null;
     }
-  }, [selectedPlaceId]);
+  }, [resetMapPadding, selectedPlaceId, setMapProjectionSafe]);
 
   const handleTourPrev = useCallback(() => {
     if (!activeTour || tourStepIndex <= 0) return;
@@ -1401,7 +1695,7 @@ function BibleMapApp() {
         atmosphere={atmosphere}
         exaggeration={exaggeration}
         hillshadeEnabled={hillshadeEnabled}
-        journeyFocus={Boolean(activeTour) && journeyFocusMode}
+        journeyFocus={Boolean(activeTour) && journeyViewMode === 'focus'}
         autoRotate={autoRotate}
         onMapReady={handleMapReady}
         onTileError={handleTileError}
@@ -1432,11 +1726,13 @@ function BibleMapApp() {
           accentColor={routeOverlay.accentColor}
           showStepBadges={routeOverlay.showStepBadges}
           pauseAnimation={capturingSlide}
-          journeyFocusMode={Boolean(activeTour) && journeyFocusMode}
+          journeyViewMode={activeTour ? journeyViewMode : 'satellite'}
+          transitionDirection={tourTransitionDir}
           speedMultiplier={travelSpeed}
           isPaused={travelPaused}
           replaySeq={replaySeq}
-          onLegArrival={handleLegArrival}
+          onTravelerFrame={handleTravelerFrame}
+          onHoverAnchorChange={handleHoverAnchorChange}
         />
 
         <PlaceMarkers
@@ -1445,8 +1741,8 @@ function BibleMapApp() {
           selectedPlaceId={highlightedMarkerId}
           labelScale={effectiveFontScale}
           labelMode={labelMode}
-          journeyPlaceIds={journeyPlaceIds}
-          journeyFocusMode={Boolean(activeTour) && journeyFocusMode}
+          journeyPlaceIds={visibleJourneyPlaceIds}
+          journeyFocusMode={Boolean(activeTour) && journeyViewMode !== 'satellite'}
           onSelectPlace={handleSelectPlace}
         />
 
@@ -1698,13 +1994,15 @@ function BibleMapApp() {
                     prevPlace={tourPrevPlace}
                     viewPerspective={viewPerspective}
                     compact={showSubtitleBar}
-                    journeyFocusMode={journeyFocusMode}
-                    onToggleJourneyFocus={() => setJourneyFocusMode((v) => !v)}
+                    journeyViewMode={journeyViewMode}
+                    onChangeJourneyViewMode={handleChangeJourneyViewMode}
+                    canReplay={tourTransitionDir === 'reverse' && activeTour.steps.length > 1}
                     travelSpeed={travelSpeed}
                     onChangeTravelSpeed={setTravelSpeed}
                     travelPaused={travelPaused}
                     onToggleTravelPaused={() => setTravelPaused((v) => !v)}
                     onReplayLeg={() => {
+                      userDetachedCameraRef.current = false;
                       setTravelPaused(false);
                       setReplaySeq((n) => n + 1);
                     }}

@@ -392,3 +392,14 @@
   - `routePathing.ts`: 스포트라이트 외곽 링을 전지구(`±179.9°/±84°`)에서 지역 링(`cx ± max(22, span*8)`)으로 축소.
 - **정직한 잔여 메모**: `pitch > 74°` 급경사 눈높이 시점에서 사해·요단강 해저 음(-)고도 DEM 타일 경계에 나타나는 소형 검은 수평 슬리버는 **`위성 원본`(마스크 OFF)에서도 동일하게 재현**되는 MapLibre v5 `globe` + `raster-dem` 기존 렌더링 특성(M28.5 무관).
 - **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **18/18 파일 · 83/83 테스트**, `tsc --noEmit` 0오류, Vite 빌드 4.68s + SEO 68페이지), `1280×800` · `390×844` 시각 검증 콘솔/WebGL/GLSL/404 오류 **0건**(`read_file` 직접 검수).
+
+## [DBG-036] M28.5 여정 3모드 시점(`위성`·`집중`·`1인칭`) + 역방향 추적 & MapLibre v5 `globe` 지평선 검은 띠 해결 (2027-01-02)
+- **배경/증상**:
+  1. 기존 2단 토글(`집중 모드 / 위성 원본`)을 사용자 승인 3모드(`위성` · `집중` · `1인칭` 저공 드론 추적 + `이전` 역방향 추적)로 고도화.
+  2. 1차 브라우저 QA(`1280×800`, `390×844`)에서 `위성`·`집중` 모드는 정상이었으나 **`1인칭` 모든 스크린샷 상단 지평선에 순수 검정(`#000000`) 수평 띠(`55~85px`)**가 발생(`padding.top` + `globe` + `terrain` 조합 시 MapLibre GL JS v5.5.0 sky 돔과 원경 타일 절단면 사이의 미렌더 틈). 또한 `집중` 모드에서 비활성 구간의 점선 경로가 스포트라이트 밖으로 삐져나옴.
+- **원인 진단 & 조치**:
+  - `src/utils/routePathing.ts` · `routePathing.test.ts`: `JourneyViewMode`, `normalizeAngleDeg`, `lerpAngleDeg`, `computeBearingDeg`, `computeFirstPersonZoom`, `offsetLngLat`, `computeFirstPersonCameraCenter`(지리적 전방 주시 오프셋), `buildSpotlightMaskGeoJson(..., { localized: true })` 추가(+6 테스트 → `routePathing.test.ts` 12/12).
+  - `src/App.tsx`: `1인칭` 모드 진입 시에만 `map.setProjection({ type: 'mercator' })`로 전환하고(`위성`·`집중`·여정 종료 시 `'globe'` 자동 복원), `padding.top`을 제거해 `ZERO_PADDING` + `FIRST_PERSON_PITCH = 65°` + `computeFirstPersonCameraCenter`로 원형 마커를 화면 하단 ~1/3에 안정 배치. `집중` 모드 기본 시작, A→B 도착 후 2점 구도 유지, `위성` 모드 조감 카메라 고정.
+  - `src/components/map/RouteOverlayLayer.tsx`: 시점 모드 시각 동기화와 이동 `requestAnimationFrame`을 분리해 이동 중 시점 전환 시 애니메이션 중단 방지. `집중` 모드에서 `LINE_SOURCE_ID`/`ACTIVE_SOURCE_ID`를 **현재 A↔B 단일 구간만** 표시, 전진(`A→B`)·역방향(`B→A`) 등속 글라이딩 및 궤적 신축, 상시 원형 이동 마커 유지.
+  - `src/components/panel/TourPlayerBar.tsx`: **`위성 | 집중 | 1인칭`** 3단 세그먼트 컨트롤 + `0.5x / 1x / 2x` 속도·일시정지·다시 보기(`390×844` 무겹침 검증).
+- **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **18/18 파일 · 89/89 테스트**, `tsc --noEmit` 0오류, Vite 빌드 4.59s + SEO 68페이지). 재검증 브라우저 QA(`focus_step1_clean`, `fp_forward_fixed`, `fp_reverse_fixed`, `fp_mobile_fixed`)에서 **지평선 검은 띠 0건**, 단일 A↔B 스포트라이트 경로, 콘솔/WebGL/GLSL/404 오류 **0건** 확인(`read_file` 전수 검수).

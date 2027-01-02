@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   buildSnappedLegPath,
   buildSpotlightMaskGeoJson,
+  computeBearingDeg,
+  computeFirstPersonCameraCenter,
+  computeFirstPersonZoom,
+  lerpAngleDeg,
+  offsetLngLat,
   samplePathAtProgress,
   scaledDist,
   type AncientRoadLine,
@@ -102,5 +107,85 @@ describe('M28.5 routePathing', () => {
     // Hole closes cleanly
     const hole = geom.coordinates[1];
     expect(hole[0]).toEqual(hole[hole.length - 1]);
+  });
+
+  it('interpolates compass bearings across the ±180° wraparound boundary', () => {
+    expect(Math.abs(lerpAngleDeg(170, -170, 0.5))).toBeCloseTo(180, 4);
+    expect(Math.abs(lerpAngleDeg(-175, 175, 0.5))).toBeCloseTo(180, 4);
+    expect(lerpAngleDeg(350, 10, 0.5)).toBeCloseTo(0, 4);
+    expect(lerpAngleDeg(-10, 10, 0.25)).toBeCloseTo(-5, 4);
+  });
+
+  it('computes cardinal bearings and flips by ~180° when reversing a leg', () => {
+    expect(computeBearingDeg([35.2, 31.7], [35.2, 32.0])).toBeCloseTo(0, 2);
+    expect(computeBearingDeg([35.2, 31.7], [35.5, 31.7])).toBeCloseTo(90, 2);
+    expect(Math.abs(computeBearingDeg([35.2, 32.0], [35.2, 31.7]))).toBeCloseTo(180, 2);
+    expect(computeBearingDeg([35.5, 31.7], [35.2, 31.7])).toBeCloseTo(-90, 2);
+
+    const leg: [number, number][] = [
+      [35.23, 31.78],
+      [35.45, 31.87],
+    ];
+    const fwd = samplePathAtProgress(leg, 0.5).bearingDeg;
+    const rev = samplePathAtProgress([...leg].reverse(), 0.5).bearingDeg;
+    const diff = Math.abs(fwd - rev);
+    expect(Math.min(diff, Math.abs(360 - diff))).toBeCloseTo(180, 1);
+  });
+
+  it('clamps distance-adaptive 1st-person zoom for walk and sea legs', () => {
+    const shortWalk = computeFirstPersonZoom(5, false);
+    const longWalk = computeFirstPersonZoom(120, false);
+    const shortSea = computeFirstPersonZoom(30, true);
+    const longSea = computeFirstPersonZoom(600, true);
+
+    expect(shortWalk).toBeLessThanOrEqual(13.4);
+    expect(shortWalk).toBeGreaterThan(longWalk);
+    expect(longWalk).toBeGreaterThanOrEqual(10.8);
+
+    expect(shortSea).toBeLessThanOrEqual(10.8);
+    expect(shortSea).toBeGreaterThan(longSea);
+    expect(longSea).toBeGreaterThanOrEqual(8.2);
+  });
+
+  it('creates a tighter localized spotlight hole for short A→B legs', () => {
+    const shortLeg: [number, number][] = [
+      [35.2, 31.7],
+      [35.23, 31.78],
+    ];
+    const defaultMask = buildSpotlightMaskGeoJson(shortLeg);
+    const localizedMask = buildSpotlightMaskGeoJson(shortLeg, { localized: true });
+
+    const defaultHole = (defaultMask.features[0].geometry as GeoJSON.Polygon).coordinates[1];
+    const localHole = (localizedMask.features[0].geometry as GeoJSON.Polygon).coordinates[1];
+    const cx = 35.215;
+    const cy = 31.74;
+    const maxRadius = (ring: number[][]) =>
+      Math.max(...ring.map(([lng, lat]) => Math.hypot(lng - cx, lat - cy)));
+
+    expect(localHole.length).toBeGreaterThan(20);
+    expect(localHole[0]).toEqual(localHole[localHole.length - 1]);
+    expect(maxRadius(localHole)).toBeLessThan(maxRadius(defaultHole));
+  });
+
+  it('offsets coordinates along compass bearing with latitude cos-scaling', () => {
+    const start: [number, number] = [35.23, 31.78];
+    const north = offsetLngLat(start, 0, 10_000);
+    expect(north[0]).toBeCloseTo(start[0], 5);
+    expect(north[1] - start[1]).toBeCloseTo(10_000 / 111_320, 4);
+
+    const east = offsetLngLat(start, 90, 10_000);
+    expect(east[1]).toBeCloseTo(start[1], 5);
+    expect(east[0] - start[0]).toBeGreaterThan(north[1] - start[1]);
+  });
+
+  it('places 1st-person look-ahead camera center strictly ahead along bearing', () => {
+    const marker: [number, number] = [35.55, 32.1];
+    const targetNorth = computeFirstPersonCameraCenter(marker, 0, 12.2, 65, 800, false);
+    const targetSouth = computeFirstPersonCameraCenter(marker, 180, 12.2, 65, 800, false);
+
+    expect(targetNorth[1]).toBeGreaterThan(marker[1]);
+    expect(targetNorth[0]).toBeCloseTo(marker[0], 5);
+    expect(targetSouth[1]).toBeLessThan(marker[1]);
+    expect(targetSouth[0]).toBeCloseTo(marker[0], 5);
   });
 });

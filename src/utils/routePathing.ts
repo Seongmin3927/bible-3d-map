@@ -1,5 +1,74 @@
 export type LngLat = [number, number];
 export type TravelSpeed = 0.5 | 1 | 2;
+export type JourneyViewMode = 'satellite' | 'focus' | 'first-person';
+
+/** Wraps any angle in degrees into (-180, 180]. */
+export function normalizeAngleDeg(deg: number): number {
+  let a = ((deg + 180) % 360 + 360) % 360 - 180;
+  if (a === -180) a = 180;
+  return a;
+}
+
+/** Shortest-arc interpolation between two compass bearings across ±180°. */
+export function lerpAngleDeg(fromDeg: number, toDeg: number, alpha: number): number {
+  const t = Math.max(0, Math.min(1, alpha));
+  const delta = normalizeAngleDeg(toDeg - fromDeg);
+  return normalizeAngleDeg(fromDeg + delta * t);
+}
+
+/** Latitude cos-corrected compass bearing in degrees (0=N, 90=E, 180=S, -90=W). */
+export function computeBearingDeg(from: LngLat, to: LngLat): number {
+  const midLatRad = (((from[1] + to[1]) * 0.5) * Math.PI) / 180;
+  const dx = (to[0] - from[0]) * Math.max(0.25, Math.cos(midLatRad));
+  const dy = to[1] - from[1];
+  if (Math.hypot(dx, dy) < 1e-10) return 0;
+  return normalizeAngleDeg((Math.atan2(dx, dy) * 180) / Math.PI);
+}
+
+/** Distance-adaptive low-altitude hover zoom for 1st-person drone tracking. */
+export function computeFirstPersonZoom(legKm: number, isSea: boolean): number {
+  if (isSea) {
+    return Math.max(8.2, Math.min(10.8, 10.9 - Math.log10(Math.max(1, legKm / 40)) * 1.35));
+  }
+  return Math.max(10.8, Math.min(13.4, 13.5 - Math.log10(Math.max(1, legKm / 14)) * 1.45));
+}
+
+/** Offsets a [lng, lat] coordinate along compass bearingDeg (0=N, 90=E) by distanceMeters. */
+export function offsetLngLat(point: LngLat, bearingDeg: number, distanceMeters: number): LngLat {
+  const rad = (bearingDeg * Math.PI) / 180;
+  const latRad = (point[1] * Math.PI) / 180;
+  const northMeters = Math.cos(rad) * distanceMeters;
+  const eastMeters = Math.sin(rad) * distanceMeters;
+  const dLat = northMeters / 111_320;
+  const dLng = eastMeters / (111_320 * Math.max(0.25, Math.cos(latRad)));
+  return [
+    Math.max(-179.9, Math.min(179.9, point[0] + dLng)),
+    Math.max(-85, Math.min(85, point[1] + dLat)),
+  ];
+}
+
+/**
+ * Computes a geographic look-ahead camera target so the circular traveler marker
+ * rests cleanly in the bottom ~1/3 of the viewport with ZERO padding.top distortion.
+ */
+export function computeFirstPersonCameraCenter(
+  markerPoint: LngLat,
+  bearingDeg: number,
+  zoom: number,
+  pitchDeg: number,
+  viewHeightPx: number,
+  isMobile: boolean,
+): LngLat {
+  const latRad = (markerPoint[1] * Math.PI) / 180;
+  const pitchRad = (pitchDeg * Math.PI) / 180;
+  const metersPerPx =
+    (40_075_016.686 * Math.max(0.25, Math.cos(latRad))) / (512 * Math.pow(2, zoom));
+  const screenFrac = isMobile ? 0.12 : 0.16;
+  const aheadMeters =
+    (screenFrac * Math.max(400, viewHeightPx) * metersPerPx) /
+    Math.max(0.3, Math.cos(pitchRad));
+  return offsetLngLat(markerPoint, bearingDeg, aheadMeters);
+}
 
 export interface AncientRoadLine {
   id: string;
@@ -350,7 +419,7 @@ export function samplePathAtProgress(
     a[1] + (b[1] - a[1]) * localT,
   ];
   const partialCoords: LngLat[] = [...coords.slice(0, seg + 1), point];
-  const bearingDeg = (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI;
+  const bearingDeg = computeBearingDeg(a, b);
   return { point, partialCoords, bearingDeg };
 }
 
@@ -388,6 +457,7 @@ function convexHull(points: readonly LngLat[]): LngLat[] {
  */
 export function buildSpotlightMaskGeoJson(
   allCoords: readonly LngLat[],
+  options?: { localized?: boolean },
 ): GeoJSON.FeatureCollection {
   if (allCoords.length < 2) {
     return { type: 'FeatureCollection', features: [] };
@@ -404,16 +474,21 @@ export function buildSpotlightMaskGeoJson(
     if (lat > maxLat) maxLat = lat;
   }
 
+  const localized = Boolean(options?.localized);
   const hull = convexHull(allCoords);
   const cx = (minLng + maxLng) * 0.5;
   const cy = (minLat + maxLat) * 0.5;
-  const spanLng = Math.max(0.4, maxLng - minLng);
-  const spanLat = Math.max(0.4, maxLat - minLat);
-  const margin = Math.max(0.28, Math.min(1.45, Math.max(spanLng, spanLat) * 0.24));
+  const minSpan = localized ? 0.14 : 0.4;
+  const spanLng = Math.max(minSpan, maxLng - minLng);
+  const spanLat = Math.max(minSpan, maxLat - minLat);
+  const margin = localized
+    ? Math.max(0.12, Math.min(0.95, Math.max(spanLng, spanLat) * 0.26))
+    : Math.max(0.28, Math.min(1.45, Math.max(spanLng, spanLat) * 0.24));
 
   // Build smooth clockwise hole around expanded convex hull radial envelope (36 samples)
   const sampleCount = 36;
   const hole: LngLat[] = [];
+  const baseFloor = localized ? 0.22 : 0.28;
   for (let i = 0; i < sampleCount; i += 1) {
     // Negative angle stepping = clockwise winding (opposite of CCW outer ring)
     const theta = (-i / sampleCount) * Math.PI * 2;
@@ -421,7 +496,7 @@ export function buildSpotlightMaskGeoJson(
     const dy = Math.sin(theta);
 
     // Support distance of hull in direction (dx, dy)
-    let maxProj = Math.hypot(spanLng, spanLat) * 0.28;
+    let maxProj = Math.hypot(spanLng, spanLat) * baseFloor;
     for (const p of hull) {
       const proj = (p[0] - cx) * dx + (p[1] - cy) * dy;
       if (proj > maxProj) maxProj = proj;

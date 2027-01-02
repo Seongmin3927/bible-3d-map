@@ -7,6 +7,7 @@ import {
   Eye,
   Footprints,
   Globe,
+  Navigation,
   Orbit,
   Pause,
   Play,
@@ -15,7 +16,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { TravelSpeed } from '../../utils/routePathing';
+import type { JourneyViewMode, TravelSpeed } from '../../utils/routePathing';
 import type {
   BiblePlace,
   StoryTour,
@@ -38,8 +39,9 @@ export interface TourPlayerBarProps {
   prevPlace: BiblePlace | null;
   viewPerspective: ViewPerspective;
   compact?: boolean;
-  journeyFocusMode?: boolean;
-  onToggleJourneyFocus?: () => void;
+  journeyViewMode?: JourneyViewMode;
+  onChangeJourneyViewMode?: (mode: JourneyViewMode) => void;
+  canReplay?: boolean;
   travelSpeed?: TravelSpeed;
   onChangeTravelSpeed?: (speed: TravelSpeed) => void;
   travelPaused?: boolean;
@@ -58,8 +60,9 @@ export function TourPlayerBar({
   prevPlace,
   viewPerspective,
   compact = false,
-  journeyFocusMode = true,
-  onToggleJourneyFocus,
+  journeyViewMode = 'focus',
+  onChangeJourneyViewMode,
+  canReplay = false,
   travelSpeed = 1,
   onChangeTravelSpeed,
   travelPaused = false,
@@ -210,28 +213,57 @@ export function TourPlayerBar({
           </div>
         </div>
 
-        {/* M28.5 Compact Spotlight + Gliding Marker Speed Strip */}
-        {(onToggleJourneyFocus || onChangeTravelSpeed) && (
+        {/* M28.5 3-Mode Viewpoint Switcher + Gliding Marker Speed Strip */}
+        {(onChangeJourneyViewMode || onChangeTravelSpeed) && (
           <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-white/[0.06] pt-2">
-            {onToggleJourneyFocus && (
-              <button
-                type="button"
-                onClick={onToggleJourneyFocus}
-                aria-pressed={journeyFocusMode}
-                title={journeyFocusMode ? '배경을 차분히 눌러 여정을 강조합니다' : '원본 위성 그래픽 보기'}
-                className={`inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10.5px] font-medium transition ${
-                  journeyFocusMode
-                    ? 'bg-[#e5b869]/22 text-[#f0d095] ring-1 ring-[#e5b869]/45'
-                    : 'bg-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.14]'
-                }`}
+            {onChangeJourneyViewMode && (
+              <div
+                className="flex items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5"
+                role="group"
+                aria-label="여정 시점 모드"
               >
-                {journeyFocusMode ? (
-                  <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-                ) : (
-                  <Globe className="h-3 w-3 shrink-0" aria-hidden="true" />
-                )}
-                <span>{journeyFocusMode ? '집중 모드' : '위성 원본'}</span>
-              </button>
+                {(
+                  [
+                    {
+                      id: 'satellite',
+                      label: '위성',
+                      Icon: Globe,
+                      title: '위성 모드 · 전체 동선을 위성 시점으로 조감',
+                    },
+                    {
+                      id: 'focus',
+                      label: '집중',
+                      Icon: Sparkles,
+                      title: '집중 모드 · 현재 이동 구간(A→B)만 집중 조명',
+                    },
+                    {
+                      id: 'first-person',
+                      label: '1인칭',
+                      Icon: Navigation,
+                      title: '1인칭 모드 · 원형 마커 위 저공 호버링 추적',
+                    },
+                  ] as const
+                ).map(({ id, label, Icon, title }) => {
+                  const active = journeyViewMode === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => onChangeJourneyViewMode(id)}
+                      aria-pressed={active}
+                      title={title}
+                      className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-full px-2 text-[10.5px] font-medium whitespace-nowrap transition ${
+                        active
+                          ? 'bg-[#e5b869]/24 text-[#f0d095] ring-1 ring-[#e5b869]/45'
+                          : 'text-[#b4b4ba] hover:text-white'
+                      }`}
+                    >
+                      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             )}
 
             <div className="flex items-center gap-1">
@@ -259,7 +291,7 @@ export function TourPlayerBar({
                 </div>
               )}
 
-              {clampedIndex > 0 && onToggleTravelPaused && (
+              {(clampedIndex > 0 || canReplay) && onToggleTravelPaused && (
                 <button
                   type="button"
                   onClick={onToggleTravelPaused}
@@ -275,7 +307,7 @@ export function TourPlayerBar({
                 </button>
               )}
 
-              {clampedIndex > 0 && onReplayLeg && (
+              {(clampedIndex > 0 || canReplay) && onReplayLeg && (
                 <button
                   type="button"
                   onClick={onReplayLeg}

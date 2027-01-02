@@ -8,9 +8,12 @@ import {
   approxDistanceKm,
   buildSnappedLegPath,
   buildSpotlightMaskGeoJson,
+  computeBearingDeg,
+  lerpAngleDeg,
   loadAncientRoads,
   samplePathAtProgress,
   type AncientRoadLine,
+  type JourneyViewMode,
   type LngLat,
   type TravelSpeed,
 } from '../../utils/routePathing';
@@ -24,6 +27,37 @@ export interface RoutePoint {
   travelMode?: 'walk' | 'sea';
 }
 
+export interface TravelerFrame {
+  point: LngLat;
+  bearingDeg: number;
+  progress: number;
+  direction: 'forward' | 'reverse';
+  legKm: number;
+  isSea: boolean;
+  dtSec: number;
+}
+
+export interface HoverAnchor {
+  point: LngLat;
+  bearingDeg: number;
+  legKm: number;
+  isSea: boolean;
+}
+
+export function getFocusLegIndices(
+  pointCount: number,
+  activeIdx: number,
+  dir: 'forward' | 'reverse',
+): [number, number] | null {
+  if (pointCount < 2 || activeIdx < 0) return null;
+  const clamped = Math.min(activeIdx, pointCount - 1);
+  if (dir === 'reverse' && clamped + 1 < pointCount) {
+    return [clamped, clamped + 1];
+  }
+  if (clamped === 0) return [0, 1];
+  return [clamped - 1, clamped];
+}
+
 export interface RouteOverlayLayerProps {
   map: MapLibreMap | null;
   points: readonly RoutePoint[];
@@ -31,11 +65,14 @@ export interface RouteOverlayLayerProps {
   accentColor?: string;
   showStepBadges?: boolean;
   pauseAnimation?: boolean;
-  journeyFocusMode?: boolean;
+  journeyViewMode?: JourneyViewMode;
+  transitionDirection?: 'forward' | 'reverse';
   speedMultiplier?: TravelSpeed;
   isPaused?: boolean;
   replaySeq?: number;
   onLegArrival?: (stepIndex: number) => void;
+  onTravelerFrame?: (frame: TravelerFrame) => void;
+  onHoverAnchorChange?: (anchor: HoverAnchor | null) => void;
 }
 
 const DIM_SOURCE_ID = 'bible-route-dim-src';
@@ -91,6 +128,7 @@ function buildLineGeoJson(coords: readonly LngLat[]): GeoJSON.FeatureCollection 
 function buildPointsGeoJson(
   points: readonly RoutePoint[],
   activeStepIndex: number,
+  focusLeg: [number, number] | null,
 ): GeoJSON.FeatureCollection {
   return {
     type: 'FeatureCollection',
@@ -99,6 +137,8 @@ function buildPointsGeoJson(
       properties: {
         id: pt.id,
         stepNumber: pt.stepNumber,
+        inFocusLeg:
+          focusLeg !== null && (index === focusLeg[0] || index === focusLeg[1]),
         state:
           index === activeStepIndex
             ? 'active'
@@ -270,28 +310,50 @@ function createStepBadgeElement(
   return wrapper;
 }
 
+function applyTravelerMarkerStyle(
+  el: HTMLDivElement,
+  accentColor: string,
+  isSea: boolean,
+): void {
+  el.style.backgroundColor = isSea ? '#e0f2fe' : '#fffbeb';
+  el.style.border = `3px solid ${isSea ? '#38bdf8' : accentColor}`;
+  el.style.boxShadow = isSea
+    ? '0 0 0 6px rgba(56, 189, 248, 0.32), 0 4px 16px rgba(0, 0, 0, 0.6)'
+    : '0 0 0 6px rgba(245, 184, 72, 0.35), 0 4px 16px rgba(0, 0, 0, 0.6)';
+}
+
 function createTravelerMarkerElement(accentColor: string, isSea: boolean): HTMLDivElement {
   const outer = document.createElement('div');
   outer.style.pointerEvents = 'none';
   outer.style.width = '18px';
   outer.style.height = '18px';
   outer.style.borderRadius = '9999px';
-  outer.style.backgroundColor = isSea ? '#e0f2fe' : '#fffbeb';
-  outer.style.border = `3px solid ${isSea ? '#38bdf8' : accentColor}`;
-  outer.style.boxShadow = isSea
-    ? '0 0 0 6px rgba(56, 189, 248, 0.32), 0 4px 16px rgba(0, 0, 0, 0.6)'
-    : '0 0 0 6px rgba(245, 184, 72, 0.35), 0 4px 16px rgba(0, 0, 0, 0.6)';
   outer.style.willChange = 'transform';
+  applyTravelerMarkerStyle(outer, accentColor, isSea);
   return outer;
+}
+
+function concatLegs(legs: readonly LngLat[][], endExclusive: number): LngLat[] {
+  const out: LngLat[] = [];
+  const limit = Math.min(endExclusive, legs.length);
+  for (let i = 0; i < limit; i += 1) {
+    const leg = legs[i];
+    if (!leg || leg.length === 0) continue;
+    if (out.length === 0) out.push(...leg);
+    else out.push(...leg.slice(1));
+  }
+  return out;
 }
 
 /**
  * M28.5 RouteOverlayLayer:
  * - Zero idle 75ms dash repaint loop (massive Intel UHD / mobile GPU win!).
  * - Ancient-road snapped polylines + curved sea arcs.
- * - Optional documentary spotlight dimming mask around active journey.
- * - Glowing circular traveler marker gliding at constant arc-length speed
- *   with live speedMultiplier (`0.5x | 1x | 2x`), pause/resume, replay, & arrival callback.
+ * - 3-mode visual sync ('satellite' | 'focus' | 'first-person') decoupled from leg RAF
+ *   so switching viewpoints mid-glide never cancels an active animation.
+ * - Localized A→B spotlight dimming mask in 'focus' mode ONLY.
+ * - Persistent glowing circular traveler marker gliding forward (A→B) or reverse (B→A)
+ *   at constant arc-length speed with smoothed compass bearing for 1st-person hover tracking.
  */
 export function RouteOverlayLayer({
   map,
@@ -300,26 +362,44 @@ export function RouteOverlayLayer({
   accentColor = '#f59e0b',
   showStepBadges = true,
   pauseAnimation = false,
-  journeyFocusMode = false,
+  journeyViewMode = 'satellite',
+  transitionDirection = 'forward',
   speedMultiplier = 1,
   isPaused = false,
   replaySeq = 0,
   onLegArrival,
+  onTravelerFrame,
+  onHoverAnchorChange,
 }: RouteOverlayLayerProps) {
   const [roads, setRoads] = useState<AncientRoadLine[]>([]);
   const markersRef = useRef<Marker[]>([]);
   const travelerRef = useRef<Marker | null>(null);
+  const travelerElRef = useRef<HTMLDivElement | null>(null);
   const legRafRef = useRef<number | null>(null);
   const prevActiveIdxRef = useRef<number>(-1);
   const prevReplaySeqRef = useRef<number>(replaySeq);
+  const legsRef = useRef<LngLat[][]>([]);
+  const allSnappedRef = useRef<LngLat[]>([]);
+  const fullActiveRef = useRef<LngLat[]>([]);
+  const focusLegRef = useRef<[number, number] | null>(null);
   const syncAllRef = useRef<(() => void) | null>(null);
+  const syncModeVisualsRef = useRef<(() => void) | null>(null);
 
+  const viewModeRef = useRef<JourneyViewMode>(journeyViewMode);
+  const transitionDirRef = useRef<'forward' | 'reverse'>(transitionDirection);
   const speedRef = useRef<TravelSpeed>(speedMultiplier);
   const pausedRef = useRef<boolean>(isPaused);
   const onArrivalRef = useRef(onLegArrival);
+  const onTravelerFrameRef = useRef(onTravelerFrame);
+  const onHoverAnchorRef = useRef(onHoverAnchorChange);
+
+  viewModeRef.current = journeyViewMode;
+  transitionDirRef.current = transitionDirection;
   speedRef.current = speedMultiplier;
   pausedRef.current = isPaused;
   onArrivalRef.current = onLegArrival;
+  onTravelerFrameRef.current = onTravelerFrame;
+  onHoverAnchorRef.current = onHoverAnchorChange;
 
   // Fetch & cache ancient road network once
   useEffect(() => {
@@ -357,6 +437,7 @@ export function RouteOverlayLayer({
       }
       travelerRef.current?.remove();
       travelerRef.current = null;
+      travelerElRef.current = null;
       for (const marker of markersRef.current) {
         try {
           marker.remove();
@@ -365,13 +446,105 @@ export function RouteOverlayLayer({
         }
       }
       markersRef.current = [];
+      legsRef.current = [];
+      allSnappedRef.current = [];
+      focusLegRef.current = null;
+      syncAllRef.current = null;
+      syncModeVisualsRef.current = null;
       map.off('styledata', handleStyleData);
       removeOverlayArtifacts(map);
       prevActiveIdxRef.current = -1;
     };
   }, [map]);
 
-  // Data-sync & gliding traveler marker animation
+  // Mode-visual sync effect (decoupled from leg RAF so mode switches never interrupt gliding!)
+  useEffect(() => {
+    const applyModeVisuals = () => {
+      if (!map || !map.getStyle()) return;
+      if (points.length === 0) return;
+      if (!ensureSourcesAndLayers(map, accentColor)) return;
+
+      const clampedActiveIdx =
+        activeStepIndex >= 0 ? Math.min(activeStepIndex, points.length - 1) : -1;
+      const focusLeg = getFocusLegIndices(points.length, clampedActiveIdx, transitionDirection);
+      focusLegRef.current = focusLeg;
+
+      const legs = legsRef.current;
+      const focusLegCoords =
+        focusLeg !== null && legs[focusLeg[0]] ? legs[focusLeg[0]] : [];
+      const isFocus = journeyViewMode === 'focus' && focusLegCoords.length >= 2;
+      const dimGeoJson = isFocus
+        ? buildSpotlightMaskGeoJson(focusLegCoords, { localized: true })
+        : EMPTY_COLLECTION;
+
+      try {
+        (map.getSource(DIM_SOURCE_ID) as GeoJSONSource | undefined)?.setData(dimGeoJson);
+        if (map.getLayer(DIM_LAYER_ID)) {
+          map.setLayoutProperty(DIM_LAYER_ID, 'visibility', isFocus ? 'visible' : 'none');
+        }
+        if (map.getLayer(LINE_LAYER_ID)) {
+          map.setPaintProperty(LINE_LAYER_ID, 'line-opacity', journeyViewMode === 'focus' ? 0.65 : 0.84);
+        }
+        if (map.getLayer(GLOW_LAYER_ID)) {
+          map.setPaintProperty(GLOW_LAYER_ID, 'line-opacity', journeyViewMode === 'focus' ? 0.30 : 0.34);
+        }
+        // In 'focus' mode draw ONLY the active A→B leg (zero leaked criss-cross lines outside spotlight!)
+        if (isFocus) {
+          (map.getSource(LINE_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+            buildLineGeoJson(focusLegCoords),
+          );
+          if (legRafRef.current === null && focusLeg !== null) {
+            const activeLegDone = clampedActiveIdx > focusLeg[0];
+            (map.getSource(ACTIVE_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+              activeLegDone ? buildLineGeoJson(focusLegCoords) : EMPTY_COLLECTION,
+            );
+          }
+        } else {
+          (map.getSource(LINE_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+            buildLineGeoJson(allSnappedRef.current),
+          );
+          if (legRafRef.current === null) {
+            (map.getSource(ACTIVE_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+              buildLineGeoJson(fullActiveRef.current),
+            );
+          }
+        }
+        (map.getSource(POINTS_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+          buildPointsGeoJson(points, clampedActiveIdx, focusLeg),
+        );
+        if (map.getLayer(POINTS_LAYER_ID)) {
+          map.setPaintProperty(
+            POINTS_LAYER_ID,
+            'circle-opacity',
+            journeyViewMode === 'focus' ? ['case', ['get', 'inFocusLeg'], 1, 0] : 1,
+          );
+          map.setPaintProperty(
+            POINTS_LAYER_ID,
+            'circle-stroke-opacity',
+            journeyViewMode === 'focus' ? ['case', ['get', 'inFocusLeg'], 1, 0] : 1,
+          );
+        }
+      } catch {
+        // Ignore disposed style
+      }
+
+      // Show only A & B step badges in 'focus' mode; all badges in 'satellite' & 'first-person'
+      for (let i = 0; i < markersRef.current.length; i += 1) {
+        const el = markersRef.current[i].getElement();
+        if (journeyViewMode === 'focus' && focusLeg !== null) {
+          el.style.display = i === focusLeg[0] || i === focusLeg[1] ? 'flex' : 'none';
+        } else {
+          el.style.display = 'flex';
+        }
+      }
+    };
+
+    syncModeVisualsRef.current = applyModeVisuals;
+    applyModeVisuals();
+  }, [map, journeyViewMode, points, activeStepIndex, transitionDirection, accentColor, showStepBadges, roads]);
+
+  // Data-sync & forward/reverse gliding traveler marker animation
+  // Intentionally omits `journeyViewMode` so switching modes mid-glide never cancels RAF!
   useEffect(() => {
     const clearMarkers = () => {
       for (const marker of markersRef.current) {
@@ -392,6 +565,7 @@ export function RouteOverlayLayer({
           // Ignore
         }
         travelerRef.current = null;
+        travelerElRef.current = null;
       }
     };
 
@@ -402,12 +576,32 @@ export function RouteOverlayLayer({
       }
     };
 
+    const ensureTravelerMarker = (lngLat: LngLat, isSea: boolean): Marker => {
+      if (travelerRef.current && travelerElRef.current) {
+        applyTravelerMarkerStyle(travelerElRef.current, accentColor, isSea);
+        travelerRef.current.setLngLat(lngLat);
+        return travelerRef.current;
+      }
+      const el = createTravelerMarkerElement(accentColor, isSea);
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat(lngLat)
+        .addTo(map!);
+      travelerElRef.current = el;
+      travelerRef.current = marker;
+      return marker;
+    };
+
     if (!map) {
       clearMarkers();
       clearTraveler();
       stopLegAnim();
+      legsRef.current = [];
+      allSnappedRef.current = [];
+      fullActiveRef.current = [];
+      focusLegRef.current = null;
       syncAllRef.current = null;
       prevActiveIdxRef.current = -1;
+      onHoverAnchorRef.current?.(null);
       return;
     }
 
@@ -415,8 +609,13 @@ export function RouteOverlayLayer({
       clearMarkers();
       clearTraveler();
       stopLegAnim();
+      legsRef.current = [];
+      allSnappedRef.current = [];
+      fullActiveRef.current = [];
+      focusLegRef.current = null;
       syncAllRef.current = null;
       prevActiveIdxRef.current = -1;
+      onHoverAnchorRef.current?.(null);
       try {
         (map.getSource(DIM_SOURCE_ID) as GeoJSONSource | undefined)?.setData(EMPTY_COLLECTION);
         (map.getSource(LINE_SOURCE_ID) as GeoJSONSource | undefined)?.setData(EMPTY_COLLECTION);
@@ -430,48 +629,65 @@ export function RouteOverlayLayer({
 
     // Build ancient-road-snapped leg polylines
     const legs: LngLat[][] = [];
-    const allSnappedCoords: LngLat[] = [];
     for (let i = 0; i < points.length - 1; i += 1) {
       const a = points[i];
       const b = points[i + 1];
-      const legCoords = buildSnappedLegPath(
-        [a.lng, a.lat],
-        [b.lng, b.lat],
-        b.travelMode === 'sea' ? 'sea' : 'walk',
-        roads,
+      legs.push(
+        buildSnappedLegPath(
+          [a.lng, a.lat],
+          [b.lng, b.lat],
+          b.travelMode === 'sea' ? 'sea' : 'walk',
+          roads,
+        ),
       );
-      legs.push(legCoords);
-      if (i === 0) {
-        allSnappedCoords.push(...legCoords);
-      } else {
-        allSnappedCoords.push(...legCoords.slice(1));
-      }
     }
-    if (points.length === 1) {
-      allSnappedCoords.push([points[0].lng, points[0].lat]);
-    }
+    const allSnappedCoords: LngLat[] =
+      legs.length > 0
+        ? concatLegs(legs, legs.length)
+        : [[points[0].lng, points[0].lat]];
+    legsRef.current = legs;
+    allSnappedRef.current = allSnappedCoords;
 
     const clampedActiveIdx =
       activeStepIndex >= 0 ? Math.min(activeStepIndex, points.length - 1) : -1;
 
-    const completedCoordsBeforeActive: LngLat[] = [];
-    if (clampedActiveIdx >= 2) {
-      for (let i = 0; i < clampedActiveIdx - 1; i += 1) {
-        const leg = legs[i];
-        if (!leg) continue;
-        if (i === 0) completedCoordsBeforeActive.push(...leg);
-        else completedCoordsBeforeActive.push(...leg.slice(1));
+    const fullActiveCoords: LngLat[] =
+      clampedActiveIdx >= 1 ? concatLegs(legs, clampedActiveIdx) : [];
+    fullActiveRef.current = fullActiveCoords;
+
+    // Compute stationary resting hover anchor (forward lookahead bearing for 1st-person drone)
+    const emitRestingAnchor = () => {
+      if (clampedActiveIdx < 0) {
+        onHoverAnchorRef.current?.(null);
+        return;
       }
-    }
-    const fullActiveCoords: LngLat[] = [];
-    if (clampedActiveIdx >= 1) {
-      for (let i = 0; i < clampedActiveIdx; i += 1) {
-        const leg = legs[i];
-        if (!leg) continue;
-        if (i === 0) fullActiveCoords.push(...leg);
-        else fullActiveCoords.push(...leg.slice(1));
+      const curPt = points[clampedActiveIdx];
+      let bearingDeg = 0;
+      let legKm = 18;
+      let isSea = curPt.travelMode === 'sea';
+      if (clampedActiveIdx < legs.length && legs[clampedActiveIdx].length >= 2) {
+        const nextLeg = legs[clampedActiveIdx];
+        bearingDeg = samplePathAtProgress(nextLeg, 0.08).bearingDeg;
+        const nextPt = points[clampedActiveIdx + 1];
+        legKm = approxDistanceKm([curPt.lng, curPt.lat], [nextPt.lng, nextPt.lat]);
+        isSea = nextPt.travelMode === 'sea';
+      } else if (clampedActiveIdx >= 1 && legs[clampedActiveIdx - 1].length >= 2) {
+        const prevLeg = legs[clampedActiveIdx - 1];
+        bearingDeg = computeBearingDeg(
+          prevLeg[prevLeg.length - 2],
+          prevLeg[prevLeg.length - 1],
+        );
+        const prevPt = points[clampedActiveIdx - 1];
+        legKm = approxDistanceKm([prevPt.lng, prevPt.lat], [curPt.lng, curPt.lat]);
+        isSea = curPt.travelMode === 'sea';
       }
-    }
+      onHoverAnchorRef.current?.({
+        point: [curPt.lng, curPt.lat],
+        bearingDeg,
+        legKm,
+        isSea,
+      });
+    };
 
     const prefersReducedMotion =
       typeof window !== 'undefined' &&
@@ -483,36 +699,51 @@ export function RouteOverlayLayer({
     const replayTriggered = replaySeq !== prevReplaySeqRef.current;
     prevReplaySeqRef.current = replaySeq;
 
-    const animateLeg =
-      shouldAnimate &&
-      clampedActiveIdx >= 1 &&
-      (replayTriggered || (prevIdx !== clampedActiveIdx && prevIdx >= 0 && clampedActiveIdx === prevIdx + 1));
+    const isForwardStep = prevIdx >= 0 && clampedActiveIdx === prevIdx + 1;
+    const isReverseStep = prevIdx >= 0 && clampedActiveIdx === prevIdx - 1;
+    const currentDir = transitionDirRef.current;
+    const isReplay =
+      replayTriggered &&
+      (clampedActiveIdx >= 1 ||
+        (currentDir === 'reverse' && clampedActiveIdx + 1 < points.length));
+
+    let animDir: 'forward' | 'reverse' | null = null;
+    if (shouldAnimate) {
+      if (isReverseStep) animDir = 'reverse';
+      else if (isForwardStep) animDir = 'forward';
+      else if (isReplay) {
+        animDir =
+          currentDir === 'reverse' && clampedActiveIdx + 1 < points.length
+            ? 'reverse'
+            : clampedActiveIdx >= 1
+              ? 'forward'
+              : null;
+      }
+    }
     prevActiveIdxRef.current = clampedActiveIdx;
 
-    const dimGeoJson =
-      journeyFocusMode && allSnappedCoords.length >= 2
-        ? buildSpotlightMaskGeoJson(allSnappedCoords)
-        : EMPTY_COLLECTION;
+    const animLegIndex =
+      animDir === 'forward'
+        ? clampedActiveIdx - 1
+        : animDir === 'reverse'
+          ? clampedActiveIdx
+          : -1;
+    const hasAnimLeg =
+      animDir !== null &&
+      animLegIndex >= 0 &&
+      animLegIndex < legs.length &&
+      legs[animLegIndex].length >= 2;
+    const completedBeforeAnimLeg: LngLat[] =
+      hasAnimLeg && animLegIndex >= 1 ? concatLegs(legs, animLegIndex) : [];
 
-    const syncDataAndPaint = (activeOverride?: LngLat[]) => {
+    const syncBaseDataAndPaint = (activeOverride?: LngLat[]) => {
       if (!ensureSourcesAndLayers(map, accentColor)) return false;
       try {
-        (map.getSource(DIM_SOURCE_ID) as GeoJSONSource | undefined)?.setData(dimGeoJson);
-        if (map.getLayer(DIM_LAYER_ID)) {
-          map.setLayoutProperty(
-            DIM_LAYER_ID,
-            'visibility',
-            journeyFocusMode ? 'visible' : 'none',
-          );
-        }
         (map.getSource(LINE_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
           buildLineGeoJson(allSnappedCoords),
         );
         (map.getSource(ACTIVE_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
           buildLineGeoJson(activeOverride ?? fullActiveCoords),
-        );
-        (map.getSource(POINTS_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
-          buildPointsGeoJson(points, clampedActiveIdx),
         );
         if (map.getLayer(GLOW_LAYER_ID)) {
           map.setPaintProperty(GLOW_LAYER_ID, 'line-color', accentColor);
@@ -549,11 +780,15 @@ export function RouteOverlayLayer({
     const syncMarkers = () => {
       clearMarkers();
       if (!showStepBadges) return;
+      const focusLeg = getFocusLegIndices(points.length, clampedActiveIdx, transitionDirRef.current);
       for (let i = 0; i < points.length; i += 1) {
         const point = points[i];
         const state: 'active' | 'completed' | 'upcoming' =
           i === clampedActiveIdx ? 'active' : i < clampedActiveIdx ? 'completed' : 'upcoming';
         const el = createStepBadgeElement(point, state, accentColor);
+        if (viewModeRef.current === 'focus' && focusLeg !== null) {
+          el.style.display = i === focusLeg[0] || i === focusLeg[1] ? 'flex' : 'none';
+        }
         try {
           const marker = new maplibregl.Marker({ element: el, anchor: 'center', offset: [0, -18] })
             .setLngLat([point.lng, point.lat])
@@ -567,56 +802,116 @@ export function RouteOverlayLayer({
 
     const startLegAnimation = () => {
       stopLegAnim();
-      clearTraveler();
-      if (!animateLeg || clampedActiveIdx < 1) return;
-      const activeLeg = legs[clampedActiveIdx - 1];
-      if (!activeLeg || activeLeg.length < 2) return;
+      emitRestingAnchor();
 
-      const fromPt = points[clampedActiveIdx - 1];
-      const toPt = points[clampedActiveIdx];
-      const isSea = toPt.travelMode === 'sea';
+      if (!hasAnimLeg || animDir === null) {
+        if (showStepBadges && clampedActiveIdx >= 0) {
+          const curPt = points[clampedActiveIdx];
+          ensureTravelerMarker([curPt.lng, curPt.lat], curPt.travelMode === 'sea');
+        } else {
+          clearTraveler();
+        }
+        return;
+      }
+
+      const rawLeg = legs[animLegIndex];
+      const animPath: LngLat[] =
+        animDir === 'reverse' ? [...rawLeg].reverse() : rawLeg;
+      const fromPt = points[animDir === 'reverse' ? animLegIndex + 1 : animLegIndex];
+      const toPt = points[animDir === 'reverse' ? animLegIndex : animLegIndex + 1];
+      const isSea = points[animLegIndex + 1].travelMode === 'sea';
       const legKm = approxDistanceKm([fromPt.lng, fromPt.lat], [toPt.lng, toPt.lat]);
       const baseDurationMs = Math.max(1600, Math.min(3800, 1000 + legKm * 18));
 
-      const travelerEl = createTravelerMarkerElement(accentColor, isSea);
-      const travelerMarker = new maplibregl.Marker({ element: travelerEl, anchor: 'center' })
-        .setLngLat(activeLeg[0])
-        .addTo(map);
-      travelerRef.current = travelerMarker;
-
+      const travelerMarker = ensureTravelerMarker(animPath[0], isSea);
+      let smoothedBearing = samplePathAtProgress(animPath, 0.04).bearingDeg;
       let progress = 0;
       let lastTs = performance.now();
 
+      // Emit initial frame immediately so 1st-person mode aligns at leg departure
+      onTravelerFrameRef.current?.({
+        point: animPath[0],
+        bearingDeg: smoothedBearing,
+        progress: 0,
+        direction: animDir,
+        legKm,
+        isSea,
+        dtSec: 0,
+      });
+
       const step = (now: number) => {
         const dtMs = Math.min(80, Math.max(0, now - lastTs));
+        const dtSec = dtMs / 1000;
         lastTs = now;
 
         if (!pausedRef.current) {
           progress = Math.min(1, progress + (dtMs * speedRef.current) / baseDurationMs);
-          // Smooth ease-in-out cubic for natural departure/arrival feel
+          // Smooth ease-in-out quadratic for natural departure/arrival feel
           const eased =
             progress < 0.5
               ? 2 * progress * progress
               : 1 - Math.pow(-2 * progress + 2, 2) / 2;
-          const sampled = samplePathAtProgress(activeLeg, eased);
+          const sampled = samplePathAtProgress(animPath, eased);
+          const lookAhead = samplePathAtProgress(animPath, Math.min(1, eased + 0.04));
+          const turnAlpha = dtSec > 0 ? 1 - Math.exp(-dtSec * 4.5) : 0;
+          smoothedBearing = lerpAngleDeg(smoothedBearing, lookAhead.bearingDeg, turnAlpha);
+
           try {
             travelerMarker.setLngLat(sampled.point);
             const activeSrc = map.getSource(ACTIVE_SOURCE_ID) as GeoJSONSource | undefined;
-            const merged =
-              completedCoordsBeforeActive.length > 0
-                ? [...completedCoordsBeforeActive, ...sampled.partialCoords]
-                : sampled.partialCoords;
-            activeSrc?.setData(buildLineGeoJson(merged));
+            const isFocusView = viewModeRef.current === 'focus';
+            if (animDir === 'forward') {
+              const merged =
+                !isFocusView && completedBeforeAnimLeg.length > 0
+                  ? [...completedBeforeAnimLeg, ...sampled.partialCoords]
+                  : sampled.partialCoords;
+              activeSrc?.setData(buildLineGeoJson(merged));
+            } else {
+              // Reverse: retract golden completed trail smoothly backward with the marker
+              const remaining = samplePathAtProgress(rawLeg, 1 - eased).partialCoords;
+              const merged =
+                !isFocusView && completedBeforeAnimLeg.length > 0
+                  ? [...completedBeforeAnimLeg, ...remaining]
+                  : remaining;
+              activeSrc?.setData(buildLineGeoJson(merged));
+            }
           } catch {
             legRafRef.current = null;
             return;
           }
+
+          onTravelerFrameRef.current?.({
+            point: sampled.point,
+            bearingDeg: smoothedBearing,
+            progress: eased,
+            direction: animDir,
+            legKm,
+            isSea,
+            dtSec,
+          });
         }
 
         if (progress < 1) {
           legRafRef.current = window.requestAnimationFrame(step);
         } else {
           legRafRef.current = null;
+          // Finalize trail & keep traveler marker resting at active stop
+          try {
+            const activeSrc = map.getSource(ACTIVE_SOURCE_ID) as GeoJSONSource | undefined;
+            if (viewModeRef.current === 'focus') {
+              const focusLeg = focusLegRef.current;
+              const activeLegDone = focusLeg !== null && clampedActiveIdx > focusLeg[0];
+              activeSrc?.setData(
+                activeLegDone ? buildLineGeoJson(rawLeg) : EMPTY_COLLECTION,
+              );
+            } else {
+              activeSrc?.setData(buildLineGeoJson(fullActiveCoords));
+            }
+            const curPt = points[clampedActiveIdx];
+            travelerMarker.setLngLat([curPt.lng, curPt.lat]);
+          } catch {
+            // Ignore
+          }
           onArrivalRef.current?.(clampedActiveIdx);
         }
       };
@@ -625,15 +920,24 @@ export function RouteOverlayLayer({
     };
 
     const init = () => {
-      const initialActive = animateLeg ? completedCoordsBeforeActive : undefined;
-      if (syncDataAndPaint(initialActive)) {
+      const initialActive =
+        hasAnimLeg && animDir === 'forward'
+          ? completedBeforeAnimLeg
+          : hasAnimLeg && animDir === 'reverse'
+            ? concatLegs(legs, animLegIndex + 1)
+            : undefined;
+      if (syncBaseDataAndPaint(initialActive)) {
         syncMarkers();
+        syncModeVisualsRef.current?.();
         startLegAnimation();
       }
     };
 
     syncAllRef.current = () => {
-      if (syncDataAndPaint()) syncMarkers();
+      if (syncBaseDataAndPaint()) {
+        syncMarkers();
+        syncModeVisualsRef.current?.();
+      }
     };
 
     // Only wait for initial 'load' if style object does not exist yet;
@@ -646,10 +950,9 @@ export function RouteOverlayLayer({
 
     return () => {
       stopLegAnim();
-      clearTraveler();
       map.off('load', init);
     };
-  }, [map, points, activeStepIndex, accentColor, showStepBadges, pauseAnimation, journeyFocusMode, roads, replaySeq]);
+  }, [map, points, activeStepIndex, accentColor, showStepBadges, pauseAnimation, roads, replaySeq]);
 
   return null;
 }

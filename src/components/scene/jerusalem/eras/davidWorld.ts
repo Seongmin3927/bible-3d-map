@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../../shared/SceneViewerShell';
-import { addTreeGroves } from '../../shared/sharedEffects';
 import {
   addCertaintyBeacon,
   buildFortification,
@@ -21,7 +20,6 @@ import {
 import { createMasonryMaterial } from '../../shared/sharedMasonry';
 import {
   addSegmentedTerraceWall,
-  createQuarryRockGeometry,
   createRubbleSkirtInstanced,
   createSteppedStoneTerraceMesh,
 } from '../../shared/sharedRocks';
@@ -31,12 +29,15 @@ import {
 } from '../../shared/sharedShaders';
 import { createNaturalQuarryRockMaterial } from '../../jerusalemShaders';
 import { addGihonSpringFeature } from '../../shared/sharedWaterFeatures';
+import { createSteadyFires } from '../../shared/sharedFire';
+import { addFigures } from '../../shared/sharedPeople';
 import { buildTerrainGeometry } from '../../jerusalemHeightfield';
+import { BC_LANDSCAPE, addBcGroves, addRockLedges, createCityTerrainAxes } from './bcLandscape';
+import { PALACE_TERRACE, THRESHING_FLOOR, addDavidPalace, addThreshingFloor, createDavidHeightfield } from './davidSite';
 import {
   GIHON_SPRING_X,
   GIHON_SPRING_Z,
   GIHON_WATER_Y,
-  createJerusalemHeightfield,
 } from '../../jerusalemMath';
 
 export const DAVID_WALL_PATH: ReadonlyArray<[number, number]> = [
@@ -49,6 +50,7 @@ export interface DavidWorldResult extends BuiltSceneWorld {
   placedHouses: PlacedHouseRecord[];
   palaceBounds: { minCornerY: number; baseBottomY: number };
   palaceStairMetrics: { maxGapM: number; maxRiseM: number; maxPitchDeg: number };
+  feet: Array<[number, number, number]>;
 }
 
 function mulberry32(seed: number): () => number {
@@ -63,33 +65,27 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Late Reign of David (~BC 1000 — M27.5 Game-QA Remaster):
- *  - Multi-volume Cedar Palace on a massive 4-corner grounded stepped fieldstone podium
- *    with 6 fluted proto-aeolic cedar columns on the stylobate (ZERO floating sticks!).
- *  - Clustered AA hillside compounds with basement plinths, cornice bands, recessed doors,
- *    asymmetric shuttered windows, stepped spine street & interior courtyard trees.
- *  - Carved limestone rock-grotto Gihon Spring + fortified bastion tower.
+ * Late reign of David (about 1000 BC): a 4-5 ha town on the eastern ridge, no temple and no
+ * western hill. Palace site, stepped mantle and wall line are all debated and marked so.
  */
 export function buildDavidWorld(
   quality: ShellQuality,
   sharedUniforms: ShaderLightingUniforms,
   showCertainty = false,
 ): DavidWorldResult {
-  const heightfield = createJerusalemHeightfield('david');
-  const getH = heightfield.getHeight;
+  const getH = createDavidHeightfield();
   const group = new THREE.Group();
   const batcher = new StaticBoxBatcher();
 
   const davidStreets: ReadonlyArray<ReadonlyArray<[number, number]>> = [
-    [[4, 376], [0, 465], [6, 545], [12, 608]],
+    [[3, 334], [2, 376], [0, 465], [6, 545], [12, 608]],
     [[-32, 470], [4, 465], [48, 468]],
   ];
   const davidExclusions = [
-    { x: 4, z: 310, radiusM: 34 },
-    { x: 4, z: 356, radiusM: 18 },
-    { x: 64, z: 315, radiusM: 22 },
+    { x: PALACE_TERRACE.x, z: PALACE_TERRACE.z, radiusM: 36 },
+    { x: 64, z: 315, radiusM: 20 },
   ];
-  const davidBounds = { minX: -56, maxX: 56, minZ: 332, maxZ: 625 };
+  const davidBounds = { minX: -56, maxX: 56, minZ: 268, maxZ: 625 };
   const davidAlleys = generateAlleyNetwork(DAVID_WALL_PATH, DAVID_WALL_PATH, davidBounds, davidStreets, davidExclusions, {
     rowSpacingM: 21.0,
     crossSpacingM: 42.0,
@@ -98,13 +94,17 @@ export function buildDavidWorld(
   });
   const segs = quality === 'cinematic' ? 176 : 128;
   const urbanMaskTex = createUrbanGroundMaskTexture(DAVID_WALL_PATH, davidStreets, davidExclusions, 256, davidAlleys);
-  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
-  const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
+  const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex, {
+    landscape: { ...BC_LANDSCAPE, clear: [[THRESHING_FLOOR.x, THRESHING_FLOOR.z, 27, 25], [0, 440, 60, 180]] },
+    valleyFill: 0.22,
+  });
+  const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH, createCityTerrainAxes(segs, -150, 170, -70, 660)), terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
 
   // Share ONE generated fieldstone CanvasTexture set across all 4 material tints (zero duplicate baking!)
-  const mFieldstone = createMasonryMaterial('fieldstone', quality);
+  const mFieldstone = createMasonryMaterial('fieldstone', quality, { tintHex: '#cabb9b' });
+  const mAshlar = createMasonryMaterial('ashlar-quoin', quality, { tintHex: '#cfc0a2' });
   const mFieldstoneAO = mFieldstone.clone();
   mFieldstoneAO.vertexColors = true;
   const mStoneLight = mFieldstone.clone();
@@ -112,13 +112,11 @@ export function buildDavidWorld(
   const mBasement = mFieldstone.clone();
   mBasement.color.set('#bdb099');
   const mPave = createMasonryMaterial('flagstone', quality, { tintHex: '#c6b89e' });
-  const mCedar = new THREE.MeshStandardMaterial({ color: '#5a351d', roughness: 0.86, metalness: 0.02 });
+  const mCedar = new THREE.MeshStandardMaterial({ color: '#4a3120', roughness: 0.9, metalness: 0.02 });
   // Share ONE textured weathered plaster CanvasTexture set across both wall variants (kills blinding white cubes!)
   const mPlaster = createMasonryMaterial('plaster', quality, { tintHex: '#cfc0a6' });
   const mPlasterWarm = mPlaster.clone();
   mPlasterWarm.color.set('#c2b196');
-  const mPlainTread = new THREE.MeshStandardMaterial({ color: '#a8967a', roughness: 0.94, metalness: 0.01, envMapIntensity: 0.3 });
-  const mRiserStrip = new THREE.MeshStandardMaterial({ color: '#5e4f3d', roughness: 0.97, metalness: 0.01, envMapIntensity: 0.2 });
   const mRoof = new THREE.MeshStandardMaterial({ color: '#9e886c', roughness: 0.96 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#a86942', roughness: 0.86 });
@@ -131,6 +129,7 @@ export function buildDavidWorld(
     closed: true,
     getH,
     masonry: 'fieldstone',
+    tintHex: '#cabb9b',
     quality,
     wallHeightM: 8.4,
     thicknessM: 4.2,
@@ -152,193 +151,46 @@ export function buildDavidWorld(
   });
   group.add(fortification.group);
 
-  // Slope-hugging Stepped Stone Structure (Millo candidate — 12 shallow courses, 1:1 meter UVs!)
-  const steppedMesh = createSteppedStoneTerraceMesh(315, 36, 52, 86, 12, getH, mFieldstoneAO);
-  group.add(steppedMesh);
-  // Rough stone rubble apron & limestone bedrock outcrops grounding flanks of the Stepped Stone Structure
-  const sssRubble: Array<[number, number]> = [];
-  for (let i = 0; i < 16; i += 1) {
-    const rz = 294 + (i / 15) * 42;
-    const rx = i % 3 === 0 ? 50 + (i % 5) * 1.4 : 84.5 + (i % 4) * 1.6;
-    sssRubble.push([rx, rz]);
-  }
-  for (const rz of [295, 335]) {
-    for (let k = 0; k < 5; k += 1) sssRubble.push([54 + k * 7.2, rz + (rz < 315 ? -1.8 : 1.8)]);
-  }
-  group.add(createRubbleSkirtInstanced(sssRubble, (rx, rz) => getH(rx, rz) - 0.35, createNaturalQuarryRockMaterial(sharedUniforms, '#eceae4'), 10042, [0.9, 1.95]));
-  // Wide, low overlapping limestone bedrock ledges using neutral-cool quarry shader & lowest-corner embedding!
+  // Stepped Stone Structure: a mantle of rough courses against the east slope, carrying the
+  // palace terrace above it. Fractured strata on both flanks run into the same hillside.
+  group.add(createSteppedStoneTerraceMesh(308, 48, 51, 96, 17, getH, mFieldstoneAO));
+  addRockLedges(
+    group,
+    [
+      [88, 278, 9, 3, 3.4, 1], [99, 290, 8, 3, 3, 2], [104, 306, 9, 3, 3, 3], [101, 324, 8, 3, 3, 4], [88, 340, 9, 3, 3.4, 5],
+      [74, 346, 7, 2.6, 2.8, 6], [78, 270, 8, 2.8, 3, 7], [112, 352, 8, 3, 2.6, 8], [114, 270, 9, 3, 2.8, 9],
+      [86, 430, 8, 2.6, 2.6, 10], [-84, 330, 9, 3, 3, 11], [-90, 450, 9, 3, 3, 12], [-74, 590, 8, 2.8, 2.8, 13],
+      [-26, -52, 8, 2.8, 2.4, 14], [30, 4, 8, 2.8, 2.4, 15], [26, -48, 8, 2.6, 2.4, 16], [-28, 8, 7, 2.6, 2.2, 17],
+    ].map(([x, z, length, depth, height, seed]) => ({ x, z, length, depth, height, seed })),
+    getH,
+    sharedUniforms,
+  );
+  const scree: Array<[number, number]> = [];
+  const screeRng = mulberry32(10042);
+  for (let i = 0; i < 44; i += 1) scree.push([92 + screeRng() * 24, 276 + screeRng() * 70]);
   const sssRockMat = createNaturalQuarryRockMaterial(sharedUniforms, '#eceae4');
-  for (const [rx, rz, sx, sy, sz, sd] of [
-    [87.5, 304, 6.2, 3.0, 7.6, 3.1],
-    [88.5, 326, 6.6, 3.2, 8.0, 4.7],
-    [71.0, 293.5, 6.8, 2.8, 5.2, 6.2],
-    [69.0, 337.5, 6.6, 2.8, 5.4, 7.9],
-  ] as const) {
-    const subOffsets: Array<[number, number, number, number]> = [
-      [0, 0, 1.0, 0.35],
-      [sx * 0.56, -sz * 0.38, 0.72, -0.55],
-      [-sx * 0.48, sz * 0.42, 0.65, 1.15],
-    ];
-    for (let k = 0; k < subOffsets.length; k += 1) {
-      const [ox, oz, sc, rotY] = subOffsets[k];
-      const bx = rx + ox;
-      const bz = rz + oz;
-      const rsx = sx * sc * 1.25;
-      const rsz = sz * sc * 1.2;
-      let minCornerY = getH(bx, bz);
-      const centerY = minCornerY;
-      for (const cx of [-rsx * 0.75, rsx * 0.75]) {
-        for (const cz of [-rsz * 0.75, rsz * 0.75]) {
-          const cy = getH(bx + cx, bz + cz);
-          if (cy < minCornerY) minCornerY = cy;
-        }
-      }
-      const targetBot = minCornerY - 2.2;
-      const targetTop = centerY + 0.85 * sc + (k === 0 ? 0.35 : 0);
-      const fullH = Math.max(sy * sc, targetTop - targetBot);
-      const rock = new THREE.Mesh(
-        createQuarryRockGeometry(rsx, fullH * 0.44, rsz, sd + k * 2.13, 2, true),
-        sssRockMat,
-      );
-      rock.position.set(bx, targetBot + fullH * 0.42, bz);
-      rock.rotation.set(0.04 * (k - 1), rotY, 0.03 * k);
-      rock.castShadow = true;
-      rock.receiveShadow = true;
-      group.add(rock);
-    }
-  }
-  // 3 deepened, widened vertical stepped masonry retaining ribs breaking up horizontal course repetition
-  for (const ribZ of [304, 315, 327]) {
-    const ribX = 70;
-    const ribY = getH(ribX, ribZ);
-    const ribH = Math.max(9.8, ribY - getH(85, ribZ) + 6.3);
-    batcher.add(group, createWorldScaledBoxGeometry(28, ribH, 3.4, 5.5), ribX + 1.5, ribY - ribH * 0.42 + 1.8, ribZ, mBasement, 0.04);
-  }
+  group.add(createRubbleSkirtInstanced(scree, (rx, rz) => getH(rx, rz) - 0.3, sssRockMat, 10042, [0.45, 1.2]));
   if (showCertainty) {
     addCertaintyBeacon(group, 68, getH(68, 315), 315, 24, 'disputed', getH);
   }
 
-  // Multi-volume David's Cedar Palace (`disputed` — 4-corner grounded stepped fieldstone podium!)
-  const palX = 4;
-  const palZ = 310;
-  const pW = 42;
-  const pD = 36;
-  let palMinY = getH(palX, palZ);
-  let palMaxY = palMinY;
-  for (const sx of [-pW * 0.54, pW * 0.54]) {
-    for (const sz of [-pD * 0.54, pD * 0.54]) {
-      const cy = getH(palX + sx, palZ + sz);
-      if (cy < palMinY) palMinY = cy;
-      if (cy > palMaxY) palMaxY = cy;
-    }
+  // Retaining walls stepping down from the palace terrace to the mantle
+  for (const [x, z, len] of [[31, 306, 46], [36.5, 307, 44], [42, 308, 40], [47.5, 309, 36], [-29, 306, 40]] as const) {
+    addSegmentedTerraceWall(group, batcher, x, z, len, Math.PI / 2, getH, mBasement, 5);
   }
-  const palBottomY = palMinY - 5.5;
-  const podiumY = palMaxY + 1.0;
-  const podH = Math.max(6.0, podiumY - palBottomY);
-  // Stepped battered fieldstone retaining podium + lower terrace skirt + buttress pilasters + cornice stylobate
-  const lowerSkirtH = Math.max(4.0, podH * 0.45);
-  batcher.add(group, createWorldScaledBoxGeometry(pW + 6.5, lowerSkirtH, pD + 6.5, 6.5), palX, palBottomY + lowerSkirtH * 0.5, palZ, mBasement);
-  batcher.add(group, createWorldScaledBoxGeometry(pW + 7.2, 0.75, pD + 7.2, 5), palX, palBottomY + lowerSkirtH + 0.15, palZ, mStoneLight);
-  batcher.add(group, createWorldScaledBoxGeometry(pW + 2.5, podH, pD + 2.5, 6.5), palX, palBottomY + podH * 0.5, palZ, mBasement);
-  // Warm stone stringcourse band at mid-height breaking up the sheer masonry elevation
-  batcher.add(group, createWorldScaledBoxGeometry(pW + 3.2, 0.75, pD + 3.2, 5), palX, palBottomY + podH * 0.68, palZ, mStoneLight);
-  // Vertical stone buttress pilasters along south (clear of stair at ±9.5/±18.5!) & east faces — same stone family!
-  for (const bxOff of [-18.5, -9.5, 9.5, 18.5]) {
-    batcher.add(group, createWorldScaledBoxGeometry(2.6, podH * 0.92, 2.2, 5), palX + bxOff, palBottomY + podH * 0.46, palZ + pD * 0.5 + 1.4, mBasement);
-  }
-  for (const bzOff of [-12, 0, 12]) {
-    batcher.add(group, createWorldScaledBoxGeometry(2.2, podH * 0.92, 2.6, 5), palX + pW * 0.5 + 1.4, palBottomY + podH * 0.46, palZ + bzOff, mBasement);
-  }
-  batcher.add(group, createWorldScaledBoxGeometry(pW + 3.4, 0.85, pD + 3.4, 5), palX, podiumY + 0.15, palZ, mStoneLight);
 
-  // Main cedar-trimmed audience hall + flanking guard wings + upper clerestory chamber
-  // Differentiated materials: rugged `mBasement` podium, warm weathered `mPlaster` hall walls, `mStoneLight` wings!
-  const hallBaseY = podiumY + 0.58;
-  batcher.add(group, createWorldScaledBoxGeometry(30, 10.2, 18, 6), palX, hallBaseY + 5.1, palZ - 4.5, mPlaster);
-  // Cedar structural beam string courses & roof parapet
-  batcher.add(group, createWorldScaledBoxGeometry(31.2, 0.65, 19.2, 5), palX, hallBaseY + 5.2, palZ - 4.5, mCedar);
-  batcher.add(group, createWorldScaledBoxGeometry(31.6, 1.1, 19.6, 5), palX, hallBaseY + 10.6, palZ - 4.5, mCedar);
-  // Upper clerestory hall (warm plaster contrasting against fieldstone podium!)
-  batcher.add(group, createWorldScaledBoxGeometry(16, 4.2, 10, 5), palX, hallBaseY + 12.8, palZ - 5.0, mPlaster);
-  batcher.add(group, createWorldScaledBoxGeometry(16.8, 0.8, 10.8, 4), palX, hallBaseY + 15.1, palZ - 5.0, mCedar);
-  // Flanking SW & SE guard wings framing the portico court (`mPlasterWarm` body + `mStoneLight` plinth!)
-  for (const side of [-1, 1]) {
-    batcher.add(group, createWorldScaledBoxGeometry(6.8, 7.2, 12.5, 5), palX + side * 14.5, hallBaseY + 3.6, palZ + 6.5, mPlasterWarm);
-    batcher.add(group, createWorldScaledBoxGeometry(7.1, 1.35, 12.8, 5), palX + side * 14.5, hallBaseY + 0.65, palZ + 6.5, mStoneLight);
-    batcher.add(group, createWorldScaledBoxGeometry(7.4, 0.7, 13.1, 4), palX + side * 14.5, hallBaseY + 7.5, palZ + 6.5, mCedar);
-  }
-  // Recessed double timber palace portal facing south (+Z) onto forecourt
-  batcher.add(group, createWorldScaledBoxGeometry(5.6, 5.8, 0.8, 3), palX, hallBaseY + 2.9, palZ + 4.4, mDark);
-  batcher.add(group, createWorldScaledBoxGeometry(6.8, 0.75, 1.3, 3), palX, hallBaseY + 6.0, palZ + 4.5, mCedar);
-  // 6 fluted proto-aeolic cedar columns seated SQUARE on podium stylobate!
-  const palColH = 7.4;
-  const palColGeo = createClassicalColumnGeometry('proto-aeolic', 0.62, palColH, quality);
-  const palCols = new THREE.InstancedMesh(palColGeo, mCedar, 6);
-  const d = new THREE.Object3D();
-  for (let i = 0; i < 6; i += 1) {
-    d.position.set(palX - 10 + i * 4.0, hallBaseY + palColH * 0.5, palZ + 9.2);
-    d.updateMatrix();
-    palCols.setMatrixAt(i, d.matrix);
-  }
-  palCols.instanceMatrix.needsUpdate = true;
-  palCols.castShadow = true;
-  palCols.receiveShadow = true;
-  group.add(palCols);
-  // Portico cedar architrave lintel spanning all 6 columns
-  batcher.add(group, createWorldScaledBoxGeometry(23.2, 1.2, 7.8, 5), palX, hallBaseY + palColH + 0.6, palZ + 7.2, mCedar);
-  // Zero-gap cumulative monumental palace stair (longer flights <=35 deg pitch + plain stone treads!)
-  const stZStart = palZ + pD * 0.5 + 1.2;
-  const landDepth = 3.2;
-  const flightLen = 23.0;
-  const stEndZ = stZStart + flightLen * 2 + landDepth;
-  const stEndG = getH(palX, stEndZ);
-  const totalRise = Math.max(2.4, hallBaseY - stEndG);
-  const risePerFlight = totalRise * 0.5;
-  const stepsPerFlight = Math.max(6, Math.ceil(risePerFlight / 0.28));
-  const actualRise = risePerFlight / stepsPerFlight;
-  const treadStep = flightLen / stepsPerFlight;
-  const maxPitchDeg = Math.atan2(actualRise, treadStep) * (180 / Math.PI);
-  let curZ = stZStart;
-  let prevFrontZ = stZStart;
-  let maxGapM = 0;
-
-  const pushPalaceStep = (zCenter: number, topY: number, depth: number) => {
-    const backZ = zCenter - depth * 0.5;
-    if (backZ > prevFrontZ) maxGapM = Math.max(maxGapM, backZ - prevFrontZ);
-    prevFrontZ = Math.max(prevFrontZ, zCenter + depth * 0.5);
-    const gL = getH(palX - 5.4, zCenter);
-    const gR = getH(palX + 5.4, zCenter);
-    const g = Math.min(getH(palX, zCenter), gL, gR);
-    const stBase = g - 2.6;
-    const stH = Math.max(1.2, topY - stBase);
-    // Alternating warm limestone riser contrast so palace stair treads read distinctly
-    batcher.add(group, createWorldScaledBoxGeometry(9.6, stH, depth, 4), palX, stBase + stH * 0.5, zCenter, mBasement);
-    batcher.add(group, createWorldScaledBoxGeometry(9.8, 0.14, depth + 0.14, 4), palX, topY - 0.05, zCenter + 0.05, mPlainTread);
-    batcher.add(group, createWorldScaledBoxGeometry(9.78, 0.2, 0.16, 2), palX, topY - 0.18, zCenter + depth * 0.5 + 0.05, mRiserStrip);
-    for (const side of [-1, 1]) {
-      const chH = stH + 1.15;
-      batcher.add(group, createWorldScaledBoxGeometry(0.95, chH, depth + 0.2, 4), palX + side * 5.25, stBase + chH * 0.5, zCenter, mBasement);
-    }
-  };
-
-  // Upper flight
-  for (let s = 0; s < stepsPerFlight; s += 1) {
-    const topY = hallBaseY - s * actualRise;
-    pushPalaceStep(curZ + treadStep * 0.5, topY, treadStep + 0.35);
-    curZ += treadStep;
-  }
-  // Mid-flight landing seated flush at curZ with +0.4m overlap on BOTH ends (ZERO gap!)
-  const midLandingY = hallBaseY - stepsPerFlight * actualRise;
-  pushPalaceStep(curZ + landDepth * 0.5, midLandingY, landDepth + 0.8);
-  curZ += landDepth;
-  // Lower flight
-  for (let s = 0; s < stepsPerFlight; s += 1) {
-    const topY = midLandingY - (s + 1) * actualRise;
-    pushPalaceStep(curZ + treadStep * 0.5, topY, treadStep + 0.35);
-    curZ += treadStep;
-  }
+  // David's palace on the levelled terrace (`disputed` site and plan)
+  const palX = PALACE_TERRACE.x;
+  const palZ = PALACE_TERRACE.z;
+  const palColH = 5.6;
+  const palace = addDavidPalace(
+    group, batcher, getH,
+    { ashlar: mAshlar, ashlarLight: mStoneLight, rubble: mBasement, plaster: mPlaster, plasterWarm: mPlasterWarm, roof: mRoof, cedar: mCedar, dark: mDark, pave: mPave },
+    createClassicalColumnGeometry('proto-aeolic', 0.46, palColH, quality),
+    palColH,
+  );
   if (showCertainty) {
-    addCertaintyBeacon(group, palX, palMaxY, palZ, 28, 'disputed', getH);
+    addCertaintyBeacon(group, palX, PALACE_TERRACE.y, palZ, 28, 'disputed', getH);
   }
 
   // Dense City of David lane-and-lot party-wall compounds + stepped ridge spine street + courtyard trees!
@@ -349,9 +201,14 @@ export function buildDavidWorld(
     streetPaths: davidStreets,
     alleyPaths: davidAlleys,
     exclusions: davidExclusions,
+    extraExclude: (x, z) =>
+      Math.hypot(
+        Math.max(0, Math.abs(x - PALACE_TERRACE.x) - PALACE_TERRACE.halfW),
+        Math.max(0, Math.abs(z - PALACE_TERRACE.z) - PALACE_TERRACE.halfD),
+      ) < 17,
     targetHouses: 230,
-    heroCompactCap: 155,
-    treeCount: 30,
+    heroCompactCap: 150,
+    treeCount: 24,
     clearanceM: 10.5,
     lotWidthRange: [7.0, 9.4],
     lotDepthRange: [6.4, 8.6],
@@ -392,20 +249,14 @@ export function buildDavidWorld(
     addCertaintyBeacon(group, GIHON_SPRING_X - 18, GIHON_WATER_Y, GIHON_SPRING_Z - 12, 18, 'disputed', getH);
   }
 
-  // Araunah's Threshing Floor & sculpted bare Mt. Moriah limestone bedrock (2 Sam 24:18-25)
-  const morX = 0;
-  const morZ = -25;
-  const morY = getH(morX, morZ);
-  const bedrock = new THREE.Mesh(
-    createQuarryRockGeometry(24, 5.2, 22, 2.4, quality === 'cinematic' ? 3 : 2, true),
-    mRock,
+  // Araunah's threshing floor on the bare northern summit
+  const moriah = addThreshingFloor(group, batcher, getH, sharedUniforms, { rubble: mBasement, wood: mCedar, rng: mulberry32(2418) });
+  const altarFire = createSteadyFires(
+    [{ x: moriah.altarTop[0], y: moriah.altarTop[1], z: moriah.altarTop[2], radius: 0.85, height: 2.2, tongues: 9 }],
+    sharedUniforms,
+    20,
   );
-  bedrock.position.set(morX, morY + 0.2, morZ);
-  bedrock.castShadow = true;
-  bedrock.receiveShadow = true;
-  group.add(bedrock);
-  batcher.add(group, createWorldScaledBoxGeometry(4.2, 2.2, 3.6, 2), morX, morY + 3.2, morZ, mStoneLight);
-  batcher.add(group, createWorldScaledBoxGeometry(2.6, 1.1, 2.6, 2), morX + 8.5, morY + 2.6, morZ + 4, mPlaster);
+  group.add(altarFire.group);
 
   // Agricultural dry-stone terrace walls & field boulders along Kidron / western slopes (0 extra dc!)
   const slopeRng = mulberry32(10099);
@@ -428,33 +279,44 @@ export function buildDavidWorld(
     const bz = 240 + slopeRng() * 480;
     terraceBoulders.push([bx, bz]);
   }
-  group.add(createRubbleSkirtInstanced(terraceBoulders, (bx, bz) => getH(bx, bz) - 0.35, sssRockMat, 10077, [1.2, 2.8]));
+  group.add(createRubbleSkirtInstanced(terraceBoulders, (bx, bz) => getH(bx, bz) - 0.35, sssRockMat, 10077, [0.7, 1.9]));
 
-  // Olive & cypress groves across Mt. Moriah north, Kidron slopes & Mt. of Olives
   const rng = mulberry32(1001);
-  const oliveCoords: Array<[number, number, number]> = [];
-  const cypressCoords: Array<[number, number, number]> = [];
-  for (let i = 0; i < 110; i += 1) {
-    const onOlives = i < 72;
-    const onKidron = i >= 72 && i < 96;
-    const tx = onOlives ? 290 + rng() * 560 : onKidron ? 118 + rng() * 180 : -360 + rng() * 680;
-    const tz = onOlives ? -360 + rng() * 820 : onKidron ? 240 + rng() * 440 : -320 + rng() * 200;
-    const sc = 0.78 + rng() * 0.58;
-    if (i % 5 === 0) cypressCoords.push([tx, tz, sc]);
-    else oliveCoords.push([tx, tz, sc]);
-  }
-  addTreeGroves(group, oliveCoords, getH, 'olive');
-  addTreeGroves(group, cypressCoords, getH, 'cypress');
+  addBcGroves(group, getH, {
+    rng,
+    wallPath: DAVID_WALL_PATH,
+    groves: [
+      [205, 470, 60, 11], [215, 600, 60, 9], [150, 300, 44, 6], [-150, 420, 62, 10], [-175, 560, 60, 8], [60, 60, 55, 8],
+      [-90, 90, 60, 8], [330, 250, 95, 10], [420, 20, 110, 9], [-60, -130, 60, 6],
+    ],
+    avoid: (x, z) =>
+      Math.hypot(x - GIHON_SPRING_X, z - GIHON_SPRING_Z) < 26 || Math.hypot(x - THRESHING_FLOOR.x, z - THRESHING_FLOOR.z) < 30,
+  });
+  const feet = addFigures(
+    group,
+    [
+      ...moriah.figures,
+      { x: palX - 2, z: palZ + 8, rot: 0, lift: palace.floorY - getH(palX - 2, palZ + 8) },
+      { x: palX + 6, z: palZ + 10, rot: -1.2, lift: palace.floorY - getH(palX + 6, palZ + 10) },
+      { x: palX + 3, z: palZ + 27, rot: Math.PI, pose: 'carry' },
+      { x: palX - 4, z: palZ + 30, rot: 0.4 },
+      { x: GIHON_SPRING_X + 13, z: GIHON_SPRING_Z + 4, rot: -1.5, pose: 'carry' },
+      { x: GIHON_SPRING_X + 16, z: GIHON_SPRING_Z + 8, rot: -2.2 },
+    ],
+    getH,
+  );
 
   batcher.flush();
   return {
     group,
     stats: computeMeshStats(group),
     getTerrainHeight: getH,
-    altarLightPos: [morX, morY + 4.8, morZ],
+    altarLightPos: [moriah.altarTop[0], moriah.altarTop[1] + 10, moriah.altarTop[2]],
     fortification,
     placedHouses,
-    palaceBounds: { minCornerY: palMinY, baseBottomY: palBottomY },
-    palaceStairMetrics: { maxGapM, maxRiseM: actualRise, maxPitchDeg },
+    palaceBounds: palace.bounds,
+    palaceStairMetrics: palace.stair,
+    feet,
+    onFrame: (t) => altarFire.update(t),
   };
 }

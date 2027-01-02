@@ -3,7 +3,6 @@ import { createNaturalQuarryRockMaterial } from '../../jerusalemShaders';
 import { createFocusedTerrainAxis } from '../../jerusalemHeightfield';
 import { addTreeGroves } from '../../shared/sharedEffects';
 import { isPointInsidePolygon, minDistToPolyline } from '../../shared/sharedFortification';
-import { createQuarryRockGeometry } from '../../shared/sharedRocks';
 import type { LandscapeDetailOptions, ShaderLightingUniforms } from '../../shared/sharedShaders';
 
 type XZ = [number, number];
@@ -80,13 +79,18 @@ export function addRockLedges(
       }
     }
   }
-  // Blocky strata: a box-like superellipsoid instead of the rounded boulder
-  const geo = createQuarryRockGeometry(1, 1, 1, 4.7, 1, false);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i += 1) {
-    const v = [pos.getX(i), pos.getY(i), pos.getZ(i)].map((c) => Math.sign(c) * Math.pow(Math.abs(c), 0.62));
-    pos.setXYZ(i, v[0], v[1], v[2]);
+  // Fractured bed: a box with knocked-off corners and chipped faces, flat shaded
+  const box = new THREE.BoxGeometry(2, 2, 2, 3, 2, 3);
+  const bp = box.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < bp.count; i += 1) {
+    const [x, y, z] = [bp.getX(i), bp.getY(i), bp.getZ(i)];
+    const n = (a: number) => Math.sin(Math.round(x * 9) * 12.9898 + Math.round(y * 9) * 78.233 + Math.round(z * 9) * 37.719 + a) * 0.5;
+    const corner = Number(Math.abs(x) > 0.9) + Number(Math.abs(y) > 0.9) + Number(Math.abs(z) > 0.9);
+    const k = corner === 3 ? 0.8 : corner === 2 ? 0.93 : 1.02;
+    bp.setXYZ(i, x * k + n(1) * 0.2, y * k + n(2) * 0.12, z * k + n(3) * 0.2);
   }
+  const geo = box.toNonIndexed();
+  box.dispose();
   geo.computeVertexNormals();
   const im = new THREE.InstancedMesh(geo, createNaturalQuarryRockMaterial(shared, '#eceae4'), blocks.length);
   blocks.forEach((m, i) => im.setMatrixAt(i, m));

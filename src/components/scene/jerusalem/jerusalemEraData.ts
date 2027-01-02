@@ -1,10 +1,10 @@
+import { PALACE_TERRACE } from './eras/davidSite';
 import type { SceneHotspot, SceneViewpoint } from '../../../types/bibleMap';
 import type { SceneTerrainLabel, SceneTimelineOption } from '../shared/SceneViewerShell';
 import {
   GIHON_SPRING_X,
   GIHON_SPRING_Z,
   GIHON_WATER_Y,
-  createJerusalemHeightfield,
   getKidronCenterX,
   getTerrainHeight,
   type JerusalemEraId,
@@ -34,7 +34,7 @@ export const JERUSALEM_ERA_META: Record<
     titleKo: '다윗 시대 예루살렘 · 다윗성',
     eraLabel: 'BC 1000년경 · 통치 말기',
     disclaimerNote:
-      '고증 안내: 다윗 통치 말기 기준(4~5ha 동쪽 능선). 서쪽 언덕과 성전은 아직 없으며, 계단식 석조 구조와 기혼 망대는 학계 논쟁(disputed) 중입니다.',
+      '고증 안내: 다윗 통치 말기 기준(4~5ha 동쪽 능선). 서쪽 언덕과 성전은 아직 없었습니다. 다윗 궁의 위치와 모습, 계단식 석조 구조의 연대, 기혼 망대의 연대, 이 시기 성벽의 범위는 모두 논쟁 중이며, 집과 골목의 배치는 추정입니다.',
     defaultViewpointId: 'david-overview',
     viewpoints: [
       {
@@ -45,19 +45,19 @@ export const JERUSALEM_ERA_META: Record<
         verseText: '다윗이 시온 산성을 빼앗았으니 이는 다윗성이더라',
         translation: 'KRV',
         youthInsight: '화려한 대도시가 아니라 축구장 6~7개 크기의 좁은 산성에서 이스라엘의 수도가 시작되었습니다.',
-        cameraPosition: [360, 210, 620],
-        cameraTarget: [0, 75, 360],
+        cameraPosition: [225, 142, 455],
+        cameraTarget: [18, 84, 368],
       },
       {
         id: 'david-moriah',
         labelKo: '아라우나 타작마당',
-        subtitle: '훗날 성전이 세워질 민둥산 모리아',
+        subtitle: '바람 부는 바위 마당과 다윗이 쌓은 제단',
         verseRef: '사무엘하 24:25',
         verseText: '다윗이 거기서 여호와께 제단을 쌓고 번제와 화목제를 드렸습니다.',
         translation: 'SUMMARY',
         youthInsight: '성전 없는 자연 바위 타작마당에서 드린 회개와 헌신의 자리가 솔로몬 성전의 터가 됩니다.',
-        cameraPosition: [145, 200, 120],
-        cameraTarget: [0, 145, -25],
+        cameraPosition: [17, 149.5, 0],
+        cameraTarget: [-1, 139.5, -25],
       },
     ],
     hotspots: [
@@ -65,9 +65,9 @@ export const JERUSALEM_ERA_META: Record<
         id: 'hs-david-palace',
         titleKo: '다윗의 백향목 궁',
         subtitleKo: '두로 왕 히람이 보낸 백향목으로 지은 궁',
-        position: [4, createJerusalemHeightfield('david').getHeight(4, 310) + 18, 310],
-        cameraPosition: [140, 165, 390],
-        cameraTarget: [4, 100, 310],
+        position: [4, PALACE_TERRACE.y + 20, 306],
+        cameraPosition: [34, 124, 372],
+        cameraTarget: [2, 106, 306],
         verseRef: '사무엘하 5:11',
         verseText: '두로 왕 히람이 백향목과 목수와 석수를 보내 다윗의 궁을 건축했습니다.',
         translation: 'SUMMARY',
@@ -75,6 +75,21 @@ export const JERUSALEM_ERA_META: Record<
         accentColor: '#e5b869',
         certainty: 'disputed',
         sourceNote: 'E. Mazar 대형 석조 구조물 학설 vs 회의론 병기',
+      },
+      {
+        id: 'hs-david-millo',
+        titleKo: '계단식 석조 구조',
+        subtitleKo: '능선 꼭대기를 떠받친 돌 비탈',
+        position: [74, 92, 308],
+        cameraPosition: [150, 98, 352],
+        cameraTarget: [62, 92, 306],
+        verseRef: '사무엘하 5:9',
+        verseText: '다윗이 그 산성에 살며 다윗성이라 이름하고, 밀로에서부터 안으로 성을 둘러 쌓았습니다.',
+        translation: 'SUMMARY',
+        youthInsight: '가파른 비탈을 돌로 덮어 집 지을 땅을 만들었습니다. 이 구조가 성경의 밀로인지는 아직 확정되지 않았습니다.',
+        accentColor: '#d9b382',
+        certainty: 'disputed',
+        sourceNote: '유적은 실재함. 축조 연대(여부스 시대~BC 10세기)와 밀로와의 동일시는 논쟁 중',
       },
       {
         id: 'hs-david-gihon',

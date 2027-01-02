@@ -171,8 +171,8 @@ export const JERUSALEM_ERA_META: Record<
         verseText: '히스기야가 못과 수도를 만들어 물을 성 안으로 끌어들이는 일을 행했습니다.',
         translation: 'SUMMARY',
         youthInsight: '722 BC 북이스라엘 멸망 뒤 몰려든 피난민을 품기 위해 서쪽 언덕까지 성벽을 넓혔습니다.',
-        cameraPosition: [-545, 298, 575],
-        cameraTarget: [-155, 95, 265],
+        cameraPosition: [-460, 252, 520],
+        cameraTarget: [-145, 88, 280],
       },
       {
         id: 'hez-broad-wall',

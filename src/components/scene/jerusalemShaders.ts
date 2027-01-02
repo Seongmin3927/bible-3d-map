@@ -345,8 +345,8 @@ export function createLimestoneTerrainMaterial(
         float gritHill = vnoise(vWorldPos.xz * 0.62) * 0.45 + vnoise(vWorldPos.xz * 1.95) * 0.35 + vnoise(vWorldPos.xz * 4.2) * 0.20;
         albedo *= mix(0.92 + 0.16 * med, 0.76 + 0.36 * micro + (gritHill - 0.5) * 0.32, nearFade * 0.92);
 
-        // Subtle crevice AO at bottom of slopes
-        float valleyAO = mix(0.68, 1.04, smoothstep(15.0, 175.0, vWorldPos.y));
+        // Subtle crevice AO at bottom of slopes (lifted slightly so sunset valleys stay sculpted)
+        float valleyAO = mix(0.78, 1.04, smoothstep(15.0, 175.0, vWorldPos.y));
         albedo *= valleyAO;
 
         // Exposed dark limestone rim bevel where Hezekiah Tunnel cutaway slices the hillside

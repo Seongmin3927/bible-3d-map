@@ -1001,17 +1001,18 @@ export function buildJerusalemWorld(
     hasTower: boolean;
   }
   const wallSegs: WallSeg[] = [];
+  let cumWallArcM = 0;
+  let lastTowerBucket = -1;
   for (let i = 0; i < wallPath.length - 1; i += 1) {
     const [x1, z1] = wallPath[i];
     const [x2, z2] = wallPath[i + 1];
-    const dist = Math.hypot(x2 - x1, x2 - x1 === 0 ? z2 - z1 : z2 - z1);
     const segLenReal = Math.hypot(x2 - x1, z2 - z1);
     const steps = Math.max(6, Math.ceil(segLenReal / 6.5));
     const ang = -Math.atan2(z2 - z1, x2 - x1);
-    const segLen = segLenReal / steps + 1.8;
+    const stepLen = segLenReal / steps;
+    const segLen = stepLen + 1.8;
     const nx = Math.sin(ang);
     const nz = Math.cos(ang);
-    void dist;
     for (let s = 0; s < steps; s += 1) {
       const t0 = s / steps;
       const tMid = (s + 0.5) / steps;
@@ -1031,7 +1032,12 @@ export function buildJerusalemWorld(
       ];
       const minY = Math.min(...ys);
       const rawMaxY = Math.max(...ys);
-      wallSegs.push({ mx, mz, ang, segLen, minY, rawMaxY, wallTop: rawMaxY + 19.5, hasTower: s % 5 === 0 });
+      // Cumulative arc-length tower spacing (~72m) across the entire wall — zero corner crowding!
+      const towerBucket = Math.floor(cumWallArcM / 72);
+      const hasTower = towerBucket > lastTowerBucket;
+      if (hasTower) lastTowerBucket = towerBucket;
+      cumWallArcM += stepLen;
+      wallSegs.push({ mx, mz, ang, segLen, minY, rawMaxY, wallTop: rawMaxY + 19.5, hasTower });
     }
   }
   // Smooth outer AD 30 wall crest continuously: clamp minimum height during first 10 passes,
@@ -1143,7 +1149,7 @@ export function buildJerusalemWorld(
         mY,
         seg.mz - Math.sin(seg.ang) * mo,
       );
-      dummy.rotation.set(0, seg.ang, slopePitch * 0.5);
+      dummy.rotation.set(0, seg.ang, slopePitch);
       dummy.scale.set(3.2, 3.0, 6.9);
       dummy.updateMatrix();
       merlonMatrices.push(dummy.matrix.clone());
@@ -1859,19 +1865,19 @@ export function buildJerusalemWorld(
   ];
   const herodExclusions = [
     { x: 0, z: 0, radiusM: 185 },
-    { x: sx, z: sz, radiusM: 76 },
+    { x: sx, z: sz, radiusM: 64 },
     { x: gx, z: gz, radiusM: 118 },
     { x: BETHESDA_CENTER_X, z: BETHESDA_CENTER_Z, radiusM: 88 },
     {
       x: (HEROD_PALACE_MIN_X + HEROD_PALACE_MAX_X) * 0.5,
       z: (HEROD_PALACE_MIN_Z + HEROD_PALACE_MAX_Z) * 0.5,
-      radiusM: Math.hypot(HEROD_PALACE_MAX_X - HEROD_PALACE_MIN_X, HEROD_PALACE_MAX_Z - HEROD_PALACE_MIN_Z) * 0.5 + 18,
+      radiusM: Math.hypot(HEROD_PALACE_MAX_X - HEROD_PALACE_MIN_X, HEROD_PALACE_MAX_Z - HEROD_PALACE_MIN_Z) * 0.5 + 10,
     },
   ];
   const herodBounds = { minX: -720, maxX: 132, minZ: -265, maxZ: 885 };
   const herodAlleys = generateAlleyNetwork(herodWallPoly, wallPath, herodBounds, herodStreets, herodExclusions, {
     gridAngle: TEMPLE_MOUNT_SKEW_RAD,
-    rowSpacingM: 25.0,
+    rowSpacingM: 21.0,
     crossSpacingM: 60.0,
     wallClearanceM: 10.5,
     streetClearanceM: 8.5,
@@ -1902,10 +1908,10 @@ export function buildJerusalemWorld(
       const [hTmX, hTmZ] = worldToTempleMount(hx, hz);
       if (hTmX > -152 - pad && hTmX < 152 + pad && hTmZ > -236 - pad && hTmZ < 248 + pad) return true;
       if (hTmX > -96 - pad && hTmX < 112 + pad && hTmZ > 246 - pad && hTmZ < 296 + pad) return true;
-      if (hx > HEROD_PALACE_MIN_X - 18 - pad && hx < HEROD_PALACE_MAX_X + 18 + pad && hz > HEROD_PALACE_MIN_Z - 18 - pad && hz < HEROD_PALACE_MAX_Z + 18 + pad) return true;
+      if (hx > HEROD_PALACE_MIN_X - 10 - pad && hx < HEROD_PALACE_MAX_X + 10 + pad && hz > HEROD_PALACE_MIN_Z - 10 - pad && hz < HEROD_PALACE_MAX_Z + 10 + pad) return true;
       return false;
     },
-    targetHouses: quality === 'cinematic' ? 1920 : 1560,
+    targetHouses: quality === 'cinematic' ? 1980 : 1620,
     heroCompactCap: quality === 'cinematic' ? 235 : 180,
     priorityCenters: [[45, 420], [-20, 560], [-40, 680], [-180, 260], [-240, 480], [-370, 385]],
     treeCount: 0,
@@ -2038,8 +2044,52 @@ export function buildJerusalemWorld(
     oliveCoords.push([ox, oz, 1.15 + rng() * 0.45]);
     gethTreesPlaced += 1;
   }
+  // Intentional Upper City plazas, courtyard walls & gardens (0 extra draw calls via batcher!)
+  const addGroundedPlaza = (px: number, pz: number, pw: number, pd: number) => {
+    const corners = [
+      getTerrainHeight(px - pw * 0.5, pz - pd * 0.5),
+      getTerrainHeight(px + pw * 0.5, pz - pd * 0.5),
+      getTerrainHeight(px - pw * 0.5, pz + pd * 0.5),
+      getTerrainHeight(px + pw * 0.5, pz + pd * 0.5),
+      getTerrainHeight(px, pz),
+    ];
+    const minY = Math.min(...corners);
+    const maxY = Math.max(...corners);
+    const baseY = minY - 2.4;
+    const topY = maxY + 0.35;
+    const h = Math.max(2.6, topY - baseY);
+    batcher.add(group, new THREE.BoxGeometry(pw, h, pd), px, baseY + h * 0.5, pz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD);
+    // Low perimeter dwarf ashlar walls framing the plaza intentionally
+    const wallH = 1.65;
+    batcher.add(group, new THREE.BoxGeometry(pw, wallH, 1.15), px, topY + wallH * 0.5, pz - pd * 0.5 + 0.58, mAshlar, TEMPLE_MOUNT_SKEW_RAD);
+    batcher.add(group, new THREE.BoxGeometry(pw, wallH, 1.15), px, topY + wallH * 0.5, pz + pd * 0.5 - 0.58, mAshlar, TEMPLE_MOUNT_SKEW_RAD);
+  };
+  // Herod Palace Eastern Forecourt Plaza
+  addGroundedPlaza(-548, 335, 42, 86);
+  // Upper City Market Courtyard
+  addGroundedPlaza(-220, 360, 28, 28);
+
+  // Garden trees framing Herod's Palace forecourt & Upper City plaza
+  for (const [tx, tz, kind, sc] of [
+    [-532, 298, 'cypress', 1.1],
+    [-532, 372, 'cypress', 1.05],
+    [-564, 305, 'olive', 0.95],
+    [-564, 365, 'olive', 1.0],
+    [-548, 285, 'olive', 0.9],
+    [-548, 385, 'olive', 0.95],
+    [-524, 322, 'olive', 0.85],
+    [-524, 348, 'olive', 0.9],
+    [-232, 348, 'olive', 0.9],
+    [-208, 348, 'olive', 0.92],
+    [-232, 372, 'olive', 0.88],
+    [-208, 372, 'olive', 0.9],
+  ] as const) {
+    if (kind === 'cypress') cypressCoords.push([tx, tz, sc]);
+    else oliveCoords.push([tx, tz, sc]);
+  }
+
   // Mount of Olives ridge groves (calibrated for ez-tree GLB 324 tris/olive within <=450k budget!)
-  const ridgeTrees = quality === 'cinematic' ? 185 : 65;
+  const ridgeTrees = quality === 'cinematic' ? 185 : 54;
   for (let i = 0; i < ridgeTrees; i += 1) {
     const ox = 330 + rng() * 760;
     const oz = -820 + rng() * 1640;

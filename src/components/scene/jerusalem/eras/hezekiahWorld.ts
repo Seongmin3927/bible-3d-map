@@ -79,6 +79,7 @@ export interface HezekiahWorldResult extends BuiltSceneWorld {
   fortification: FortificationResult;
   placedHouses: PlacedHouseRecord[];
   siloamMetrics: SiloamBasinMetrics;
+  tunnelYProfile: number[];
 }
 
 export function buildHezekiahWorld(
@@ -223,16 +224,23 @@ export function buildHezekiahWorld(
     mats.limestone,
   );
 
-  // Shared S-curved Siloam Tunnel spline (0.00m shaft-to-curve alignment!)
+  // Shared S-curved Siloam Tunnel spline with STRICTLY monotonically descending water gradient (Gihon -> Siloam!)
+  const yStart = GIHON_WATER_Y;
+  const yEnd = Math.min(GIHON_WATER_Y - 0.34, siloamMetrics.waterY);
+  const lerpY = (f: number) => yStart + (yEnd - yStart) * f;
   const tunnelPts = [
-    new THREE.Vector3(GIHON_SPRING_X - 5.0, GIHON_WATER_Y + 0.3, GIHON_SPRING_Z),
-    new THREE.Vector3(68, getH(68, 602) - 3.0, 602),
-    new THREE.Vector3(48, getH(48, 646) - 3.6, 646),
-    new THREE.Vector3(8, getH(8, 672) - 4.0, 672),
-    new THREE.Vector3(-14, getH(-14, 718) - 3.6, 718),
-    new THREE.Vector3(HEZEKIAH_SILOAM_X + 10.0, siloamMetrics.waterY + 0.3, HEZEKIAH_SILOAM_Z - 14.0),
+    new THREE.Vector3(GIHON_SPRING_X - 5.0, lerpY(0.0), GIHON_SPRING_Z),
+    new THREE.Vector3(68, lerpY(0.18), 602),
+    new THREE.Vector3(48, lerpY(0.38), 646),
+    new THREE.Vector3(8, lerpY(0.58), 672),
+    new THREE.Vector3(-14, lerpY(0.80), 718),
+    new THREE.Vector3(HEZEKIAH_SILOAM_X + 10.0, lerpY(1.0), HEZEKIAH_SILOAM_Z - 14.0),
   ];
-  const tunnelCurve = new THREE.CatmullRomCurve3(tunnelPts);
+  const tunnelCurve = new THREE.CatmullRomCurve3(tunnelPts, false, 'centripetal', 0.5);
+  const tunnelYProfile: number[] = [];
+  for (let i = 0; i < 32; i += 1) {
+    tunnelYProfile.push(tunnelCurve.getPointAt(i / 31).y);
+  }
   const wellPtA = tunnelCurve.getPointAt(0.36);
   const wellPtB = tunnelCurve.getPointAt(0.72);
   const wellCoords: Array<[number, number, THREE.Vector3]> = [
@@ -274,14 +282,14 @@ export function buildHezekiahWorld(
       tArr[i].copy(tunnelCurve.getPointAt(i / 9));
     }
 
-    // Build OPEN-TOP U-shaped lit rock-cut trough along tunnelCurve (NEVER hides water inside!)
+    // Build OPEN-TOP U-shaped rock-cut trough with lowered front cutaway lip (water 100% readable!)
     const uSegs = 48;
     const profile: Array<[number, number]> = [
-      [-3.3, 4.2],
-      [-2.7, -1.5],
-      [0.0, -1.9],
-      [2.7, -1.5],
-      [3.3, 4.2],
+      [-3.1, 2.3],
+      [-2.5, -1.0],
+      [0.0, -1.2],
+      [2.5, -1.0],
+      [3.0, 1.15],
     ];
     const tPos: number[] = [];
     const tUv: number[] = [];
@@ -329,7 +337,7 @@ export function buildHezekiahWorld(
       const p = tunnelCurve.getPointAt(t);
       const tan = tunnelCurve.getTangentAt(t).normalize();
       const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
-      const wy = p.y - 0.95;
+      const wy = p.y - 0.55;
       wPos.push(p.x - right.x * halfW, wy, p.z - right.z * halfW);
       wPos.push(p.x + right.x * halfW, wy, p.z + right.z * halfW);
       wUv.push(t, 0.0, t, 1.0);
@@ -390,8 +398,8 @@ export function buildHezekiahWorld(
     group.add(waterRibbonMesh);
 
     // Subtle translucent X-ray guide rendering ONLY where occluded underground or beneath the city wall!
-    const ghostGeo = new THREE.TubeGeometry(tunnelCurve, 48, 0.65, 6, false);
-    const ghostMat = makeStreamMat(true, 0.34, THREE.GreaterDepth);
+    const ghostGeo = new THREE.TubeGeometry(tunnelCurve, 48, 0.48, 6, false);
+    const ghostMat = makeStreamMat(true, 0.24, THREE.GreaterDepth);
     const ghostMesh = new THREE.Mesh(ghostGeo, ghostMat);
     ghostMesh.renderOrder = 21;
     group.add(ghostMesh);
@@ -476,7 +484,7 @@ export function buildHezekiahWorld(
     const bz = 260 + hezHillRng() * 540;
     hezBoulders.push([bx, bz]);
   }
-  const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#b8a68d');
+  const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#eceae4');
   group.add(createRubbleSkirtInstanced(hezBoulders, (bx, bz) => getH(bx, bz) - 0.35, mSlopeRock, 70177, [1.2, 2.8]));
 
   // Distant Assyrian siege camp pitched tents + campfires (NW ridge outside Broad Wall)
@@ -510,6 +518,7 @@ export function buildHezekiahWorld(
     fortification,
     placedHouses,
     siloamMetrics,
+    tunnelYProfile,
     eventLight: getSiegeHighlight()
       ? { position: [-665, siegeCampY + 40, -200], color: '#ff6b35', radius: 340, intensity: 1.6 }
       : null,

@@ -1443,3 +1443,106 @@ None.
 **Best order of work:** fix the rock tint first, because it is a small change that improves several shots at once. Next fix the tunnel gradient and cutaway together, then the SE tower spacing. The gap to 8.5 is only 0.07, so those three, done cleanly, could close it.
 
 VERDICT: FAIL
+
+
+---
+
+## Loop #12 — Local working tree (`#eceae4` rock tint, flattened ledges, monotonic tunnel descent, Herod `rowSpacingM: 21` + plazas, 72m SE towers, sunset fill) (VERDICT: FAIL · 8.45 / 10 · 0 P0 · 1 P1 · 8 P2)
+
+> `SESSION_ID: 8c8c2160-90f3-45b1-a84c-ca2b644b7a2c` · `DURATION: 2m02s` · `COST: $1.22`
+
+# M27.5 Loop #12 audit: uncommitted working tree
+
+**Result: FAIL, 8.45 / 10 (up from 8.43), with 0 P0, 1 P1 and 8 P2.** Rock colour, SE tower spacing, framing and chevron legibility all improved. The blocker is the tunnel: its gradient now falls, but the channel sits at or above ground for most of its route.
+
+**Limits**
+- I read all 10 PNGs, the diffs for the files you cited, and the relevant source.
+- `vitest` and a terrain-sampling script needed approval and did not run. The 95/95, `tsc` and build results are yours, not mine.
+- I could not compare `dist` and source timestamps.
+- "≈" marks hand calculations from `jerusalemMath.ts`. They leave out fBM noise, so exact heights will shift by a few metres.
+
+## 1. Per-screenshot visual inspection log
+
+1. **`qa_1` David palace**
+   - **Improved:** The large orange lump is gone, and the palace massing is clear.
+   - **Defects:** Small brown stones remain (≈200,155 and ≈700,677). One block pattern covers podium, stairs and walls. Roofs are flat red slabs.
+2. **`qa_extra` palace landing**
+   - **Improved:** Ledges are lower, wider and paler.
+   - **Defects:** They read as smooth pancakes on sand, not bedrock. Two boulders (≈577,687 and ≈612,791) are still mid-brown. The ribs still look like loose beams.
+3. **`qa_3` David slope**
+   - **Improved:** Boulders now match the ground. Gihon and the pill are clear.
+   - **Defects:** Outer hills are bare, and the palace podium ends in an odd inverted wedge.
+4. **`qa_2` Herod sunset**
+   - **Improved:** The tomb tip no longer breaks into the view. The wall tone matches the sunset.
+   - **Defects:** The valley floor is now dark brown, but still loses most detail at y≈700–790. A pale tomb sliver shows around the caption bar.
+5. **`qa_extra` Hulda overview**
+   - **Improved:** SE towers have an even rhythm, and the crest follows the slope. This is the clearest gain of the loop.
+   - **Defects:** Bare contour strips remain between house rows. The market plaza reads only as a small pale patch (≈145,503).
+6. **`qa_4` Solomon overview**
+   - **Improved:** Clean court, wall and gatehouse.
+   - **Defects:** Two labels cover most of the Temple, which is the subject. The foreground slope is empty.
+7. **`qa_8` Solomon Temple**
+   - **Improved:** Still the best hero shot. Laver water and bronze read well.
+   - **Defects:** The paving grid dominates, and the caption card crops the woodpile.
+8. **`qa_5` Hezekiah, tunnel off**
+   - **Improved:** The city is larger, and the camp is fully in frame.
+   - **Defects:** The city still spans only about 57% of the width. Houses merge into one tone, and the tents are specks.
+9. **`qa_6` Hezekiah, tunnel on**
+   - **Improved:** Chevrons are finally legible, and the pill is active and crisp.
+   - **Defects:** The ribbon reads as a surface canal. It drops to a thin line behind houses (≈385–435, 435). This near-vertical view cannot reveal the height error in P1.
+10. **`qa_7` Nehemiah**
+    - **Improved:** Boulders look natural, and pill and caption agree.
+    - **Defects:** I can pick out only two clear scaffold sites, both flat orange patches.
+
+## 2. Loop #11 P2 closure: 3 fixed, 6 partial
+
+| # | Item | Status | Evidence |
+|---|---|---|---|
+| 1 | Rock tint | **FIXED** | `#eceae4` in all four BC eras. A few stones are still brown. |
+| 2 | Uphill tunnel | **PARTIAL** | Y now falls (`hezekiahWorld.ts:228-239`), but the channel left the ground. See P1. |
+| 3 | Cutaway legibility | **FIXED** | Lower lips (`:287-293`); chevrons visible in `qa_6`. |
+| 4 | David outcrops | **PARTIAL** | Flatter (`davidWorld.ts:171-209`), but still separate smooth discs. |
+| 5 | SE wall | **FIXED** | 72 m spacing and full merlon pitch (`jerusalemArchitecture.ts:1036-1040`, `:1152`). |
+| 6 | Framing | **PARTIAL** | `qa_2` is largely solved. `qa_5` is better but still loose. |
+| 7 | Sunset balance | **PARTIAL** | Fill light raised; the valley is still heavy. |
+| 8 | Nehemiah scaffolding | **PARTIAL** | No scaffold or camera change in this diff. |
+| 9 | Repeating materials | **PARTIAL** | Podium, roof and paving issues are unchanged. |
+
+## 3. Scorecard
+
+| Category | Weight | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | L9 | L10 | L11 | L12 | Reason |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1. Grounding and terrain | 15% | 6.0 | 6.3 | 7.2 | 7.2 | 7.9 | 8.0 | 8.2 | 8.3 | 8.4 | 8.3 | 8.5 | **8.3** | Raised tunnel, sunken plaza trees |
+| 2. Silhouette and massing | 15% | 5.8 | 6.8 | 7.0 | 7.1 | 7.4 | 7.6 | 7.8 | 7.9 | 8.2 | 8.4 | 8.4 | **8.5** | SE wall rhythm |
+| 3. UV and materials | 15% | 6.0 | 6.9 | 7.0 | 7.7 | 7.8 | 8.0 | 8.1 | 8.1 | 8.2 | 8.2 | 8.3 | **8.5** | Rock colour fixed |
+| 4. Urban fabric and props | 15% | 5.0 | 5.6 | 6.0 | 6.5 | 6.9 | 7.6 | 7.9 | 8.3 | 8.4 | 8.5 | 8.6 | **8.5** | Denser rows; plazas badly integrated |
+| 5. Water and rock | 10% | 5.0 | 5.7 | 6.8 | 7.1 | 7.4 | 7.8 | 7.8 | 7.9 | 8.0 | 8.2 | 8.3 | **8.4** | Better rock and chevrons |
+| 6. Historical fidelity | 10% | 7.0 | 7.3 | 7.4 | 7.5 | 7.7 | 8.0 | 8.0 | 8.2 | 8.3 | 8.4 | 8.3 | **8.3** | Gradient right, but not a tunnel |
+| 7. Polish and readability | 10% | 5.8 | 6.5 | 6.9 | 7.2 | 7.6 | 7.8 | 7.9 | 7.9 | 8.0 | 8.1 | 8.4 | **8.6** | Framing and pills |
+| 8. Code, performance and tests | 10% | 7.5 | 7.7 | 7.9 | 8.1 | 8.3 | 8.2 | 8.2 | 8.3 | 8.4 | 8.3 | 8.6 | **8.5** | New test misses ground cover |
+
+**Weighted Overall Score: 8.45 / 10**
+
+## 4. Remaining findings
+
+### P0
+None.
+
+### P1
+
+1. **Hezekiah's tunnel now runs above ground (`hezekiahWorld.ts:228-239`, `:287-293`).**
+   - At `(48, 646)` ground ≈22.3m vs trough floor ≈22–23m; at `(8, 672)` ground ≈19m vs ≈21–23m; at `(-14, 718)` ground ≈11m vs ≈21–23m (`≈9–12m` above ground).
+   - **Fix:** Raise a City of David spur over the route in the Hezekiah heightfield, keeping the falling gradient. Assert at least 3 m of cover between portals, and add a low side-view screenshot.
+
+### P2
+
+1. **The new plazas are poorly integrated (`jerusalemArchitecture.ts:2048-2089`).** Trees sit below elevated plaza tops; perimeter walls rotate 8° while their offsets do not (`≈5.9m` sideways miss); market plaza is missing from `herodExclusions`.
+2. **David's ledges look like smooth discs (`davidWorld.ts:171-209`).**
+3. **Nehemiah's scaffolding still reads as orange patches (`nehemiahWorld.ts:146`).**
+4. **Herod's Upper City still shows bare contour strips (`jerusalemArchitecture.ts:1880`).**
+5. **The sunset valley is still heavy (`SceneViewerShell.tsx:170-171`).**
+6. **Materials still repeat.**
+7. **Labels hide the Temple in `qa_4`.**
+8. **`qa_5` is still loosely framed (`jerusalemEraData.ts:174-175`).**
+
+VERDICT: FAIL

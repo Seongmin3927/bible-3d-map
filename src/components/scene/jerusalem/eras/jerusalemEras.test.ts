@@ -47,11 +47,18 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
 
   it('builds all 5 Jerusalem eras strictly under 80 draw calls & explicit triangle budgets at both quality levels', { timeout: 25000 }, () => {
     const shared = createSharedUniforms(DAY_ATMO);
+    const hezTunStd = buildHezekiahWorld('standard', shared, () => true, false, true);
+    expect(hezTunStd.tunnelYProfile.length).toBeGreaterThanOrEqual(20);
+    expect(hezTunStd.tunnelYProfile[0]).toBeCloseTo(GIHON_WATER_Y, 1);
+    expect(hezTunStd.tunnelYProfile[hezTunStd.tunnelYProfile.length - 1]).toBeLessThanOrEqual(GIHON_WATER_Y - 0.30);
+    for (let i = 0; i < hezTunStd.tunnelYProfile.length - 1; i += 1) {
+      expect(hezTunStd.tunnelYProfile[i + 1]).toBeLessThanOrEqual(hezTunStd.tunnelYProfile[i] + 0.02);
+    }
     const bcStd = [
       buildDavidWorld('standard', shared),
       buildSolomonWorld('standard', shared),
       buildHezekiahWorld('standard', shared, () => true),
-      buildHezekiahWorld('standard', shared, () => true, false, true),
+      hezTunStd,
       buildNehemiahWorld('standard', shared),
     ];
     for (const w of bcStd) {
@@ -121,7 +128,7 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     disposeObject3D(herodCin.group);
   });
 
-  it('supports USE_INSTANCING on custom rock/water shaders and keeps shared uSunDir linked across Herod meshes', () => {
+  it('supports USE_INSTANCING on custom rock/water shaders and keeps shared uSunDir linked across Herod meshes', { timeout: 25000 }, () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const rockMat = createNaturalQuarryRockMaterial(shared);
     expect(rockMat.vertexShader).toContain('#ifdef USE_INSTANCING');

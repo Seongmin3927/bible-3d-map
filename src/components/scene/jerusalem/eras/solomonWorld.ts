@@ -213,7 +213,7 @@ export function buildSolomonWorld(
     const bz = 220 + solSlopeRng() * 490;
     solBoulders.push([bx, bz]);
   }
-  const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#b8a68d');
+  const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#eceae4');
   group.add(createRubbleSkirtInstanced(solBoulders, (bx, bz) => getH(bx, bz) - 0.35, mSlopeRock, 95077, [1.2, 2.8]));
 
   // Olive & cypress groves along Mt. of Olives & Kidron slopes

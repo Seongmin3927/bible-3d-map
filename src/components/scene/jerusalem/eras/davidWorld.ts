@@ -165,43 +165,43 @@ export function buildDavidWorld(
   for (const rz of [295, 335]) {
     for (let k = 0; k < 5; k += 1) sssRubble.push([54 + k * 7.2, rz + (rz < 315 ? -1.8 : 1.8)]);
   }
-  group.add(createRubbleSkirtInstanced(sssRubble, (rx, rz) => getH(rx, rz) - 0.35, createNaturalQuarryRockMaterial(sharedUniforms, '#b8a68d'), 10042, [0.9, 1.95]));
-  // Craggy multi-boulder limestone outcrop clusters using weathered quarry shader & lowest-corner embedding!
-  const sssRockMat = createNaturalQuarryRockMaterial(sharedUniforms, '#b8a68d');
+  group.add(createRubbleSkirtInstanced(sssRubble, (rx, rz) => getH(rx, rz) - 0.35, createNaturalQuarryRockMaterial(sharedUniforms, '#eceae4'), 10042, [0.9, 1.95]));
+  // Wide, low overlapping limestone bedrock ledges using neutral-cool quarry shader & lowest-corner embedding!
+  const sssRockMat = createNaturalQuarryRockMaterial(sharedUniforms, '#eceae4');
   for (const [rx, rz, sx, sy, sz, sd] of [
-    [87.5, 304, 6.2, 3.8, 7.6, 3.1],
-    [88.5, 326, 6.6, 4.2, 8.0, 4.7],
-    [71.0, 293.5, 6.8, 3.4, 5.2, 6.2],
-    [69.0, 337.5, 6.6, 3.4, 5.4, 7.9],
+    [87.5, 304, 6.2, 3.0, 7.6, 3.1],
+    [88.5, 326, 6.6, 3.2, 8.0, 4.7],
+    [71.0, 293.5, 6.8, 2.8, 5.2, 6.2],
+    [69.0, 337.5, 6.6, 2.8, 5.4, 7.9],
   ] as const) {
     const subOffsets: Array<[number, number, number, number]> = [
       [0, 0, 1.0, 0.35],
-      [sx * 0.48, -sz * 0.35, 0.68, -0.55],
-      [-sx * 0.42, sz * 0.38, 0.62, 1.15],
+      [sx * 0.56, -sz * 0.38, 0.72, -0.55],
+      [-sx * 0.48, sz * 0.42, 0.65, 1.15],
     ];
     for (let k = 0; k < subOffsets.length; k += 1) {
       const [ox, oz, sc, rotY] = subOffsets[k];
       const bx = rx + ox;
       const bz = rz + oz;
-      const rsx = sx * sc;
-      const rsz = sz * sc;
+      const rsx = sx * sc * 1.25;
+      const rsz = sz * sc * 1.2;
       let minCornerY = getH(bx, bz);
       const centerY = minCornerY;
-      for (const cx of [-rsx * 0.8, rsx * 0.8]) {
-        for (const cz of [-rsz * 0.8, rsz * 0.8]) {
+      for (const cx of [-rsx * 0.75, rsx * 0.75]) {
+        for (const cz of [-rsz * 0.75, rsz * 0.75]) {
           const cy = getH(bx + cx, bz + cz);
           if (cy < minCornerY) minCornerY = cy;
         }
       }
       const targetBot = minCornerY - 2.2;
-      const targetTop = centerY + 1.35 * sc + (k === 0 ? 0.5 : 0);
+      const targetTop = centerY + 0.85 * sc + (k === 0 ? 0.35 : 0);
       const fullH = Math.max(sy * sc, targetTop - targetBot);
       const rock = new THREE.Mesh(
-        createQuarryRockGeometry(rsx, fullH * 0.58, rsz, sd + k * 2.13, 1, false),
+        createQuarryRockGeometry(rsx, fullH * 0.44, rsz, sd + k * 2.13, 2, true),
         sssRockMat,
       );
-      rock.position.set(bx, targetBot + fullH * 0.48, bz);
-      rock.rotation.set(0.08 * (k - 1), rotY, 0.06 * k);
+      rock.position.set(bx, targetBot + fullH * 0.42, bz);
+      rock.rotation.set(0.04 * (k - 1), rotY, 0.03 * k);
       rock.castShadow = true;
       rock.receiveShadow = true;
       group.add(rock);

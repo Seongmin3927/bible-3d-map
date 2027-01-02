@@ -242,7 +242,7 @@ export function buildNehemiahWorld(
     const bz = 220 + rng() * 480;
     nehBoulders.push([bx, bz]);
   }
-  const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#b8a68d');
+  const mSlopeRock = createNaturalQuarryRockMaterial(sharedUniforms, '#eceae4');
   group.add(createRubbleSkirtInstanced(nehBoulders, (bx, bz) => getH(bx, bz) - 0.35, mSlopeRock, 44577, [1.2, 2.8]));
   const oliveCoords: Array<[number, number, number]> = [];
   const cypressCoords: Array<[number, number, number]> = [];

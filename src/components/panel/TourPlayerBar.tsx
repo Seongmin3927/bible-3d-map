@@ -6,10 +6,16 @@ import {
   ChevronUp,
   Eye,
   Footprints,
+  Globe,
   Orbit,
+  Pause,
+  Play,
+  RotateCcw,
   Ship,
+  Sparkles,
   X,
 } from 'lucide-react';
+import type { TravelSpeed } from '../../utils/routePathing';
 import type {
   BiblePlace,
   StoryTour,
@@ -32,6 +38,13 @@ export interface TourPlayerBarProps {
   prevPlace: BiblePlace | null;
   viewPerspective: ViewPerspective;
   compact?: boolean;
+  journeyFocusMode?: boolean;
+  onToggleJourneyFocus?: () => void;
+  travelSpeed?: TravelSpeed;
+  onChangeTravelSpeed?: (speed: TravelSpeed) => void;
+  travelPaused?: boolean;
+  onToggleTravelPaused?: () => void;
+  onReplayLeg?: () => void;
   onTogglePerspective: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -45,6 +58,13 @@ export function TourPlayerBar({
   prevPlace,
   viewPerspective,
   compact = false,
+  journeyFocusMode = true,
+  onToggleJourneyFocus,
+  travelSpeed = 1,
+  onChangeTravelSpeed,
+  travelPaused = false,
+  onToggleTravelPaused,
+  onReplayLeg,
   onTogglePerspective,
   onPrev,
   onNext,
@@ -189,6 +209,86 @@ export function TourPlayerBar({
             </button>
           </div>
         </div>
+
+        {/* M28.5 Compact Spotlight + Gliding Marker Speed Strip */}
+        {(onToggleJourneyFocus || onChangeTravelSpeed) && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-white/[0.06] pt-2">
+            {onToggleJourneyFocus && (
+              <button
+                type="button"
+                onClick={onToggleJourneyFocus}
+                aria-pressed={journeyFocusMode}
+                title={journeyFocusMode ? '배경을 차분히 눌러 여정을 강조합니다' : '원본 위성 그래픽 보기'}
+                className={`inline-flex h-6.5 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10.5px] font-medium transition ${
+                  journeyFocusMode
+                    ? 'bg-[#e5b869]/22 text-[#f0d095] ring-1 ring-[#e5b869]/45'
+                    : 'bg-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.14]'
+                }`}
+              >
+                {journeyFocusMode ? (
+                  <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Globe className="h-3 w-3 shrink-0" aria-hidden="true" />
+                )}
+                <span>{journeyFocusMode ? '집중 모드' : '위성 원본'}</span>
+              </button>
+            )}
+
+            <div className="flex items-center gap-1">
+              {onChangeTravelSpeed && (
+                <div
+                  className="flex items-center gap-0.5 rounded-full bg-white/[0.07] p-0.5"
+                  role="group"
+                  aria-label="마커 이동 속도"
+                >
+                  {([0.5, 1, 2] as const).map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      aria-pressed={travelSpeed === sp}
+                      onClick={() => onChangeTravelSpeed(sp)}
+                      className={`h-5.5 cursor-pointer rounded-full px-2 text-[10px] font-semibold tabular-nums transition ${
+                        travelSpeed === sp
+                          ? 'bg-white/[0.22] text-[#f0d095]'
+                          : 'text-[#a1a1a6] hover:text-white'
+                      }`}
+                    >
+                      {sp}x
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {clampedIndex > 0 && onToggleTravelPaused && (
+                <button
+                  type="button"
+                  onClick={onToggleTravelPaused}
+                  aria-label={travelPaused ? '이동 재개' : '이동 일시정지'}
+                  title={travelPaused ? '이동 재개' : '일시정지'}
+                  className="flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-full bg-white/[0.07] text-[#d1d1d6] transition hover:bg-white/[0.15] hover:text-white"
+                >
+                  {travelPaused ? (
+                    <Play className="h-3 w-3" aria-hidden="true" />
+                  ) : (
+                    <Pause className="h-3 w-3" aria-hidden="true" />
+                  )}
+                </button>
+              )}
+
+              {clampedIndex > 0 && onReplayLeg && (
+                <button
+                  type="button"
+                  onClick={onReplayLeg}
+                  aria-label="이 구간 이동 다시 보기"
+                  title="구간 다시 보기"
+                  className="flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-full bg-white/[0.07] text-[#d1d1d6] transition hover:bg-white/[0.15] hover:text-white"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Narrative & Scripture (shown only when expanded & not compact) */}
         {!compact && detailsOpen && (

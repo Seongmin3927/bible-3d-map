@@ -9,6 +9,7 @@ import type { AtmospherePreset, BasemapId, CameraView, MapTone } from '../../typ
 import {
   AWS_TERRARIUM_SOURCE_ID,
   applyAtmospherePreset,
+  applyBasemapColorGrading,
   buildBibleMapStyle,
   clampExaggeration,
   isWebGLSupported,
@@ -36,6 +37,7 @@ export interface Map3DViewProps {
   tone?: MapTone;
   exaggeration: number;
   hillshadeEnabled?: boolean;
+  journeyFocus?: boolean;
   autoRotate: boolean;
   onMapReady?: (map: MapLibreMap) => void;
   onCameraChange?: (camera: CameraView) => void;
@@ -155,6 +157,7 @@ export function Map3DView({
   tone,
   exaggeration,
   hillshadeEnabled = true,
+  journeyFocus = false,
   autoRotate,
   onMapReady,
   onCameraChange,
@@ -177,6 +180,7 @@ export function Map3DView({
   const atmosphereRef = useRef(effectiveAtmosphere);
   const exaggerationRef = useRef(exaggeration);
   const hillshadeEnabledRef = useRef(hillshadeEnabled);
+  const journeyFocusRef = useRef(journeyFocus);
   const autoRotateRef = useRef(autoRotate);
 
   const onMapReadyRef = useRef(onMapReady);
@@ -194,6 +198,7 @@ export function Map3DView({
   atmosphereRef.current = effectiveAtmosphere;
   exaggerationRef.current = exaggeration;
   hillshadeEnabledRef.current = hillshadeEnabled;
+  journeyFocusRef.current = journeyFocus;
   autoRotateRef.current = autoRotate;
 
   const [fallbackReason, setFallbackReason] = useState<'webgl' | 'context-lost' | 'init' | null>(
@@ -270,7 +275,10 @@ export function Map3DView({
         pitchWithRotate: true,
         attributionControl: false,
         canvasContextAttributes: { antialias: true },
-        fadeDuration: 150,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+        maxTileCacheSize: 160,
+        refreshExpiredTiles: false,
+        fadeDuration: 0,
       });
     } catch (error) {
       console.error('MapLibre initialization failed:', error);
@@ -414,17 +422,19 @@ export function Map3DView({
         console.warn('Failed to apply 3D terrain on load:', error);
       }
       switchBasemapLayer(map, basemapRef.current);
-      applyAtmospherePreset(map, atmosphereRef.current);
+      applyAtmospherePreset(map, atmosphereRef.current, journeyFocusRef.current);
       setHillshadeVisibility(map, hillshadeEnabledRef.current);
-      emitCameraNow();
-      const center = map.getCenter();
-      emitElevationNow(center.lng, center.lat);
+      if (onCameraChangeRef.current) emitCameraNow();
+      if (onElevationSampleRef.current) {
+        const center = map.getCenter();
+        emitElevationNow(center.lng, center.lat);
+      }
       onMapReadyRef.current?.(map);
     });
 
-    map.on('move', handleMove);
+    if (onCameraChangeRef.current) map.on('move', handleMove);
     map.on('moveend', handleMoveEnd);
-    map.on('mousemove', handleMouseMove);
+    if (onElevationSampleRef.current) map.on('mousemove', handleMouseMove);
     map.on('dragstart', handleUserGestureStart);
     map.on('zoomstart', handleUserGestureStart);
     map.on('rotatestart', handleUserGestureStart);
@@ -492,12 +502,19 @@ export function Map3DView({
     }
   }, [exaggeration]);
 
-  // Sync sky, hillshade lighting, and space backdrop without reloading style
+  // Sync sky, hillshade lighting, native raster grading, and space backdrop without reloading style
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isLoadedRef.current) return;
-    applyAtmospherePreset(map, effectiveAtmosphere);
+    applyAtmospherePreset(map, effectiveAtmosphere, journeyFocusRef.current);
   }, [effectiveAtmosphere]);
+
+  // Sync documentary journey spotlight color grading independently
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isLoadedRef.current) return;
+    applyBasemapColorGrading(map, atmosphereRef.current, journeyFocus);
+  }, [journeyFocus]);
 
   // Sync hillshade overlay visibility live
   useEffect(() => {

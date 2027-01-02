@@ -43,9 +43,9 @@
 /* Sacred Obsidian Glass — Apple Maps / visionOS material system */
 @layer components {
   .glass-panel {
-    background: rgba(14, 14, 18, 0.80);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
-    backdrop-filter: blur(28px) saturate(180%);
+    background: rgba(14, 14, 18, 0.84);
+    -webkit-backdrop-filter: blur(14px) saturate(155%);
+    backdrop-filter: blur(14px) saturate(155%);
     border: 1px solid rgba(255, 255, 255, 0.13);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.15),
@@ -53,9 +53,9 @@
   }
 
   .glass-island {
-    background: rgba(14, 14, 18, 0.74);
-    -webkit-backdrop-filter: blur(24px) saturate(175%);
-    backdrop-filter: blur(24px) saturate(175%);
+    background: rgba(14, 14, 18, 0.78);
+    -webkit-backdrop-filter: blur(12px) saturate(150%);
+    backdrop-filter: blur(12px) saturate(150%);
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.14),
@@ -63,9 +63,9 @@
   }
 
   .glass-popover {
-    background: rgba(16, 16, 22, 0.90);
-    -webkit-backdrop-filter: blur(32px) saturate(185%);
-    backdrop-filter: blur(32px) saturate(185%);
+    background: rgba(16, 16, 22, 0.92);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.16),
@@ -176,30 +176,13 @@
   transition: filter 0.35s ease;
 }
 
-/* v2 5-preset atmosphere color grading (tuned to preserve satellite detail & pin legibility) */
-.map-atmo-day .maplibregl-canvas {
-  filter: contrast(1.04) saturate(1.06) brightness(1.02);
-  transition: filter 0.45s ease;
-}
-
-.map-atmo-dawn .maplibregl-canvas {
-  filter: brightness(0.92) contrast(1.04) saturate(0.92) sepia(0.08) hue-rotate(-10deg);
-  transition: filter 0.45s ease;
-}
-
-.map-atmo-sunset .maplibregl-canvas {
-  filter: sepia(0.24) saturate(1.22) contrast(1.08) brightness(0.94) hue-rotate(-8deg);
-  transition: filter 0.45s ease;
-}
-
-.map-atmo-night .maplibregl-canvas {
-  filter: brightness(0.68) contrast(1.16) saturate(0.65) hue-rotate(8deg);
-  transition: filter 0.45s ease;
-}
-
+/* Atmosphere color grading is now handled natively on GPU via MapLibre raster paint properties (zero CSS filter offscreen copy!). */
+.map-atmo-day .maplibregl-canvas,
+.map-atmo-dawn .maplibregl-canvas,
+.map-atmo-sunset .maplibregl-canvas,
+.map-atmo-night .maplibregl-canvas,
 .map-atmo-sepia .maplibregl-canvas {
-  filter: sepia(0.36) contrast(1.07) brightness(0.94) saturate(0.86);
-  transition: filter 0.45s ease;
+  filter: none;
 }
 
 /* Custom slim scrollbars for side panels and toolbars */

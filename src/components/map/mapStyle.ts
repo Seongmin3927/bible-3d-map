@@ -25,6 +25,14 @@ export interface AtmosphereHillshadeConfig {
   illuminationDirection: number;
 }
 
+export interface AtmosphereRasterGrading {
+  saturation: number;
+  contrast: number;
+  brightnessMax: number;
+  brightnessMin: number;
+  hueRotate: number;
+}
+
 export interface AtmosphereConfig {
   id: AtmospherePreset;
   labelKo: string;
@@ -32,6 +40,7 @@ export interface AtmosphereConfig {
   description: string;
   sky: SkySpecification;
   hillshade: AtmosphereHillshadeConfig;
+  rasterGrading: AtmosphereRasterGrading;
   backgroundColor: string;
 }
 
@@ -73,6 +82,7 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       accentColor: '#4b5563',
       illuminationDirection: 315,
     },
+    rasterGrading: { saturation: 0.06, contrast: 0.04, brightnessMax: 1.0, brightnessMin: 0.0, hueRotate: 0 },
     backgroundColor: '#0b1929',
   },
   dawn: {
@@ -96,6 +106,7 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       accentColor: '#5f7299',
       illuminationDirection: 95,
     },
+    rasterGrading: { saturation: -0.08, contrast: 0.04, brightnessMax: 0.92, brightnessMin: 0.0, hueRotate: -8 },
     backgroundColor: '#0f1830',
   },
   sunset: {
@@ -119,6 +130,7 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       accentColor: '#9e4f2f',
       illuminationDirection: 260,
     },
+    rasterGrading: { saturation: 0.18, contrast: 0.08, brightnessMax: 0.94, brightnessMin: 0.0, hueRotate: -10 },
     backgroundColor: '#170f21',
   },
   night: {
@@ -142,6 +154,7 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       accentColor: '#2d3f68',
       illuminationDirection: 220,
     },
+    rasterGrading: { saturation: -0.35, contrast: 0.12, brightnessMax: 0.66, brightnessMin: 0.0, hueRotate: 8 },
     backgroundColor: '#040711',
   },
   sepia: {
@@ -165,6 +178,7 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       accentColor: '#785b3a',
       illuminationDirection: 305,
     },
+    rasterGrading: { saturation: -0.45, contrast: 0.06, brightnessMax: 0.92, brightnessMin: 0.02, hueRotate: -6 },
     backgroundColor: '#1b140d',
   },
 };
@@ -323,10 +337,46 @@ export function switchBasemapLayer(map: MapLibreMap, basemapId: BasemapId): void
 }
 
 /**
- * Applies sky, hillshade lighting, and deep-space backdrop color for the chosen
- * atmosphere preset without reloading the map style.
+ * Applies native GPU raster color grading for atmosphere presets and optional
+ * documentary journey spotlight dimming (zero CSS filter offscreen copies).
  */
-export function applyAtmospherePreset(map: MapLibreMap, preset: AtmospherePreset): void {
+export function applyBasemapColorGrading(
+  map: MapLibreMap,
+  preset: AtmospherePreset,
+  journeyFocus: boolean,
+): void {
+  if (!map.getStyle()) return;
+  const config = ATMOSPHERE_PRESETS[preset] ?? ATMOSPHERE_PRESETS.day;
+  const grading = journeyFocus
+    ? {
+        saturation: -0.6,
+        contrast: -0.04,
+        brightnessMax: Math.min(config.rasterGrading.brightnessMax, 0.56),
+        brightnessMin: 0.0,
+        hueRotate: config.rasterGrading.hueRotate * 0.4,
+      }
+    : config.rasterGrading;
+
+  for (const id of BASEMAP_IDS) {
+    const layerId = getBasemapLayerId(id);
+    if (!map.getLayer(layerId)) continue;
+    map.setPaintProperty(layerId, 'raster-saturation', grading.saturation);
+    map.setPaintProperty(layerId, 'raster-contrast', grading.contrast);
+    map.setPaintProperty(layerId, 'raster-brightness-max', grading.brightnessMax);
+    map.setPaintProperty(layerId, 'raster-brightness-min', grading.brightnessMin);
+    map.setPaintProperty(layerId, 'raster-hue-rotate', grading.hueRotate);
+  }
+}
+
+/**
+ * Applies sky, hillshade lighting, native raster grading, and deep-space backdrop color
+ * for the chosen atmosphere preset without reloading the map style.
+ */
+export function applyAtmospherePreset(
+  map: MapLibreMap,
+  preset: AtmospherePreset,
+  journeyFocus: boolean = false,
+): void {
   if (!map.getStyle()) return;
   const config = ATMOSPHERE_PRESETS[preset] ?? ATMOSPHERE_PRESETS.day;
 
@@ -349,6 +399,8 @@ export function applyAtmospherePreset(map: MapLibreMap, preset: AtmospherePreset
       config.hillshade.illuminationDirection,
     );
   }
+
+  applyBasemapColorGrading(map, preset, journeyFocus);
 
   if (map.getLayer(BACKGROUND_LAYER_ID)) {
     map.setPaintProperty(BACKGROUND_LAYER_ID, 'background-color', config.backgroundColor);

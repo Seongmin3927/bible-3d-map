@@ -24,9 +24,9 @@ import {
 } from './components/map/GeographyOverlayLayer';
 import {
   Map3DView,
-  type ElevationSample,
   type MapTargetCamera,
 } from './components/map/Map3DView';
+import type { TravelSpeed } from './utils/routePathing';
 import {
   ATMOSPHERE_IDS,
   DEFAULT_TERRAIN_EXAGGERATION,
@@ -274,8 +274,13 @@ function BibleMapApp() {
     exaggeration: number;
   } | null>(null);
 
-  // Live terrain elevation HUD readout
-  const [liveElevation, setLiveElevation] = useState<ElevationSample | null>(null);
+  // M28.5 Journey Spotlight & Ancient-Road Gliding Marker controls
+  const [journeyFocusMode, setJourneyFocusMode] = useState(true);
+  const [travelSpeed, setTravelSpeed] = useState<TravelSpeed>(1);
+  const [travelPaused, setTravelPaused] = useState(false);
+  const [replaySeq, setReplaySeq] = useState(0);
+  const pendingArrivalRef = useRef<{ stepIndex: number; camera: CameraView } | null>(null);
+  const prevTourStepRef = useRef<{ tourId: string; stepIndex: number } | null>(null);
 
   // 1-context WebGL switch: active 3D diorama scene (loaded lazily via manifest/registry)
   const [activeScenePlaceId, setActiveScenePlaceId] = useState<string | null>(null);
@@ -297,9 +302,6 @@ function BibleMapApp() {
     [],
   );
 
-  const [bearing, setBearing] = useState<number>(
-    initialStateRef.current.camera.bearing,
-  );
   const [targetCamera, setTargetCamera] = useState<MapTargetCamera | null>(null);
 
   const flySeqRef = useRef(0);
@@ -468,6 +470,11 @@ function BibleMapApp() {
     return prevStep ? (getPlaceById(prevStep.placeId) ?? null) : null;
   }, [activeTour, tourStepIndex]);
 
+  const journeyPlaceIds = useMemo(() => {
+    if (!activeTour) return null;
+    return new Set(activeTour.steps.map((s) => s.placeId));
+  }, [activeTour]);
+
   const routeOverlay = useMemo<{
     points: RoutePoint[];
     activeStepIndex: number;
@@ -489,6 +496,7 @@ function BibleMapApp() {
           lat: place.lat,
           label: place.nameKo,
           stepNumber: idx + 1,
+          travelMode: step.travelMode,
         });
       });
       return {
@@ -593,10 +601,21 @@ function BibleMapApp() {
       if (index < 0 || index >= tour.steps.length) return;
       const step = tour.steps[index];
       const place = getPlaceById(step.placeId);
+      const prevTourInfo = prevTourStepRef.current;
+      const isForwardLeg =
+        prevTourInfo !== null &&
+        prevTourInfo.tourId === tour.id &&
+        index === prevTourInfo.stepIndex + 1;
+      const prevPlace = isForwardLeg
+        ? (getPlaceById(tour.steps[index - 1]?.placeId) ?? null)
+        : null;
+      prevTourStepRef.current = { tourId: tour.id, stepIndex: index };
 
+      setTravelPaused(false);
       setActiveOverlay((prev) => {
         if (prev.kind !== 'journey') {
           preTourStateRef.current = { atmosphere, exaggeration };
+          setJourneyFocusMode(true);
         }
         return { kind: 'journey', tour, stepIndex: index };
       });
@@ -617,29 +636,78 @@ function BibleMapApp() {
         if (!tour.id.startsWith('custom-')) {
           syncRouteInUrl({ tourId: tour.id });
         }
-        if (step.useEyeLevel && place.eyeLevelView) {
-          setViewPerspective('eye-level');
-          flyToCamera(place.eyeLevelView.camera);
-        } else if (step.camera) {
-          setViewPerspective('aerial');
-          flyToCamera(step.camera);
+        const destCamera: CameraView =
+          step.useEyeLevel && place.eyeLevelView
+            ? place.eyeLevelView.camera
+            : step.camera
+              ? step.camera
+              : getAerialCamera(place);
+        setViewPerspective(step.useEyeLevel && place.eyeLevelView ? 'eye-level' : 'aerial');
+
+        const prefersReducedMotion =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // 2-Stage Choreography: frame leg -> glide marker along ancient road -> land at destination
+        if (isForwardLeg && prevPlace && mapInstance && !prefersReducedMotion) {
+          pendingArrivalRef.current = { stepIndex: index, camera: destCamera };
+          const curBounds = mapInstance.getBounds();
+          const alreadyVisible =
+            curBounds.contains([prevPlace.lng, prevPlace.lat]) &&
+            curBounds.contains([place.lng, place.lat]) &&
+            mapInstance.getZoom() <= 11.4;
+          if (!alreadyVisible) {
+            const legBounds = new maplibregl.LngLatBounds();
+            legBounds.extend([prevPlace.lng, prevPlace.lat]);
+            legBounds.extend([place.lng, place.lat]);
+            const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+            mapInstance.fitBounds(legBounds, {
+              padding: isMobile
+                ? { top: 88, bottom: 260, left: 40, right: 40 }
+                : { top: 96, bottom: 240, left: 96, right: 96 },
+              pitch: 46,
+              duration: 750,
+              maxZoom: 11.2,
+            });
+          }
         } else {
-          setViewPerspective('aerial');
-          flyToCamera(getAerialCamera(place));
+          pendingArrivalRef.current = null;
+          flyToCamera(destCamera);
         }
       }
     },
-    [atmosphere, exaggeration, flyToCamera],
+    [atmosphere, exaggeration, flyToCamera, mapInstance],
   );
+
+  const handleLegArrival = useCallback(
+    (stepIdx: number) => {
+      const pending = pendingArrivalRef.current;
+      if (pending && pending.stepIndex === stepIdx) {
+        pendingArrivalRef.current = null;
+        flyToCamera(pending.camera);
+      }
+    },
+    [flyToCamera],
+  );
+
+  const handleUserInteract = useCallback(() => {
+    pendingArrivalRef.current = null;
+  }, []);
 
   const handleStartTour = useCallback(
     (tour: StoryTour) => {
+      prevTourStepRef.current = null;
+      setJourneyFocusMode(true);
       applyTourStep(tour, 0);
     },
     [applyTourStep],
   );
 
   const handleExitTour = useCallback(() => {
+    pendingArrivalRef.current = null;
+    prevTourStepRef.current = null;
+    setTravelPaused(false);
     setActiveOverlay({ kind: 'none' });
     syncRouteInUrl({ placeId: selectedPlaceId });
     if (preTourStateRef.current) {
@@ -1037,10 +1105,6 @@ function BibleMapApp() {
     setMapInstance(map);
   }, []);
 
-  const handleCameraChange = useCallback((camera: CameraView) => {
-    setBearing(camera.bearing);
-  }, []);
-
   const handleTileError = useCallback((message: string | null) => {
     setTileError(message);
     if (message === null) {
@@ -1337,11 +1401,11 @@ function BibleMapApp() {
         atmosphere={atmosphere}
         exaggeration={exaggeration}
         hillshadeEnabled={hillshadeEnabled}
+        journeyFocus={Boolean(activeTour) && journeyFocusMode}
         autoRotate={autoRotate}
         onMapReady={handleMapReady}
-        onCameraChange={handleCameraChange}
-        onElevationSample={setLiveElevation}
         onTileError={handleTileError}
+        onUserInteract={handleUserInteract}
       >
         <GeographyOverlayLayer
           map={mapInstance}
@@ -1368,6 +1432,11 @@ function BibleMapApp() {
           accentColor={routeOverlay.accentColor}
           showStepBadges={routeOverlay.showStepBadges}
           pauseAnimation={capturingSlide}
+          journeyFocusMode={Boolean(activeTour) && journeyFocusMode}
+          speedMultiplier={travelSpeed}
+          isPaused={travelPaused}
+          replaySeq={replaySeq}
+          onLegArrival={handleLegArrival}
         />
 
         <PlaceMarkers
@@ -1376,6 +1445,8 @@ function BibleMapApp() {
           selectedPlaceId={highlightedMarkerId}
           labelScale={effectiveFontScale}
           labelMode={labelMode}
+          journeyPlaceIds={journeyPlaceIds}
+          journeyFocusMode={Boolean(activeTour) && journeyFocusMode}
           onSelectPlace={handleSelectPlace}
         />
 
@@ -1627,6 +1698,16 @@ function BibleMapApp() {
                     prevPlace={tourPrevPlace}
                     viewPerspective={viewPerspective}
                     compact={showSubtitleBar}
+                    journeyFocusMode={journeyFocusMode}
+                    onToggleJourneyFocus={() => setJourneyFocusMode((v) => !v)}
+                    travelSpeed={travelSpeed}
+                    onChangeTravelSpeed={setTravelSpeed}
+                    travelPaused={travelPaused}
+                    onToggleTravelPaused={() => setTravelPaused((v) => !v)}
+                    onReplayLeg={() => {
+                      setTravelPaused(false);
+                      setReplaySeq((n) => n + 1);
+                    }}
                     onTogglePerspective={handleTogglePerspective}
                     onPrev={handleTourPrev}
                     onNext={handleTourNext}
@@ -1807,10 +1888,9 @@ function BibleMapApp() {
               }`}
             >
               <MapControls
-                bearing={bearing}
+                map={mapInstance}
                 basemap={basemap}
                 exaggeration={exaggeration}
-                liveElevation={liveElevation}
                 hillshadeEnabled={hillshadeEnabled}
                 labelMode={labelMode}
                 showModernBorders={showModernBorders}

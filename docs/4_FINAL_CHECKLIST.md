@@ -178,4 +178,10 @@
 - [x] **PWA `standalone` + 1탭 전체화면**: `public/manifest.webmanifest` (`"display": "standalone"`), `public/icons/{icon-192,icon-512,icon-maskable-512}.png`, `index.html` (`viewport-fit=cover`, `theme-color: #0c0c0f`, Apple 메타태그, SEO 68페이지 자동 상속), `useInstallPrompt.ts` (조용한 설치 메뉴), `useFullscreen.ts` (`requestFullscreen({ navigationUI: 'hide' })`).
 - [x] **3D 현장 뷰어 미니멀 HUD (`SceneViewerShell.tsx`)**: `?debug=1`으로 `tris · dc` 격리, 상단 2줄 → 1줄(`h-10`, 시대 드롭다운 + `설정` 팝오버/모바일 바텀시트 + 1탭 전체화면), 하단 `220px` 카드 → 시점 칩(`h-8`) + 1줄 확장형 성경 필(`h-9`), OrbitControls Fade-on-Move.
 - [x] **3D 지도 & 모바일 네이티브 UX**: 사이드바 기본 접힘(85%+ 개방), 슬림 검색 필, MapLibre Fade-on-Move, `PlaceDetailPanel` Peek→Expand + 모바일 3단 스와이프 바텀시트, `MapControls` 2탭(`지형`|`성경`) 팝오버/모바일 바텀시트, `RegionSwitcher` `grid-cols-4` 단일행, 안내 문구/위경도 전수 제거.
-- [x] **검증 & 4건 폴리싱 완료**: `npm run check` 통과(17/17 파일 · 77/77 테스트, `tsc --noEmit` 0오류, Vite 빌드 + SEO 68페이지 + `dist/manifest.webmanifest` 검증), `1280×800` · `768×1024` · `390×844` 시각 검증 및 콘솔/WebGL/GLSL/404 오류 **0건**.
+- [x] **검증 & 4건 폴리싱 완료**: `npm run check` 통과(17/17 파일 · 77/77 테스트, `tsc --noEmit` 0오류, Vite 빌드 + SEO 68페이지 + `dist/manifest.webmanifest` 검증), `1280×800` · `768×1024` · `390×844` 시각 검증 및 콘솔/WebGL/GLSL/404 오류 **0건**. *(운영 배포 완료: `bfe3a91`)*
+
+## 4.18 M28.5 — 실시간 버벅임 제거 · 여정 스포트라이트 · 고대 가도 이동 마커 *(로컬 체크포인트 — 푸시 승인 대기)*
+- [x] **성능 최적화(Zero-Rerender & Zero-Copy GPU)**: CSS `filter` 제거 → MapLibre 네이티브 GPU 래스터 페인트 속성, `backdrop-filter` 경량화(`12–16px`), `pixelRatio <= 1.5` · `maxTileCacheSize: 160` · `refreshExpiredTiles: false` · `fadeDuration: 0`, `MapControls` 직접 DOM 구독(조작 중 루트 리렌더링 `0회`), 마커 충돌 `110ms` 스로틀링, 75ms 점선 리페인트 루프 제거.
+- [x] **여정 다큐멘터리 스포트라이트 모드**: `applyBasemapColorGrading` 위성 톤다운 + `bible-route-dim-layer` 스포트라이트 마스크 + 여정 외 지명 마커 자동 숨김 + `집중 모드` / `위성 원본` 1클릭 토글(`visibility` 즉시 전환 검증 완료).
+- [x] **고대 가도 추종 원형 이동 마커 & 속도 조절**: `src/utils/routePathing.ts`(Dijkstra 가도 스냅 + 해상 아크 + 호 길이 등속 보간) + `routePathing.test.ts`(6개 테스트), 발광 원형 마커 + `0.5x / 1x / 2x` 속도 + 일시정지/다시 보기 + 2단계 구간 카메라 연출.
+- [x] **검증**: `npm run check` 통과(**18/18 파일 · 83/83 테스트**, `tsc --noEmit` 0오류, Vite 빌드 4.68s + SEO 68페이지), `1280×800` · `390×844` 시각 검수 콘솔/WebGL/GLSL/404 오류 **0건**. *(3단계 M29 개역개정 연동은 **옵션 A: BYOB 로컬 전용 로드** 확정)*

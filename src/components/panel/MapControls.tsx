@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Map as MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import {
   Compass,
   Download,
@@ -22,7 +23,8 @@ import {
 } from '../map/mapStyle';
 
 export interface MapControlsProps {
-  bearing: number;
+  map?: MapLibreMap | null;
+  bearing?: number;
   basemap: BasemapId;
   exaggeration: number;
   liveElevation?: ElevationSample | null;
@@ -59,7 +61,8 @@ export interface MapControlsProps {
 }
 
 export function MapControls({
-  bearing,
+  map = null,
+  bearing = 0,
   basemap,
   exaggeration,
   liveElevation = null,
@@ -97,6 +100,102 @@ export function MapControls({
   const [layersOpen, setLayersOpen] = useState(false);
   const [layersTab, setLayersTab] = useState<'terrain' | 'bible'>('terrain');
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const compassIconRef = useRef<SVGSVGElement | null>(null);
+  const compassBtnRef = useRef<HTMLButtonElement | null>(null);
+  const elevationPillRef = useRef<HTMLDivElement | null>(null);
+  const exaggerationRef = useRef(exaggeration);
+  exaggerationRef.current = exaggeration;
+
+  // Direct DOM subscription to MapLibre camera & DEM elevation (zero React re-renders while panning!)
+  useEffect(() => {
+    if (!map) return;
+    let rafId: number | null = null;
+    let elevTimer: number | null = null;
+    let lastElevAt = 0;
+    let pendingLngLat: { lng: number; lat: number } | null = null;
+
+    const updateCompass = () => {
+      rafId = null;
+      const b = map.getBearing();
+      if (compassIconRef.current) {
+        compassIconRef.current.style.transform = `rotate(${-b}deg)`;
+      }
+      if (compassBtnRef.current) {
+        compassBtnRef.current.title = `정북 리셋 (${Math.round(b)}°)`;
+      }
+    };
+
+    const scheduleCompass = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateCompass);
+    };
+
+    const updateElevation = (lng: number, lat: number) => {
+      const el = elevationPillRef.current;
+      if (!el || typeof map.queryTerrainElevation !== 'function') return;
+      try {
+        const raw = map.queryTerrainElevation([lng, lat]);
+        if (typeof raw !== 'number' || !Number.isFinite(raw)) return;
+        const activeExag = map.getTerrain?.()?.exaggeration;
+        const div =
+          typeof activeExag === 'number' && Number.isFinite(activeExag) && activeExag > 0
+            ? activeExag
+            : Math.max(1, exaggerationRef.current);
+        const meters = Math.round(raw / div);
+        if (!Number.isFinite(meters)) return;
+        el.textContent = formatElevationLabel(meters);
+        el.style.display = 'flex';
+        el.style.color = meters < 0 ? '#b7dbf4' : '#d1d1d6';
+      } catch {
+        // Ignore terrain query before tiles finish loading
+      }
+    };
+
+    const handleMouseMove = (e: MapMouseEvent) => {
+      const now = performance.now();
+      if (now - lastElevAt >= 160) {
+        lastElevAt = now;
+        updateElevation(e.lngLat.lng, e.lngLat.lat);
+      } else {
+        pendingLngLat = { lng: e.lngLat.lng, lat: e.lngLat.lat };
+        if (elevTimer === null) {
+          elevTimer = window.setTimeout(() => {
+            elevTimer = null;
+            if (pendingLngLat) {
+              lastElevAt = performance.now();
+              updateElevation(pendingLngLat.lng, pendingLngLat.lat);
+              pendingLngLat = null;
+            }
+          }, 160);
+        }
+      }
+    };
+
+    const handleMoveEnd = () => {
+      scheduleCompass();
+      const c = map.getCenter();
+      updateElevation(c.lng, c.lat);
+    };
+
+    updateCompass();
+    if (map.isStyleLoaded()) {
+      const c = map.getCenter();
+      updateElevation(c.lng, c.lat);
+    }
+
+    map.on('rotate', scheduleCompass);
+    map.on('move', scheduleCompass);
+    map.on('moveend', handleMoveEnd);
+    map.on('mousemove', handleMouseMove);
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (elevTimer !== null) window.clearTimeout(elevTimer);
+      map.off('rotate', scheduleCompass);
+      map.off('move', scheduleCompass);
+      map.off('moveend', handleMoveEnd);
+      map.off('mousemove', handleMouseMove);
+    };
+  }, [map]);
 
   useEffect(() => {
     if (!layersOpen) return;
@@ -390,15 +489,17 @@ export function MapControls({
         dimmed ? 'opacity-50 hover:opacity-100 focus-within:opacity-100' : ''
       }`}
     >
-      {liveElevation && !layersOpen && (
+      {(map || liveElevation) && !layersOpen && (
         <div
+          ref={elevationPillRef}
           aria-live="polite"
           title="실시간 해발고도"
-          className={`glass-island flex h-7 items-center rounded-full px-2.5 text-[10px] font-medium tabular-nums ${
+          style={{ display: liveElevation ? 'flex' : 'none' }}
+          className={`glass-island h-7 items-center rounded-full px-2.5 text-[10px] font-medium tabular-nums ${
             isBelowSea ? 'text-[#b7dbf4]' : 'text-[#d1d1d6]'
           }`}
         >
-          {formatElevationLabel(liveElevation.elevationMeters)}
+          {liveElevation ? formatElevationLabel(liveElevation.elevationMeters) : ''}
         </div>
       )}
 
@@ -423,6 +524,7 @@ export function MapControls({
             <Minus className="h-4 w-4" />
           </button>
           <button
+            ref={compassBtnRef}
             type="button"
             onClick={onResetNorth}
             aria-label="정북 방향으로 정렬"
@@ -430,6 +532,7 @@ export function MapControls({
             className={iconBtnClass}
           >
             <Compass
+              ref={compassIconRef}
               className="h-4 w-4 transition-transform duration-150"
               style={{ transform: `rotate(${-bearing}deg)` }}
             />

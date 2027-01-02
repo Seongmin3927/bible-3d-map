@@ -377,3 +377,18 @@
   3. `MapControls.tsx`: 열린 레이어 팝오버 뒤로 `해발 +738m` 뱃지가 비치던 문제 → `!layersOpen` 시 숨김 + 팝오버 `z-40 bg-[#101016]/[0.95]`.
   4. `SceneViewerShell.tsx` · `RegionSwitcher.tsx`: `설정`/시대 드롭다운 오픈 시 핫스팟 핀 비침(`opacity-0` + 팝오버 `bg-[#101016]/[0.95]`) 및 `272px` 드로어에서 `출애굽 8` 우측 잘림(`grid-cols-4` 단일행 압축) 교정.
 - **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **17/17 파일 · 77/77 테스트**, `tsc --noEmit` 0오류, Vite 빌드 + 정적 SEO 68페이지 + `dist/manifest.webmanifest` `"display": "standalone"`), 3개 뷰포트(`1280×800` · `768×1024` · `390×844`) 콘솔/WebGL/GLSL/404 오류 **0건**(`read_file` 직접 검수 완료).
+
+## [DBG-035] M28.5 실시간 버벅임 제거 · 여정 다큐멘터리 스포트라이트 · 고대 가도 이동 마커 (2027-01-02)
+- **배경/증상**:
+  1. 지도 드래그/마우스 이동 시 `App.tsx` 루트 리렌더링(80ms/120ms), `.maplibregl-canvas` CSS `filter`(오프스크린 프레임버퍼 복사), 여정 정지 상태의 75ms `line-dasharray` 강제 리페인트(초당 13.3회)로 버벅임 발생.
+  2. 여정 실행 시 고채도 위성 배경과 비관련 지명 마커가 시선을 분산시켜 몰입감 저하.
+  3. 단계 이동 시 원형 마커가 고대 가도를 따라 미끄러지듯 이동하는 연출 및 속도 조절 부재.
+- **조치**:
+  - **성능 파이프라인**: `index.css`(CSS `filter` 전면 제거, `blur(28→14px)` 경량화), `mapStyle.ts`(`raster-saturation`/`contrast`/`brightness-max`/`hue-rotate` 네이티브 GPU 페인트), `Map3DView.tsx`(`pixelRatio <= 1.5`, `maxTileCacheSize: 160`, `refreshExpiredTiles: false`, `fadeDuration: 0`, 조건부 리스너 바인딩), `MapControls.tsx`(`map` 직접 DOM 구독으로 조작 중 루트 리렌더링 **0회**), `PlaceMarkers.tsx`(`110ms` 스로틀링), `RouteOverlayLayer.tsx`(75ms 점선 리페인트 루프 전면 제거).
+  - **여정 스포트라이트 모드**: `applyBasemapColorGrading` 다큐멘터리 톤다운 + `bible-route-dim-layer` 지역 링 스포트라이트 마스크 + 여정 외 지명 마커 자동 숨김 + `TourPlayerBar` **`집중 모드` / `위성 원본`** 1클릭 토글.
+  - **고대 가도 추종 이동 마커 & 2단계 카메라**: `src/utils/routePathing.ts`(`ancient-roads.geojson` Dijkstra 스냅 + 해상 아크 + 호 길이 등속 보간 + 2링 스포트라이트 마스크) + `routePathing.test.ts`(6개 테스트), 발광 원형 이동 마커 + `0.5x / 1x / 2x` 속도 조절 + 일시정지/다시 보기 + `App.tsx` 2단계 구간 카메라 연출.
+- **검수 중 발견·수정**:
+  - `RouteOverlayLayer.tsx`: `map.isStyleLoaded()`가 타일 수신 중 `false`를 반환해 `집중 모드 → 위성 원본` 토글 시 마스크 갱신이 지연되던 버그 → `map.getStyle()` 검사 + `setLayoutProperty(DIM_LAYER_ID, 'visibility', journeyFocusMode ? 'visible' : 'none')` 즉시 전환으로 완전 해소.
+  - `routePathing.ts`: 스포트라이트 외곽 링을 전지구(`±179.9°/±84°`)에서 지역 링(`cx ± max(22, span*8)`)으로 축소.
+- **정직한 잔여 메모**: `pitch > 74°` 급경사 눈높이 시점에서 사해·요단강 해저 음(-)고도 DEM 타일 경계에 나타나는 소형 검은 수평 슬리버는 **`위성 원본`(마스크 OFF)에서도 동일하게 재현**되는 MapLibre v5 `globe` + `raster-dem` 기존 렌더링 특성(M28.5 무관).
+- **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **18/18 파일 · 83/83 테스트**, `tsc --noEmit` 0오류, Vite 빌드 4.68s + SEO 68페이지), `1280×800` · `390×844` 시각 검증 콘솔/WebGL/GLSL/404 오류 **0건**(`read_file` 직접 검수).

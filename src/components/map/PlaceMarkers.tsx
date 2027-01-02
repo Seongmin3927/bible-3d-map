@@ -13,6 +13,8 @@ export interface PlaceMarkersProps {
   labelScale?: FontScale;
   labelMode?: LabelMode;
   showModernSubtitle?: boolean;
+  journeyPlaceIds?: ReadonlySet<string> | null;
+  journeyFocusMode?: boolean;
 }
 
 interface MarkerEntry {
@@ -339,18 +341,26 @@ export function PlaceMarkers({
   onSelectPlace,
   labelScale = 'md',
   labelMode = 'ko',
+  journeyPlaceIds = null,
+  journeyFocusMode = false,
 }: PlaceMarkersProps) {
   const markersRef = useRef<Map<string, MarkerEntry>>(new Map());
   const onSelectRef = useRef(onSelectPlace);
   const selectedIdRef = useRef(selectedPlaceId);
   const labelScaleRef = useRef(labelScale);
   const labelModeRef = useRef(labelMode);
+  const journeyIdsRef = useRef(journeyPlaceIds);
+  const journeyFocusRef = useRef(journeyFocusMode);
   const declutterRafRef = useRef<number | null>(null);
+  const declutterTimerRef = useRef<number | null>(null);
+  const lastDeclutterAtRef = useRef(0);
 
   onSelectRef.current = onSelectPlace;
   selectedIdRef.current = selectedPlaceId;
   labelScaleRef.current = labelScale;
   labelModeRef.current = labelMode;
+  journeyIdsRef.current = journeyPlaceIds;
+  journeyFocusRef.current = journeyFocusMode;
 
   const scheduleDeclutter = useRef<() => void>(() => {});
   scheduleDeclutter.current = () => {
@@ -359,6 +369,7 @@ export function PlaceMarkers({
 
     declutterRafRef.current = window.requestAnimationFrame(() => {
       declutterRafRef.current = null;
+      lastDeclutterAtRef.current = performance.now();
       const entries = Array.from(markersRef.current.values());
       if (entries.length === 0) return;
 
@@ -368,6 +379,10 @@ export function PlaceMarkers({
       const pinOffsetBottom = 35; // stem + pin height above [lng, lat]
       const padX = 5;
       const padY = 4;
+      const hideOutside =
+        journeyFocusRef.current &&
+        journeyIdsRef.current !== null &&
+        journeyIdsRef.current.size > 0;
 
       // Sort: selected first, then well-known priority landmarks
       entries.sort((a, b) => {
@@ -383,6 +398,11 @@ export function PlaceMarkers({
 
       for (const entry of entries) {
         const isSelected = entry.place.id === selectedIdRef.current;
+        if (hideOutside && !isSelected && !journeyIdsRef.current!.has(entry.place.id)) {
+          entry.root.style.display = 'none';
+          continue;
+        }
+        entry.root.style.display = 'inline-flex';
         if (labelModeRef.current === 'hidden' && !isSelected) {
           entry.label.dataset.decluttered = 'true';
           entry.label.style.opacity = '0';
@@ -440,19 +460,42 @@ export function PlaceMarkers({
     };
   }, [map]);
 
-  // Re-run label collision decluttering as the camera moves/zooms
+  // Re-run label collision decluttering (throttled 110ms during move/zoom, immediate on settle)
   useEffect(() => {
     if (!map) return;
-    const onCameraUpdate = () => scheduleDeclutter.current();
-    map.on('move', onCameraUpdate);
-    map.on('zoom', onCameraUpdate);
-    map.on('moveend', onCameraUpdate);
-    map.on('resize', onCameraUpdate);
+    const onMoveThrottled = () => {
+      const elapsed = performance.now() - lastDeclutterAtRef.current;
+      if (elapsed >= 110) {
+        scheduleDeclutter.current();
+      } else if (declutterTimerRef.current === null) {
+        declutterTimerRef.current = window.setTimeout(() => {
+          declutterTimerRef.current = null;
+          scheduleDeclutter.current();
+        }, Math.max(0, 110 - elapsed));
+      }
+    };
+    const onSettle = () => {
+      if (declutterTimerRef.current !== null) {
+        window.clearTimeout(declutterTimerRef.current);
+        declutterTimerRef.current = null;
+      }
+      scheduleDeclutter.current();
+    };
+    map.on('move', onMoveThrottled);
+    map.on('zoom', onMoveThrottled);
+    map.on('moveend', onSettle);
+    map.on('zoomend', onSettle);
+    map.on('resize', onSettle);
     return () => {
-      map.off('move', onCameraUpdate);
-      map.off('zoom', onCameraUpdate);
-      map.off('moveend', onCameraUpdate);
-      map.off('resize', onCameraUpdate);
+      if (declutterTimerRef.current !== null) {
+        window.clearTimeout(declutterTimerRef.current);
+        declutterTimerRef.current = null;
+      }
+      map.off('move', onMoveThrottled);
+      map.off('zoom', onMoveThrottled);
+      map.off('moveend', onSettle);
+      map.off('zoomend', onSettle);
+      map.off('resize', onSettle);
     };
   }, [map]);
 
@@ -501,13 +544,13 @@ export function PlaceMarkers({
     scheduleDeclutter.current();
   }, [map, places]);
 
-  // Update visual selection, label scale & label mode in place without rebuilding DOM markers
+  // Update visual selection, label scale, label mode & journey focus filter in place
   useEffect(() => {
     for (const [id, entry] of markersRef.current.entries()) {
       applyMarkerVisualState(entry, id === selectedPlaceId, labelScale, labelMode);
     }
     scheduleDeclutter.current();
-  }, [selectedPlaceId, labelScale, labelMode]);
+  }, [selectedPlaceId, labelScale, labelMode, journeyPlaceIds, journeyFocusMode]);
 
   return null;
 }

@@ -1,0 +1,464 @@
+export type LngLat = [number, number];
+export type TravelSpeed = 0.5 | 1 | 2;
+
+export interface AncientRoadLine {
+  id: string;
+  coords: LngLat[];
+}
+
+interface GeoJsonRoadFeature {
+  properties?: { id?: string };
+  geometry?: { type?: string; coordinates?: unknown };
+}
+
+interface GeoJsonFeatureCollection {
+  features?: GeoJsonRoadFeature[];
+}
+
+let cachedRoadsPromise: Promise<AncientRoadLine[]> | null = null;
+let cachedRoadsSync: AncientRoadLine[] | null = null;
+
+function isValidLngLat(raw: unknown): raw is LngLat {
+  return (
+    Array.isArray(raw) &&
+    raw.length >= 2 &&
+    typeof raw[0] === 'number' &&
+    typeof raw[1] === 'number' &&
+    Number.isFinite(raw[0]) &&
+    Number.isFinite(raw[1])
+  );
+}
+
+/**
+ * Fetches and caches `/data/geography/ancient-roads.geojson` once per session.
+ */
+export function loadAncientRoads(): Promise<AncientRoadLine[]> {
+  if (cachedRoadsSync) return Promise.resolve(cachedRoadsSync);
+  if (cachedRoadsPromise) return cachedRoadsPromise;
+  if (typeof fetch !== 'function') return Promise.resolve([]);
+
+  cachedRoadsPromise = fetch('/data/geography/ancient-roads.geojson')
+    .then(async (res) => {
+      if (!res.ok) return [];
+      const data = (await res.json()) as GeoJsonFeatureCollection;
+      const roads: AncientRoadLine[] = [];
+      for (const feat of data.features ?? []) {
+        if (feat.geometry?.type !== 'LineString' || !Array.isArray(feat.geometry.coordinates)) {
+          continue;
+        }
+        const coords = feat.geometry.coordinates
+          .filter(isValidLngLat)
+          .map((c) => [c[0], c[1]] as LngLat);
+        if (coords.length >= 2) {
+          roads.push({
+            id: feat.properties?.id ?? `road-${roads.length}`,
+            coords,
+          });
+        }
+      }
+      cachedRoadsSync = roads;
+      return roads;
+    })
+    .catch(() => {
+      cachedRoadsPromise = null;
+      return [];
+    });
+
+  return cachedRoadsPromise;
+}
+
+/** Approximate degree distance corrected for latitude cos-scaling. */
+export function scaledDist(a: LngLat, b: LngLat): number {
+  const midLatRad = (((a[1] + b[1]) * 0.5) * Math.PI) / 180;
+  const dx = (b[0] - a[0]) * Math.max(0.25, Math.cos(midLatRad));
+  const dy = b[1] - a[1];
+  return Math.hypot(dx, dy);
+}
+
+/** Approximate great-circle distance in km (used for travel duration tuning). */
+export function approxDistanceKm(a: LngLat, b: LngLat): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b[1] - a[1]);
+  const dLng = toRad(b[0] - a[0]);
+  const sinDLat = Math.sin(dLat / 2);
+  const sinDLng = Math.sin(dLng / 2);
+  const h =
+    sinDLat * sinDLat +
+    Math.cos(toRad(a[1])) * Math.cos(toRad(b[1])) * sinDLng * sinDLng;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+}
+
+function buildQuadraticArc(from: LngLat, to: LngLat, archFactor: number, maxOffset: number, steps: number): LngLat[] {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-5) return [from, to];
+
+  const offset = Math.min(maxOffset, len * archFactor);
+  // Perpendicular normal
+  const nx = -dy / len;
+  const ny = dx / len;
+  const ctrl: LngLat = [
+    (from[0] + to[0]) * 0.5 + nx * offset,
+    (from[1] + to[1]) * 0.5 + ny * offset,
+  ];
+
+  const out: LngLat[] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const inv = 1 - t;
+    out.push([
+      inv * inv * from[0] + 2 * inv * t * ctrl[0] + t * t * to[0],
+      inv * inv * from[1] + 2 * inv * t * ctrl[1] + t * t * to[1],
+    ]);
+  }
+  return out;
+}
+
+interface RoadProjection {
+  roadIdx: number;
+  segIdx: number;
+  t: number;
+  point: LngLat;
+  dist: number;
+}
+
+function projectOntoRoads(target: LngLat, roads: readonly AncientRoadLine[]): RoadProjection | null {
+  let best: RoadProjection | null = null;
+  for (let r = 0; r < roads.length; r += 1) {
+    const coords = roads[r].coords;
+    for (let s = 0; s < coords.length - 1; s += 1) {
+      const a = coords[s];
+      const b = coords[s + 1];
+      const midLatRad = (((a[1] + b[1]) * 0.5) * Math.PI) / 180;
+      const cosLat = Math.max(0.25, Math.cos(midLatRad));
+      const abx = (b[0] - a[0]) * cosLat;
+      const aby = b[1] - a[1];
+      const lenSq = abx * abx + aby * aby;
+      let t = 0;
+      if (lenSq > 1e-12) {
+        const apx = (target[0] - a[0]) * cosLat;
+        const apy = target[1] - a[1];
+        t = Math.max(0, Math.min(1, (apx * abx + apy * aby) / lenSq));
+      }
+      const pt: LngLat = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      const d = scaledDist(target, pt);
+      if (!best || d < best.dist) {
+        best = { roadIdx: r, segIdx: s, t, point: pt, dist: d };
+      }
+    }
+  }
+  return best;
+}
+
+function chaikinSmooth(coords: readonly LngLat[]): LngLat[] {
+  if (coords.length < 3) return [...coords];
+  const out: LngLat[] = [coords[0]];
+  for (let i = 0; i < coords.length - 1; i += 1) {
+    const a = coords[i];
+    const b = coords[i + 1];
+    out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+    out.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+  }
+  out.push(coords[coords.length - 1]);
+  return out;
+}
+
+function computePathLength(coords: readonly LngLat[]): number {
+  let total = 0;
+  for (let i = 0; i < coords.length - 1; i += 1) {
+    total += scaledDist(coords[i], coords[i + 1]);
+  }
+  return total;
+}
+
+/**
+ * Builds an ancient-road-snapped path for `'walk'` legs (Dijkstra over road network +
+ * light smoothing + detour guard) or a smooth maritime arc for `'sea'` legs.
+ */
+export function buildSnappedLegPath(
+  from: LngLat,
+  to: LngLat,
+  travelMode: 'walk' | 'sea',
+  roads: readonly AncientRoadLine[],
+): LngLat[] {
+  const directDist = scaledDist(from, to);
+  if (directDist < 1e-4) return [from, to];
+
+  if (travelMode === 'sea') {
+    return buildQuadraticArc(from, to, 0.09, 0.6, 28);
+  }
+
+  const fallback = () => buildQuadraticArc(from, to, 0.055, 0.22, 20);
+  if (roads.length === 0) return fallback();
+
+  const startProj = projectOntoRoads(from, roads);
+  const endProj = projectOntoRoads(to, roads);
+  const MAX_SNAP_DIST = 0.42; // ~42 km
+  if (!startProj || !endProj || startProj.dist > MAX_SNAP_DIST || endProj.dist > MAX_SNAP_DIST) {
+    return fallback();
+  }
+
+  // Fast path: same road segment
+  if (startProj.roadIdx === endProj.roadIdx && startProj.segIdx === endProj.segIdx) {
+    return [from, startProj.point, endProj.point, to];
+  }
+
+  // Build undirected graph of all road vertices + cross-road intersections within 0.18 deg
+  const nodes: LngLat[] = [];
+  const adj: Array<Array<{ to: number; w: number }>> = [];
+  const roadNodeOffsets: number[] = [];
+
+  const addNode = (pt: LngLat) => {
+    const id = nodes.length;
+    nodes.push(pt);
+    adj.push([]);
+    return id;
+  };
+  const connect = (a: number, b: number, w: number) => {
+    adj[a].push({ to: b, w });
+    adj[b].push({ to: a, w });
+  };
+
+  for (let r = 0; r < roads.length; r += 1) {
+    roadNodeOffsets.push(nodes.length);
+    const coords = roads[r].coords;
+    for (let i = 0; i < coords.length; i += 1) {
+      const idx = addNode(coords[i]);
+      if (i > 0) {
+        connect(idx - 1, idx, scaledDist(coords[i - 1], coords[i]));
+      }
+    }
+  }
+
+  // Connect nearby vertices across different roads (e.g. Via Maris <-> Way of the Patriarchs)
+  const INTERSECT_DIST = 0.18;
+  for (let r1 = 0; r1 < roads.length; r1 += 1) {
+    const o1 = roadNodeOffsets[r1];
+    const l1 = roads[r1].coords.length;
+    for (let r2 = r1 + 1; r2 < roads.length; r2 += 1) {
+      const o2 = roadNodeOffsets[r2];
+      const l2 = roads[r2].coords.length;
+      for (let i = 0; i < l1; i += 1) {
+        for (let j = 0; j < l2; j += 1) {
+          const d = scaledDist(nodes[o1 + i], nodes[o2 + j]);
+          if (d <= INTERSECT_DIST) {
+            connect(o1 + i, o2 + j, d);
+          }
+        }
+      }
+    }
+  }
+
+  const startNode = addNode(startProj.point);
+  const startSegA = roadNodeOffsets[startProj.roadIdx] + startProj.segIdx;
+  connect(startNode, startSegA, scaledDist(startProj.point, nodes[startSegA]));
+  connect(startNode, startSegA + 1, scaledDist(startProj.point, nodes[startSegA + 1]));
+
+  const endNode = addNode(endProj.point);
+  const endSegA = roadNodeOffsets[endProj.roadIdx] + endProj.segIdx;
+  connect(endNode, endSegA, scaledDist(endProj.point, nodes[endSegA]));
+  connect(endNode, endSegA + 1, scaledDist(endProj.point, nodes[endSegA + 1]));
+
+  // Dijkstra shortest path
+  const n = nodes.length;
+  const dist = new Float64Array(n).fill(Infinity);
+  const prev = new Int32Array(n).fill(-1);
+  const visited = new Uint8Array(n);
+  dist[startNode] = 0;
+
+  for (let step = 0; step < n; step += 1) {
+    let u = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < n; i += 1) {
+      if (!visited[i] && dist[i] < bestD) {
+        bestD = dist[i];
+        u = i;
+      }
+    }
+    if (u === -1 || u === endNode) break;
+    visited[u] = 1;
+    for (const edge of adj[u]) {
+      const nd = bestD + edge.w;
+      if (nd < dist[edge.to]) {
+        dist[edge.to] = nd;
+        prev[edge.to] = u;
+      }
+    }
+  }
+
+  if (!Number.isFinite(dist[endNode])) {
+    return fallback();
+  }
+
+  const pathNodes: LngLat[] = [];
+  for (let cur = endNode; cur !== -1; cur = prev[cur]) {
+    pathNodes.push(nodes[cur]);
+  }
+  pathNodes.reverse();
+
+  const fullPath: LngLat[] = [from, ...pathNodes, to];
+  const snappedLen = computePathLength(fullPath);
+
+  // Reject unnatural detours (> 1.95x direct distance + small grace buffer)
+  if (snappedLen > Math.max(directDist * 1.95, directDist + 0.35)) {
+    return fallback();
+  }
+
+  const smoothedInterior = chaikinSmooth(pathNodes);
+  return [from, ...smoothedInterior, to];
+}
+
+/**
+ * Constant arc-length progress sampler (`t` in `[0, 1]`).
+ */
+export function samplePathAtProgress(
+  coords: readonly LngLat[],
+  t: number,
+): { point: LngLat; partialCoords: LngLat[]; bearingDeg: number } {
+  if (coords.length === 0) {
+    return { point: [0, 0], partialCoords: [], bearingDeg: 0 };
+  }
+  if (coords.length === 1) {
+    return { point: coords[0], partialCoords: [coords[0]], bearingDeg: 0 };
+  }
+
+  const clampedT = Math.max(0, Math.min(1, t));
+  const cum: number[] = [0];
+  let total = 0;
+  for (let i = 0; i < coords.length - 1; i += 1) {
+    total += scaledDist(coords[i], coords[i + 1]);
+    cum.push(total);
+  }
+
+  if (total < 1e-8) {
+    return { point: coords[coords.length - 1], partialCoords: [...coords], bearingDeg: 0 };
+  }
+
+  const target = clampedT * total;
+  let seg = 0;
+  while (seg < coords.length - 2 && cum[seg + 1] < target) {
+    seg += 1;
+  }
+
+  const segLen = cum[seg + 1] - cum[seg];
+  const localT = segLen > 1e-10 ? Math.max(0, Math.min(1, (target - cum[seg]) / segLen)) : 0;
+  const a = coords[seg];
+  const b = coords[seg + 1];
+  const point: LngLat = [
+    a[0] + (b[0] - a[0]) * localT,
+    a[1] + (b[1] - a[1]) * localT,
+  ];
+  const partialCoords: LngLat[] = [...coords.slice(0, seg + 1), point];
+  const bearingDeg = (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI;
+  return { point, partialCoords, bearingDeg };
+}
+
+function cross(o: LngLat, a: LngLat, b: LngLat): number {
+  return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+}
+
+function convexHull(points: readonly LngLat[]): LngLat[] {
+  const sorted = [...points].sort((a, b) => (a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1]));
+  if (sorted.length <= 2) return sorted;
+
+  const lower: LngLat[] = [];
+  for (const p of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
+      lower.pop();
+    }
+    lower.push(p);
+  }
+  const upper: LngLat[] = [];
+  for (let i = sorted.length - 1; i >= 0; i -= 1) {
+    const p = sorted[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
+      upper.pop();
+    }
+    upper.push(p);
+  }
+  lower.pop();
+  upper.pop();
+  return [...lower, ...upper];
+}
+
+/**
+ * Generates a guaranteed-simple world dimming polygon with a smooth clockwise oval hole
+ * framing the active journey (zero self-intersection on zig-zag routes).
+ */
+export function buildSpotlightMaskGeoJson(
+  allCoords: readonly LngLat[],
+): GeoJSON.FeatureCollection {
+  if (allCoords.length < 2) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  for (const [lng, lat] of allCoords) {
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  }
+
+  const hull = convexHull(allCoords);
+  const cx = (minLng + maxLng) * 0.5;
+  const cy = (minLat + maxLat) * 0.5;
+  const spanLng = Math.max(0.4, maxLng - minLng);
+  const spanLat = Math.max(0.4, maxLat - minLat);
+  const margin = Math.max(0.28, Math.min(1.45, Math.max(spanLng, spanLat) * 0.24));
+
+  // Build smooth clockwise hole around expanded convex hull radial envelope (36 samples)
+  const sampleCount = 36;
+  const hole: LngLat[] = [];
+  for (let i = 0; i < sampleCount; i += 1) {
+    // Negative angle stepping = clockwise winding (opposite of CCW outer ring)
+    const theta = (-i / sampleCount) * Math.PI * 2;
+    const dx = Math.cos(theta);
+    const dy = Math.sin(theta);
+
+    // Support distance of hull in direction (dx, dy)
+    let maxProj = Math.hypot(spanLng, spanLat) * 0.28;
+    for (const p of hull) {
+      const proj = (p[0] - cx) * dx + (p[1] - cy) * dy;
+      if (proj > maxProj) maxProj = proj;
+    }
+    const r = maxProj + margin;
+    const lng = Math.max(-178, Math.min(178, cx + dx * r * 1.12));
+    const lat = Math.max(-82, Math.min(82, cy + dy * r * 0.92));
+    hole.push([lng, lat]);
+  }
+  hole.push([hole[0][0], hole[0][1]]);
+
+  // Large regional outer ring (avoids MapLibre globe/DEM horizon clipping artifacts at steep 3D pitch)
+  const outerHalfLng = Math.max(22, spanLng * 8);
+  const outerHalfLat = Math.max(16, spanLat * 8);
+  const oMinLng = Math.max(-175, cx - outerHalfLng);
+  const oMaxLng = Math.min(175, cx + outerHalfLng);
+  const oMinLat = Math.max(-78, cy - outerHalfLat);
+  const oMaxLat = Math.min(78, cy + outerHalfLat);
+  const outer: LngLat[] = [
+    [oMinLng, oMinLat],
+    [oMaxLng, oMinLat],
+    [oMaxLng, oMaxLat],
+    [oMinLng, oMaxLat],
+    [oMinLng, oMinLat],
+  ];
+
+  return {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [outer, hole],
+        },
+      },
+    ],
+  };
+}

@@ -505,3 +505,17 @@
     1. **`USE_INSTANCING` 누락 (`jerusalemShaders.ts:546-565`, `sharedShaders.ts:263`)**: `createNaturalQuarryRockMaterial`·`createWaveWaterMaterial` 버텍스 셰이더에 인스턴싱 분기가 없어 다윗 사면 바위 58개와 성전 물두멍 수면 10개가 원점 `(0,0,0)`에 그려지며 그림자만 제자리에 투사됨!
     2. **헤롯 성벽 리본 `mWall.clone()` 유니폼 분리 (`jerusalemArchitecture.ts:1116`)**: `ShaderMaterial.clone()`이 공유 유니폼을 깊은 복사해 노을(`qa_2`)에서 리본만 청회색 주간 톤으로 고정됨 → 새 `createHerodianAshlarMaterial` 생성 또는 공유 유니폼 재연결.
   - **주요 잔여 P2**: (1) `index.css:87-89` `.btn-primary-apple` 180ms `background-color` transition 제거(활성 필 검정/검정 해소), (2) `SceneViewerShell.tsx:913-920` 시대 전환 시 `flyAnimRef.current = null`, (3) `hezekiahWorld.ts:386-391` 터널 가이드 `depthTest: false`가 리본·성벽을 덮음(은은하게/가려진 구간 위주), (4) 테라스 석축 단구간 지형 추종 + 느헤미야 사면 테라스/바위 추가, (5) 솔로몬 내뜰 회랑 지붕 지지·밑면 보존, (6) SE 외벽 코핑 기울기 span 교정, (7) 히스기야 터널 ON `251,028 tris <= 250k` 테스트·인스턴싱 셰이더 테스트 추가.
+
+## [DBG-045] 전 맵 수계 고도화(사해 연속화·훌라호·자연 곡류 하천) & 1인칭 원판/도시 핀 지형 접지 (2027-01-02)
+- **증상**: (1) 요단강 등 강줄기가 직선적으로 표시됨, (2) 사해 북·남 분지가 분리되어 중간이 빈 땅으로 노출됨, (3) 1인칭 여정 시 이동 원판(HTML DOM Marker)이 지형·경로 위에 붕 뜸, (4) 화면 이동/틸트 시 도시 핀이 공중에 뜨는 현상.
+- **조치 (로컬 커밋, 미푸시)**:
+  - **`scripts/build-water-polygons.mjs` & `public/data/geography/water-polygons.geojson` (377.9 KB)**: 사해 북·남 분지를 역사적 **린치 해협(Lynch Strait)**(리산 반도 서쪽)으로 단일 비자기교차 폴리곤 병합(`71 pts, selfIntersections: 0`) + 성경 시대 **훌라호(Lake Hula)** 추가. 전 맵 자연 호수 10개 검증(현대 댐/저수지 제외).
+  - **`scripts/build-rivers.mjs` / `public/data/geography/ne-rivers.geojson` (82.9 KB, 128개 하천) / `public/data/geography/waterways.geojson` (130.3 KB < 250 KB)**: Natural Earth 1:10m(유프라테스 `343 pts`·티그리스 `306 pts`·나일 `185 pts` 및 지중해~메소포타미아 전역, 현대 수에즈/이스마일리야 운하 제외) + OSM 실제 중심선(요단강 `289 pts`·야르묵 `235 pts`·얍복/자르카 `130 pts` 요단강 합류까지 복원·아르논/와디 무집 `74 pts`·기손 `60 pts` + 엘라/아얄론/아골/기드론 계곡 4곳)으로 전면 교체.
+  - **`src/components/map/mapStyle.ts` & `Map3DView.tsx` & `AttributionModal.tsx`**: `BASE_RIVERS_LAYER_ID`(`ne-rivers.geojson`) + `BIBLICAL_RIVERS_LAYER_ID`(`waterways.geojson`)를 **`WATER_FILL_LAYER_ID`·`WATER_LINE_LAYER_ID` 아래로 배치**하여 하천이 호수·바다 위로 침범하지 않도록 정리, 5개 대기 프리셋·집중 모드 색상 일괄 연동, `AttributionModal` 출처 갱신.
+  - **`src/components/map/RouteOverlayLayer.tsx`**: 1인칭 이동 원판(HTML DOM `Marker`) 제거 → **네이티브 WebGL `circle` 레이어(`bible-route-traveler-halo-layer`·`bible-route-traveler-core-layer`, `circle-pitch-alignment: 'map'`, `circle-pitch-scale: 'viewport'`)**로 전환해 경로와 동일 렌더 패스로 지형에 완벽 밀착. 스텝 배지 `subpixelPositioning: true` 및 DEM 타일/렌더/idle 재동기화 추가.
+  - **`src/components/map/PlaceMarkers.tsx`**: 모든 도시 핀 `subpixelPositioning: true`, **네이티브 WebGL 지형 앵커 도트(`place-ground-anchors-layer`, `circle-pitch-alignment: 'map'`)** 추가, `aws-terrain` `sourcedata`/`render`(이동·dirty 시)/`idle`에서 `Marker._update()` 재투영으로 팬·줌·틸트 시 공중 부유 제거.
+- **검증**:
+  - `validate:content`: 60장소(60 verified), 8투어, 55지형, 0경고.
+  - `vitest run`: 17/18 통과(`routePathing.test.ts` 병렬 부하 타이밍 `174ms` → 단독 재실행 **16/16, 42ms** 통과).
+  - `tsc --noEmit`: 0오류 / `npm run build`: 성공(`index-UPH5cLzv.js`, SEO 60+8페이지).
+  - 브라우저 시각 검증(`http://localhost:4173/`, `1280×720`, 콘솔/WebGL/HTTP 4xx·5xx **0건**, 5장 전수 `read_file` 검수): 사해 단일 수면·요단강 곡류·훌라/갈릴리/야르묵·나일 삼각주·유프라테스/티그리스 하구 클리핑·1인칭 `2.1/25.6km` 이동 원판 밀착·전 핀 지형 앵커 도트 접지 모두 확인. (경미한 잔여 메모: `step_10.png`에서 `베들레헴` 라벨이 `예루살렘` 핀과 살짝 근접 중첩됨 — 추후 라벨 충돌 박스에 핀 원 반경 반영 고려.)

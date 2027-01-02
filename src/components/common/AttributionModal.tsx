@@ -9,10 +9,10 @@ export interface AttributionModalProps {
 const DATA_SOURCES = [
   {
     icon: Layers,
-    title: 'Natural Earth 해안선·바다·호수 벡터',
+    title: 'Natural Earth 해안선·호수·하천 & OSM 수계 벡터',
     detail:
-      'Natural Earth 1:50m Ocean & 1:10m Lakes (현대 인공 댐·저수지를 제외한 성경 시대 자연 수계·해안선).',
-    license: 'Public Domain',
+      'Natural Earth 1:50m Ocean · 1:10m Lakes & Rivers (현대 인공 댐·저수지·운하를 제외한 성경 시대 자연 수계·해안선) 및 이스라엘·요단 수계/와디 OpenStreetMap 중심선.',
+    license: 'Public Domain / ODbL 1.0',
   },
   {
     icon: Mountain,

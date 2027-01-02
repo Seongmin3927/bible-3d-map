@@ -384,7 +384,10 @@ export function Map3DView({
 
       const sourceId = meta.sourceId;
       const isTerrainError = sourceId === AWS_TERRARIUM_SOURCE_ID;
-      const isBasemapError = sourceId === 'ne-water-polygons' || sourceId === 'base-rivers';
+      const isBasemapError =
+        sourceId === 'ne-water-polygons' ||
+        sourceId === 'base-rivers' ||
+        sourceId === 'biblical-rivers';
       const isTileError = Boolean(meta.tile) || isTerrainError || isBasemapError;
 
       if (!isTileError) return;

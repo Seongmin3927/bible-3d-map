@@ -1,7 +1,15 @@
 import { useEffect, useRef } from 'react';
-import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
+import maplibregl, {
+  type GeoJSONSource,
+  type Map as MapLibreMap,
+  type Marker,
+} from 'maplibre-gl';
 import type { BiblePlace, FontScale, PlaceCategory } from '../../types/bibleMap';
 import { CATEGORY_META } from '../common/placeMeta';
+import { AWS_TERRARIUM_SOURCE_ID } from './mapStyle';
+
+const GROUND_ANCHOR_SRC = 'place-ground-anchors-src';
+const GROUND_ANCHOR_LAYER = 'place-ground-anchors-layer';
 
 export type LabelMode = 'ko-en' | 'ko' | 'hidden';
 
@@ -296,6 +304,7 @@ function createMarkerEntry(
     marker: new maplibregl.Marker({
       element: root,
       anchor: 'bottom',
+      subpixelPositioning: true,
     }).setLngLat([place.lng, place.lat]),
     root,
     inner,
@@ -334,6 +343,59 @@ function createMarkerEntry(
   return entry;
 }
 
+function syncGroundAnchors(
+  map: MapLibreMap,
+  places: readonly BiblePlace[],
+  selectedPlaceId: string | null,
+  journeyPlaceIds: ReadonlySet<string> | null,
+  journeyFocusMode: boolean,
+): void {
+  try {
+    if (!map.getStyle()) return;
+    const hideOutside =
+      journeyFocusMode && journeyPlaceIds !== null && journeyPlaceIds.size > 0;
+    const features: GeoJSON.Feature[] = [];
+    for (const p of places) {
+      if (hideOutside && p.id !== selectedPlaceId && !journeyPlaceIds!.has(p.id)) {
+        continue;
+      }
+      features.push({
+        type: 'Feature',
+        properties: {
+          color: p.id === selectedPlaceId ? '#f5f5f7' : CATEGORY_META[p.category].color,
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [p.lng, p.lat],
+        },
+      });
+    }
+    const fc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features };
+    const existing = map.getSource(GROUND_ANCHOR_SRC) as GeoJSONSource | undefined;
+    if (existing) {
+      existing.setData(fc);
+    } else {
+      map.addSource(GROUND_ANCHOR_SRC, { type: 'geojson', data: fc });
+      map.addLayer({
+        id: GROUND_ANCHOR_LAYER,
+        type: 'circle',
+        source: GROUND_ANCHOR_SRC,
+        paint: {
+          'circle-radius': 3.5,
+          'circle-color': ['get', 'color'],
+          'circle-stroke-width': 1.5,
+          'circle-stroke-color': 'rgba(12, 12, 16, 0.85)',
+          'circle-opacity': 0.92,
+          'circle-pitch-alignment': 'map',
+          'circle-pitch-scale': 'viewport',
+        },
+      });
+    }
+  } catch {
+    // Ignore disposed map style
+  }
+}
+
 export function PlaceMarkers({
   map,
   places,
@@ -351,9 +413,12 @@ export function PlaceMarkers({
   const labelModeRef = useRef(labelMode);
   const journeyIdsRef = useRef(journeyPlaceIds);
   const journeyFocusRef = useRef(journeyFocusMode);
+  const placesRef = useRef(places);
   const declutterRafRef = useRef<number | null>(null);
   const declutterTimerRef = useRef<number | null>(null);
   const lastDeclutterAtRef = useRef(0);
+  const terrainSyncRafRef = useRef<number | null>(null);
+  const terrainDirtyRef = useRef(false);
 
   onSelectRef.current = onSelectPlace;
   selectedIdRef.current = selectedPlaceId;
@@ -361,6 +426,7 @@ export function PlaceMarkers({
   labelModeRef.current = labelMode;
   journeyIdsRef.current = journeyPlaceIds;
   journeyFocusRef.current = journeyFocusMode;
+  placesRef.current = places;
 
   const scheduleDeclutter = useRef<() => void>(() => {});
   scheduleDeclutter.current = () => {
@@ -445,7 +511,7 @@ export function PlaceMarkers({
     });
   };
 
-  // Clear all markers when map instance changes or unmounts (StrictMode safe)
+  // Clear all markers and ground-anchor layer when map instance changes or unmounts (StrictMode safe)
   useEffect(() => {
     const entries = markersRef.current;
     return () => {
@@ -453,16 +519,86 @@ export function PlaceMarkers({
         window.cancelAnimationFrame(declutterRafRef.current);
         declutterRafRef.current = null;
       }
+      if (terrainSyncRafRef.current !== null) {
+        window.cancelAnimationFrame(terrainSyncRafRef.current);
+        terrainSyncRafRef.current = null;
+      }
       for (const entry of entries.values()) {
         entry.marker.remove();
       }
       entries.clear();
+      if (map) {
+        try {
+          if (map.getLayer(GROUND_ANCHOR_LAYER)) map.removeLayer(GROUND_ANCHOR_LAYER);
+          if (map.getSource(GROUND_ANCHOR_SRC)) map.removeSource(GROUND_ANCHOR_SRC);
+        } catch {
+          // Ignore disposed map style
+        }
+      }
     };
   }, [map]);
 
-  // Re-run label collision decluttering (throttled 110ms during move/zoom, immediate on settle)
+  // Re-run label collision decluttering & keep DOM pins tightly glued to latest DEM tile elevation
   useEffect(() => {
     if (!map) return;
+
+    const syncMarkerElevations = () => {
+      for (const entry of markersRef.current.values()) {
+        if (entry.root.style.display === 'none') continue;
+        const internal = entry.marker as unknown as { _update?: () => void };
+        if (typeof internal._update === 'function') {
+          internal._update();
+        } else {
+          entry.marker.setLngLat(entry.marker.getLngLat());
+        }
+      }
+    };
+
+    const scheduleTerrainSync = () => {
+      if (terrainSyncRafRef.current !== null) return;
+      terrainSyncRafRef.current = window.requestAnimationFrame(() => {
+        terrainSyncRafRef.current = null;
+        terrainDirtyRef.current = false;
+        syncMarkerElevations();
+      });
+    };
+
+    const handleSourceData = (e: { sourceId?: string }) => {
+      if (e.sourceId === AWS_TERRARIUM_SOURCE_ID) {
+        terrainDirtyRef.current = true;
+        scheduleTerrainSync();
+      }
+    };
+
+    const handleStyleData = () => {
+      try {
+        if (map.getStyle() && !map.getSource(GROUND_ANCHOR_SRC)) {
+          syncGroundAnchors(
+            map,
+            placesRef.current,
+            selectedIdRef.current,
+            journeyIdsRef.current,
+            journeyFocusRef.current,
+          );
+        }
+      } catch {
+        // Ignore disposed map style
+      }
+    };
+
+    const handleRender = () => {
+      if (markersRef.current.size === 0) return;
+      if (map.isMoving() || terrainDirtyRef.current) {
+        scheduleTerrainSync();
+      }
+    };
+
+    const handleIdle = () => {
+      terrainDirtyRef.current = false;
+      syncMarkerElevations();
+      scheduleDeclutter.current();
+    };
+
     const onMoveThrottled = () => {
       const elapsed = performance.now() - lastDeclutterAtRef.current;
       if (elapsed >= 110) {
@@ -479,6 +615,7 @@ export function PlaceMarkers({
         window.clearTimeout(declutterTimerRef.current);
         declutterTimerRef.current = null;
       }
+      syncMarkerElevations();
       scheduleDeclutter.current();
     };
     map.on('move', onMoveThrottled);
@@ -486,16 +623,28 @@ export function PlaceMarkers({
     map.on('moveend', onSettle);
     map.on('zoomend', onSettle);
     map.on('resize', onSettle);
+    map.on('sourcedata', handleSourceData);
+    map.on('styledata', handleStyleData);
+    map.on('render', handleRender);
+    map.on('idle', handleIdle);
     return () => {
       if (declutterTimerRef.current !== null) {
         window.clearTimeout(declutterTimerRef.current);
         declutterTimerRef.current = null;
+      }
+      if (terrainSyncRafRef.current !== null) {
+        window.cancelAnimationFrame(terrainSyncRafRef.current);
+        terrainSyncRafRef.current = null;
       }
       map.off('move', onMoveThrottled);
       map.off('zoom', onMoveThrottled);
       map.off('moveend', onSettle);
       map.off('zoomend', onSettle);
       map.off('resize', onSettle);
+      map.off('sourcedata', handleSourceData);
+      map.off('styledata', handleStyleData);
+      map.off('render', handleRender);
+      map.off('idle', handleIdle);
     };
   }, [map]);
 
@@ -541,6 +690,15 @@ export function PlaceMarkers({
         entries.set(place.id, entry);
       }
     }
+    if (map.getStyle()) {
+      syncGroundAnchors(
+        map,
+        places,
+        selectedIdRef.current,
+        journeyIdsRef.current,
+        journeyFocusRef.current,
+      );
+    }
     scheduleDeclutter.current();
   }, [map, places]);
 
@@ -549,8 +707,11 @@ export function PlaceMarkers({
     for (const [id, entry] of markersRef.current.entries()) {
       applyMarkerVisualState(entry, id === selectedPlaceId, labelScale, labelMode);
     }
+    if (map && map.getStyle()) {
+      syncGroundAnchors(map, placesRef.current, selectedPlaceId, journeyPlaceIds, journeyFocusMode);
+    }
     scheduleDeclutter.current();
-  }, [selectedPlaceId, labelScale, labelMode, journeyPlaceIds, journeyFocusMode]);
+  }, [map, selectedPlaceId, labelScale, labelMode, journeyPlaceIds, journeyFocusMode]);
 
   return null;
 }

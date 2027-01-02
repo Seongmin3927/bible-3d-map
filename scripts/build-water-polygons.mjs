@@ -101,10 +101,112 @@ for (const feat of oceanJson.features) {
   }
 }
 
+// Merge the two modern Dead Sea basins (separated since 1978) into a single
+// continuous biblical basin connected through the historical Lynch Strait
+// west of the Lisan Peninsula (no self-intersection, clockwise winding).
+function mergeDeadSeaPolygons(deadSeaRings) {
+  if (deadSeaRings.length < 2) return deadSeaRings;
+  const sorted = [...deadSeaRings].sort((a, b) => {
+    const maxYa = Math.max(...a.map((c) => c[1]));
+    const maxYb = Math.max(...b.map((c) => c[1]));
+    return maxYb - maxYa;
+  });
+  const north = sorted[0].slice(0, -1); // drop closing duplicate
+  const south = sorted[1].slice(0, -1);
+
+  const findIdx = (ring, targetLng, targetLat) => {
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < ring.length; i += 1) {
+      const d = Math.hypot(ring[i][0] - targetLng, ring[i][1] - targetLat);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  };
+
+  // Ensure clockwise orientation (negative signed area in lng/lat)
+  const signedArea = (r) => {
+    let s = 0;
+    for (let i = 0; i < r.length; i += 1) {
+      const a = r[i];
+      const b = r[(i + 1) % r.length];
+      s += (b[0] - a[0]) * (b[1] + a[1]);
+    }
+    return s;
+  };
+  const nRing = signedArea(north) >= 0 ? north : [...north].reverse();
+  const sRing = signedArea(south) >= 0 ? south : [...south].reverse();
+
+  // North basin splice: east of Lynch Strait (35.442, 31.322) -> west shore (35.406, 31.345)
+  const nCutEast = findIdx(nRing, 35.4422, 31.3222);
+  const nCutWest = findIdx(nRing, 35.406, 31.3449);
+  // Walk north ring starting at nCutWest -> north -> east -> Lisan -> nCutEast
+  const northArc = [];
+  for (let i = nCutWest; ; i = (i + 1) % nRing.length) {
+    northArc.push(nRing[i]);
+    if (i === nCutEast) break;
+    if (northArc.length > nRing.length + 1) break;
+  }
+
+  // South basin splice: east side of Lynch Strait (35.421, 31.252) -> west side (35.401, 31.230)
+  const sCutEast = findIdx(sRing, 35.4213, 31.2516);
+  const sCutWest = findIdx(sRing, 35.4007, 31.2304);
+  // Walk south ring starting at sCutEast -> south tip -> west shore -> sCutWest
+  const southArc = [];
+  for (let i = sCutEast; ; i = (i + 1) % sRing.length) {
+    southArc.push(sRing[i]);
+    if (i === sCutWest) break;
+    if (southArc.length > sRing.length + 1) break;
+  }
+
+  // East & west shorelines of the historical Lynch Strait (west of Lisan Peninsula)
+  const straitEast = [
+    [35.4435, 31.304],
+    [35.4395, 31.281],
+    [35.4315, 31.262],
+  ];
+  const straitWest = [
+    [35.394, 31.252],
+    [35.3955, 31.278],
+    [35.3985, 31.305],
+    [35.402, 31.327],
+  ];
+
+  const merged = [...northArc, ...straitEast, ...southArc, ...straitWest];
+  merged.push([merged[0][0], merged[0][1]]);
+  return [merged];
+}
+
+// Historical biblical Lake Hula (drained in 1950s; present throughout OT & NT)
+const LAKE_HULA_FEATURE = {
+  type: 'Feature',
+  properties: { kind: 'lake', name: 'Lake Hula' },
+  geometry: {
+    type: 'Polygon',
+    coordinates: [[
+      [35.605, 33.106],
+      [35.622, 33.095],
+      [35.627, 33.074],
+      [35.623, 33.053],
+      [35.612, 33.040],
+      [35.598, 33.042],
+      [35.588, 33.056],
+      [35.584, 33.078],
+      [35.591, 33.098],
+      [35.605, 33.106],
+    ]],
+  },
+};
+
 // 2. Ancient natural lakes ONLY inside Bible world [10..54, 18..46] (exclude modern dam reservoirs!)
 const lakesJson = JSON.parse(fs.readFileSync(lakesSrc, 'utf8'));
 const EXCLUDE_MODERN = /nasser|assad|ataturk|keban|habbaniyah|tharthar|razazah|mingevir|qadisiyah|karakaya|tishrin|sadd|reservoir/i;
 const lakeFeatures = [];
+const deadSeaRings = [];
+let hasHula = false;
 for (const feat of lakesJson.features) {
   const props = feat.properties || {};
   const name = String(props.name || '');
@@ -138,6 +240,13 @@ for (const feat of lakesJson.features) {
     if (outRings.length > 0) outPolys.push(outRings);
   }
   if (outPolys.length === 0) continue;
+
+  if (/^Dead Sea$/i.test(name)) {
+    deadSeaRings.push(outPolys[0][0]);
+    continue;
+  }
+  if (/Hula/i.test(name)) hasHula = true;
+
   lakeFeatures.push({
     type: 'Feature',
     properties: { kind: 'lake', name },
@@ -145,6 +254,18 @@ for (const feat of lakesJson.features) {
       ? { type: 'Polygon', coordinates: outPolys[0] }
       : { type: 'MultiPolygon', coordinates: outPolys },
   });
+}
+
+if (deadSeaRings.length > 0) {
+  const mergedRings = mergeDeadSeaPolygons(deadSeaRings);
+  lakeFeatures.push({
+    type: 'Feature',
+    properties: { kind: 'lake', name: 'Dead Sea' },
+    geometry: { type: 'Polygon', coordinates: mergedRings },
+  });
+}
+if (!hasHula) {
+  lakeFeatures.push(LAKE_HULA_FEATURE);
 }
 
 const outFc = {

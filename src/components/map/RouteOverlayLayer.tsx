@@ -88,14 +88,19 @@ const DIM_SOURCE_ID = 'bible-route-dim-src';
 const LINE_SOURCE_ID = 'bible-route-line-src';
 const ACTIVE_SOURCE_ID = 'bible-route-active-src';
 const POINTS_SOURCE_ID = 'bible-route-points-src';
+const TRAVELER_SOURCE_ID = 'bible-route-traveler-src';
 
 const DIM_LAYER_ID = 'bible-route-dim-layer';
 const GLOW_LAYER_ID = 'bible-route-glow-layer';
 const LINE_LAYER_ID = 'bible-route-line-layer';
 const ACTIVE_LAYER_ID = 'bible-route-active-layer';
 const POINTS_LAYER_ID = 'bible-route-points-layer';
+const TRAVELER_HALO_LAYER_ID = 'bible-route-traveler-halo-layer';
+const TRAVELER_CORE_LAYER_ID = 'bible-route-traveler-core-layer';
 
 const ALL_LAYER_IDS = [
+  TRAVELER_CORE_LAYER_ID,
+  TRAVELER_HALO_LAYER_ID,
   POINTS_LAYER_ID,
   ACTIVE_LAYER_ID,
   LINE_LAYER_ID,
@@ -104,6 +109,7 @@ const ALL_LAYER_IDS = [
 ] as const;
 
 const ALL_SOURCE_IDS = [
+  TRAVELER_SOURCE_ID,
   POINTS_SOURCE_ID,
   ACTIVE_SOURCE_ID,
   LINE_SOURCE_ID,
@@ -163,6 +169,26 @@ function buildPointsGeoJson(
   };
 }
 
+function buildTravelerGeoJson(
+  lngLat: LngLat | null,
+  isSea: boolean,
+): GeoJSON.FeatureCollection {
+  if (!lngLat) return EMPTY_COLLECTION;
+  return {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: { isSea },
+        geometry: {
+          type: 'Point',
+          coordinates: [lngLat[0], lngLat[1]],
+        },
+      },
+    ],
+  };
+}
+
 function removeOverlayArtifacts(map: MapLibreMap): void {
   for (const layerId of ALL_LAYER_IDS) {
     try {
@@ -195,6 +221,9 @@ function ensureSourcesAndLayers(map: MapLibreMap, accentColor: string): boolean 
     }
     if (!map.getSource(POINTS_SOURCE_ID)) {
       map.addSource(POINTS_SOURCE_ID, { type: 'geojson', data: EMPTY_COLLECTION });
+    }
+    if (!map.getSource(TRAVELER_SOURCE_ID)) {
+      map.addSource(TRAVELER_SOURCE_ID, { type: 'geojson', data: EMPTY_COLLECTION });
     }
 
     if (!map.getLayer(DIM_LAYER_ID)) {
@@ -267,6 +296,38 @@ function ensureSourcesAndLayers(map: MapLibreMap, accentColor: string): boolean 
       });
     }
 
+    if (!map.getLayer(TRAVELER_HALO_LAYER_ID)) {
+      map.addLayer({
+        id: TRAVELER_HALO_LAYER_ID,
+        type: 'circle',
+        source: TRAVELER_SOURCE_ID,
+        paint: {
+          'circle-radius': 15,
+          'circle-color': ['case', ['get', 'isSea'], '#38bdf8', accentColor],
+          'circle-opacity': 0.34,
+          'circle-blur': 0.35,
+          'circle-pitch-alignment': 'map',
+          'circle-pitch-scale': 'viewport',
+        },
+      });
+    }
+
+    if (!map.getLayer(TRAVELER_CORE_LAYER_ID)) {
+      map.addLayer({
+        id: TRAVELER_CORE_LAYER_ID,
+        type: 'circle',
+        source: TRAVELER_SOURCE_ID,
+        paint: {
+          'circle-radius': 8.5,
+          'circle-color': ['case', ['get', 'isSea'], '#e0f2fe', '#fffbeb'],
+          'circle-stroke-width': 3,
+          'circle-stroke-color': ['case', ['get', 'isSea'], '#38bdf8', accentColor],
+          'circle-pitch-alignment': 'map',
+          'circle-pitch-scale': 'viewport',
+        },
+      });
+    }
+
     return true;
   } catch {
     return false;
@@ -319,29 +380,6 @@ function createStepBadgeElement(
   return wrapper;
 }
 
-function applyTravelerMarkerStyle(
-  el: HTMLDivElement,
-  accentColor: string,
-  isSea: boolean,
-): void {
-  el.style.backgroundColor = isSea ? '#e0f2fe' : '#fffbeb';
-  el.style.border = `3px solid ${isSea ? '#38bdf8' : accentColor}`;
-  el.style.boxShadow = isSea
-    ? '0 0 0 6px rgba(56, 189, 248, 0.32), 0 4px 16px rgba(0, 0, 0, 0.6)'
-    : '0 0 0 6px rgba(245, 184, 72, 0.35), 0 4px 16px rgba(0, 0, 0, 0.6)';
-}
-
-function createTravelerMarkerElement(accentColor: string, isSea: boolean): HTMLDivElement {
-  const outer = document.createElement('div');
-  outer.style.pointerEvents = 'none';
-  outer.style.width = '18px';
-  outer.style.height = '18px';
-  outer.style.borderRadius = '9999px';
-  outer.style.willChange = 'transform';
-  applyTravelerMarkerStyle(outer, accentColor, isSea);
-  return outer;
-}
-
 function concatLegs(legs: readonly LngLat[][], endExclusive: number): LngLat[] {
   const out: LngLat[] = [];
   const limit = Math.min(endExclusive, legs.length);
@@ -383,9 +421,10 @@ export function RouteOverlayLayer({
 }: RouteOverlayLayerProps) {
   const [roads, setRoads] = useState<AncientRoadLine[]>([]);
   const markersRef = useRef<Marker[]>([]);
-  const travelerRef = useRef<Marker | null>(null);
-  const travelerElRef = useRef<HTMLDivElement | null>(null);
+  const travelerStateRef = useRef<{ point: LngLat; isSea: boolean } | null>(null);
   const legRafRef = useRef<number | null>(null);
+  const badgeResyncRafRef = useRef<number | null>(null);
+  const terrainDirtyRef = useRef(false);
   const prevActiveIdxRef = useRef<number>(-1);
   const prevReplaySeqRef = useRef<number>(replaySeq);
   const legsRef = useRef<LngLat[][]>([]);
@@ -440,16 +479,62 @@ export function RouteOverlayLayer({
       }
     };
 
+    const syncStepBadgeElevations = () => {
+      for (const marker of markersRef.current) {
+        const el = marker.getElement();
+        if (el.style.display === 'none') continue;
+        const internal = marker as unknown as { _update?: () => void };
+        if (typeof internal._update === 'function') {
+          internal._update();
+        } else {
+          marker.setLngLat(marker.getLngLat());
+        }
+      }
+    };
+
+    const scheduleBadgeResync = () => {
+      if (badgeResyncRafRef.current !== null) return;
+      badgeResyncRafRef.current = window.requestAnimationFrame(() => {
+        badgeResyncRafRef.current = null;
+        terrainDirtyRef.current = false;
+        syncStepBadgeElevations();
+      });
+    };
+
+    const handleSourceData = (e: { sourceId?: string }) => {
+      if (e.sourceId === 'aws-terrain') {
+        terrainDirtyRef.current = true;
+        scheduleBadgeResync();
+      }
+    };
+
+    const handleRender = () => {
+      if (markersRef.current.length === 0) return;
+      if (map.isMoving() || terrainDirtyRef.current) {
+        scheduleBadgeResync();
+      }
+    };
+
+    const handleIdle = () => {
+      terrainDirtyRef.current = false;
+      syncStepBadgeElevations();
+    };
+
     map.on('styledata', handleStyleData);
+    map.on('sourcedata', handleSourceData);
+    map.on('render', handleRender);
+    map.on('idle', handleIdle);
 
     return () => {
       if (legRafRef.current !== null) {
         window.cancelAnimationFrame(legRafRef.current);
         legRafRef.current = null;
       }
-      travelerRef.current?.remove();
-      travelerRef.current = null;
-      travelerElRef.current = null;
+      if (badgeResyncRafRef.current !== null) {
+        window.cancelAnimationFrame(badgeResyncRafRef.current);
+        badgeResyncRafRef.current = null;
+      }
+      travelerStateRef.current = null;
       for (const marker of markersRef.current) {
         try {
           marker.remove();
@@ -464,6 +549,9 @@ export function RouteOverlayLayer({
       syncAllRef.current = null;
       syncModeVisualsRef.current = null;
       map.off('styledata', handleStyleData);
+      map.off('sourcedata', handleSourceData);
+      map.off('render', handleRender);
+      map.off('idle', handleIdle);
       removeOverlayArtifacts(map);
       prevActiveIdxRef.current = -1;
     };
@@ -570,14 +658,13 @@ export function RouteOverlayLayer({
     };
 
     const clearTraveler = () => {
-      if (travelerRef.current) {
-        try {
-          travelerRef.current.remove();
-        } catch {
-          // Ignore
-        }
-        travelerRef.current = null;
-        travelerElRef.current = null;
+      travelerStateRef.current = null;
+      try {
+        (map?.getSource(TRAVELER_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+          EMPTY_COLLECTION,
+        );
+      } catch {
+        // Ignore disposed style
       }
     };
 
@@ -588,19 +675,15 @@ export function RouteOverlayLayer({
       }
     };
 
-    const ensureTravelerMarker = (lngLat: LngLat, isSea: boolean): Marker => {
-      if (travelerRef.current && travelerElRef.current) {
-        applyTravelerMarkerStyle(travelerElRef.current, accentColor, isSea);
-        travelerRef.current.setLngLat(lngLat);
-        return travelerRef.current;
+    const setTravelerPoint = (lngLat: LngLat, isSea: boolean): void => {
+      travelerStateRef.current = { point: lngLat, isSea };
+      try {
+        (map?.getSource(TRAVELER_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+          buildTravelerGeoJson(lngLat, isSea),
+        );
+      } catch {
+        // Ignore disposed style
       }
-      const el = createTravelerMarkerElement(accentColor, isSea);
-      const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat(lngLat)
-        .addTo(map!);
-      travelerElRef.current = el;
-      travelerRef.current = marker;
-      return marker;
     };
 
     if (!map) {
@@ -793,6 +876,30 @@ export function RouteOverlayLayer({
             accentColor,
           ]);
         }
+        if (map.getLayer(TRAVELER_HALO_LAYER_ID)) {
+          map.setPaintProperty(TRAVELER_HALO_LAYER_ID, 'circle-color', [
+            'case',
+            ['get', 'isSea'],
+            '#38bdf8',
+            accentColor,
+          ]);
+        }
+        if (map.getLayer(TRAVELER_CORE_LAYER_ID)) {
+          map.setPaintProperty(TRAVELER_CORE_LAYER_ID, 'circle-stroke-color', [
+            'case',
+            ['get', 'isSea'],
+            '#38bdf8',
+            accentColor,
+          ]);
+        }
+        if (travelerStateRef.current) {
+          (map.getSource(TRAVELER_SOURCE_ID) as GeoJSONSource | undefined)?.setData(
+            buildTravelerGeoJson(
+              travelerStateRef.current.point,
+              travelerStateRef.current.isSea,
+            ),
+          );
+        }
         return true;
       } catch {
         return false;
@@ -812,7 +919,12 @@ export function RouteOverlayLayer({
           el.style.display = i === focusLeg[0] || i === focusLeg[1] ? 'flex' : 'none';
         }
         try {
-          const marker = new maplibregl.Marker({ element: el, anchor: 'center', offset: [0, -18] })
+          const marker = new maplibregl.Marker({
+            element: el,
+            anchor: 'center',
+            offset: [0, -18],
+            subpixelPositioning: true,
+          })
             .setLngLat([point.lng, point.lat])
             .addTo(map);
           markersRef.current.push(marker);
@@ -829,7 +941,7 @@ export function RouteOverlayLayer({
       if (!hasAnimLeg || animDir === null) {
         if (showStepBadges && clampedActiveIdx >= 0) {
           const curPt = points[clampedActiveIdx];
-          ensureTravelerMarker([curPt.lng, curPt.lat], curPt.travelMode === 'sea');
+          setTravelerPoint([curPt.lng, curPt.lat], curPt.travelMode === 'sea');
         } else {
           clearTraveler();
         }
@@ -846,7 +958,7 @@ export function RouteOverlayLayer({
       // M28.6: Previous 0.5x is now the default 1x pace (sermon-friendly gliding speed)
       const baseDurationMs = Math.max(6400, Math.min(15200, 4000 + legKm * 72));
 
-      const travelerMarker = ensureTravelerMarker(animPath[0], isSea);
+      setTravelerPoint(animPath[0], isSea);
       let smoothedBearing = samplePathAtProgress(animPath, 0.04).bearingDeg;
       let progress = 0;
       let lastTs = performance.now();
@@ -882,7 +994,7 @@ export function RouteOverlayLayer({
           smoothedBearing = lerpAngleDeg(smoothedBearing, lookAhead.bearingDeg, turnAlpha);
 
           try {
-            travelerMarker.setLngLat(sampled.point);
+            setTravelerPoint(sampled.point, isSea);
             const activeSrc = map.getSource(ACTIVE_SOURCE_ID) as GeoJSONSource | undefined;
             const isFocusView = viewModeRef.current === 'focus';
             if (animDir === 'forward') {
@@ -935,7 +1047,7 @@ export function RouteOverlayLayer({
               activeSrc?.setData(buildLineGeoJson(fullActiveCoords));
             }
             const curPt = points[clampedActiveIdx];
-            travelerMarker.setLngLat([curPt.lng, curPt.lat]);
+            setTravelerPoint([curPt.lng, curPt.lat], curPt.travelMode === 'sea');
           } catch {
             // Ignore
           }

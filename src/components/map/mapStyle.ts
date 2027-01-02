@@ -52,6 +52,8 @@ export const WATER_FILL_LAYER_ID = 'water-polygons-fill';
 export const WATER_LINE_LAYER_ID = 'water-polygons-line';
 export const BASE_RIVERS_SOURCE_ID = 'base-rivers';
 export const BASE_RIVERS_LAYER_ID = 'base-rivers-line';
+export const BIBLICAL_RIVERS_SOURCE_ID = 'biblical-rivers';
+export const BIBLICAL_RIVERS_LAYER_ID = 'biblical-rivers-line';
 export const BACKGROUND_LAYER_ID = 'background-space';
 
 export const DEFAULT_TERRAIN_EXAGGERATION = 1.8;
@@ -328,6 +330,11 @@ export function buildBibleMapStyle(
       },
       [BASE_RIVERS_SOURCE_ID]: {
         type: 'geojson',
+        data: '/data/geography/ne-rivers.geojson',
+        attribution: 'Rivers: Natural Earth 1:10m (Public Domain) & OpenStreetMap (ODbL 1.0)',
+      },
+      [BIBLICAL_RIVERS_SOURCE_ID]: {
+        type: 'geojson',
         data: '/data/geography/waterways.geojson',
       },
     },
@@ -364,6 +371,45 @@ export function buildBibleMapStyle(
           'hillshade-illumination-anchor': 'map',
         },
       },
+      // Rivers are drawn BEFORE water polygons so river mouths cleanly meet lakes/seas
+      // (Dead Sea, Sea of Galilee, Lake Hula, Mediterranean, Red Sea) with zero overlap lines.
+      {
+        id: BASE_RIVERS_LAYER_ID,
+        type: 'line',
+        source: BASE_RIVERS_SOURCE_ID,
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': preset.relief.riverLine,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.7, 6, 1.3, 10, 2.2],
+          'line-opacity': 0.68,
+        } as {
+          'line-color': string;
+          'line-width': DataDrivenPropertyValueSpecification<number>;
+          'line-opacity': number;
+        },
+      },
+      {
+        id: BIBLICAL_RIVERS_LAYER_ID,
+        type: 'line',
+        source: BIBLICAL_RIVERS_SOURCE_ID,
+        filter: ['==', ['get', 'kind'], 'river'],
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': preset.relief.riverLine,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.1, 8, 2.1, 12, 3.0],
+          'line-opacity': 0.80,
+        } as {
+          'line-color': string;
+          'line-width': DataDrivenPropertyValueSpecification<number>;
+          'line-opacity': number;
+        },
+      },
       {
         id: WATER_FILL_LAYER_ID,
         type: 'fill',
@@ -382,25 +428,6 @@ export function buildBibleMapStyle(
           'line-color': preset.relief.coastLine,
           'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.7, 7, 1.2, 11, 1.8],
           'line-opacity': 0.78,
-        },
-      },
-      {
-        id: BASE_RIVERS_LAYER_ID,
-        type: 'line',
-        source: BASE_RIVERS_SOURCE_ID,
-        filter: ['==', ['get', 'kind'], 'river'],
-        layout: {
-          'line-cap': 'round',
-          'line-join': 'round',
-        },
-        paint: {
-          'line-color': preset.relief.riverLine,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.1, 8, 2.1, 12, 3.0],
-          'line-opacity': 0.72,
-        } as {
-          'line-color': string;
-          'line-width': DataDrivenPropertyValueSpecification<number>;
-          'line-opacity': number;
         },
       },
     ],
@@ -448,6 +475,9 @@ export function applyBasemapColorGrading(
   }
   if (map.getLayer(BASE_RIVERS_LAYER_ID)) {
     map.setPaintProperty(BASE_RIVERS_LAYER_ID, 'line-color', riverLine);
+  }
+  if (map.getLayer(BIBLICAL_RIVERS_LAYER_ID)) {
+    map.setPaintProperty(BIBLICAL_RIVERS_LAYER_ID, 'line-color', riverLine);
   }
 }
 

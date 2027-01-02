@@ -275,7 +275,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     }
   });
 
-  it('M27.5 Loop 5: enforces shallow pads, unified Siloam, measured Hulda portal & crowded urban density', () => {
+  it('M27.5 Loop 5-7: enforces shallow pads, unified Siloam, Hulda NORTH road join & 5-era urban density', { timeout: 25000 }, () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const david = buildDavidWorld('standard', shared);
     expect(david.palaceStairMetrics.maxGapM).toBeLessThanOrEqual(0.05);
@@ -297,7 +297,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     expect(ratio).toBeLessThanOrEqual(1.6);
     disposeObject3D(sss);
 
-    // Verify Herod Hulda stairs share MEASURED built terrace elevations & open parapet portal gap
+    // Verify Herod Hulda stairs share MEASURED built terrace elevations, open portal & NORTH Pilgrimage Road join!
     const herod = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
     const [tx, , tz] = templeMountToWorld(70, 0, 256);
     const [dblX, , dblZ] = templeMountToWorld(-36, 0, 256);
@@ -305,6 +305,12 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     expect(herod.huldaMetrics.tripleFootY).toBeGreaterThanOrEqual(getTerrainHeight(tx, tz));
     expect(herod.huldaMetrics.doubleFootY).toBeGreaterThanOrEqual(getTerrainHeight(dblX, dblZ));
     expect(herod.huldaMetrics.roadPortalGapM).toBeGreaterThanOrEqual(10.0);
+    // Loop #7 P1 #2 gate: road stair end MUST meet NORTH Pilgrimage Road slab (<= 0.35m vertical, <= 1.2m horiz)!
+    expect(
+      Math.abs(herod.huldaMetrics.roadStairEndY - herod.huldaMetrics.northRoadSlabTopY),
+      'Hulda road stair end Y matches northern Pilgrimage Road slab top',
+    ).toBeLessThanOrEqual(0.35);
+    expect(herod.huldaMetrics.roadStairHorizGapM).toBeLessThanOrEqual(1.2);
     for (const h of herod.placedHouses) {
       const realDoorG = getTerrainHeight(h.doorWX, h.doorWZ);
       const effGround = Math.max(realDoorG, h.padTopY);
@@ -317,46 +323,49 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     // Unified Siloam coordinates across Hezekiah & Nehemiah (zero 140m teleportation!)
     expect(Math.hypot(HEZEKIAH_SILOAM_X - NEHEMIAH_SILOAM_X, HEZEKIAH_SILOAM_Z - NEHEMIAH_SILOAM_Z)).toBeLessThanOrEqual(1.0);
 
+    // Median outer-edge NN gap & minimum count across ALL 5 eras (David, Solomon, Hezekiah, Nehemiah, Herod!)
+    const medianEdgeGap = (houses: Array<{ x: number; z: number; w: number; d: number }>) => {
+      const gaps = houses.map((a, i) => {
+        let best = Infinity;
+        for (let j = 0; j < houses.length; j += 1) {
+          if (i === j) continue;
+          const b = houses[j];
+          const d = Math.hypot(a.x - b.x, a.z - b.z) - (Math.min(a.w, a.d) + Math.min(b.w, b.d)) * 0.5;
+          if (d < best) best = d;
+        }
+        return Math.max(0, best);
+      }).sort((a, b) => a - b);
+      return gaps[Math.floor(gaps.length * 0.5)];
+    };
+
+    const davU = buildDavidWorld('standard', shared);
+    expect(davU.placedHouses.reduce((s, h) => s + h.w * h.d, 0) / 41264).toBeGreaterThanOrEqual(0.2);
+    expect(medianEdgeGap(davU.placedHouses)).toBeLessThanOrEqual(2.5);
+    disposeObject3D(davU.group);
+
+    const solU = buildSolomonWorld('standard', shared);
+    expect(solU.placedHouses.reduce((s, h) => s + h.w * h.d, 0) / 77901).toBeGreaterThanOrEqual(0.2);
+    expect(medianEdgeGap(solU.placedHouses)).toBeLessThanOrEqual(2.5);
+    disposeObject3D(solU.group);
+
     const hez = buildHezekiahWorld('standard', shared);
     expect(hez.siloamMetrics.rimTop - hez.siloamMetrics.outerMinY).toBeLessThanOrEqual(1.25);
     expect(hez.siloamMetrics.waterY).toBeLessThan(hez.siloamMetrics.rimTop - 0.8);
-    // Urban ground coverage & nearest-neighbor edge gap (Loop #6 P1 gate — replaces simple house count!)
-    const hezFootArea = hez.placedHouses.reduce((sum, h) => sum + h.w * h.d, 0);
-    // Hezekiah wall area ≈ 315,897 m² -> assert >= 22% total walled-city footprint coverage!
-    expect(hezFootArea / 315897).toBeGreaterThanOrEqual(0.22);
-    const hezGaps = hez.placedHouses.map((a, i) => {
-      let best = Infinity;
-      for (let j = 0; j < hez.placedHouses.length; j += 1) {
-        if (i === j) continue;
-        const b = hez.placedHouses[j];
-        const d = Math.hypot(a.x - b.x, a.z - b.z) - (Math.min(a.w, a.d) + Math.min(b.w, b.d)) * 0.5;
-        if (d < best) best = d;
-      }
-      return Math.max(0, best);
-    }).sort((a, b) => a - b);
-    const hezMedianGap = hezGaps[Math.floor(hezGaps.length * 0.5)];
-    expect(hezMedianGap).toBeLessThanOrEqual(2.5);
+    expect(hez.placedHouses.reduce((sum, h) => sum + h.w * h.d, 0) / 315897).toBeGreaterThanOrEqual(0.22);
+    expect(medianEdgeGap(hez.placedHouses)).toBeLessThanOrEqual(2.5);
     disposeObject3D(hez.group);
 
     // Herod AD 30 unified lane-and-lot urban gate (no random scatter, tight doors, median gap <= 2.5m!)
     const herodUrban = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
-    expect(herodUrban.placedHouses.length).toBeGreaterThanOrEqual(550);
-    const herodGaps = herodUrban.placedHouses.map((a, i) => {
-      let best = Infinity;
-      for (let j = 0; j < herodUrban.placedHouses.length; j += 1) {
-        if (i === j) continue;
-        const b = herodUrban.placedHouses[j];
-        const d = Math.hypot(a.x - b.x, a.z - b.z) - (Math.min(a.w, a.d) + Math.min(b.w, b.d)) * 0.5;
-        if (d < best) best = d;
-      }
-      return Math.max(0, best);
-    }).sort((a, b) => a - b);
-    expect(herodGaps[Math.floor(herodGaps.length * 0.5)]).toBeLessThanOrEqual(2.5);
+    expect(herodUrban.placedHouses.length).toBeGreaterThanOrEqual(850);
+    expect(medianEdgeGap(herodUrban.placedHouses)).toBeLessThanOrEqual(2.5);
     disposeObject3D(herodUrban.group);
 
     const neh = buildNehemiahWorld('standard', shared);
     expect(neh.siloamMetrics.rimTop - neh.siloamMetrics.outerMinY).toBeLessThanOrEqual(1.25);
     expect(neh.siloamMetrics.waterY).toBeLessThan(neh.siloamMetrics.rimTop - 0.8);
+    expect(neh.placedHouses.reduce((s, h) => s + h.w * h.d, 0) / 135655).toBeGreaterThanOrEqual(0.2);
+    expect(medianEdgeGap(neh.placedHouses)).toBeLessThanOrEqual(2.5);
     disposeObject3D(neh.group);
   });
 });

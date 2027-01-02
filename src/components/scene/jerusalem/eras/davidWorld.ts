@@ -89,7 +89,7 @@ export function buildDavidWorld(
   ];
   const davidBounds = { minX: -56, maxX: 56, minZ: 332, maxZ: 625 };
   const davidAlleys = generateAlleyNetwork(DAVID_WALL_PATH, DAVID_WALL_PATH, davidBounds, davidStreets, davidExclusions, {
-    rowSpacingM: 18.5,
+    rowSpacingM: 21.0,
     crossSpacingM: 42.0,
     wallClearanceM: 8.5,
     streetClearanceM: 4.5,
@@ -163,18 +163,26 @@ export function buildDavidWorld(
     for (let k = 0; k < 5; k += 1) sssRubble.push([54 + k * 7.2, rz + (rz < 315 ? -1.8 : 1.8)]);
   }
   group.add(createRubbleSkirtInstanced(sssRubble, (rx, rz) => getH(rx, rz) - 0.35, mBasement, 10042, [0.9, 1.95]));
-  const sssRockMat = createMasonryMaterial('limestone-rock', quality, { normalScale: 1.15 });
+  const sssRockMat = createMasonryMaterial('limestone-rock', quality, { tintHex: '#7a6d59', normalScale: 1.25 });
+  // Low wide flat-topped stratified bedrock cliff ledges (no pale egg blobs!)
   for (const [rx, rz, sx, sy, sz, sd] of [
-    [88.5, 304, 4.4, 3.6, 5.2, 3.1],
-    [89.5, 326, 4.8, 3.8, 5.6, 4.7],
-    [72, 294.5, 4.6, 3.0, 3.6, 6.2],
-    [70, 336.5, 4.4, 2.8, 3.8, 7.9],
+    [87.5, 304, 7.6, 2.0, 9.2, 3.1],
+    [88.5, 326, 8.2, 2.2, 9.8, 4.7],
+    [71, 293.5, 8.8, 1.7, 5.4, 6.2],
+    [69, 337.5, 8.4, 1.6, 5.8, 7.9],
   ] as const) {
     const rock = new THREE.Mesh(createQuarryRockGeometry(sx, sy, sz, sd, 1, true), sssRockMat);
-    rock.position.set(rx, getH(rx, rz) + 0.4, rz);
+    rock.position.set(rx, getH(rx, rz) - 0.15, rz);
     rock.castShadow = true;
     rock.receiveShadow = true;
     group.add(rock);
+  }
+  // 3 rugged vertical stepped masonry retaining ribs breaking up horizontal course repetition
+  for (const ribZ of [304, 315, 327]) {
+    const ribX = 70;
+    const ribY = getH(ribX, ribZ);
+    const ribH = Math.max(8, ribY - getH(85, ribZ) + 4.5);
+    batcher.add(group, createWorldScaledBoxGeometry(28, ribH, 2.6, 5.5), ribX + 1.5, ribY - ribH * 0.42, ribZ, mBasement, 0.04);
   }
   if (showCertainty) {
     addCertaintyBeacon(group, 68, getH(68, 315), 315, 24, 'disputed', getH);
@@ -310,7 +318,7 @@ export function buildDavidWorld(
     alleyPaths: davidAlleys,
     exclusions: davidExclusions,
     targetHouses: 230,
-    heroCompactCap: 105,
+    heroCompactCap: 155,
     treeCount: 30,
     clearanceM: 10.5,
     lotWidthRange: [7.0, 9.4],

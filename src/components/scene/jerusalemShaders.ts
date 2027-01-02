@@ -300,9 +300,10 @@ export function createLimestoneTerrainMaterial(
           albedo = mix(albedo, alleyStone, clamp(urbanMask.g * 0.72, 0.0, 0.76));
         }
 
-        // Micro pebble & soil darkening (stays razor-sharp when zoomed in!)
-        float nearFade = 1.0 - smoothstep(140.0, 750.0, vViewDist);
-        albedo *= mix(0.94 + 0.14 * med, 0.80 + 0.34 * micro, nearFade * 0.85);
+        // Micro pebble & soil darkening + mid-frequency hillside limestone grit (stays sharp when zoomed in!)
+        float nearFade = 1.0 - smoothstep(160.0, 820.0, vViewDist);
+        float gritHill = vnoise(vWorldPos.xz * 0.48) * 0.55 + vnoise(vWorldPos.xz * 1.45) * 0.45;
+        albedo *= mix(0.92 + 0.16 * med, 0.78 + 0.34 * micro + (gritHill - 0.5) * 0.16, nearFade * 0.88);
 
         // Subtle crevice AO at bottom of slopes
         float valleyAO = mix(0.68, 1.04, smoothstep(15.0, 175.0, vWorldPos.y));

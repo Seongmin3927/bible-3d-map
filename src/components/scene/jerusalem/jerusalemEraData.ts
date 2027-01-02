@@ -234,8 +234,8 @@ export const JERUSALEM_ERA_META: Record<
         verseText: '성벽 역사가 오십이 일 만에 엘룰월 이십오일에 끝났습니다.',
         translation: 'SUMMARY',
         youthInsight: '제사장부터 금세공자까지 각자 집 앞 구간을 맡아 52일 만에 성벽을 세웠습니다.',
-        cameraPosition: [365, 235, 310],
-        cameraTarget: [10, 100, 190],
+        cameraPosition: [255, 190, 390],
+        cameraTarget: [0, 85, 290],
       },
       {
         id: 'neh-temple',

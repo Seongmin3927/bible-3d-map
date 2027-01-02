@@ -842,6 +842,8 @@ export function addPitchedTent(
 }
 
 type TreeAssetPair = { bark: THREE.BufferGeometry; foliage: THREE.BufferGeometry };
+export const OLIVE_GLB_TRIS = 324;
+export const CYPRESS_GLB_TRIS = 174;
 const treeAssetCache = new Map<'olive' | 'cypress', TreeAssetPair>();
 const treeAssetPromises = new Map<'olive' | 'cypress', Promise<TreeAssetPair | null>>();
 

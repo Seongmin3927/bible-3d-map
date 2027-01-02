@@ -15,7 +15,7 @@ import {
   populateWalledCityFabric,
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
-import { createMasonryMaterial } from '../../shared/sharedMasonry';
+import { cloneMasonryMaterial, createMasonryMaterial } from '../../shared/sharedMasonry';
 import {
   createAltarSmokeAndEmbers,
   createLimestoneTerrainMaterial,
@@ -78,7 +78,7 @@ export function buildSolomonWorld(
   ];
   const solBounds = { minX: -62, maxX: 62, minZ: 195, maxZ: 645 };
   const solAlleys = generateAlleyNetwork(SOLOMON_WALL_POLY, SOLOMON_WALL_PATH, solBounds, solStreets, solExclusions, {
-    rowSpacingM: 19.5,
+    rowSpacingM: 21.5,
     crossSpacingM: 44.0,
     wallClearanceM: 8.5,
     streetClearanceM: 4.5,
@@ -105,9 +105,8 @@ export function buildSolomonWorld(
     flagstone: mFlagstone,
   };
   const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#bdb099' });
-  // Share ONE flagstone CanvasTexture set between court & street paving (zero duplicate baking!)
-  const mPave = mFlagstone.clone();
-  mPave.color.set('#c4b69c');
+  // Share ONE flagstone CanvasTexture set AND preserve `onBeforeCompile` world-space weathering!
+  const mPave = cloneMasonryMaterial(mFlagstone, '#c4b69c');
   mPave.envMapIntensity = 0.32;
   const mRoof = new THREE.MeshStandardMaterial({ color: '#a08b6e', roughness: 0.96 });
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
@@ -158,7 +157,7 @@ export function buildSolomonWorld(
     alleyPaths: solAlleys,
     exclusions: solExclusions,
     targetHouses: 430,
-    heroCompactCap: 130,
+    heroCompactCap: 195,
     treeCount: 36,
     clearanceM: 11.0,
     lotWidthRange: [7.4, 9.8],

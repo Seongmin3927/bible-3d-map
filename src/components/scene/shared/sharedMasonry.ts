@@ -130,18 +130,18 @@ const MASONRY_PRESETS: Record<MasonryPreset, PresetConfig> = {
     bumpStrength: 4.0,
     patchedMix: true,
   },
-  // Temple & plaza dressed limestone flagstones (deep warm weathered travertine, non-repeating cloud!)
+  // Temple & plaza dressed limestone flagstones (softened mortar contrast + non-repeating world-space weathering!)
   flagstone: {
     seed: 3311,
     rows: 5,
     cols: 5,
-    mortarGap: 0.032,
+    mortarGap: 0.024,
     irregularity: 0.24,
-    baseRgb: [146, 134, 114],
-    altRgb: [126, 115, 97],
-    mortarRgb: [108, 98, 82],
+    baseRgb: [148, 136, 117],
+    altRgb: [130, 119, 102],
+    mortarRgb: [118, 109, 93],
     roughBase: 234,
-    bumpStrength: 2.2,
+    bumpStrength: 1.85,
     weatherCloud: true,
   },
   // Pure organic stratified sedimentary limestone rock (ZERO brick/block grid!)
@@ -474,4 +474,20 @@ diffuseColor.rgb *= mwDrift * mwDust;`,
     };
   }
   return mat;
+}
+
+/**
+ * Clones a PBR masonry material while preserving custom `onBeforeCompile` world-space weathering
+ * (Three.js's built-in `.clone()` drops `onBeforeCompile` and `customProgramCacheKey`!).
+ */
+export function cloneMasonryMaterial(
+  src: THREE.MeshStandardMaterial,
+  tintHex?: string,
+): THREE.MeshStandardMaterial {
+  const cloned = src.clone();
+  if (tintHex) cloned.color.set(tintHex);
+  cloned.onBeforeCompile = src.onBeforeCompile;
+  cloned.customProgramCacheKey = src.customProgramCacheKey;
+  cloned.envMapIntensity = src.envMapIntensity;
+  return cloned;
 }

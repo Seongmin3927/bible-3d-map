@@ -17,7 +17,7 @@ import {
   populateWalledCityFabric,
   type PlacedHouseRecord,
 } from '../../shared/sharedHouseKit';
-import { createMasonryMaterial } from '../../shared/sharedMasonry';
+import { cloneMasonryMaterial, createMasonryMaterial } from '../../shared/sharedMasonry';
 import { createRubbleSkirtInstanced } from '../../shared/sharedRocks';
 import {
   createAltarSmokeAndEmbers,
@@ -101,7 +101,7 @@ export function buildNehemiahWorld(
   ];
   const nehBounds = { minX: -72, maxX: 78, minZ: 105, maxZ: 630 };
   const nehAlleys = generateAlleyNetwork(NEHEMIAH_WALL_PATH, NEHEMIAH_WALL_PATH, nehBounds, nehStreets, nehExclusions, {
-    rowSpacingM: 20.5,
+    rowSpacingM: 22.0,
     crossSpacingM: 46.0,
     wallClearanceM: 8.5,
     streetClearanceM: 4.5,
@@ -154,9 +154,8 @@ export function buildNehemiahWorld(
   const mFlagstone = createMasonryMaterial('flagstone', quality);
   mFlagstone.envMapIntensity = 0.32;
   const mBasement = createMasonryMaterial('fieldstone', quality, { tintHex: '#bdb099' });
-  // Share ONE flagstone CanvasTexture set between court & street paving (zero duplicate baking!)
-  const mPave = mFlagstone.clone();
-  mPave.color.set('#c4b69c');
+  // Share ONE flagstone CanvasTexture set AND preserve `onBeforeCompile` world-space weathering!
+  const mPave = cloneMasonryMaterial(mFlagstone, '#c4b69c');
   mPave.envMapIntensity = 0.32;
   // Sun-bleached limestone ruins (cloned from warm ashlar, NOT dark chevrons!)
   const mRuin = mStone.clone();
@@ -202,7 +201,7 @@ export function buildNehemiahWorld(
     alleyPaths: nehAlleys,
     exclusions: nehExclusions,
     targetHouses: 600,
-    heroCompactCap: 120,
+    heroCompactCap: 180,
     treeCount: 34,
     clearanceM: 11.0,
     lotWidthRange: [7.8, 10.2],

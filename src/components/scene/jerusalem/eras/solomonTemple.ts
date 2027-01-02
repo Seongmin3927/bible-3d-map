@@ -82,14 +82,14 @@ export function addFirstTempleComplex(
     cz,
     courtMat,
   );
-  // Subtle worn stone apron border framing the sanctuary + altar precinct
+  // Subtle weathered flagstone apron framing sanctuary + altar (eliminates stark rectangular color edge!)
   batcher.add(
     group,
-    createWorldScaledBoxGeometry(84, 0.14, 58, 7.0),
+    createWorldScaledBoxGeometry(84, 0.14, 58, 7.5),
     cx + 4,
     courtY + 1.23,
     cz,
-    mats.limestoneDark,
+    courtMat,
   );
 
   // Inner courtyard wall: 1 Kgs 6:36 ("three courses of hewn stone and a course of cedar beams")!

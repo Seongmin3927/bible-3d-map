@@ -66,6 +66,9 @@ export interface HuldaApproachMetrics {
   t4TopY: number;
   tripleFootMaxTerrainY: number;
   roadPortalGapM: number;
+  roadStairEndY: number;
+  northRoadSlabTopY: number;
+  roadStairHorizGapM: number;
 }
 
 export interface JerusalemWorld {
@@ -1023,13 +1026,17 @@ export function buildJerusalemWorld(
       wallSegs.push({ mx, mz, ang, segLen, minY, rawMaxY, wallTop: rawMaxY + 18, hasTower: s % 5 === 0 });
     }
   }
+  // Smooth outer AD 30 wall crest cleanly (apply minimum height AFTER smoothing so steps disappear!)
   for (let pass = 0; pass < 16; pass += 1) {
     const next = wallSegs.map((seg, i) => {
       const p = wallSegs[Math.max(0, i - 1)].wallTop;
       const q = wallSegs[Math.min(wallSegs.length - 1, i + 1)].wallTop;
-      return Math.max(seg.rawMaxY + 14.5, p * 0.25 + seg.wallTop * 0.5 + q * 0.25);
+      return p * 0.25 + seg.wallTop * 0.5 + q * 0.25;
     });
     for (let i = 0; i < wallSegs.length; i += 1) wallSegs[i].wallTop = next[i];
+  }
+  for (let i = 0; i < wallSegs.length; i += 1) {
+    wallSegs[i].wallTop = Math.max(wallSegs[i].rawMaxY + 11.5, wallSegs[i].wallTop);
   }
   const copingMatrices: THREE.Matrix4[] = [];
   for (let si = 0; si < wallSegs.length; si += 1) {
@@ -1529,24 +1536,38 @@ export function buildJerusalemWorld(
     addBoxMesh(group, aW, aH, aD, ax, aBot + aH * 0.5, az, mAshlar, TEMPLE_MOUNT_SKEW_RAD, true, true);
     addBoxMesh(group, aW - 0.4, 0.28, aD - 0.4, ax, doubleFootY + 0.14, az, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
   }
-  // 10.4m-wide paved Pilgrimage Road approach stair connecting T4 portal (lx=70, lz=268) seamlessly to road slab!
+  // 10.4m-wide paved Pilgrimage Road approach stair connecting T4 portal (lx=70, lz=268) seamlessly to NORTH end of road!
+  // NOTE: pilgrimPts runs south (Siloam z=768, index 0) -> north (Temple Mount, index length-1)!
+  let measuredRoadStairEndY = 0;
+  let measuredNorthRoadSlabTopY = 0;
+  let measuredRoadStairHorizGapM = 0;
   {
+    const northRoadEnd = pilgrimPts[pilgrimPts.length - 1];
+    const northRoadPrev = pilgrimPts[Math.max(0, pilgrimPts.length - 2)];
+    const [endLx, endLz] = northRoadEnd ? worldToTempleMount(northRoadEnd.x, northRoadEnd.z) : [70, 281.5];
+    // Compute exact top Y of the northernmost emitted Pilgrimage Road slab
+    const northSlabTopY =
+      northRoadEnd && northRoadPrev
+        ? Math.max(
+            getTerrainHeight(northRoadEnd.x, northRoadEnd.z),
+            getTerrainHeight(northRoadPrev.x, northRoadPrev.z),
+          ) + 0.55
+        : getTerrainHeight(...[templeMountToWorld(70, 0, 281.5)[0], templeMountToWorld(70, 0, 281.5)[2]]) + 0.55;
+    measuredNorthRoadSlabTopY = northSlabTopY;
+
     const pStartZ = terraceEndZ;
-    const pEndZ = 281.5; // overlaps first Pilgrimage Road slab at lz >= 278 -> ZERO break!
+    const pEndZ = Math.max(terraceEndZ + 10.0, Math.min(290.0, endLz));
     const pW = 10.4;
-    const firstSlab = pilgrimPts[0];
-    const roadJoinY = firstSlab
-      ? getTerrainHeight(firstSlab.x, firstSlab.z) + 0.55
-      : getTerrainHeight(...[templeMountToWorld(70, 0, pEndZ)[0], templeMountToWorld(70, 0, pEndZ)[2]]) + 0.55;
     const pTopY = terraceTops[3];
-    const pDrop = Math.max(0.6, pTopY - roadJoinY);
-    const pSteps = Math.max(6, Math.ceil(pDrop / 0.35));
+    const pDrop = pTopY - northSlabTopY;
+    const pSteps = Math.max(6, Math.ceil(Math.abs(pDrop) / 0.35));
     const pLen = pEndZ - pStartZ;
     const pTread = pLen / pSteps;
-    const pBot = Math.min(pTopY, roadJoinY) - 6.0;
+    const pBot = Math.min(pTopY, northSlabTopY) - 6.0;
     for (let s = 0; s < pSteps; s += 1) {
       const szLocal = pStartZ + (s + 0.5) * pTread;
       const stepTop = pTopY - ((s + 1) / pSteps) * pDrop;
+      if (s === pSteps - 1) measuredRoadStairEndY = stepTop;
       const sH = Math.max(2.0, stepTop - pBot);
       const [wx, , wz] = templeMountToWorld(70, 0, szLocal);
       addBoxMesh(group, pW, sH, pTread + 0.34, wx, pBot + sH * 0.5, wz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
@@ -1561,9 +1582,23 @@ export function buildJerusalemWorld(
         addBoxMesh(group, 1.1, cheekH, pTread + 0.36, cx, pBot + cheekH * 0.5, cz, mAshlar, TEMPLE_MOUNT_SKEW_RAD, true, true);
       }
     }
-    // Seamless landing bridge capping the Pilgrimage Road join
-    const [bx, , bz] = templeMountToWorld(70, 0, pEndZ);
-    addBoxMesh(group, pW + 0.2, 0.4, 3.8, bx, roadJoinY - 0.12, bz, mCourtyard, TEMPLE_MOUNT_SKEW_RAD, false, true);
+    // Seamless horizontal paved connector plaza joining (70, pEndZ) directly onto (northRoadEnd.x, northRoadEnd.z)!
+    const [stairFootX, , stairFootZ] = templeMountToWorld(70, 0, pEndZ);
+    if (northRoadEnd) {
+      const bridgeLen = Math.hypot(northRoadEnd.x - stairFootX, northRoadEnd.z - stairFootZ) + 2.8;
+      const bridgeYaw = -Math.atan2(northRoadEnd.z - stairFootZ, northRoadEnd.x - stairFootX);
+      const bmx = (stairFootX + northRoadEnd.x) * 0.5;
+      const bmz = (stairFootZ + northRoadEnd.z) * 0.5;
+      const bBot = Math.min(getTerrainHeight(stairFootX, stairFootZ), getTerrainHeight(northRoadEnd.x, northRoadEnd.z)) - 4.0;
+      const bH = Math.max(2.0, northSlabTopY - bBot);
+      addBoxMesh(group, bridgeLen, bH, pW, bmx, bBot + bH * 0.5, bmz, mCourtyard, bridgeYaw, false, true);
+      // Measure real residual gap between bridge outer extent and road end (0.0m when overlapped!)
+      measuredRoadStairHorizGapM = Math.max(
+        0,
+        Math.hypot(northRoadEnd.x - bmx, northRoadEnd.z - bmz) - bridgeLen * 0.5,
+      );
+      void endLx;
+    }
     // 2-step masonry end-return flank at east edge of T4 (lx=98..105) so terrace never ends as a sheer wedge!
     for (let e = 0; e < 2; e += 1) {
       const ew = 3.6;
@@ -1592,12 +1627,12 @@ export function buildJerusalemWorld(
     }
   }
 
-  // Multi-Switchback Kidron Valley Trail: darkened worn-earth slope-pitched footpath (<= 6m segs)
+  // Multi-Switchback Kidron Valley Trail: subtle dark earthen footpath sunk flush into terrain
   const mEarthTrail = new THREE.MeshStandardMaterial({
-    color: '#4a3b2a',
+    color: '#3e3123',
     roughness: 1.0,
     metalness: 0,
-    envMapIntensity: 0.05,
+    envMapIntensity: 0.0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -1624,10 +1659,10 @@ export function buildJerusalemWorld(
       const segLen = Math.hypot(bx - ax, bz - az) + 1.0;
       const yaw = -Math.atan2(bz - az, bx - ax);
       const pitch = Math.atan2(yb - ya, Math.max(0.5, Math.hypot(bx - ax, bz - az)));
-      const ym = Math.max(getTerrainHeight(mx, mz), (ya + yb) * 0.5) - 0.12;
+      const ym = Math.max(getTerrainHeight(mx, mz), (ya + yb) * 0.5) - 0.28;
       dummy.position.set(mx, ym, mz);
       dummy.rotation.set(0, yaw, Math.max(-0.55, Math.min(0.55, pitch)));
-      dummy.scale.set(segLen, 0.72, 3.2);
+      dummy.scale.set(segLen, 0.52, 2.0);
       dummy.updateMatrix();
       kidronTrailMatrices.push(dummy.matrix.clone());
     }
@@ -1782,7 +1817,7 @@ export function buildJerusalemWorld(
   const herodBounds = { minX: -720, maxX: 132, minZ: -265, maxZ: 885 };
   const herodAlleys = generateAlleyNetwork(herodWallPoly, wallPath, herodBounds, herodStreets, herodExclusions, {
     gridAngle: TEMPLE_MOUNT_SKEW_RAD,
-    rowSpacingM: 25.0,
+    rowSpacingM: 26.5,
     crossSpacingM: 60.0,
     wallClearanceM: 10.5,
     streetClearanceM: 8.5,
@@ -1816,8 +1851,8 @@ export function buildJerusalemWorld(
       if (hx > HEROD_PALACE_MIN_X - 18 - pad && hx < HEROD_PALACE_MAX_X + 18 + pad && hz > HEROD_PALACE_MIN_Z - 18 - pad && hz < HEROD_PALACE_MAX_Z + 18 + pad) return true;
       return false;
     },
-    targetHouses: quality === 'cinematic' ? 1150 : 960,
-    heroCompactCap: quality === 'cinematic' ? 180 : 120,
+    targetHouses: quality === 'cinematic' ? 1320 : 1140,
+    heroCompactCap: quality === 'cinematic' ? 210 : 165,
     treeCount: 0,
     clearanceM: 11.5,
     gridAngle: TEMPLE_MOUNT_SKEW_RAD,
@@ -1959,8 +1994,8 @@ export function buildJerusalemWorld(
     oliveCoords.push([ox, oz, 1.15 + rng() * 0.45]);
     gethTreesPlaced += 1;
   }
-  // Mount of Olives ridge groves (keep clear of Gethsemane and Kidron Tombs!)
-  const ridgeTrees = quality === 'cinematic' ? 280 : 210;
+  // Mount of Olives ridge groves (calibrated for ez-tree GLB 324 tris/olive within <=450k budget!)
+  const ridgeTrees = quality === 'cinematic' ? 210 : 115;
   for (let i = 0; i < ridgeTrees; i += 1) {
     const ox = 330 + rng() * 760;
     const oz = -820 + rng() * 1640;
@@ -2016,6 +2051,9 @@ export function buildJerusalemWorld(
       t4TopY: measuredT4DeckTopY,
       tripleFootMaxTerrainY,
       roadPortalGapM: measuredRightParapetStartX - measuredLeftParapetEndX,
+      roadStairEndY: measuredRoadStairEndY,
+      northRoadSlabTopY: measuredNorthRoadSlabTopY,
+      roadStairHorizGapM: measuredRoadStairHorizGapM,
     },
     stats: {
       triangles: Math.round(triangles),

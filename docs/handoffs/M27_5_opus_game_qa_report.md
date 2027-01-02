@@ -805,3 +805,134 @@ None.
 **Best order of work:** fix P1 #2 first, because it is a one-line index error plus a test. Then rework lot placement for P1 #1. Recapture `qa_7` at 1280×800 before Loop #7. Closing both P1s will not reach 8.5 alone; house variety, terrain and the tunnel also need to improve.
 
 VERDICT: FAIL
+
+
+---
+
+## Loop #7 — Local working tree (arc-length lot placement + Hulda north road join + P2 fixes) (VERDICT: FAIL · 7.99 / 10 · 0 P0 · 1 P1 · 10 P2)
+
+> `SESSION_ID: 1acc4233-f7cc-4c8f-8ae5-abdeeeefb58a` · `DURATION: 2m26s`
+
+# M27.5 Loop #7 audit: uncommitted working tree
+
+**Result: FAIL, 7.99 / 10 (up from 7.86), with 0 P0, 1 P1 and 10 P2.** The Hulda road index bug is fixed, and four of the five cities now read as real urban masses. Herod's city is still thin ribbons of houses on bare hillside. The new Hulda regression test also can't catch the bug it was written for.
+
+**Limits of this audit**
+- It is read-only. I did not run `npm run check`, so the test results are yours.
+- Values marked "≈" are hand estimates from the code.
+
+## 1. Per-screenshot visual inspection log
+
+1. **`qa_1` David palace**
+   - **Improved:** The western rows are tighter, the roofs are clean, and the podium has relief.
+   - **Defects:** Many houses are still separate cubes with sand between them. The palace half of the city is bare. A dark, wood-grained slug sits outside the east wall, probably one of the new "limestone" ledges.
+2. **`qa_extra` palace landing**
+   - **Improved:** The stair, landing and matte roofs read clearly.
+   - **Defects:** The treads merge into one pale ramp. The same brick pattern covers the podium, stair and wings. No stepped alley is visible.
+3. **`qa_3` David slope**
+   - **Improved:** The wall circuit is coherent.
+   - **Defects:** This nearly repeats `qa_1`. The Stepped Stone Structure can't be identified, and Gihon isn't visible. Masonry courses look sheared on the descending east wall.
+4. **`qa_2` Herod SE**
+   - **Improved:** This has the best lighting of the set. Gethsemane is convincing.
+   - **Defects:** The city is a lattice of thin house strips around large empty cells. The trail still reads as a thin line, lighter than the dark slope.
+5. **`qa_extra` Hulda**
+   - **Improved:** All five portals are open, and the rows are attached. Terracotta and domes add variety.
+   - **Defects:** Large bare voids separate the single-row ribbons. The SE wall still descends in blocks. The viewpoint bar covers the foot of the road stair, so the join itself isn't shown.
+6. **`qa_4` Solomon Gihon**
+   - **Improved:** This is a dense, believable ridge city. The pool is open and visible beside its cliff.
+   - **Defects:** Blurry, blotchy terrain fills about half the frame. The cliff is a grey lump.
+7. **`qa_8` Solomon Temple**
+   - **Improved:** It is still the strongest hero frame, and the hard court edge is gone.
+   - **Defects:** The paving grid still dominates. The selected viewpoint label is pale grey on white and nearly unreadable.
+8. **`qa_5` Hezekiah, tunnel off**
+   - **Improved:** It is a convincing crowded capital with clear main lanes.
+   - **Defects:** Several bare pockets remain, and the roofscape is uniform.
+9. **`qa_6` Hezekiah, tunnel on**
+   - **Improved:** The darker sleeve, chevrons and S-curve are easy to follow, and the shafts now meet the tunnel.
+   - **Defects:** The tunnel still looks like a hose laid over the city wall. I can't make out the portal frames.
+10. **`qa_7` Nehemiah**
+    - **Improved:** The capture is uniform, the stats pill is visible, and the world edge is hidden. The terraces are dense.
+    - **Defects:** The houses are near-identical cubes. Scaffolding is one small orange patch. Both viewpoint buttons are white with unreadable labels.
+
+## 2. Loop #6 closure
+
+### P1 items
+
+| Item | Status | Code evidence | Visual evidence |
+|---|---|---|---|
+| #1 Continuous urban fabric | **PARTIAL (P1, Herod)** | Arc-length walking (`sharedHouseKit.ts:957-1019`), the oriented-box test (`:756-796`) and the infill alley check (`:924`) are all real. Herod runs out of houses first (see P1). | Solomon, Nehemiah and Hezekiah pass. David is acceptable. Herod fails in `qa_2` and the Hulda close-up. |
+| #2 Hulda road stair | **FIXED, test ineffective (P2)** | It now uses the north end of the road (`jerusalemArchitecture.ts:1545`), plus a connector plaza (`:1585-1594`). | The stair no longer plunges, but its foot is hidden. |
+
+### P2 items: 2 fixed, 6 partial, 2 open
+
+| # | Item | Status | Note |
+|---|---|---|---|
+| 1 | Triangle budget | **FIXED** | The HUD shows 442,596. The test hard-codes `* 90` and never uses the exported GLB constants. |
+| 2 | Tunnel | **PARTIAL** | Shafts are aligned (`hezekiahWorld.ts:234-239`). `depthTest: false` **remains a P2 defect**. |
+| 3 | Tests that cannot fail | **OPEN** | `unclampedSlopeM` is recorded but never asserted, and the portal and foot checks are still fixed by construction. |
+| 4 | Herod SE wall | **PARTIAL** | The clamp was moved, but a second height floor undermines the smoothing (P2 #2). |
+| 5 | Kidron trail | **PARTIAL** | Darker and narrower, but still a drawn line. |
+| 6 | Stepped Stone Structure | **PARTIAL** | Ribs and ledges exist (`davidWorld.ts:168-186`), but no capture proves the result. |
+| 7 | Lost weathering | **FIXED** | `cloneMasonryMaterial` is used in all three worlds. |
+| 8 | Alley mask | **OPEN** | It is still 384 px over 2,600 m, or ≈6.8 m per texel. |
+| 9 | Terrain presentation | **PARTIAL** | World edge and court edge are fixed. Terrain is still smeared. |
+| 10 | House variety | **PARTIAL** | Good in Herod, weak in Hezekiah and Nehemiah. |
+
+## 3. Scorecard
+
+| Category | Weight | L1 | L2 | L3 | L4 | L5 | L6 | L7 | Reason |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1. Grounding and terrain | 15% | 6.0 | 6.3 | 7.2 | 7.2 | 7.9 | 8.0 | **8.2** | Road stair fixed; terrain still blurry |
+| 2. Silhouette and massing | 15% | 5.8 | 6.8 | 7.0 | 7.1 | 7.4 | 7.6 | **7.8** | Better rooflines; cubes persist |
+| 3. UV and materials | 15% | 6.0 | 6.9 | 7.0 | 7.7 | 7.8 | 8.0 | **8.1** | Court edge and paving improved |
+| 4. Urban fabric and props | 15% | 5.0 | 6.6 | 6.0 | 6.5 | 6.9 | 7.6 | **7.9** | Strong BC cities; Herod fragmented |
+| 5. Water and rock | 10% | 5.0 | 5.7 | 6.8 | 7.1 | 7.4 | 7.8 | **7.8** | Clear pool; weak rocks |
+| 6. Historical fidelity | 10% | 7.0 | 7.3 | 7.4 | 7.5 | 7.7 | 8.0 | **8.0** | Herod's density not credible |
+| 7. Polish and readability | 10% | 5.8 | 6.5 | 6.9 | 7.2 | 7.6 | 7.8 | **7.9** | World edge hidden; tunnel overlay remains |
+| 8. Code, performance and tests | 10% | 7.5 | 7.7 | 7.9 | 8.1 | 8.3 | 8.2 | **8.2** | Better generator; new gates prove little |
+
+**Weighted Overall Score: 7.99 / 10**
+
+## 4. Remaining findings
+
+### P0
+None.
+
+### P1
+
+1. **Herod's city runs out of houses and leaves most lanes empty** (`qa_2`, `qa_extra` Hulda)
+   - **Cause:** Standard quality stops at 1,140 houses (`jerusalemArchitecture.ts:1854`). Lanes at 26.5 m spacing (`:1820`) could hold ≈3,000 or more.
+   - **Why the gaps look random:** Alleys are shuffled before filling (`sharedHouseKit.ts:1027-1037`), so whichever lanes come last stay bare. Infill only runs if the cap hasn't been reached (`:1040`), so it probably never runs here.
+   - **The test misses it:** Herod has no coverage check, only a count of at least 850 and a median gap (`fortification.test.ts:358-361`). Your note says coverage is tested in all five eras, but it is tested in four. At full cap, Herod covers ≈19% of its walled area, so a 20–22% gate would fail. The median gap passes because houses touch within a ribbon.
+   - **Fix:**
+     - Replace the shuffle with a district-first order, working outward from the Pilgrimage Road and Temple Mount.
+     - Make `lot` houses cheaper by removing hidden bottom faces and merging the trim. Only ≈7,400 triangles of budget remain.
+     - Raise the cap, and treat any land left empty as deliberate orchards or terraces.
+     - Test Herod's coverage and its largest empty area.
+
+### P2
+
+1. **The Hulda join test cannot fail:**
+   - The last step is calculated to land exactly on `northSlabTopY` (`jerusalemArchitecture.ts:1562-1570`).
+   - The bridge is always 2.8 m longer than the gap it spans (`:1588-1599`), so the measured gap is always 0.
+   - Restoring the old wrong index would still pass.
+   - The "measured" slab height samples only the centreline (`:1549-1554`), while the real slab also samples its corners (`:1449-1461`).
+   - **Fix:** Read the emitted slab, and check its position against the Triple Gate.
+2. **Herod's outer wall can overshoot its own coping:** `segH = Math.max(32, …)` is centred on the intended span (`:1048-1051`). Where the span is under 32 m, the wall rises up to ≈3.3 m above `wallTop`, burying the coping and recreating steps. Towers have the same problem (`:1077`).
+3. **Other tests that cannot fail:**
+   - The portal gap is always 11.0 (`:488`, `:1514-1518`).
+   - The Triple Gate foot and deck always differ by 0.3 m (`:1510`, `:1523`).
+   - The pad check still tests a value capped at 1.25 (`sharedHouseKit.ts:868-873`).
+4. **Tunnel overlay:** Both layers use `depthTest: false` (`hezekiahWorld.ts:276, 287`), so the tunnel covers the wall it should pass beneath. Fade or clip the terrain and wall above it instead.
+5. **Rows can block cross-alleys:** Street and alley rows skip the alley check (`sharedHouseKit.ts:1010`). Only infill uses it.
+6. **Alley mask:** Texels are ≈6.8 m wide against 9.8 m lanes (`:152`, `:233`). Fit the mask to the city's bounds rather than the whole world.
+7. **Terrain:** The foreground is blotchy in `qa_4` and `qa_6`. The new grit (`jerusalemShaders.ts:305-306`) is too weak to show.
+8. **House variety:**
+   - Hezekiah supplies no `awning` material (`hezekiahWorld.ts:376-385`), so only two of six `lot` types get a rooftop feature.
+   - `lot` awnings have no posts and float 1.75 m above the roof (`sharedHouseKit.ts:409-410`).
+9. **Stepped Stone Structure, ledges and trail:** The structure is unproven in these captures. The visible ledge looks like dark wood, and the trail still looks drawn on.
+10. **Viewpoint labels:** They are unreadable in `qa_7` and `qa_8`. The settled style is dark on light (`index.css:83-86`), so these may be mid-transition captures. Recheck after the UI settles.
+
+**Best order of work:** fix Herod's fill order and budget first, then the wall height floor and the Hulda test. For Loop #8, recapture `qa_3` facing the Stepped Stone Structure and Gihon, and move the Hulda camera so the stair foot is visible. Closing the P1 alone won't reach 8.5. The largest remaining gains are in terrain detail, house silhouettes and a true tunnel cutaway.
+
+VERDICT: FAIL

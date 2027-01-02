@@ -28,8 +28,10 @@ export interface PlacedHouseRecord {
   doorGroundY: number;
   padTopY: number;
   padExposedM: number;
-  /** Un-clamped emitted pad exposure above minCornerY (0 when no pad mesh emitted). */
+  /** Emitted pad height above minCornerY (0 when no pad emitted). */
   rawPadExposedM: number;
+  /** True un-clamped terrain slope across the pad/footprint corners (maxY - minY). */
+  unclampedSlopeM: number;
   detail: 'hero' | 'compact' | 'lot';
 }
 
@@ -393,10 +395,22 @@ export function addHillsideCompoundHouse(
     const doorH = Math.min(2.1, Math.max(1.75, h * 0.58));
     addBox(1.1, doorH, 0.22, doorX, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2);
     emitDoorSteps(1.1);
+    // Subtle zero-extra-draw-call rooftop variety across ~38% of lot houses!
     if (style === 'herodian' && kind === 5 && mats.terracotta) {
       addBox(w * 0.9, 0.55, d * 0.9, 0, roofY + 0.54, 0, mats.terracotta, 0, 5.0);
     } else if (style === 'herodian' && kind === 2 && domeMatrices) {
       maybeEmitHerodianDome(0.1);
+    } else if (kind === 1) {
+      // Compact rooftop stairhouse / upper chamber breaking silhouette flatness
+      const tw = w * 0.48;
+      const td = d * 0.46;
+      const th = Math.max(1.7, h * 0.42);
+      addBox(tw, th, td, w * 0.16, roofY + 0.2 + th * 0.5, -d * 0.16, mats.wallAlt, 0, 5);
+    } else if (kind === 4 && mats.awning) {
+      addBox(w * 0.56, 0.14, d * 0.46, -w * 0.08, roofY + 1.75, 0, mats.awning, 0, 3);
+    } else if (kind === 3) {
+      // High parapet lip variation along front facade
+      addBox(w + 0.18, 0.65, 0.42, 0, roofY + 0.5, d * 0.5 - 0.18, mats.trim, 0, 4);
     }
     return {
       x,
@@ -413,6 +427,7 @@ export function addHillsideCompoundHouse(
       padTopY,
       padExposedM,
       rawPadExposedM,
+      unclampedSlopeM: maxY - minY,
       detail,
     };
   }
@@ -458,6 +473,7 @@ export function addHillsideCompoundHouse(
       padTopY,
       padExposedM,
       rawPadExposedM,
+      unclampedSlopeM: maxY - minY,
       detail,
     };
   }
@@ -556,6 +572,7 @@ export function addHillsideCompoundHouse(
     padTopY,
     padExposedM,
     rawPadExposedM,
+    unclampedSlopeM: maxY - minY,
     detail,
   };
 }
@@ -734,20 +751,59 @@ export function populateWalledCityFabric(
     }
     list.push(rec);
   };
-  const overlapsExisting = (cx: number, cz: number, w: number, d: number, minGapScale = 0.84) => {
+  // Exact 4-axis 2D Oriented Bounding Box (SAT) overlap test!
+  // Shrunk by party-wall touch tolerance (`shrinkM`) so adjacent row houses touch cleanly without false rejections.
+  const obbOverlaps = (
+    ax: number,
+    az: number,
+    aw: number,
+    ad: number,
+    aRot: number,
+    bx: number,
+    bz: number,
+    bw: number,
+    bd: number,
+    bRot: number,
+    shrinkM = 0.25,
+  ): boolean => {
+    const hwA = Math.max(0.4, aw * 0.5 - shrinkM);
+    const hdA = Math.max(0.4, ad * 0.5 - shrinkM);
+    const hwB = Math.max(0.4, bw * 0.5 - shrinkM);
+    const hdB = Math.max(0.4, bd * 0.5 - shrinkM);
+    const aX = Math.cos(aRot);
+    const aZ = -Math.sin(aRot);
+    const aYx = Math.sin(aRot);
+    const aYz = Math.cos(aRot);
+    const bX = Math.cos(bRot);
+    const bZ = -Math.sin(bRot);
+    const bYx = Math.sin(bRot);
+    const bYz = Math.cos(bRot);
+    const tx = bx - ax;
+    const tz = bz - az;
+    const axes: Array<[number, number]> = [
+      [aX, aZ],
+      [aYx, aYz],
+      [bX, bZ],
+      [bYx, bYz],
+    ];
+    for (const [ux, uz] of axes) {
+      const dist = Math.abs(tx * ux + tz * uz);
+      const rA = hwA * Math.abs(aX * ux + aZ * uz) + hdA * Math.abs(aYx * ux + aYz * uz);
+      const rB = hwB * Math.abs(bX * ux + bZ * uz) + hdB * Math.abs(bYx * ux + bYz * uz);
+      if (dist >= rA + rB) return false;
+    }
+    return true;
+  };
+
+  const overlapsExisting = (cx: number, cz: number, w: number, d: number, rot: number, shrinkM = 0.25) => {
     const gx = Math.floor(cx / cellSize);
     const gz = Math.floor(cz / cellSize);
-    const halfW = w * 0.5;
-    const halfD = d * 0.5;
     for (let dx = -1; dx <= 1; dx += 1) {
       for (let dz = -1; dz <= 1; dz += 1) {
         const bucket = grid.get(`${gx + dx},${gz + dz}`);
         if (!bucket) continue;
         for (const p of bucket) {
-          const dist = Math.hypot(cx - p.x, cz - p.z);
-          const minDist = (Math.min(w, d) + Math.min(p.w, p.d)) * 0.5 * minGapScale;
-          const diagOverlap = dist < (Math.hypot(halfW, halfD) + Math.hypot(p.w * 0.5, p.d * 0.5)) * 0.68;
-          if (dist < minDist || diagOverlap) return true;
+          if (obbOverlaps(cx, cz, w, d, rot, p.x, p.z, p.w, p.d, p.rot, shrinkM)) return true;
         }
       }
     }
@@ -860,11 +916,15 @@ export function populateWalledCityFabric(
     d: number,
     rot: number,
     preferDetail: 'hero' | 'compact' | 'lot',
-    minGapScale = 0.84,
+    shrinkM = 0.25,
+    checkAlleys = false,
   ): PlacedHouseRecord | null => {
     if (placed.length >= targetHouses) return null;
     if (!footprintClearsAll(cx, cz, w, d, rot, clearanceM, streetEdgeClear)) return null;
-    if (overlapsExisting(cx, cz, w, d, minGapScale)) return null;
+    if (checkAlleys && alleyPaths.some((ap) => minDistToPolyline(cx, cz, ap) < Math.min(w, d) * 0.42 + 1.8)) {
+      return null;
+    }
+    if (overlapsExisting(cx, cz, w, d, rot, shrinkM)) return null;
 
     let detail: 'hero' | 'compact' | 'lot' = preferDetail;
     if (detail !== 'lot' && heroCompactCount >= heroCompactCap) detail = 'lot';
@@ -893,46 +953,67 @@ export function populateWalledCityFabric(
     return rec;
   };
 
-  // Helper: walk BOTH sides of a lane polyline, subdividing into contiguous party-wall attached lots!
+  // Helper: walk ENTIRE lane polyline by cumulative arc length (never resets every 10m segment!)
   const subdivideLane = (
     lane: ReadonlyArray<[number, number]>,
     sideOffsetBase: number,
     isPrimary: boolean,
   ) => {
+    if (lane.length < 2 || placed.length >= targetHouses) return;
+    const cumLen: number[] = [0];
     for (let i = 0; i < lane.length - 1; i += 1) {
-      if (placed.length >= targetHouses) return;
-      const [x0, z0] = lane[i];
-      const [x1, z1] = lane[i + 1];
-      const segLen = Math.hypot(x1 - x0, z1 - z0);
-      if (segLen < lotWidthRange[0] * 0.85) continue;
+      const seg = Math.hypot(lane[i + 1][0] - lane[i][0], lane[i + 1][1] - lane[i][1]);
+      cumLen.push(cumLen[i] + seg);
+    }
+    const totalLen = cumLen[cumLen.length - 1];
+    if (totalLen < lotWidthRange[0] * 0.8) return;
+
+    const sampleAt = (sDist: number): { x: number; z: number; dx: number; dz: number; nx: number; nz: number } => {
+      const sClamped = Math.max(0, Math.min(totalLen, sDist));
+      let segIdx = 0;
+      while (segIdx < cumLen.length - 2 && cumLen[segIdx + 1] < sClamped) segIdx += 1;
+      const segStart = cumLen[segIdx];
+      const segLen = Math.max(1e-4, cumLen[segIdx + 1] - segStart);
+      const t = (sClamped - segStart) / segLen;
+      const x0 = lane[segIdx][0];
+      const z0 = lane[segIdx][1];
+      const x1 = lane[segIdx + 1][0];
+      const z1 = lane[segIdx + 1][1];
       const dx = (x1 - x0) / segLen;
       const dz = (z1 - z0) / segLen;
-      const nx = -dz;
-      const nz = dx;
-      for (const side of [-1, 1]) {
+      return {
+        x: x0 + (x1 - x0) * t,
+        z: z0 + (z1 - z0) * t,
+        dx,
+        dz,
+        nx: -dz,
+        nz: dx,
+      };
+    };
+
+    for (const side of [-1, 1]) {
+      let cursor = 1.0;
+      let prev: PlacedHouseRecord | null = null;
+      while (cursor + lotWidthRange[0] * 0.5 < totalLen - 0.8 && placed.length < targetHouses) {
+        const w = lotWidthRange[0] + rng() * (lotWidthRange[1] - lotWidthRange[0]);
+        const d = lotDepthRange[0] + rng() * (lotDepthRange[1] - lotDepthRange[0]);
+        const pt = sampleAt(cursor + w * 0.5);
         // Front door faces inward toward the lane
-        const rot = Math.atan2(-nx * side, -nz * side);
-        let cursor = 1.5;
-        let prev: PlacedHouseRecord | null = null;
-        while (cursor < segLen - 1.5 && placed.length < targetHouses) {
-          const w = lotWidthRange[0] + rng() * (lotWidthRange[1] - lotWidthRange[0]);
-          const d = lotDepthRange[0] + rng() * (lotDepthRange[1] - lotDepthRange[0]);
-          // Small organic setback jitter (0..0.7m), strictly pushed AWAY from lane centerline
-          const setback = rng() * 0.7;
-          const off = sideOffsetBase + d * 0.5 + setback;
-          const lx = x0 + dx * (cursor + w * 0.5) + nx * side * off;
-          const lz = z0 + dz * (cursor + w * 0.5) + nz * side * off;
-          const detail: 'hero' | 'compact' | 'lot' = isPrimary
-            ? (rng() < 0.28 ? 'hero' : 'compact')
-            : (rng() < 0.14 ? 'compact' : 'lot');
-          const rec = tryPlaceLot(lx, lz, w, d, rot + (rng() - 0.5) * 0.05, detail, 0.84);
-          if (rec) {
-            if (prev) addEdgeToEdgeYardWall(prev, rec, 1.65);
-            prev = rec;
-          }
-          // Step tightly so adjacent houses share party walls or 0.5–1.5m narrow courtyard slits!
-          cursor += w + (rng() < 0.72 ? -0.15 : 1.8);
+        const rot = Math.atan2(-pt.nx * side, -pt.nz * side) + (rng() - 0.5) * 0.04;
+        const setback = rng() * 0.55;
+        const off = sideOffsetBase + d * 0.5 + setback;
+        const lx = pt.x + pt.nx * side * off;
+        const lz = pt.z + pt.nz * side * off;
+        const detail: 'hero' | 'compact' | 'lot' = isPrimary
+          ? (rng() < 0.34 ? 'hero' : 'compact')
+          : (rng() < 0.2 ? 'compact' : 'lot');
+        const rec = tryPlaceLot(lx, lz, w, d, rot, detail, 0.28, false);
+        if (rec) {
+          if (prev) addEdgeToEdgeYardWall(prev, rec, 1.65);
+          prev = rec;
         }
+        // Step tightly so adjacent houses share party walls or narrow 0.6–1.4m courtyard slits!
+        cursor += w + (rng() < 0.78 ? -0.18 : 1.4);
       }
     }
   };
@@ -983,7 +1064,7 @@ export function populateWalledCityFabric(
       if (placed.length >= targetHouses) break;
       const w = lotWidthRange[0] + rng() * (lotWidthRange[1] - lotWidthRange[0]);
       const d = lotDepthRange[0] + rng() * (lotDepthRange[1] - lotDepthRange[0]);
-      const rec = tryPlaceLot(wx, wz, w, d, rot, 'lot', 0.8);
+      const rec = tryPlaceLot(wx, wz, w, d, rot, 'lot', 0.22, true);
       if (rec) {
         // Connect to one close neighbor via edge-to-edge courtyard wall if gap in [0.7, 8.0]m
         const gx = Math.floor(rec.x / cellSize);
@@ -1014,7 +1095,7 @@ export function populateWalledCityFabric(
       if (minDistToPolyline(tx, tz, wallPath) < 6.5) continue;
       if (exclusions.some((ex) => Math.hypot(tx - ex.x, tz - ex.z) < ex.radiusM)) continue;
       if (streetPaths.some((sp) => minDistToPolyline(tx, tz, sp) < streetHalfWidthM + 2.0)) continue;
-      if (overlapsExisting(tx, tz, 4.8, 4.8, 1.0)) continue;
+      if (overlapsExisting(tx, tz, 4.8, 4.8, 0, -0.5)) continue;
       const sc = 0.68 + rng() * 0.48;
       if ((olives.length + cypress.length) % 4 === 0) cypress.push([tx, tz, sc]);
       else olives.push([tx, tz, sc]);

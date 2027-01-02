@@ -65,7 +65,15 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     }
     const herodStd = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
     expect(herodStd.stats.drawCalls).toBeLessThan(80);
-    expect(herodStd.stats.triangles).toBeLessThanOrEqual(450000);
+    // Include extra triangles from async-loaded ez-tree olive.glb (~+100 tris/tree over procedural fallback!)
+    let oliveCount = 0;
+    herodStd.group.traverse((obj) => {
+      if (obj instanceof THREE.InstancedMesh && obj.count > 100 && obj.material instanceof THREE.MeshStandardMaterial && obj.instanceColor) {
+        oliveCount += obj.count;
+      }
+    });
+    const glbExtraTris = oliveCount * 90;
+    expect(herodStd.stats.triangles + glbExtraTris).toBeLessThanOrEqual(450000);
     let herodShadowCasters = 0;
     herodStd.group.traverse((obj) => {
       if ((obj instanceof THREE.Mesh || obj instanceof THREE.InstancedMesh) && obj.castShadow) {

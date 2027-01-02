@@ -48,11 +48,11 @@ export function getCapernaumHeight(x: number, z: number): number {
     // Gentle fishing village shore terrace rising smoothly into Galilean hills
     const gentleRise = Math.min(28, distToShore * 0.085);
     const northHill = smoothstep(140, 620, distToShore) * 78;
-    h = 1.4 + gentleRise + northHill + (n1 * 6.5 + n2 * 1.4) * smoothstep(20, 120, distToShore);
+    h = 1.4 * smoothstep(0, 15, distToShore) + gentleRise + northHill + (n1 * 6.5 + n2 * 1.4) * smoothstep(20, 120, distToShore);
   } else {
     // Shallow lakebed dropping into Sea of Galilee basin
     const depth = -distToShore;
-    h = -Math.min(24, depth * 0.14) + n1 * 1.2;
+    h = -Math.min(24, depth * 0.14) + n1 * 1.2 * smoothstep(0, 60, depth);
   }
 
   // Flatten village core plaza & synagogue footprint so masonry sits cleanly
@@ -68,7 +68,22 @@ export function getCapernaumHeight(x: number, z: number): number {
   return Math.max(-28, Math.min(220, h));
 }
 
+/** First z south of the village where the ground drops to `level`. */
+export function getShoreZ(x: number, level = 0): number {
+  let lo = 40;
+  let hi = 200;
+  for (let i = 0; i < 24; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (getCapernaumHeight(x, mid) > level) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
 export const CAPERNAUM_LANDMARKS = {
+  /** House venerated from the late first century as Peter's, a short walk south of the synagogue. */
+  peterHouse: [0, getCapernaumHeight(0, 15), 15] as [number, number, number],
+  customsBooth: [22, getCapernaumHeight(22, -118), -118] as [number, number, number],
   synagogue: [0, getCapernaumHeight(0, -35), -35] as [number, number, number],
   paralyticHouse: [42, getCapernaumHeight(42, 18), 18] as [number, number, number],
   jettyHead: [-16, 1.2, 120] as [number, number, number],

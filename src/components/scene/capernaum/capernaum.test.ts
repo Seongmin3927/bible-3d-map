@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createSharedUniforms, sampleGalileeWaveHeight } from '../shared/sharedShaders';
 import type { SceneAtmosphereParams } from '../shared/sharedShaders';
-import { CAPERNAUM_LANDMARKS, getCapernaumHeight } from './capernaumMath';
+import { TEST_DAY_ATMO, expectFullyDisposed, expectInstancingSafe, expectSharedSun } from '../shared/sceneTestKit';
+import { CAPERNAUM_LANDMARKS, getCapernaumHeight, getShoreZ } from './capernaumMath';
 import { CAPERNAUM_HOUSE_SPOTS, buildCapernaumWorld } from './capernaumWorld';
 
 const DAY_ATMO: SceneAtmosphereParams = {
@@ -64,4 +65,36 @@ describe('Capernaum & Sea of Galilee 3D scene (Wave 2a)', () => {
       }
     }
   });
+
+  it('floors every room above its ground and founds it below the lowest corner', () => {
+    const w = buildCapernaumWorld('standard', createSharedUniforms(TEST_DAY_ATMO), () => false);
+    expect(w.rooms.length).toBeGreaterThan(300);
+    for (const r of w.rooms) {
+      for (const i of [-1, 1]) {
+        for (const j of [-1, 1]) {
+          const g = getCapernaumHeight(r.x + i * r.halfW, r.z + j * r.halfD);
+          expect(r.baseY).toBeLessThan(g);
+          expect(r.floorY).toBeGreaterThanOrEqual(g);
+        }
+      }
+      expect(Math.hypot(r.x - CAPERNAUM_LANDMARKS.synagogue[0], r.z - CAPERNAUM_LANDMARKS.synagogue[2])).toBeGreaterThan(14);
+    }
+    for (const [x, y, z] of w.feet) expect(y).toBeGreaterThan(getCapernaumHeight(x, z) - 0.05);
+    expect(getCapernaumHeight(0, getShoreZ(0) - 1)).toBeGreaterThan(0);
+  }, 20_000);
+
+  it.each(['standard', 'cinematic'] as const)('stays in budget, shares lighting and disposes cleanly (%s)', (quality) => {
+    const shared = createSharedUniforms(TEST_DAY_ATMO);
+    const w = buildCapernaumWorld(quality, shared, () => true);
+    expect(w.stats.triangles).toBeLessThanOrEqual(quality === 'standard' ? 250_000 : 380_000);
+    expectSharedSun(w.group, shared);
+    expectInstancingSafe(w.group);
+    // The boat rides the waves instead of sinking or hovering
+    for (let t = 0; t < 8; t += 0.5) {
+      w.onFrame?.(t, 0.5);
+      const wave = sampleGalileeWaveHeight(w.boat.position.x, w.boat.position.z, t, 1);
+      expect(Math.abs(w.boat.position.y - 0.3 - wave)).toBeLessThan(0.2);
+    }
+    expectFullyDisposed(w.group);
+  }, 20_000);
 });

@@ -384,10 +384,7 @@ export function Map3DView({
 
       const sourceId = meta.sourceId;
       const isTerrainError = sourceId === AWS_TERRARIUM_SOURCE_ID;
-      const isBasemapError =
-        sourceId === 'esri-satellite' ||
-        sourceId === 'eox-sentinel2' ||
-        sourceId === 'esri-shaded-relief';
+      const isBasemapError = sourceId === 'ne-water-polygons' || sourceId === 'base-rivers';
       const isTileError = Boolean(meta.tile) || isTerrainError || isBasemapError;
 
       if (!isTileError) return;
@@ -411,7 +408,7 @@ export function Map3DView({
       pruneOldErrors(recentBasemapErrors, cutoff);
       if (recentBasemapErrors.length >= TILE_ERROR_THRESHOLD) {
         reportTileError(
-          '위성 지도 타일을 불러오는 중 문제가 발생했습니다. 네트워크를 확인하거나 베이스맵을 전환해 보세요.',
+          '고지도 수계 벡터 데이터를 불러오는 중 문제가 발생했습니다. 네트워크 상태를 확인해 보세요.',
         );
         scheduleErrorReset();
       }

@@ -1,4 +1,6 @@
 import type {
+  DataDrivenPropertyValueSpecification,
+  ExpressionSpecification,
   Map as MapLibreMap,
   RasterDEMSourceSpecification,
   SkySpecification,
@@ -11,9 +13,6 @@ export interface BasemapOption {
   labelKo: string;
   shortLabelKo: string;
   description: string;
-  tiles: string[];
-  tileSize: number;
-  maxzoom: number;
   attribution: string;
 }
 
@@ -25,12 +24,13 @@ export interface AtmosphereHillshadeConfig {
   illuminationDirection: number;
 }
 
-export interface AtmosphereRasterGrading {
-  saturation: number;
-  contrast: number;
-  brightnessMax: number;
-  brightnessMin: number;
-  hueRotate: number;
+export interface AtmosphereReliefPalette {
+  /** Elevation stops [meters, hex] for native GPU `color-relief` hypsometric parchment ramp. */
+  stops: ReadonlyArray<readonly [number, string]>;
+  opacity: number;
+  waterFill: string;
+  coastLine: string;
+  riverLine: string;
 }
 
 export interface AtmosphereConfig {
@@ -40,12 +40,18 @@ export interface AtmosphereConfig {
   description: string;
   sky: SkySpecification;
   hillshade: AtmosphereHillshadeConfig;
-  rasterGrading: AtmosphereRasterGrading;
+  relief: AtmosphereReliefPalette;
   backgroundColor: string;
 }
 
 export const AWS_TERRARIUM_SOURCE_ID = 'aws-terrain';
+export const COLOR_RELIEF_LAYER_ID = 'antique-color-relief';
 export const HILLSHADE_LAYER_ID = 'terrain-hillshade';
+export const WATER_POLYGONS_SOURCE_ID = 'ne-water-polygons';
+export const WATER_FILL_LAYER_ID = 'water-polygons-fill';
+export const WATER_LINE_LAYER_ID = 'water-polygons-line';
+export const BASE_RIVERS_SOURCE_ID = 'base-rivers';
+export const BASE_RIVERS_LAYER_ID = 'base-rivers-line';
 export const BACKGROUND_LAYER_ID = 'background-space';
 
 export const DEFAULT_TERRAIN_EXAGGERATION = 1.8;
@@ -65,73 +71,112 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
     id: 'day',
     labelKo: '맑은 한낮',
     shortLabelKo: '한낮',
-    description: '산맥과 계곡 윤곽이 또렷하게 드러나는 선명한 한낮 하늘',
+    description: '산맥과 계곡 윤곽이 또렷하게 드러나는 양피지 고지도 입체',
     sky: {
-      'sky-color': '#102a49',
+      'sky-color': '#1a3654',
       'sky-horizon-blend': 0.55,
-      'horizon-color': '#8bb7dd',
+      'horizon-color': '#a8c3d8',
       'horizon-fog-blend': 0.72,
-      'fog-color': '#cfe0ee',
-      'fog-ground-blend': 0.42,
-      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.9, 11, 0.35, 13, 0],
+      'fog-color': '#d7d5cb',
+      'fog-ground-blend': 0.44,
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.85, 11, 0.32, 13, 0],
     },
     hillshade: {
-      exaggeration: 0.46,
-      shadowColor: '#1f2c3d',
-      highlightColor: '#fff9eb',
-      accentColor: '#4b5563',
+      exaggeration: 0.52,
+      shadowColor: '#3d3328',
+      highlightColor: '#fff6e0',
+      accentColor: '#7a6852',
       illuminationDirection: 315,
     },
-    rasterGrading: { saturation: 0.06, contrast: 0.04, brightnessMax: 1.0, brightnessMin: 0.0, hueRotate: 0 },
-    backgroundColor: '#0b1929',
+    relief: {
+      stops: [
+        [-430, '#a39574'],
+        [0, '#cabd9c'],
+        [260, '#d7c59e'],
+        [750, '#bfa076'],
+        [1450, '#9d7c59'],
+        [2600, '#dfd6c5'],
+      ],
+      opacity: 1,
+      waterFill: '#6d94a6',
+      coastLine: '#486270',
+      riverLine: '#63899b',
+    },
+    backgroundColor: '#12202f',
   },
   dawn: {
     id: 'dawn',
     labelKo: '새벽 안개',
     shortLabelKo: '새벽',
-    description: '갈릴리 새벽을 닮은 청아한 푸른빛과 분홍빛 지평선',
+    description: '갈릴리 새벽을 닮은 청아한 푸른빛과 분홍빛 양피지 고지도',
     sky: {
-      'sky-color': '#1b2b4d',
+      'sky-color': '#1d2d4e',
       'sky-horizon-blend': 0.62,
-      'horizon-color': '#e5a6a8',
+      'horizon-color': '#e2aab0',
       'horizon-fog-blend': 0.78,
-      'fog-color': '#cad8eb',
+      'fog-color': '#cdd4df',
       'fog-ground-blend': 0.58,
-      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.92, 11, 0.48, 13, 0.12],
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.9, 11, 0.44, 13, 0.1],
     },
     hillshade: {
-      exaggeration: 0.48,
-      shadowColor: '#21304f',
-      highlightColor: '#ffd9cc',
-      accentColor: '#5f7299',
+      exaggeration: 0.52,
+      shadowColor: '#2a334a',
+      highlightColor: '#ffdad0',
+      accentColor: '#66718c',
       illuminationDirection: 95,
     },
-    rasterGrading: { saturation: -0.08, contrast: 0.04, brightnessMax: 0.92, brightnessMin: 0.0, hueRotate: -8 },
-    backgroundColor: '#0f1830',
+    relief: {
+      stops: [
+        [-430, '#918e8d'],
+        [0, '#c0b6ac'],
+        [260, '#d1c2b2'],
+        [750, '#b89f93'],
+        [1450, '#917d7c'],
+        [2600, '#e3dce0'],
+      ],
+      opacity: 1,
+      waterFill: '#5c7a91',
+      coastLine: '#3d5466',
+      riverLine: '#5a788f',
+    },
+    backgroundColor: '#111a2e',
   },
   sunset: {
     id: 'sunset',
     labelKo: '붉은 노을',
     shortLabelKo: '노을',
-    description: '유다 광야와 예루살렘을 황금빛으로 물들이는 골든아워',
+    description: '유다 광야와 예루살렘을 황금빛으로 물들이는 골든아워 고지도',
     sky: {
-      'sky-color': '#2c1d3d',
+      'sky-color': '#2f1e3b',
       'sky-horizon-blend': 0.68,
-      'horizon-color': '#f09a59',
+      'horizon-color': '#ed9b5a',
       'horizon-fog-blend': 0.8,
-      'fog-color': '#f4cfa0',
+      'fog-color': '#e8c499',
       'fog-ground-blend': 0.52,
-      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.92, 11, 0.45, 13, 0.1],
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.9, 11, 0.42, 13, 0.08],
     },
     hillshade: {
-      exaggeration: 0.56,
-      shadowColor: '#3b2024',
-      highlightColor: '#ffd08a',
-      accentColor: '#9e4f2f',
+      exaggeration: 0.58,
+      shadowColor: '#3f241f',
+      highlightColor: '#ffd28c',
+      accentColor: '#9c5a34',
       illuminationDirection: 260,
     },
-    rasterGrading: { saturation: 0.18, contrast: 0.08, brightnessMax: 0.94, brightnessMin: 0.0, hueRotate: -10 },
-    backgroundColor: '#170f21',
+    relief: {
+      stops: [
+        [-430, '#9c7c57'],
+        [0, '#c9a678'],
+        [260, '#dbb37e'],
+        [750, '#bd8656'],
+        [1450, '#8f5d3e'],
+        [2600, '#ebd3b0'],
+      ],
+      opacity: 1,
+      waterFill: '#4d6a78',
+      coastLine: '#334852',
+      riverLine: '#52707e',
+    },
+    backgroundColor: '#19101f',
   },
   night: {
     id: 'night',
@@ -145,17 +190,30 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       'horizon-fog-blend': 0.68,
       'fog-color': '#18243f',
       'fog-ground-blend': 0.5,
-      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.85, 11, 0.38, 13, 0.08],
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.85, 11, 0.36, 13, 0.08],
     },
     hillshade: {
-      exaggeration: 0.44,
-      shadowColor: '#070d1f',
-      highlightColor: '#c2d6f5',
+      exaggeration: 0.48,
+      shadowColor: '#0b1224',
+      highlightColor: '#bcd0ee',
       accentColor: '#2d3f68',
       illuminationDirection: 220,
     },
-    rasterGrading: { saturation: -0.35, contrast: 0.12, brightnessMax: 0.66, brightnessMin: 0.0, hueRotate: 8 },
-    backgroundColor: '#040711',
+    relief: {
+      stops: [
+        [-430, '#2a303f'],
+        [0, '#3a4254'],
+        [260, '#464f63'],
+        [750, '#3f4556'],
+        [1450, '#363a49'],
+        [2600, '#6a748b'],
+      ],
+      opacity: 1,
+      waterFill: '#182a42',
+      coastLine: '#3a5578',
+      riverLine: '#2c4768',
+    },
+    backgroundColor: '#050814',
   },
   sepia: {
     id: 'sepia',
@@ -167,68 +225,46 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePreset, AtmosphereConfig> = {
       'sky-horizon-blend': 0.58,
       'horizon-color': '#c9a97f',
       'horizon-fog-blend': 0.76,
-      'fog-color': '#dcc7a6',
+      'fog-color': '#d7c3a3',
       'fog-ground-blend': 0.52,
-      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.88, 11, 0.42, 13, 0.06],
+      'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 7, 0.86, 11, 0.4, 13, 0.06],
     },
     hillshade: {
-      exaggeration: 0.52,
-      shadowColor: '#3a2a1c',
-      highlightColor: '#f7e6c4',
-      accentColor: '#785b3a',
+      exaggeration: 0.56,
+      shadowColor: '#3a291a',
+      highlightColor: '#f5e2bc',
+      accentColor: '#7a5a36',
       illuminationDirection: 305,
     },
-    rasterGrading: { saturation: -0.45, contrast: 0.06, brightnessMax: 0.92, brightnessMin: 0.02, hueRotate: -6 },
+    relief: {
+      stops: [
+        [-430, '#99825c'],
+        [0, '#bfa77e'],
+        [260, '#cfb689'],
+        [750, '#ad8d62'],
+        [1450, '#856542'],
+        [2600, '#e3d0ad'],
+      ],
+      opacity: 1,
+      waterFill: '#6d7b74',
+      coastLine: '#4a4337',
+      riverLine: '#637169',
+    },
     backgroundColor: '#1b140d',
   },
 };
 
 export const BASEMAP_OPTIONS: Record<BasemapId, BasemapOption> = {
-  'esri-satellite': {
-    id: 'esri-satellite',
-    labelKo: 'Esri 위성 영상',
-    shortLabelKo: 'Esri 위성',
-    description: '고해상도 위성 영상 (기본, 줌 18 지원)',
-    tiles: [
-      'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    ],
-    tileSize: 256,
-    maxzoom: 18,
-    attribution:
-      'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
-  },
-  'eox-sentinel2': {
-    id: 'eox-sentinel2',
-    labelKo: 'EOX Sentinel-2',
-    shortLabelKo: 'Sentinel-2',
-    description: '구름 없는 균일 색감 위성 지도 (줌 13 권장)',
-    tiles: [
-      'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg',
-    ],
-    tileSize: 256,
-    maxzoom: 13,
-    attribution:
-      'Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data)',
-  },
-  'esri-shaded-relief': {
-    id: 'esri-shaded-relief',
-    labelKo: '2D 성경 지형도',
-    shortLabelKo: '지형도',
-    description: '현대 도로·라벨 없는 산맥·계곡 음영 지형도 (성경 지도책 감성)',
-    tiles: [
-      'https://services.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}',
-    ],
-    tileSize: 256,
-    maxzoom: 13,
-    attribution: 'Tiles © Esri — World Shaded Relief',
+  'antique-relief': {
+    id: 'antique-relief',
+    labelKo: '성경 고지도 입체',
+    shortLabelKo: '고지도 입체',
+    description: '현대 도로·건물 없는 순수 DEM 고지도 입체 + 자연 해안선·호수 벡터',
+    attribution: 'Elevation: AWS Terrarium · Water & Coastlines: Natural Earth (Public Domain)',
   },
 };
 
-export const BASEMAP_IDS: readonly BasemapId[] = [
-  'esri-satellite',
-  'eox-sentinel2',
-  'esri-shaded-relief',
-];
+export const BASEMAP_IDS: readonly BasemapId[] = ['antique-relief'];
 
 export const AWS_TERRARIUM_SOURCE: RasterDEMSourceSpecification = {
   type: 'raster-dem',
@@ -239,8 +275,27 @@ export const AWS_TERRARIUM_SOURCE: RasterDEMSourceSpecification = {
   attribution: 'Elevation: AWS Open Data Terrarium Tiles (Mapzen/Tilezen)',
 };
 
-export function getBasemapLayerId(basemapId: BasemapId): string {
-  return `basemap-${basemapId}`;
+function buildColorReliefExpression(
+  stops: ReadonlyArray<readonly [number, string]>,
+  dimForFocus: boolean,
+): ExpressionSpecification {
+  const flat: (string | number | string[])[] = ['interpolate', ['linear'], ['elevation']];
+  for (const [elev, hex] of stops) {
+    flat.push(elev, dimForFocus ? darkenHex(hex, 0.56) : hex);
+  }
+  return flat as unknown as ExpressionSpecification;
+}
+
+function darkenHex(hex: string, factor: number): string {
+  const clean = hex.replace('#', '');
+  const r = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(0, 2), 16) * factor)));
+  const g = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(2, 4), 16) * factor)));
+  const b = Math.max(0, Math.min(255, Math.round(parseInt(clean.slice(4, 6), 16) * factor)));
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
+export function getBasemapLayerId(_basemapId: BasemapId): string {
+  return COLOR_RELIEF_LAYER_ID;
 }
 
 export function clampExaggeration(value: number): number {
@@ -249,7 +304,7 @@ export function clampExaggeration(value: number): number {
 }
 
 export function buildBibleMapStyle(
-  basemapId: BasemapId,
+  _basemapId: BasemapId,
   exaggeration: number = DEFAULT_TERRAIN_EXAGGERATION,
   atmosphere: AtmospherePreset = 'day',
   hillshadeEnabled: boolean = true,
@@ -259,34 +314,22 @@ export function buildBibleMapStyle(
 
   return {
     version: 8,
-    name: 'Bible 3D Globe',
+    name: 'Bible 3D Antique Relief',
     projection: {
       type: 'globe',
     },
     sky: preset.sky,
     sources: {
-      'esri-satellite': {
-        type: 'raster',
-        tiles: BASEMAP_OPTIONS['esri-satellite'].tiles,
-        tileSize: BASEMAP_OPTIONS['esri-satellite'].tileSize,
-        maxzoom: BASEMAP_OPTIONS['esri-satellite'].maxzoom,
-        attribution: BASEMAP_OPTIONS['esri-satellite'].attribution,
-      },
-      'eox-sentinel2': {
-        type: 'raster',
-        tiles: BASEMAP_OPTIONS['eox-sentinel2'].tiles,
-        tileSize: BASEMAP_OPTIONS['eox-sentinel2'].tileSize,
-        maxzoom: BASEMAP_OPTIONS['eox-sentinel2'].maxzoom,
-        attribution: BASEMAP_OPTIONS['eox-sentinel2'].attribution,
-      },
-      'esri-shaded-relief': {
-        type: 'raster',
-        tiles: BASEMAP_OPTIONS['esri-shaded-relief'].tiles,
-        tileSize: BASEMAP_OPTIONS['esri-shaded-relief'].tileSize,
-        maxzoom: BASEMAP_OPTIONS['esri-shaded-relief'].maxzoom,
-        attribution: BASEMAP_OPTIONS['esri-shaded-relief'].attribution,
-      },
       [AWS_TERRARIUM_SOURCE_ID]: AWS_TERRARIUM_SOURCE,
+      [WATER_POLYGONS_SOURCE_ID]: {
+        type: 'geojson',
+        data: '/data/geography/water-polygons.geojson',
+        attribution: 'Water & Coastlines: Natural Earth (Public Domain)',
+      },
+      [BASE_RIVERS_SOURCE_ID]: {
+        type: 'geojson',
+        data: '/data/geography/waterways.geojson',
+      },
     },
     layers: [
       {
@@ -297,36 +340,12 @@ export function buildBibleMapStyle(
         },
       },
       {
-        id: getBasemapLayerId('esri-satellite'),
-        type: 'raster',
-        source: 'esri-satellite',
-        layout: {
-          visibility: basemapId === 'esri-satellite' ? 'visible' : 'none',
-        },
+        id: COLOR_RELIEF_LAYER_ID,
+        type: 'color-relief',
+        source: AWS_TERRARIUM_SOURCE_ID,
         paint: {
-          'raster-fade-duration': 200,
-        },
-      },
-      {
-        id: getBasemapLayerId('eox-sentinel2'),
-        type: 'raster',
-        source: 'eox-sentinel2',
-        layout: {
-          visibility: basemapId === 'eox-sentinel2' ? 'visible' : 'none',
-        },
-        paint: {
-          'raster-fade-duration': 200,
-        },
-      },
-      {
-        id: getBasemapLayerId('esri-shaded-relief'),
-        type: 'raster',
-        source: 'esri-shaded-relief',
-        layout: {
-          visibility: basemapId === 'esri-shaded-relief' ? 'visible' : 'none',
-        },
-        paint: {
-          'raster-fade-duration': 200,
+          'color-relief-color': buildColorReliefExpression(preset.relief.stops, false),
+          'color-relief-opacity': preset.relief.opacity,
         },
       },
       {
@@ -345,6 +364,45 @@ export function buildBibleMapStyle(
           'hillshade-illumination-anchor': 'map',
         },
       },
+      {
+        id: WATER_FILL_LAYER_ID,
+        type: 'fill',
+        source: WATER_POLYGONS_SOURCE_ID,
+        paint: {
+          'fill-color': preset.relief.waterFill,
+          'fill-opacity': 0.96,
+          'fill-antialias': true,
+        },
+      },
+      {
+        id: WATER_LINE_LAYER_ID,
+        type: 'line',
+        source: WATER_POLYGONS_SOURCE_ID,
+        paint: {
+          'line-color': preset.relief.coastLine,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.7, 7, 1.2, 11, 1.8],
+          'line-opacity': 0.78,
+        },
+      },
+      {
+        id: BASE_RIVERS_LAYER_ID,
+        type: 'line',
+        source: BASE_RIVERS_SOURCE_ID,
+        filter: ['==', ['get', 'kind'], 'river'],
+        layout: {
+          'line-cap': 'round',
+          'line-join': 'round',
+        },
+        paint: {
+          'line-color': preset.relief.riverLine,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.1, 8, 2.1, 12, 3.0],
+          'line-opacity': 0.72,
+        } as {
+          'line-color': string;
+          'line-width': DataDrivenPropertyValueSpecification<number>;
+          'line-opacity': number;
+        },
+      },
     ],
     terrain: {
       source: AWS_TERRARIUM_SOURCE_ID,
@@ -353,26 +411,14 @@ export function buildBibleMapStyle(
   };
 }
 
-/**
- * Safely toggles pre-registered satellite raster layer visibility so terrain,
- * markers, and active camera transitions never flicker or reset.
- */
-export function switchBasemapLayer(map: MapLibreMap, basemapId: BasemapId): void {
-  if (!map.getStyle()) return;
-
-  for (const id of BASEMAP_IDS) {
-    const layerId = getBasemapLayerId(id);
-    if (!map.getLayer(layerId)) continue;
-    const visibility = id === basemapId ? 'visible' : 'none';
-    if (map.getLayoutProperty(layerId, 'visibility') !== visibility) {
-      map.setLayoutProperty(layerId, 'visibility', visibility);
-    }
-  }
+/** Retained as a safe no-op for the single native antique-relief style. */
+export function switchBasemapLayer(_map: MapLibreMap, _basemapId: BasemapId): void {
+  // Single native `antique-relief` style; 2D/3D is toggled via terrain exaggeration & pitch.
 }
 
 /**
- * Applies native GPU raster color grading for atmosphere presets and optional
- * documentary journey spotlight dimming (zero CSS filter offscreen copies).
+ * Applies native GPU color-relief & water toning for atmosphere presets and
+ * optional documentary journey spotlight dimming (zero CSS filter offscreen copies).
  */
 export function applyBasemapColorGrading(
   map: MapLibreMap,
@@ -381,29 +427,32 @@ export function applyBasemapColorGrading(
 ): void {
   if (!map.getStyle()) return;
   const config = ATMOSPHERE_PRESETS[preset] ?? ATMOSPHERE_PRESETS.day;
-  const grading = journeyFocus
-    ? {
-        saturation: -0.6,
-        contrast: -0.04,
-        brightnessMax: Math.min(config.rasterGrading.brightnessMax, 0.56),
-        brightnessMin: 0.0,
-        hueRotate: config.rasterGrading.hueRotate * 0.4,
-      }
-    : config.rasterGrading;
 
-  for (const id of BASEMAP_IDS) {
-    const layerId = getBasemapLayerId(id);
-    if (!map.getLayer(layerId)) continue;
-    map.setPaintProperty(layerId, 'raster-saturation', grading.saturation);
-    map.setPaintProperty(layerId, 'raster-contrast', grading.contrast);
-    map.setPaintProperty(layerId, 'raster-brightness-max', grading.brightnessMax);
-    map.setPaintProperty(layerId, 'raster-brightness-min', grading.brightnessMin);
-    map.setPaintProperty(layerId, 'raster-hue-rotate', grading.hueRotate);
+  if (map.getLayer(COLOR_RELIEF_LAYER_ID)) {
+    map.setPaintProperty(
+      COLOR_RELIEF_LAYER_ID,
+      'color-relief-color',
+      buildColorReliefExpression(config.relief.stops, journeyFocus),
+    );
+    map.setPaintProperty(COLOR_RELIEF_LAYER_ID, 'color-relief-opacity', config.relief.opacity);
+  }
+  const waterFill = journeyFocus ? darkenHex(config.relief.waterFill, 0.56) : config.relief.waterFill;
+  const coastLine = journeyFocus ? darkenHex(config.relief.coastLine, 0.58) : config.relief.coastLine;
+  const riverLine = journeyFocus ? darkenHex(config.relief.riverLine, 0.58) : config.relief.riverLine;
+
+  if (map.getLayer(WATER_FILL_LAYER_ID)) {
+    map.setPaintProperty(WATER_FILL_LAYER_ID, 'fill-color', waterFill);
+  }
+  if (map.getLayer(WATER_LINE_LAYER_ID)) {
+    map.setPaintProperty(WATER_LINE_LAYER_ID, 'line-color', coastLine);
+  }
+  if (map.getLayer(BASE_RIVERS_LAYER_ID)) {
+    map.setPaintProperty(BASE_RIVERS_LAYER_ID, 'line-color', riverLine);
   }
 }
 
 /**
- * Applies sky, hillshade lighting, native raster grading, and deep-space backdrop color
+ * Applies sky, hillshade lighting, native color-relief/water ramp, and space backdrop
  * for the chosen atmosphere preset without reloading the map style.
  */
 export function applyAtmospherePreset(

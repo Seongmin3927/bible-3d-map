@@ -225,7 +225,7 @@ function BibleMapApp() {
     () => initialStateRef.current?.sidebarOpen ?? true,
   );
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('places');
-  const [basemap, setBasemap] = useState<BasemapId>('esri-satellite');
+  const [basemap, setBasemap] = useState<BasemapId>('antique-relief');
   const [exaggeration, setExaggeration] = useState<number>(
     DEFAULT_TERRAIN_EXAGGERATION,
   );
@@ -1097,11 +1097,6 @@ function BibleMapApp() {
         if (is2DModeRef.current) {
           setIs2DMode(false);
           is2DModeRef.current = false;
-          if (pre2DStateRef.current) {
-            setBasemap(pre2DStateRef.current.basemap);
-          } else {
-            setBasemap('esri-satellite');
-          }
         }
         if (hoverAnchorRef.current) {
           easeToFirstPersonAnchor(hoverAnchorRef.current);
@@ -1137,13 +1132,10 @@ function BibleMapApp() {
       };
       setIs2DMode(true);
       is2DModeRef.current = true;
-      setBasemap('esri-shaded-relief');
       setMapProjectionSafe('mercator');
       resetMapPadding();
       if (map) {
-        // World_Shaded_Relief is sharpest at zoom <= 11; gently pull back from street-level close-ups
         map.easeTo({
-          zoom: Math.min(map.getZoom(), 10.8),
           pitch: 0,
           bearing: 0,
           duration: 550,
@@ -1155,13 +1147,6 @@ function BibleMapApp() {
       pre2DStateRef.current = null;
       setIs2DMode(false);
       is2DModeRef.current = false;
-      if (basemap === 'esri-shaded-relief') {
-        setBasemap(
-          saved && saved.basemap !== 'esri-shaded-relief'
-            ? saved.basemap
-            : 'esri-satellite',
-        );
-      }
       if (!activeTour || journeyViewModeRef.current !== 'first-person') {
         setMapProjectionSafe('globe');
       }
@@ -2515,7 +2500,7 @@ function BibleMapApp() {
                 }`}
               >
                 <Compass className="h-3 w-3 text-[#e5b869]/75" />
-                <span>Esri · EOX · AWS · AWMC · OpenBible</span>
+                <span>Natural Earth · AWS · AWMC · OpenBible</span>
               </button>
             )}
           </>

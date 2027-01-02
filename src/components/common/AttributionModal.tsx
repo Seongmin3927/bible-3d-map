@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BookOpen, Globe, Layers, MapPin, Mountain, Route, X } from 'lucide-react';
+import { BookOpen, Layers, MapPin, Mountain, Route, X } from 'lucide-react';
 
 export interface AttributionModalProps {
   open: boolean;
@@ -8,24 +8,17 @@ export interface AttributionModalProps {
 
 const DATA_SOURCES = [
   {
-    icon: Globe,
-    title: 'Esri World Imagery (기본 위성 영상)',
-    detail:
-      'Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community.',
-    license: 'Esri Attribution Required',
-  },
-  {
     icon: Layers,
-    title: 'EOX Sentinel-2 Cloudless (구름 없는 위성 지도)',
+    title: 'Natural Earth 해안선·바다·호수 벡터',
     detail:
-      'Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data).',
-    license: 'CC BY 4.0',
+      'Natural Earth 1:50m Ocean & 1:10m Lakes (현대 인공 댐·저수지를 제외한 성경 시대 자연 수계·해안선).',
+    license: 'Public Domain',
   },
   {
     icon: Mountain,
-    title: 'AWS Open Data Terrarium DEM (3D 지형 고도)',
+    title: 'AWS Open Data Terrarium DEM (3D 고지도 입체)',
     detail:
-      'Mapzen / Tilezen Terrarium elevation tiles hosted on AWS Open Data (무료·무인증).',
+      'Mapzen / Tilezen Terrarium elevation tiles hosted on AWS Open Data — MapLibre GL 네이티브 color-relief 및 음영기복 렌더링(무료·무인증).',
     license: 'Open Data',
   },
   {

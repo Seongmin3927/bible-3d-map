@@ -65,7 +65,7 @@ export interface MapControlsProps {
 export function MapControls({
   map = null,
   bearing = 0,
-  basemap,
+  basemap: _basemap,
   exaggeration,
   liveElevation = null,
   hillshadeEnabled = true,
@@ -97,7 +97,7 @@ export function MapControls({
   onResetNorth,
   onResetOverview,
   onChangeExaggeration,
-  onChangeBasemap,
+  onChangeBasemap: _onChangeBasemap,
   onOpenAttribution,
   extraControls,
 }: MapControlsProps) {
@@ -302,40 +302,9 @@ export function MapControls({
 
       {layersTab === 'terrain' ? (
         <div className="space-y-2.5">
-          <div>
-            <p className="mb-1 text-[10.5px] font-medium text-[#8e8e93]">베이스맵</p>
-            <div className="seg-track grid grid-cols-3 gap-0.5" role="group" aria-label="위성 베이스맵 선택">
-              <button
-                type="button"
-                onClick={() => onChangeBasemap('esri-satellite')}
-                aria-pressed={basemap === 'esri-satellite'}
-                className={`h-7 cursor-pointer rounded-[9px] text-[10.5px] font-medium transition ${
-                  basemap === 'esri-satellite' ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
-                }`}
-              >
-                위성
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeBasemap('eox-sentinel2')}
-                aria-pressed={basemap === 'eox-sentinel2'}
-                className={`h-7 cursor-pointer rounded-[9px] text-[10.5px] font-medium transition ${
-                  basemap === 'eox-sentinel2' ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
-                }`}
-              >
-                구름없음
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeBasemap('esri-shaded-relief')}
-                aria-pressed={basemap === 'esri-shaded-relief'}
-                className={`h-7 cursor-pointer rounded-[9px] text-[10.5px] font-medium transition ${
-                  basemap === 'esri-shaded-relief' ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
-                }`}
-              >
-                지형도
-              </button>
-            </div>
+          <div className="rounded-xl bg-white/[0.04] px-2.5 py-1.5 text-[10.5px] text-[#c7c7cc]">
+            <span className="font-medium text-[#e5b869]">성경 고지도 입체</span>
+            <span className="ml-1.5 text-[#8e8e93]">DEM·해안선 벡터</span>
           </div>
 
           <div>

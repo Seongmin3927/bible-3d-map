@@ -444,3 +444,10 @@
     1. **훌다 순례길 계단 종점 인덱스 버그 (`jerusalemArchitecture.ts:1537-1539`)**: `pilgrimPts[0]`(실로암 `z=768`, `y≈22m`) 대신 **`pilgrimPts[pilgrimPts.length - 1]`**(성전산 남측 시점)을 사용해야 함 + 높이차 `<= 0.35m`·수평 갭 테스트 추가.
     2. **골목 필지 생성기 누락 (`sharedHouseKit.ts:95, 747-750, 758-787, 902-916`)**: 10m 세그먼트마다 `cursor`/`prev` 리셋, 과도한 대각선 겹침 기각, 열 간격 협소, 인필 골목 미검사, 순례길 단구간 스킵 → 연속 폴리라인 순회 + OBB 겹침 판정 + 전 5시대 점유율 테스트.
   - **주요 잔여 P2**: 헤롯 GLB 포함 실측 삼각형 `454,112` vs `450k` 한도(`sharedEffects.ts` 스왑 후 재집계), 히스기야 수직 갱도-S자 터널 좌표 정렬(≈21m/8m 오차) 및 `depthTest` 표현, `mPave = mFlagstone.clone()` `onBeforeCompile` 유실, `rawPadExposedM`/훌다 포털·발높이 실측 테스트 보강, `qa_7` `1280×800` 재촬영, 헤롯 외성벽 `14.5m` 하한·기드론 오솔길 대비, 계단식 석조 구조/암석 자연화, 골목 마스크 해상도, 히스기야 가옥 다양성(`heroCompactCap`).
+
+## [DBG-040] M29 광역 3D/2D 지도 '성경 고지도 입체' 전환 & 위성 실사 삭제 (2027-01-02)
+- **조치 (로컬 커밋, 미푸시)**:
+  - `scripts/build-water-polygons.mjs`: Natural Earth `ne_50m_ocean.geojson` (전지구 해양, 성경권역 정밀도 보존) + `ne_10m_lakes.geojson` (현대 인공 댐·저수지 제외, 갈릴리·사해·반·우르미아·투즈·대비터 등 자연 호수 10개) → `public/data/geography/water-polygons.geojson` (**377.7 KB**).
+  - `src/components/map/mapStyle.ts`: MapLibre GL JS v5.5.0 네이티브 GPU `color-relief` + `hillshade` + 벡터 수계/해안선(`water-polygons.geojson`) + 기본 내장 하천(`waterways.geojson`) 스택으로 전면 교체, 5개 분위기 프리셋(`day`/`dawn`/`sunset`/`night`/`sepia`) 및 `journeyFocus` 스포트라이트 디밍 연동.
+  - `src/types/bibleMap.ts`, `Map3DView.tsx`, `MapControls.tsx`, `AttributionModal.tsx`, `App.tsx`: `esri-satellite`, `eox-sentinel2`, `esri-shaded-relief` 소스·UI·출처·타입 완전 삭제(`src/` 내 잔여 참조 0건), 하단 출처 필 `Natural Earth · AWS · AWMC · OpenBible` 교정.
+- **검증**: `npm run typecheck` 0오류, `vite build` + SEO 68페이지 정상, `vitest run` **18/18 파일 · 93/93 테스트 통과**. 브라우저 QA 6종(`m29_relief_qa\`: 3D 한낮/노을/세피아, 집중 스포트라이트, 1인칭 요단 계곡 비행, 2D 평면) 모두 `water-polygons.geojson` `HTTP 200`, `arcgisonline.com`·`eox.at` 요청 **0건**, 콘솔/WebGL/GLSL/4xx/5xx 오류 **0건**(`read_file` 전수 검수 완료).

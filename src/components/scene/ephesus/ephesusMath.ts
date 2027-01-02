@@ -1,57 +1,52 @@
-export const EPHESUS_HALF_EXTENT = 720;
-export const EPHESUS_TERRAIN_EXTENT = EPHESUS_HALF_EXTENT * 2;
+import { carveTheatre, type TheatreSpec } from '../shared/classicalKit';
+
+export const EPHESUS_HALF_EXTENT = 760;
+const PLAIN = 3;
+
+/**
+ * North is -Z, the sea lies west (-X). The theatre is cut into the west slope of Mount Pion and
+ * the harbour street runs from it straight to the quay. Distances between sites are reduced.
+ */
+export const EPHESUS_THEATRE: TheatreSpec = {
+  x: 96, z: 0, rot: -Math.PI / 2, y: 3.5, rIn: 13, rOut: 53, rise: 29, tiers: 26, half: 1.82, stageH: 7.5, storeys: 1,
+};
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);
 }
 
-/**
- * AD 55 Ephesus coastal topography:
- *  - Ancient harbor basin west (x < -190) descending below sea level Y = 0
- *  - Flat Harbor Street & Agora plain in center
- *  - Mount Pion rising directly east behind the Great Theater!
- *  - Distant northern ridge hosting the compressed Temple of Artemis site
- */
+const hill = (x: number, z: number, cx: number, cz: number, rx: number, rz: number, h: number, flat = 0.08) => {
+  const d = Math.hypot((x - cx) / rx, (z - cz) / rz);
+  const a = Math.atan2(z - cz, x - cx);
+  const k = d * (1 + 0.06 * Math.sin(a * 5 + 1) + 0.035 * Math.sin(a * 11));
+  return (1 - smoothstep(flat, 1, k)) * h;
+};
+
 export function getEphesusHeight(x: number, z: number): number {
-  // Ancient harbor basin on the west (x < -215)
-  const seaMask = smoothstep(-175, -245, x);
-
-  // Mount Pion rising steeply east behind the Great Theater (peak pushed east so theater bowl sits clear!)
-  const pionDx = (x - 275) / 145;
-  const pionDz = (z - 10) / 215;
-  const pion = Math.exp(-(pionDx * pionDx + pionDz * pionDz)) * 124;
-
-  // Lower flanking Koressos hill south
-  const southHill = Math.exp(-Math.pow((z - 420) / 150, 2)) * 75 * smoothstep(-250, 120, x);
-
-  // Subtle hill terrace for the distant Temple of Artemis (distance-compressed!)
-  const artDist = Math.hypot(x - 130, z + 390);
-  const artFlat = 1 - smoothstep(65, 130, artDist);
-
-  // Gentle Mediterranean hills
-  const undul = Math.sin(x * 0.011) * Math.cos(z * 0.012) * 8;
-
-  let h = 6.5 + pion + southHill + undul * (1 - seaMask);
-  // Harbor plain + Theater orchestra + Agora flattening (x=-175..110, z=-120..165)
-  const plainMask =
-    (1 - smoothstep(105, 165, Math.abs(x + 32))) *
-    (1 - smoothstep(115, 185, Math.abs(z - 22)));
-  h = h * (1 - plainMask * 0.94) + 6.5 * (plainMask * 0.94);
-  // Carve flat Great Theater orchestra bowl into the toe of Mount Pion (x=85, z=0)
-  const theaterDist = Math.hypot((x - 86) / 34, z / 38);
-  const bowlMask = 1 - smoothstep(0.65, 1.35, theaterDist);
-  h = h * (1 - bowlMask) + 6.5 * bowlMask;
-  h = h * (1 - artFlat * 0.92) + 12.0 * (artFlat * 0.92);
-  h = h * (1 - seaMask) + -12.0 * seaMask;
-  return h;
+  const roll = Math.sin(x * 0.021 + 1) * Math.cos(z * 0.018) * 0.45;
+  let h = PLAIN + roll;
+  h += hill(x, z, 262, -14, 160, 205, 112); // Pion
+  h += hill(x, z, 40, 462, 380, 205, 138); // Koressos ridge to the south
+  h += hill(x, z, 262, 226, 190, 118, 33, 0.38); // saddle with the upper city
+  h += hill(x, z, 560, -360, 330, 300, 90);
+  h += hill(x, z, 60, -760, 520, 230, 70);
+  const terrace = (1 - smoothstep(62, 88, Math.abs(x - 226))) * (1 - smoothstep(36, 56, Math.abs(z - 236)));
+  h += (36 - h) * terrace;
+  h = carveTheatre(h, x, z, EPHESUS_THEATRE);
+  const shore = -192 + Math.max(0, Math.abs(z) - 150) * -0.25 + Math.sin(z * 0.02) * 3 * smoothstep(120, 220, Math.abs(z));
+  const sea = smoothstep(shore, shore - 34, x);
+  return h * (1 - sea) + -11 * sea;
 }
 
+const at = (x: number, z: number): [number, number, number] => [x, getEphesusHeight(x, z), z];
+
 export const EPHESUS_LANDMARKS = {
-  theater: [95, 6.5, 0] as [number, number, number],
-  harborStreet: [-45, 6.5, 0] as [number, number, number],
-  harbor: [-255, 0, 0] as [number, number, number],
-  agora: [18, 6.5, 105] as [number, number, number],
-  tyrannus: [-12, 6.5, 162] as [number, number, number],
-  artemis: [130, 12.0, -390] as [number, number, number],
+  theater: [EPHESUS_THEATRE.x, EPHESUS_THEATRE.y, EPHESUS_THEATRE.z] as [number, number, number],
+  harborStreet: at(-70, 0),
+  harbor: [-235, 0, 0] as [number, number, number],
+  agora: at(-4, 96),
+  tyrannus: at(-92, 118),
+  upperAgora: at(226, 236),
+  artemis: at(150, -392),
 };

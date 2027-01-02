@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  * Low-poly robed figures for scale and storytelling at middle distance.
  * One instanced draw call per pose; faces are deliberately left plain.
  */
-export type FigurePose = 'stand' | 'raise' | 'carry' | 'bow';
+export type FigurePose = 'stand' | 'raise' | 'carry' | 'bow' | 'crowd' | 'crowdRaise';
 
 export interface FigureSpec {
   x: number;
@@ -62,7 +62,29 @@ function createBowingGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
+/** About 45 triangles, for hundreds of people seen from across a theatre. */
+function createCrowdGeometry(raise: boolean): THREE.BufferGeometry {
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const robe = new THREE.LatheGeometry([[0.29, 0], [0.22, 1.25], [0.07, 1.47]].map(([r, y]) => new THREE.Vector2(r, y)), 6);
+  const head = new THREE.OctahedronGeometry(0.15, 0);
+  head.translate(0, 1.6, 0);
+  const parts = [paint(robe, null), paint(head, '#8a6a4c')];
+  for (const s of [-1, 1]) {
+    const g = new THREE.ConeGeometry(0.08, 0.62, 3, 1, true);
+    if (!raise) g.rotateX(Math.PI);
+    const at = raise ? V(s * 0.28, 1.64, 0.1) : V(s * 0.27, 1.06, 0.06);
+    g.rotateZ(raise ? -s * 0.25 : s * 0.12);
+    g.translate(at.x, at.y, at.z);
+    parts.push(paint(g, null));
+  }
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  if (!merged) throw new Error('createCrowdGeometry failed to merge');
+  return merged;
+}
+
 export function createFigureGeometry(pose: FigurePose): THREE.BufferGeometry {
+  if (pose === 'crowd' || pose === 'crowdRaise') return createCrowdGeometry(pose === 'crowdRaise');
   if (pose === 'bow') return createBowingGeometry();
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const robe = new THREE.LatheGeometry(
@@ -113,7 +135,7 @@ export function addFigures(
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, envMapIntensity: 0.4 });
   const d = new THREE.Object3D();
   const c = new THREE.Color();
-  for (const pose of ['stand', 'raise', 'carry', 'bow'] as const) {
+  for (const pose of ['stand', 'raise', 'carry', 'bow', 'crowd', 'crowdRaise'] as const) {
     const list = figures.filter((f) => (f.pose ?? 'stand') === pose);
     if (list.length === 0) continue;
     const im = new THREE.InstancedMesh(createFigureGeometry(pose), mat, list.length);

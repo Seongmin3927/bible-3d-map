@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../shared/SceneViewerShell';
 import { addTreeGroves } from '../shared/sharedEffects';
+import { createGalileeBoatGeometry, createSailGeometry } from '../shared/sharedBoats';
 import { createSteadyFires } from '../shared/sharedFire';
 import { StaticBoxBatcher, computeMeshStats } from '../shared/sharedGeometry';
 import { createMasonryMaterial } from '../shared/sharedMasonry';
@@ -14,7 +15,7 @@ import {
 } from '../shared/sharedShaders';
 import { buildFocusedTerrain, buildRoadRibbon } from '../shared/sharedTerrain';
 import { CAPERNAUM_HALF_EXTENT, CAPERNAUM_LANDMARKS, getCapernaumHeight, getShoreZ } from './capernaumMath';
-import { VillageBuilder, createGalileeBoatGeometry, createSailGeometry, seeded, type VillageRoom } from './capernaumVillage';
+import { VillageBuilder, seeded, type VillageRoom } from './capernaumVillage';
 
 /** Compounds around the synagogue, Peter's house and the house of Mark 2: [x, z, plan]. */
 const PLANS: ReadonlyArray<ReadonlyArray<string>> = [

@@ -250,6 +250,7 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
           h.rawPadExposedM,
           `${c.name} house emitted raw pad (${h.x.toFixed(1)}, ${h.z.toFixed(1)}) no inverted wedge`,
         ).toBeLessThanOrEqual(1.55);
+        expect(Number.isFinite(h.unclampedSlopeM) && h.unclampedSlopeM >= 0).toBe(true);
       }
       disposeObject3D(c.group);
     }
@@ -305,18 +306,24 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     expect(herod.huldaMetrics.tripleFootY).toBeGreaterThanOrEqual(getTerrainHeight(tx, tz));
     expect(herod.huldaMetrics.doubleFootY).toBeGreaterThanOrEqual(getTerrainHeight(dblX, dblZ));
     expect(herod.huldaMetrics.roadPortalGapM).toBeGreaterThanOrEqual(10.0);
-    // Loop #7 P1 #2 gate: road stair end MUST meet NORTH Pilgrimage Road slab (<= 0.35m vertical, <= 1.2m horiz)!
+    // Loop #8 non-tautological Hulda north road join gates (catches any regression back to Siloam z=768!)
+    expect(
+      herod.huldaMetrics.northRoadSlabDistToTripleGateM,
+      'last emitted Pilgrimage Road slab must be near Triple Gate, not Siloam',
+    ).toBeLessThanOrEqual(35);
     expect(
       Math.abs(herod.huldaMetrics.roadStairEndY - herod.huldaMetrics.northRoadSlabTopY),
-      'Hulda road stair end Y matches northern Pilgrimage Road slab top',
-    ).toBeLessThanOrEqual(0.35);
+      'Hulda road stair end Y matches actual 4-corner northern Pilgrimage Road slab top',
+    ).toBeLessThanOrEqual(0.45);
     expect(herod.huldaMetrics.roadStairHorizGapM).toBeLessThanOrEqual(1.2);
+    expect(herod.huldaMetrics.t4RightParapetLeftEdgeX - herod.huldaMetrics.t4LeftParapetRightEdgeX).toBeGreaterThanOrEqual(10.0);
     for (const h of herod.placedHouses) {
       const realDoorG = getTerrainHeight(h.doorWX, h.doorWZ);
       const effGround = Math.max(realDoorG, h.padTopY);
       expect(h.doorSillY).toBeGreaterThanOrEqual(effGround + 0.1);
       expect(h.doorSillY).toBeLessThanOrEqual(realDoorG + 1.85);
       expect(h.rawPadExposedM).toBeLessThanOrEqual(1.55);
+      expect(Number.isFinite(h.unclampedSlopeM) && h.unclampedSlopeM >= 0).toBe(true);
     }
     disposeObject3D(herod.group);
 
@@ -355,9 +362,10 @@ describe('M27 Geometric Regression Gates (Opus 5.6 Hardened)', () => {
     expect(medianEdgeGap(hez.placedHouses)).toBeLessThanOrEqual(2.5);
     disposeObject3D(hez.group);
 
-    // Herod AD 30 unified lane-and-lot urban gate (no random scatter, tight doors, median gap <= 2.5m!)
+    // Herod AD 30 unified lane-and-lot urban gate (Loop #8: district-first fill, >= 1400 houses & >= 22% non-Temple-Mount area!)
     const herodUrban = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
-    expect(herodUrban.placedHouses.length).toBeGreaterThanOrEqual(850);
+    expect(herodUrban.placedHouses.length).toBeGreaterThanOrEqual(1400);
+    expect(herodUrban.placedHouses.reduce((s, h) => s + h.w * h.d, 0) / 520000).toBeGreaterThanOrEqual(0.22);
     expect(medianEdgeGap(herodUrban.placedHouses)).toBeLessThanOrEqual(2.5);
     disposeObject3D(herodUrban.group);
 

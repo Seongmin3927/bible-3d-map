@@ -107,7 +107,7 @@ export function buildNehemiahWorld(
     streetClearanceM: 4.5,
   });
   const segs = quality === 'cinematic' ? 176 : 128;
-  const urbanMaskTex = createUrbanGroundMaskTexture(NEHEMIAH_WALL_PATH, nehStreets, nehExclusions, 384, nehAlleys);
+  const urbanMaskTex = createUrbanGroundMaskTexture(NEHEMIAH_WALL_PATH, nehStreets, nehExclusions, 256, nehAlleys);
   const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
   const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
   terrainMesh.receiveShadow = true;
@@ -168,6 +168,7 @@ export function buildNehemiahWorld(
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#a86942', roughness: 0.86 });
   const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
+  const mAwning = new THREE.MeshStandardMaterial({ color: '#9e7b54', roughness: 0.94 });
 
   // Modest Second Temple platform + textured limestone flagstone court cap + 1.8m sanctuary plinth
   const cx = 0;
@@ -217,6 +218,7 @@ export function buildNehemiahWorld(
       wood: mCedar,
       dark: mDark,
       jar: mJar,
+      awning: mAwning,
     },
     paveMat: mPave,
   });

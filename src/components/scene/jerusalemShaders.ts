@@ -183,6 +183,11 @@ export function createLimestoneTerrainMaterial(
       uEventLightIntensity: shared.uEventLightIntensity,
       uGolgothaMaskStrength: { value: golgothaMaskStrength },
       uUrbanMaskTex: { value: maskTex },
+      uUrbanMaskBounds: {
+        value:
+          (urbanMaskTex?.userData?.bounds as THREE.Vector4 | undefined)?.clone() ??
+          new THREE.Vector4(-1300, -1300, 1300, 1300),
+      },
     },
     vertexShader: /* glsl */ `
       #include <common>
@@ -220,6 +225,7 @@ export function createLimestoneTerrainMaterial(
       uniform float uSepiaFactor;
       uniform float uGolgothaMaskStrength;
       uniform sampler2D uUrbanMaskTex;
+      uniform vec4 uUrbanMaskBounds;
 
       varying vec3 vWorldPos;
       varying vec3 vWorldNormal;
@@ -279,40 +285,44 @@ export function createLimestoneTerrainMaterial(
         float kidronMask = exp(-(kd * kd));
         albedo = mix(albedo, wadiBed, kidronMask * 0.58);
 
-        // Trodden-earth urban neighborhood ground & crisp worn alley cobble mask (0 extra draw calls!)
-        vec2 urbanUv = clamp((vWorldPos.xz + 1300.0) / 2600.0, 0.0, 1.0);
-        vec2 urbanMask = texture2D(uUrbanMaskTex, urbanUv).rg;
-        if (urbanMask.r > 0.01 || urbanMask.g > 0.01) {
-          float gritFine = vnoise(vWorldPos.xz * 1.85);
-          float cobble = fbm3(vWorldPos.xz * 0.58) * 0.52 + micro * 0.28 + gritFine * 0.20;
-          float flagstones = smoothstep(0.42, 0.62, vnoise(vWorldPos.xz * 0.95));
-          vec3 urbanDirt = mix(
-            srgbToLin(vec3(0.39, 0.32, 0.23)),
-            srgbToLin(vec3(0.51, 0.43, 0.31)),
-            cobble
-          );
-          vec3 alleyStone = mix(
-            srgbToLin(vec3(0.31, 0.26, 0.19)),
-            srgbToLin(vec3(0.44, 0.38, 0.29)),
-            flagstones * 0.55 + cobble * 0.45
-          );
-          albedo = mix(albedo, urbanDirt, clamp(urbanMask.r * (1.0 - rockMask * 0.35) * 0.78, 0.0, 0.82));
-          albedo = mix(albedo, alleyStone, clamp(urbanMask.g * 0.72, 0.0, 0.76));
+        // Trodden-earth urban neighborhood ground & crisp city-fitted alley cobble mask (0 extra draw calls!)
+        vec2 urbanUv = (vWorldPos.xz - uUrbanMaskBounds.xy) / max(vec2(1.0), uUrbanMaskBounds.zw - uUrbanMaskBounds.xy);
+        if (urbanUv.x >= 0.0 && urbanUv.x <= 1.0 && urbanUv.y >= 0.0 && urbanUv.y <= 1.0) {
+          vec2 urbanMask = texture2D(uUrbanMaskTex, urbanUv).rg;
+          if (urbanMask.r > 0.01 || urbanMask.g > 0.01) {
+            float gritFine = vnoise(vWorldPos.xz * 2.15);
+            float cobble = fbm3(vWorldPos.xz * 0.65) * 0.48 + micro * 0.28 + gritFine * 0.24;
+            float flagstones = smoothstep(0.42, 0.62, vnoise(vWorldPos.xz * 1.15));
+            vec3 urbanDirt = mix(
+              srgbToLin(vec3(0.38, 0.31, 0.22)),
+              srgbToLin(vec3(0.52, 0.44, 0.32)),
+              cobble
+            );
+            vec3 alleyStone = mix(
+              srgbToLin(vec3(0.30, 0.25, 0.18)),
+              srgbToLin(vec3(0.43, 0.37, 0.28)),
+              flagstones * 0.55 + cobble * 0.45
+            );
+            albedo = mix(albedo, urbanDirt, clamp(urbanMask.r * (1.0 - rockMask * 0.35) * 0.78, 0.0, 0.82));
+            albedo = mix(albedo, alleyStone, clamp(urbanMask.g * 0.72, 0.0, 0.76));
+          }
         }
 
-        // Micro pebble & soil darkening + mid-frequency hillside limestone grit (stays sharp when zoomed in!)
-        float nearFade = 1.0 - smoothstep(160.0, 820.0, vViewDist);
-        float gritHill = vnoise(vWorldPos.xz * 0.48) * 0.55 + vnoise(vWorldPos.xz * 1.45) * 0.45;
-        albedo *= mix(0.92 + 0.16 * med, 0.78 + 0.34 * micro + (gritHill - 0.5) * 0.16, nearFade * 0.88);
+        // Micro pebble & soil darkening + crisp foreground limestone grit (stays sharp when zoomed in!)
+        float nearFade = 1.0 - smoothstep(140.0, 780.0, vViewDist);
+        float gritHill = vnoise(vWorldPos.xz * 0.62) * 0.45 + vnoise(vWorldPos.xz * 1.95) * 0.35 + vnoise(vWorldPos.xz * 4.2) * 0.20;
+        albedo *= mix(0.92 + 0.16 * med, 0.76 + 0.36 * micro + (gritHill - 0.5) * 0.32, nearFade * 0.92);
 
         // Subtle crevice AO at bottom of slopes
         float valleyAO = mix(0.68, 1.04, smoothstep(15.0, 175.0, vWorldPos.y));
         albedo *= valleyAO;
 
-        // Perturb normal slightly for crisp raking cliff relief
-        float bumpGradX = (vnoise(vWorldPos.xz * 0.22 + vec2(0.05, 0.0)) - micro) * 0.55 * nearFade;
+        // Perturb normal slightly for crisp raking cliff relief & foreground pebble bump
+        float fineSample = vnoise(vWorldPos.xz * 1.4);
+        float fineBumpX = (vnoise(vWorldPos.xz * 1.4 + vec2(0.08, 0.0)) - fineSample) * 0.42 * nearFade;
+        float bumpGradX = (vnoise(vWorldPos.xz * 0.22 + vec2(0.05, 0.0)) - micro) * 0.58 * nearFade + fineBumpX;
         float strataWaveNext = sin((vWorldPos.y + 0.2) * 0.16 + macro * 5.2 + wallGrain * 2.8) * 0.5 + 0.5;
-        float bumpGradY = (strataWave - strataWaveNext) * 0.32 * rockMask;
+        float bumpGradY = (strataWave - strataWaveNext) * 0.34 * rockMask;
         vec3 Np = normalize(N + vec3(bumpGradX, bumpGradY, bumpGradX * 0.7));
 
         // Shadowed wrap-diffuse sunlight + cool sky fill + warm stone bounce

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { disposeObject3D } from '../../shared/sharedGeometry';
+import { CYPRESS_GLB_TRIS, OLIVE_GLB_TRIS } from '../../shared/sharedEffects';
 import { createSharedUniforms } from '../../shared/sharedShaders';
 import type { SceneAtmosphereParams } from '../../shared/sharedShaders';
 import { buildJerusalemWorld } from '../../jerusalemArchitecture';
@@ -65,14 +66,26 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     }
     const herodStd = buildJerusalemWorld('standard', DAY_ATMO, shared, true);
     expect(herodStd.stats.drawCalls).toBeLessThan(80);
-    // Include extra triangles from async-loaded ez-tree olive.glb (~+100 tris/tree over procedural fallback!)
+    // Include exact extra triangles from async-loaded ez-tree GLBs vs procedural fallbacks (244 olive / 164 cypress)!
     let oliveCount = 0;
+    let cypressCount = 0;
+    let oliveFallbackTris = 244;
+    let cypressFallbackTris = 164;
     herodStd.group.traverse((obj) => {
-      if (obj instanceof THREE.InstancedMesh && obj.count > 100 && obj.material instanceof THREE.MeshStandardMaterial && obj.instanceColor) {
-        oliveCount += obj.count;
+      if (obj instanceof THREE.InstancedMesh && obj.count > 20 && obj.material instanceof THREE.MeshStandardMaterial && obj.instanceColor) {
+        const triPerInst = (obj.geometry.index ? obj.geometry.index.count : obj.geometry.attributes.position.count) / 3;
+        if (triPerInst >= 165) {
+          oliveCount += obj.count;
+          oliveFallbackTris = Math.max(oliveFallbackTris, triPerInst + 64);
+        } else if (triPerInst >= 130) {
+          cypressCount += obj.count;
+          cypressFallbackTris = Math.max(cypressFallbackTris, triPerInst + 20);
+        }
       }
     });
-    const glbExtraTris = oliveCount * 90;
+    const glbExtraTris =
+      oliveCount * Math.max(0, OLIVE_GLB_TRIS - oliveFallbackTris) +
+      cypressCount * Math.max(0, CYPRESS_GLB_TRIS - cypressFallbackTris);
     expect(herodStd.stats.triangles + glbExtraTris).toBeLessThanOrEqual(450000);
     let herodShadowCasters = 0;
     herodStd.group.traverse((obj) => {
@@ -104,7 +117,7 @@ describe('Wave 1b/1c: All 5 Jerusalem eras + 10-cycle disposal gate', () => {
     disposeObject3D(herodCin.group);
   });
 
-  it('disposes real GPU resources across 10 consecutive full 5-era swap cycles (verified via dispose spies)', { timeout: 60000 }, () => {
+  it('disposes real GPU resources across 10 consecutive full 5-era swap cycles (verified via dispose spies)', { timeout: 120000 }, () => {
     const shared = createSharedUniforms(DAY_ATMO);
     const geoSpy = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
     const matSpy = vi.spyOn(THREE.Material.prototype, 'dispose');

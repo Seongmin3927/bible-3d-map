@@ -4,12 +4,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 /**
  * BoxGeometry with UVs scaled in world meters (`tileM`) so stretched roofs and
  * retaining walls never smear procedural textures or mortar lines.
+ * When `omitBottom` is true, strips the hidden `-Y` face triangles to save GPU tris on grounded houses.
  */
 export function createWorldScaledBoxGeometry(
   w: number,
   h: number,
   d: number,
   tileM = 8,
+  omitBottom = false,
 ): THREE.BufferGeometry {
   const geo = new THREE.BoxGeometry(w, h, d);
   const uv = geo.attributes.uv as THREE.BufferAttribute;
@@ -30,6 +32,19 @@ export function createWorldScaledBoxGeometry(
     }
   }
   uv.needsUpdate = true;
+  if (omitBottom && geo.index) {
+    const oldIdx = geo.index;
+    const kept: number[] = [];
+    for (let i = 0; i < oldIdx.count; i += 3) {
+      const a = oldIdx.getX(i);
+      const b = oldIdx.getX(i + 1);
+      const c = oldIdx.getX(i + 2);
+      if (norm.getY(a) < -0.9 && norm.getY(b) < -0.9 && norm.getY(c) < -0.9) continue;
+      kept.push(a, b, c);
+    }
+    geo.setIndex(kept);
+    geo.clearGroups();
+  }
   return geo;
 }
 

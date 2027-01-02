@@ -95,7 +95,7 @@ export function buildDavidWorld(
     streetClearanceM: 4.5,
   });
   const segs = quality === 'cinematic' ? 176 : 128;
-  const urbanMaskTex = createUrbanGroundMaskTexture(DAVID_WALL_PATH, davidStreets, davidExclusions, 384, davidAlleys);
+  const urbanMaskTex = createUrbanGroundMaskTexture(DAVID_WALL_PATH, davidStreets, davidExclusions, 256, davidAlleys);
   const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
   const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
   terrainMesh.receiveShadow = true;
@@ -121,6 +121,7 @@ export function buildDavidWorld(
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#a86942', roughness: 0.86 });
   const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
+  const mAwning = new THREE.MeshStandardMaterial({ color: '#9e7b54', roughness: 0.94 });
 
   // Rugged cyclopean fieldstone defensive circuit around the 4-5ha ridge
   const fortification = buildFortification({
@@ -163,7 +164,7 @@ export function buildDavidWorld(
     for (let k = 0; k < 5; k += 1) sssRubble.push([54 + k * 7.2, rz + (rz < 315 ? -1.8 : 1.8)]);
   }
   group.add(createRubbleSkirtInstanced(sssRubble, (rx, rz) => getH(rx, rz) - 0.35, mBasement, 10042, [0.9, 1.95]));
-  const sssRockMat = createMasonryMaterial('limestone-rock', quality, { tintHex: '#7a6d59', normalScale: 1.25 });
+  const sssRockMat = createMasonryMaterial('limestone-rock', quality, { tintHex: '#b5a890', normalScale: 1.15 });
   // Low wide flat-topped stratified bedrock cliff ledges (no pale egg blobs!)
   for (const [rx, rz, sx, sy, sz, sd] of [
     [87.5, 304, 7.6, 2.0, 9.2, 3.1],
@@ -279,10 +280,10 @@ export function buildDavidWorld(
     const g = Math.min(getH(palX, zCenter), gL, gR);
     const stBase = g - 2.6;
     const stH = Math.max(1.2, topY - stBase);
-    // Darker vertical riser body + crisp shadow riser strip beneath overhanging tread nosing!
+    // Alternating warm limestone riser contrast so palace stair treads read distinctly
     batcher.add(group, createWorldScaledBoxGeometry(9.6, stH, depth, 4), palX, stBase + stH * 0.5, zCenter, mBasement);
     batcher.add(group, createWorldScaledBoxGeometry(9.8, 0.14, depth + 0.14, 4), palX, topY - 0.05, zCenter + 0.05, mPlainTread);
-    batcher.add(group, createWorldScaledBoxGeometry(9.75, 0.14, 0.12, 2), palX, topY - 0.18, zCenter + depth * 0.5 + 0.04, mRiserStrip);
+    batcher.add(group, createWorldScaledBoxGeometry(9.78, 0.2, 0.16, 2), palX, topY - 0.18, zCenter + depth * 0.5 + 0.05, mRiserStrip);
     for (const side of [-1, 1]) {
       const chH = stH + 1.15;
       batcher.add(group, createWorldScaledBoxGeometry(0.95, chH, depth + 0.2, 4), palX + side * 5.25, stBase + chH * 0.5, zCenter, mBasement);
@@ -334,6 +335,7 @@ export function buildDavidWorld(
       wood: mCedar,
       dark: mDark,
       jar: mJar,
+      awning: mAwning,
     },
     paveMat: mPave,
   });

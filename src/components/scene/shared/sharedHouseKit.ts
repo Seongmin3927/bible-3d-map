@@ -138,22 +138,20 @@ export function generateAlleyNetwork(
 
 /**
  * Generates a crisp high-resolution RGBA trodden-earth urban ground & worn alley cobble mask
- * matching the exact world extent `[-1300..+1300]` (`jerusalemShaders.ts`).
+ * fitted tightly to the padded city bounding box (`~1.1–2.4 m/texel` at `size = 384`!).
+ * Bounds are stored in `tex.userData.bounds = new THREE.Vector4(bbMinX, bbMinZ, bbMaxX, bbMaxZ)`.
  * - Channel R: compacted courtyard soil inside city walls (excluding temples/pools)
  * - Channel G: crisp worn stone primary streets (`halfW=7.5m`), secondary alleys (`halfW=4.8m`),
  *   and optional extra footpaths (e.g., Kidron trail).
- *
- * Uses wallPoly bounding-box culling so `size = 384` (~6.7m/texel) runs faster than legacy `128`!
  */
 export function createUrbanGroundMaskTexture(
   wallPoly: ReadonlyArray<[number, number]>,
   streetPaths: ReadonlyArray<ReadonlyArray<[number, number]>>,
   exclusions: ReadonlyArray<{ x: number; z: number; radiusM: number }> = [],
-  size = 384,
+  size = 256,
   secondaryAlleyPaths: ReadonlyArray<ReadonlyArray<[number, number]>> = [],
   extraDirtPaths: ReadonlyArray<ReadonlyArray<[number, number]>> = [],
 ): THREE.DataTexture {
-  const halfExtent = 1300;
   const rBuf = new Float32Array(size * size);
   const gBuf = new Float32Array(size * size);
 
@@ -175,15 +173,26 @@ export function createUrbanGroundMaskTexture(
       if (pz > bbMaxZ) bbMaxZ = pz;
     }
   }
-  bbMinX -= 28;
-  bbMaxX += 28;
-  bbMinZ -= 28;
-  bbMaxZ += 28;
-
-  const ix0 = Math.max(0, Math.floor(((bbMinX + halfExtent) / (halfExtent * 2)) * size));
-  const ix1 = Math.min(size - 1, Math.ceil(((bbMaxX + halfExtent) / (halfExtent * 2)) * size));
-  const iz0 = Math.max(0, Math.floor(((bbMinZ + halfExtent) / (halfExtent * 2)) * size));
-  const iz1 = Math.min(size - 1, Math.ceil(((bbMaxZ + halfExtent) / (halfExtent * 2)) * size));
+  bbMinX -= 32;
+  bbMaxX += 32;
+  bbMinZ -= 32;
+  bbMaxZ += 32;
+  if (bbMaxX - bbMinX < 120) {
+    const cx = (bbMinX + bbMaxX) * 0.5;
+    bbMinX = cx - 60;
+    bbMaxX = cx + 60;
+  }
+  if (bbMaxZ - bbMinZ < 120) {
+    const cz = (bbMinZ + bbMaxZ) * 0.5;
+    bbMinZ = cz - 60;
+    bbMaxZ = cz + 60;
+  }
+  const spanX = bbMaxX - bbMinX;
+  const spanZ = bbMaxZ - bbMinZ;
+  const ix0 = 0;
+  const ix1 = size - 1;
+  const iz0 = 0;
+  const iz1 = size - 1;
 
   // Precompute polyline bounding boxes for fast distance rejection
   const makeBoxes = (paths: ReadonlyArray<ReadonlyArray<[number, number]>>, pad: number) =>
@@ -206,9 +215,9 @@ export function createUrbanGroundMaskTexture(
   const dirtBoxes = makeBoxes(extraDirtPaths, 5.0);
 
   for (let iz = iz0; iz <= iz1; iz += 1) {
-    const wz = -halfExtent + ((iz + 0.5) / size) * (halfExtent * 2);
+    const wz = bbMinZ + ((iz + 0.5) / size) * spanZ;
     for (let ix = ix0; ix <= ix1; ix += 1) {
-      const wx = -halfExtent + ((ix + 0.5) / size) * (halfExtent * 2);
+      const wx = bbMinX + ((ix + 0.5) / size) * spanX;
       const idx = iz * size + ix;
 
       const inside = isPointInsidePolygon(wx, wz, wallPoly);
@@ -230,7 +239,7 @@ export function createUrbanGroundMaskTexture(
           for (const ab of alleyBoxes) {
             if (wx < ab.x0 || wx > ab.x1 || wz < ab.z0 || wz > ab.z1) continue;
             const d = minDistToPolyline(wx, wz, ab.p);
-            if (d < 4.9) laneVal = Math.max(laneVal, (1.0 - d / 4.9) * 0.78);
+            if (d < 4.9) laneVal = Math.max(laneVal, (1.0 - d / 4.9) * 0.82);
           }
         }
         gBuf[idx] = laneVal;
@@ -240,17 +249,17 @@ export function createUrbanGroundMaskTexture(
       for (const db of dirtBoxes) {
         if (wx < db.x0 || wx > db.x1 || wz < db.z0 || wz > db.z1) continue;
         const d = minDistToPolyline(wx, wz, db.p);
-        if (d < 4.2) {
-          gBuf[idx] = Math.max(gBuf[idx], (1.0 - d / 4.2) * 0.62);
+        if (d < 3.4) {
+          gBuf[idx] = Math.max(gBuf[idx], (1.0 - d / 3.4) * 0.52);
         }
       }
     }
   }
 
-  // 1 gentle 3×3 blur pass ONLY over active bounding box to feather wall border while keeping alleys crisp!
+  // 1 gentle 3×3 blur pass ONLY to feather wall border while keeping alleys crisp!
   const tmp = new Float32Array(size * size);
-  for (let iz = Math.max(1, iz0); iz <= Math.min(size - 2, iz1); iz += 1) {
-    for (let ix = Math.max(1, ix0); ix <= Math.min(size - 2, ix1); ix += 1) {
+  for (let iz = 1; iz <= size - 2; iz += 1) {
+    for (let ix = 1; ix <= size - 2; ix += 1) {
       let sr = 0;
       for (let dz = -1; dz <= 1; dz += 1) {
         for (let dx = -1; dx <= 1; dx += 1) {
@@ -260,8 +269,8 @@ export function createUrbanGroundMaskTexture(
       tmp[iz * size + ix] = sr / 9;
     }
   }
-  for (let iz = Math.max(1, iz0); iz <= Math.min(size - 2, iz1); iz += 1) {
-    for (let ix = Math.max(1, ix0); ix <= Math.min(size - 2, ix1); ix += 1) {
+  for (let iz = 1; iz <= size - 2; iz += 1) {
+    for (let ix = 1; ix <= size - 2; ix += 1) {
       rBuf[iz * size + ix] = tmp[iz * size + ix];
     }
   }
@@ -278,6 +287,7 @@ export function createUrbanGroundMaskTexture(
   tex.minFilter = THREE.LinearFilter;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.userData.bounds = new THREE.Vector4(bbMinX, bbMinZ, bbMaxX, bbMaxZ);
   tex.needsUpdate = true;
   return tex;
 }
@@ -326,9 +336,10 @@ export function addHillsideCompoundHouse(
     mat: THREE.Material,
     localRot = 0,
     tileM = 5,
+    omitBottom = false,
   ) => {
     const [wx, wz] = toWorld(lx, lz);
-    batcher.add(group, createWorldScaledBoxGeometry(bw, bh, bd, tileM), wx, y, wz, mat, rot + localRot);
+    batcher.add(group, createWorldScaledBoxGeometry(bw, bh, bd, tileM, omitBottom), wx, y, wz, mat, rot + localRot);
   };
 
   let minY = getH(x, z);
@@ -357,17 +368,17 @@ export function addHillsideCompoundHouse(
   const bodyMat = kind % 2 === 0 ? mats.wall : mats.wallAlt;
   const roofY = Math.max(doorSillY + h, maxY + 2.5);
 
-  const emitDoorSteps = (doorW: number) => {
+  const emitDoorSteps = (doorW: number, omitBottom = false) => {
     const rise = doorSillY - doorGroundY;
     const stepBot = Math.min(doorGroundY - 0.55, doorSillY - 0.65);
     if (rise > 0.48) {
       // 2-step grounded threshold flight
       const midY = (doorSillY + doorGroundY) * 0.5;
-      addBox(doorW + 0.65, Math.max(0.35, doorSillY - stepBot), 0.55, doorX, (doorSillY + stepBot) * 0.5, d * 0.5 + 0.28, mats.trim, 0, 3);
-      addBox(doorW + 0.75, Math.max(0.35, midY - stepBot), 0.62, doorX, (midY + stepBot) * 0.5, d * 0.5 + 0.72, mats.trim, 0, 3);
+      addBox(doorW + 0.65, Math.max(0.35, doorSillY - stepBot), 0.55, doorX, (doorSillY + stepBot) * 0.5, d * 0.5 + 0.28, mats.trim, 0, 3, omitBottom);
+      addBox(doorW + 0.75, Math.max(0.35, midY - stepBot), 0.62, doorX, (midY + stepBot) * 0.5, d * 0.5 + 0.72, mats.trim, 0, 3, omitBottom);
     } else {
       const sH = Math.max(0.35, doorSillY - stepBot);
-      addBox(doorW + 0.65, sH, 0.76, doorX, stepBot + sH * 0.5, d * 0.5 + 0.36, mats.trim, 0, 3);
+      addBox(doorW + 0.65, sH, 0.76, doorX, stepBot + sH * 0.5, d * 0.5 + 0.36, mats.trim, 0, 3, omitBottom);
     }
   };
 
@@ -390,14 +401,15 @@ export function addHillsideCompoundHouse(
 
   if (detail === 'lot') {
     const totalH = Math.max(4.0, roofY - baseBottomY);
-    addBox(w, totalH, d, 0, baseBottomY + totalH * 0.5, 0, bodyMat, 0, 5.2);
-    emitRoofAndTrim();
+    addBox(w, totalH, d, 0, baseBottomY + totalH * 0.5, 0, bodyMat, 0, 5.2, true);
+    // Single overhanging warm mud-plaster roof cap (replaces 2-box trim+roof -> saves ~32 tris/house!)
+    addBox(w + 0.16, 0.34, d + 0.16, 0, roofY + 0.12, 0, mats.roof, 0, 5.2, true);
     const doorH = Math.min(2.1, Math.max(1.75, h * 0.58));
-    addBox(1.1, doorH, 0.22, doorX, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2);
-    emitDoorSteps(1.1);
-    // Subtle zero-extra-draw-call rooftop variety across ~38% of lot houses!
+    addBox(1.1, doorH, 0.22, doorX, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2, true);
+    emitDoorSteps(1.1, true);
+    // Subtle zero-extra-draw-call rooftop variety across ~50% of lot houses!
     if (style === 'herodian' && kind === 5 && mats.terracotta) {
-      addBox(w * 0.9, 0.55, d * 0.9, 0, roofY + 0.54, 0, mats.terracotta, 0, 5.0);
+      addBox(w * 0.9, 0.55, d * 0.9, 0, roofY + 0.54, 0, mats.terracotta, 0, 5.0, true);
     } else if (style === 'herodian' && kind === 2 && domeMatrices) {
       maybeEmitHerodianDome(0.1);
     } else if (kind === 1) {
@@ -405,12 +417,15 @@ export function addHillsideCompoundHouse(
       const tw = w * 0.48;
       const td = d * 0.46;
       const th = Math.max(1.7, h * 0.42);
-      addBox(tw, th, td, w * 0.16, roofY + 0.2 + th * 0.5, -d * 0.16, mats.wallAlt, 0, 5);
+      addBox(tw, th, td, w * 0.16, roofY + 0.2 + th * 0.5, -d * 0.16, mats.wallAlt, 0, 5, true);
     } else if (kind === 4 && mats.awning) {
-      addBox(w * 0.56, 0.14, d * 0.46, -w * 0.08, roofY + 1.75, 0, mats.awning, 0, 3);
+      // Grounded rooftop awning supported by twin wooden corner posts (zero floating!)
+      addBox(w * 0.56, 0.14, d * 0.46, -w * 0.08, roofY + 1.75, 0, mats.awning, 0, 3, true);
+      addBox(0.16, 1.65, 0.16, -w * 0.08 - w * 0.24, roofY + 0.92, d * 0.18, mats.wood, 0, 2, true);
+      addBox(0.16, 1.65, 0.16, -w * 0.08 + w * 0.24, roofY + 0.92, -d * 0.18, mats.wood, 0, 2, true);
     } else if (kind === 3) {
       // High parapet lip variation along front facade
-      addBox(w + 0.18, 0.65, 0.42, 0, roofY + 0.5, d * 0.5 - 0.18, mats.trim, 0, 4);
+      addBox(w + 0.18, 0.65, 0.42, 0, roofY + 0.5, d * 0.5 - 0.18, mats.trim, 0, 4, true);
     }
     return {
       x,
@@ -434,29 +449,29 @@ export function addHillsideCompoundHouse(
 
   if (detail === 'compact') {
     const totalH = Math.max(4.0, roofY - baseBottomY);
-    addBox(w, totalH, d, 0, baseBottomY + totalH * 0.5, 0, bodyMat, 0, 5.2);
+    addBox(w, totalH, d, 0, baseBottomY + totalH * 0.5, 0, bodyMat, 0, 5.2, true);
     if (floorY - minY > 1.8) {
       const skH = Math.max(1.8, Math.min(floorY - 0.15 - baseBottomY, totalH * 0.44));
-      addBox(w + 0.34, skH, d + 0.34, 0, baseBottomY + skH * 0.5, 0, mats.basement, 0, 5.5);
+      addBox(w + 0.34, skH, d + 0.34, 0, baseBottomY + skH * 0.5, 0, mats.basement, 0, 5.5, true);
     }
     emitRoofAndTrim();
     const doorH = Math.min(2.15, Math.max(1.8, h * 0.6));
-    addBox(1.12, doorH, 0.22, doorX, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2);
-    emitDoorSteps(1.12);
+    addBox(1.12, doorH, 0.22, doorX, doorSillY + doorH * 0.5, d * 0.5 + 0.04, mats.dark, 0, 2, true);
+    emitDoorSteps(1.12, true);
     if (kind === 2 || kind === 5) {
       const tw = w * 0.52;
       const td = d * 0.54;
       const th = Math.max(1.9, h * 0.5);
-      addBox(tw, th, td, -w * 0.16, roofY + 0.25 + th * 0.5, -d * 0.16, mats.wallAlt, 0, 5);
-      addBox(tw + 0.2, 0.26, td + 0.2, -w * 0.16, roofY + 0.25 + th + 0.12, -d * 0.16, mats.roof, 0, 5);
+      addBox(tw, th, td, -w * 0.16, roofY + 0.25 + th * 0.5, -d * 0.16, mats.wallAlt, 0, 5, true);
+      addBox(tw + 0.2, 0.26, td + 0.2, -w * 0.16, roofY + 0.25 + th + 0.12, -d * 0.16, mats.roof, 0, 5, true);
     } else if (style === 'herodian' && kind === 3 && domeMatrices) {
       maybeEmitHerodianDome(0.1);
     } else if (style === 'herodian' && kind === 4 && mats.awning) {
-      addBox(w * 0.66, 0.14, d * 0.58, 0.1 * w, roofY + 1.9, 0, mats.awning, 0, 3);
-      addBox(0.18, 1.75, 0.18, 0.1 * w - w * 0.28, roofY + 1.0, d * 0.24, mats.wood, 0, 2);
-      addBox(0.18, 1.75, 0.18, 0.1 * w + w * 0.28, roofY + 1.0, -d * 0.24, mats.wood, 0, 2);
+      addBox(w * 0.66, 0.14, d * 0.58, 0.1 * w, roofY + 1.9, 0, mats.awning, 0, 3, true);
+      addBox(0.18, 1.75, 0.18, 0.1 * w - w * 0.28, roofY + 1.0, d * 0.24, mats.wood, 0, 2, true);
+      addBox(0.18, 1.75, 0.18, 0.1 * w + w * 0.28, roofY + 1.0, -d * 0.24, mats.wood, 0, 2, true);
     } else {
-      addBox(0.8, 0.78, 0.2, w * 0.24, doorSillY + Math.min(h * 0.62, roofY - doorSillY - 0.8), d * 0.5 + 0.04, mats.dark, 0, 2);
+      addBox(0.8, 0.78, 0.2, w * 0.24, doorSillY + Math.min(h * 0.62, roofY - doorSillY - 0.8), d * 0.5 + 0.04, mats.dark, 0, 2, true);
     }
     return {
       x,
@@ -659,6 +674,8 @@ export interface WalledCityFabricConfig {
   targetHouses: number;
   /** Maximum detailed `hero`/`compact` houses (remainder use lean batched world-UV `lot` houses!). */
   heroCompactCap?: number;
+  /** Optional priority focal centers for district-first alley filling (avoids random bare lanes!). */
+  priorityCenters?: ReadonlyArray<[number, number]>;
   treeCount: number;
   clearanceM?: number;
   gridAngle?: number;
@@ -700,6 +717,7 @@ export function populateWalledCityFabric(
     extraExclude,
     targetHouses,
     heroCompactCap = Math.min(220, Math.round(targetHouses * 0.25)),
+    priorityCenters,
     treeCount,
     clearanceM = 10.5,
     gridAngle = 0,
@@ -843,6 +861,19 @@ export function populateWalledCityFabric(
   };
 
   const streetEdgeClear = streetHalfWidthM + 0.65;
+  const alleyBBoxes = alleyPaths.map((ap) => {
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let z0 = Infinity;
+    let z1 = -Infinity;
+    for (const [ax, az] of ap) {
+      if (ax < x0) x0 = ax;
+      if (ax > x1) x1 = ax;
+      if (az < z0) z0 = az;
+      if (az > z1) z1 = az;
+    }
+    return { ap, x0, x1, z0, z1 };
+  });
   let heroCompactCount = 0;
 
   const computeShallowStepPad = (
@@ -918,11 +949,20 @@ export function populateWalledCityFabric(
     preferDetail: 'hero' | 'compact' | 'lot',
     shrinkM = 0.25,
     checkAlleys = false,
+    selfAlleyIdx = -1,
   ): PlacedHouseRecord | null => {
     if (placed.length >= targetHouses) return null;
     if (!footprintClearsAll(cx, cz, w, d, rot, clearanceM, streetEdgeClear)) return null;
-    if (checkAlleys && alleyPaths.some((ap) => minDistToPolyline(cx, cz, ap) < Math.min(w, d) * 0.42 + 1.8)) {
-      return null;
+    if (checkAlleys) {
+      const clearDist = Math.min(w, d) * (selfAlleyIdx >= 0 ? 0.36 : 0.42) + (selfAlleyIdx >= 0 ? 1.5 : 1.8);
+      for (let idx = 0; idx < alleyBBoxes.length; idx += 1) {
+        if (idx === selfAlleyIdx) continue;
+        const ab = alleyBBoxes[idx];
+        if (cx < ab.x0 - clearDist || cx > ab.x1 + clearDist || cz < ab.z0 - clearDist || cz > ab.z1 + clearDist) {
+          continue;
+        }
+        if (minDistToPolyline(cx, cz, ab.ap) < clearDist) return null;
+      }
     }
     if (overlapsExisting(cx, cz, w, d, rot, shrinkM)) return null;
 
@@ -958,6 +998,7 @@ export function populateWalledCityFabric(
     lane: ReadonlyArray<[number, number]>,
     sideOffsetBase: number,
     isPrimary: boolean,
+    selfAlleyIdx = -1,
   ) => {
     if (lane.length < 2 || placed.length >= targetHouses) return;
     const cumLen: number[] = [0];
@@ -1007,7 +1048,7 @@ export function populateWalledCityFabric(
         const detail: 'hero' | 'compact' | 'lot' = isPrimary
           ? (rng() < 0.34 ? 'hero' : 'compact')
           : (rng() < 0.2 ? 'compact' : 'lot');
-        const rec = tryPlaceLot(lx, lz, w, d, rot, detail, 0.28, false);
+        const rec = tryPlaceLot(lx, lz, w, d, rot, detail, 0.28, selfAlleyIdx >= 0, selfAlleyIdx);
         if (rec) {
           if (prev) addEdgeToEdgeYardWall(prev, rec, 1.65);
           prev = rec;
@@ -1020,20 +1061,27 @@ export function populateWalledCityFabric(
 
   // Phase A: Primary street frontages (highest visual priority — contiguous hero/compact rows!)
   for (const sp of streetPaths) {
-    subdivideLane(sp, streetHalfWidthM + 1.05, true);
+    subdivideLane(sp, streetHalfWidthM + 1.05, true, -1);
   }
 
-  // Phase B: Secondary alley frontages (party-wall attached block rows spanning the entire walled city!)
-  const shuffledAlleys = [...alleyPaths];
-  for (let k = shuffledAlleys.length - 1; k > 0; k -= 1) {
-    const j = Math.floor(rng() * (k + 1));
-    const tmp = shuffledAlleys[k];
-    shuffledAlleys[k] = shuffledAlleys[j];
-    shuffledAlleys[j] = tmp;
-  }
-  for (const ap of shuffledAlleys) {
+  // Phase B: District-first secondary alley frontages (radiating outward from focal streets/centers!)
+  const focalPts: ReadonlyArray<[number, number]> =
+    priorityCenters && priorityCenters.length > 0
+      ? priorityCenters
+      : streetPaths.map((sp) => sp[Math.floor(sp.length * 0.5)]).filter(Boolean);
+  const indexedAlleys = alleyPaths.map((ap, idx) => {
+    const mid = ap[Math.floor(ap.length * 0.5)];
+    let bestD = Infinity;
+    for (const [fx, fz] of focalPts) {
+      const d = Math.hypot(mid[0] - fx, mid[1] - fz);
+      if (d < bestD) bestD = d;
+    }
+    return { ap, idx, dist: focalPts.length > 0 ? bestD : idx };
+  });
+  indexedAlleys.sort((a, b) => a.dist - b.dist);
+  for (const entry of indexedAlleys) {
     if (placed.length >= targetHouses) break;
-    subdivideLane(ap, 2.0, false);
+    subdivideLane(entry.ap, 2.0, false, entry.idx);
   }
 
   // Phase C: Dense courtyard infill pass (closes remaining diagonal voids near curved walls)

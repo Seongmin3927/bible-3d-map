@@ -462,3 +462,19 @@
   - **종결(`FIXED`)**: 훌다 북측 계단 인덱스 버그(#2), 헤롯 GLB 포함 삼각형 예산(`442,596 <= 450k`, P2 #1), `cloneMasonryMaterial` 풍화 보존(P2 #7), 느헤미야 `1280×800` 재촬영·월드 경계 은폐, 솔로몬·히스기야·느헤미야 도시 조직.
   - **잔여 P1 1건**: **헤롯 상한(`1,140`채)·무작위 셔플 채우기**로 인해 골목들이 무작위로 비어 보임(`qa_2`, `qa_extra` Hulda) → 지구 우선 채우기(순례길·성전산 바깥 확산) + `lot` 바닥면 제거/트림 병합으로 삼각형 절감(`≈7,400 tris` 여유) + 상한 상향·헤롯 커버리지/최대 공백 테스트 추가.
   - **주요 잔여 P2**: (1) 훌다 접합 테스트 실제 방출 슬래브 검증화, (2) `segH = Math.max(32, ...)`가 `wallTop`을 최대 `≈3.3m` 관통해 코핑을 매몰시키는 버그, (3) `unclampedSlopeM`/포털/발높이 테스트 실측화, (4) 히스기야 터널 `depthTest: false` 오버레이 개선, (5) 행 배치 시 교차 골목 침범 검사, (6) 도시 경계 맞춤 골목 마스크 해상도, (7) 근경 지형 블러/그릿 강화, (8) 히스기야 `awning` 재질 누락 & `lot` 어닝 기둥 없는 부유(`1.75m`), (9) `qa_3` 계단식 석조 구조·기혼 재프레이밍 및 암반 선반/오솔길 질감, (10) `qa_7`/`qa_8` 뷰포인트 버튼 텍스트 대비 재확인.
+
+## [DBG-042] Phase 1 배포(`aabddb6`+`ed05d9a`) & M27.5 Loop #8 (`0 P0 · 0 P1` 달성!) + Opus 5.6 감사 (2027-01-02)
+- **Phase 1 배포**: `git push origin main` (`999cd31..ed05d9a`) 완료, Cloudflare Workers 자동 배포 확인(`https://bible-3d-map.wbluddy.workers.dev/data/geography/water-polygons.geojson` `HTTP 200 · application/geo+json`).
+- **Loop #8 조치 (로컬 커밋, 미푸시)**:
+  - **`sharedGeometry.ts` & `sharedHouseKit.ts`**: `createWorldScaledBoxGeometry(..., omitBottom = true)` 바닥 `-Y` 면 컬링(`lot` & `compact` 가옥 적용), `lot` 지붕+트림 단일 오버행 슬래브 병합, `lot` 어닝 쌍목 기둥 접지, 무작위 셔플 대신 `priorityCenters` 기준 **지구 우선 골목 정렬**, `alleyBBoxes` 사전 필터 교차 골목 회피, 도시 경계 맞춤 `createUrbanGroundMaskTexture(..., size = 256)`(`userData.bounds`).
+  - **`jerusalemArchitecture.ts`**: SE 외벽·망대 `segH`/`towH` 상단 기준 고정(`wallTop - segH * 0.5`), 헤롯 `targetHouses: 1560/1920`, `rowSpacingM: 25.0`, `ridgeTrees: 95/200`(**HUD `440,014 tris <= 450k`**), 실측 `lastEmittedRoadSlab`/`northRoadSlabDistToTripleGateM` 훌다 지표, 기드론 3D 박스 스트립 제거(도시 마스크 통합), `uUrbanMaskBounds` 갱신.
+  - **`jerusalemShaders.ts` / `hezekiahWorld.ts` / `david/solomon/nehemiahWorld.ts` / `SceneViewerShell.tsx`**: `uUrbanMaskBounds` + 근경 그릿/범프, 히스기야 터널 주 통로 `depthTest: true` + `0.28` X-ray 보조 가이드 + 키스톤 포털 프레임, 전 5시대 `mAwning` 통일, 다윗 연회색 암반 `#b5a890` & 계단 라이저 대비, 활성 뷰포인트 필 고대비 클래스(`bg-[#f5f5f7] !text-[#141418]`).
+  - **검증**: `validate:content` 60장소 0경고, `vitest run` **18/18 파일 · 93/93 테스트 통과**(단, 56.9s 동기 `10-cycle` 스왑 중 Vitest 워커 RPC `onTaskUpdate` 타임아웃 1건 발생 — 추후 `await` 양보로 해소 필요), `tsc --noEmit` 0오류, Vite 빌드 + SEO 68페이지 정상. `1280×800` 균일 `1024×640` 10장(`qa_3` 계단식 석조 구조·기혼 & `qa_extra_hulda` 계단 하단 노출 재촬영 포함, `olive.glb`·`cypress.glb` HTTP 200, 콘솔/WebGL/GLSL/4xx/5xx **0건**) 전수 `read_file` 검수.
+- **Opus 5.6 Loop #8 (`af0f60e7-58b0-4339-b4ee-288c4a7e39b8`) 결과**: `VERDICT: FAIL`, **8.12 / 10** (+0.13, L1 `5.95` → L2 `6.56` → L3 `6.98` → L4 `7.27` → L5 `7.60` → L6 `7.86` → L7 `7.99` → L8 `8.12`), **`0 P0 · 0 P1 · 10 P2`** (**최초 P0·P1 전면 종결!**).
+  - **종결(`FIXED`)**: 헤롯 도시 밀도·지구 우선 채우기(P1), 훌다 북측 실측 접합 검사(P2 #1), 도시 경계 맞춤 골목 마스크(P2 #6), 전 5시대 기둥 접지 어닝(P2 #8).
+  - **8.5 돌파를 위한 핵심 P2 TOP 5 (Loop #9 후보)**:
+    1. **`jerusalemShaders.ts:323` 노이즈 버그**: `bumpGradX`가 서로 다른 노이즈 함수(`micro`)를 빼서 무작위 기울기·얼룩 유발 → 동일 노이즈 X/Z 편미분 교체.
+    2. **`SceneViewerShell.tsx:294, 959, 1559`**: 시대 전환 시 `activeViewpointId` 미초기화(`qa_2`·`qa_4` 미선택 원인) + `qa_7` 흰 버튼 스타일 검증.
+    3. **`hezekiahWorld.ts:228-231, 271, 335`**: 터널 주 통로가 지하 `3~4m`라 대부분 가려짐 → 지형/성벽 절개 또는 클리핑 + 가이드 강화.
+    4. **`sharedHouseKit.ts:1045, 1057` / `jerusalemArchitecture.ts:1841`**: 헤롯 뒷줄 탈락 공백(안쪽 깊이 `<=10.5m` 또는 얕은 재시도) + L자/중정형 가옥 변주(잔여 `9,986 tris` 고려 교체) + 어닝 바닥면 보존.
+    5. **테스트 게이트 안정화 & 암석 교체**: `10-cycle` 스왑 비동기 양보(`onTaskUpdate` 타임아웃 제거), `davidWorld.ts` 눌린 구 암반 → 각진 계단형 암반 선반 교체, 헤롯 SE 성벽 경사 세그먼트화.

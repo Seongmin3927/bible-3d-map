@@ -113,7 +113,7 @@ export function buildHezekiahWorld(
     streetClearanceM: 4.8,
   });
   const segs = quality === 'cinematic' ? 176 : 128;
-  const urbanMaskTex = createUrbanGroundMaskTexture(HEZEKIAH_WALL_POLY, hezStreets, hezExclusions, 384, hezAlleys);
+  const urbanMaskTex = createUrbanGroundMaskTexture(HEZEKIAH_WALL_POLY, hezStreets, hezExclusions, 256, hezAlleys);
   const terrainMat = createLimestoneTerrainMaterial(sharedUniforms, 0.0, urbanMaskTex);
   const terrainMesh = new THREE.Mesh(buildTerrainGeometry(segs, getH), terrainMat);
   terrainMesh.receiveShadow = true;
@@ -141,6 +141,7 @@ export function buildHezekiahWorld(
   const mDark = new THREE.MeshStandardMaterial({ color: '#1b1511', roughness: 0.98 });
   const mJar = new THREE.MeshStandardMaterial({ color: '#a86942', roughness: 0.86 });
   const mRock = new THREE.MeshStandardMaterial({ color: '#8d7e68', roughness: 0.95 });
+  const mAwning = new THREE.MeshStandardMaterial({ color: '#9e7b54', roughness: 0.94 });
 
   const { altarPos } = addFirstTempleComplex(group, batcher, getH, mats, {
     includeSolomonPalace: true,
@@ -264,68 +265,79 @@ export function buildHezekiahWorld(
     batcher.add(group, createWorldScaledBoxGeometry(0.08, 1.85, 0.08, 1), wx + 0.15, wy + 4.35, wz, mRope);
     batcher.add(group, createWorldScaledBoxGeometry(0.62, 0.68, 0.62, 1), wx + 0.15, wy + 3.42, wz, mats.cedar);
   }
-  // Optional [터널 투시] authentic S-curved Siloam Tunnel underground bedrock cutaway + directional flow chevrons!
+  // Optional [터널 투시] authentic S-curved Siloam Tunnel underground bedrock cutaway + subtle X-ray guide!
   if (showTunnel) {
-    // Outer translucent dark-bedrock cutaway trench sleeve so the tunnel reads clearly underground!
+    // Primary depth-tested dark-bedrock cutaway trench (naturally occluded behind city walls/buildings!)
     const trenchGeo = new THREE.TubeGeometry(tunnelCurve, 84, 3.6, 8, false);
     const trenchMat = new THREE.MeshBasicMaterial({
       color: '#1a120c',
       transparent: true,
-      opacity: 0.48,
+      opacity: 0.72,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
     });
     const trenchMesh = new THREE.Mesh(trenchGeo, trenchMat);
     trenchMesh.renderOrder = 19;
     group.add(trenchMesh);
 
-    // Inner subterranean water stream with sharp animated directional chevrons (Gihon -> Siloam)
+    // Primary depth-tested subterranean water stream with sharp animated directional chevrons (Gihon -> Siloam)
+    const makeStreamMat = (depthTest: boolean, opacityScale: number) =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        depthTest,
+        blending: THREE.NormalBlending,
+        uniforms: {
+          uColor: { value: new THREE.Color('#0c5e7d') },
+          uTime: sharedUniforms.uTime,
+          uOpacityScale: { value: opacityScale },
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormal;
+          varying vec3 vViewDir;
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNormal = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uColor;
+          uniform float uTime;
+          uniform float uOpacityScale;
+          varying vec3 vNormal;
+          varying vec3 vViewDir;
+          varying vec2 vUv;
+          void main() {
+            float rim = pow(1.0 - abs(dot(vNormal, vViewDir)), 1.45);
+            // Sharp directional chevrons traveling along +vUv.x (Gihon -> Siloam)
+            float chev = fract(vUv.x * 32.0 - uTime * 1.15 - abs(vUv.y - 0.5) * 1.6);
+            float chevronMask = smoothstep(0.08, 0.22, chev) * (1.0 - smoothstep(0.32, 0.52, chev));
+            // Deeper subterranean fade along middle buried span vs bright spring/pool portals
+            float portal = max(1.0 - smoothstep(0.0, 0.14, vUv.x), smoothstep(0.86, 1.0, vUv.x));
+            vec3 col = mix(uColor, vec3(0.45, 0.90, 1.0), chevronMask * 0.85 + rim * 0.3 + portal * 0.22);
+            float alpha = (mix(0.40, 0.84, max(chevronMask, portal * 0.75)) + rim * 0.1) * uOpacityScale;
+            gl_FragColor = vec4(col, clamp(alpha, 0.10, 0.88));
+          }
+        `,
+      });
     const tubeGeo = new THREE.TubeGeometry(tunnelCurve, 84, 1.65, 10, false);
-    const tubeMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      depthTest: false,
-      blending: THREE.NormalBlending,
-      uniforms: {
-        uColor: { value: new THREE.Color('#0c5e7d') },
-        uTime: sharedUniforms.uTime,
-      },
-      vertexShader: /* glsl */ `
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          vNormal = normalize(normalMatrix * normal);
-          vViewDir = normalize(-mvPos.xyz);
-          gl_Position = projectionMatrix * mvPos;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform vec3 uColor;
-        uniform float uTime;
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        varying vec2 vUv;
-        void main() {
-          float rim = pow(1.0 - abs(dot(vNormal, vViewDir)), 1.45);
-          // Sharp directional chevrons traveling along +vUv.x (Gihon -> Siloam)
-          float chev = fract(vUv.x * 32.0 - uTime * 1.15 - abs(vUv.y - 0.5) * 1.6);
-          float chevronMask = smoothstep(0.08, 0.22, chev) * (1.0 - smoothstep(0.32, 0.52, chev));
-          // Deeper subterranean fade along middle buried span vs bright spring/pool portals
-          float portal = max(1.0 - smoothstep(0.0, 0.14, vUv.x), smoothstep(0.86, 1.0, vUv.x));
-          vec3 col = mix(uColor, vec3(0.45, 0.90, 1.0), chevronMask * 0.85 + rim * 0.3 + portal * 0.22);
-          float alpha = mix(0.36, 0.72, max(chevronMask, portal * 0.75)) + rim * 0.1;
-          gl_FragColor = vec4(col, clamp(alpha, 0.30, 0.82));
-        }
-      `,
-    });
+    const tubeMat = makeStreamMat(true, 1.0);
     const tunnelMesh = new THREE.Mesh(tubeGeo, tubeMat);
     tunnelMesh.renderOrder = 20;
     group.add(tunnelMesh);
 
-    // Enlarged hollow 4-piece rock-cut portal arch frames framing both tunnel mouths (clearly legible!)
+    // Subtle faint X-ray continuity guide ONLY (thinner radius 1.05, opacity 0.22) so tunnel reads beneath walls
+    const ghostGeo = new THREE.TubeGeometry(tunnelCurve, 72, 1.05, 8, false);
+    const ghostMat = makeStreamMat(false, 0.28);
+    const ghostMesh = new THREE.Mesh(ghostGeo, ghostMat);
+    ghostMesh.renderOrder = 21;
+    group.add(ghostMesh);
+
+    // Raised hollow 4-piece rock-cut portal arch frames w/ pale limestone keystones framing both tunnel mouths
     const mkPortalFrame = (pos: THREE.Vector3, tangent: THREE.Vector3) => {
       const yaw = Math.atan2(tangent.x, tangent.z);
       const frame = new THREE.Group();
@@ -336,10 +348,11 @@ export function buildHezekiahWorld(
         m.position.set(px, py, pz);
         frame.add(m);
       };
-      addPart(1.1, 4.4, 1.8, -2.15, 0.8, 0, mats.limestoneDark); // left jamb
-      addPart(1.1, 4.4, 1.8, 2.15, 0.8, 0, mats.limestoneDark);  // right jamb
-      addPart(5.4, 1.0, 2.0, 0, 3.15, 0, mats.limestoneDark);    // lintel
-      addPart(3.2, 3.6, 0.5, 0, 0.7, -0.45, mDark);              // recessed dark throat
+      addPart(1.2, 5.6, 2.0, -2.25, 1.4, 0, mats.limestoneDark); // left jamb
+      addPart(1.2, 5.6, 2.0, 2.25, 1.4, 0, mats.limestoneDark);  // right jamb
+      addPart(5.7, 1.15, 2.2, 0, 4.35, 0, mats.limestoneDark);   // lintel
+      addPart(1.3, 1.35, 2.4, 0, 4.55, 0.15, mats.limestone);    // bright keystone
+      addPart(3.3, 4.6, 0.55, 0, 1.25, -0.45, mDark);            // recessed dark throat
       group.add(frame);
     };
     mkPortalFrame(tunnelPts[0], tunnelCurve.getTangent(0.01));
@@ -350,9 +363,9 @@ export function buildHezekiahWorld(
       const topY = getH(sx, sz) + 2.6;
       const botY = pt.y;
       const shH = Math.max(2.0, topY - botY);
-      const shaftMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, shH, 8), tubeMat);
+      const shaftMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, shH, 8), ghostMat);
       shaftMesh.position.set(sx, botY + shH * 0.5, sz);
-      shaftMesh.renderOrder = 20;
+      shaftMesh.renderOrder = 21;
       group.add(shaftMesh);
     }
   }
@@ -382,6 +395,7 @@ export function buildHezekiahWorld(
       wood: mats.cedar,
       dark: mDark,
       jar: mJar,
+      awning: mAwning,
     },
     paveMat: mPave,
   });

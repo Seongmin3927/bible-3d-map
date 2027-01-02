@@ -1561,7 +1561,7 @@ export function SceneViewerShell({
                     if (vp.recommendedAtmosphere) onChangeAtmosphere(vp.recommendedAtmosphere);
                   }}
                   className={`inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full px-3 text-[11px] font-medium whitespace-nowrap transition [@media(pointer:coarse)]:min-h-9 ${
-                    active ? 'btn-primary-apple' : 'text-[#d1d1d6] hover:bg-white/[0.08]'
+                    active ? 'btn-primary-apple bg-[#f5f5f7] !text-[#141418] font-semibold' : 'text-[#d1d1d6] hover:bg-white/[0.08]'
                   }`}
                 >
                   {vp.labelKo}

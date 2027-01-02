@@ -166,6 +166,11 @@ export interface LandscapeDetailOptions {
   outcrop?: number;
   scrubHex?: string;
   stoneHex?: string;
+  /** Ploughed plots on flat ground below `fieldMaxY`. */
+  fields?: number;
+  fieldMaxY?: number;
+  fieldHex?: string;
+  cropHex?: string;
 }
 
 export function createLandscapeDetailUniforms(opts: LandscapeDetailOptions = {}) {
@@ -173,6 +178,9 @@ export function createLandscapeDetailUniforms(opts: LandscapeDetailOptions = {})
     uLandscape: {
       value: new THREE.Vector3(opts.terraces ?? 0, opts.scrub ?? 0, opts.outcrop ?? 0),
     },
+    uFields: { value: new THREE.Vector2(opts.fields ?? 0, opts.fieldMaxY ?? 1e4) },
+    uFieldColor: { value: new THREE.Color(opts.fieldHex ?? '#8a6f45') },
+    uCropColor: { value: new THREE.Color(opts.cropHex ?? '#7c8244') },
     uScrubColor: { value: new THREE.Color(opts.scrubHex ?? '#4a5230') },
     uOutcropColor: { value: new THREE.Color(opts.stoneHex ?? '#b5a68c') },
   };
@@ -182,6 +190,9 @@ export const LANDSCAPE_DETAIL_GLSL = /* glsl */ `
   uniform vec3 uLandscape;
   uniform vec3 uScrubColor;
   uniform vec3 uOutcropColor;
+  uniform vec2 uFields;
+  uniform vec3 uFieldColor;
+  uniform vec3 uCropColor;
   float ldHash(vec2 p) {
     p = fract(p * vec2(127.1, 311.7));
     p += dot(p, p + 34.5);
@@ -192,6 +203,27 @@ export const LANDSCAPE_DETAIL_GLSL = /* glsl */ `
     return mix(mix(ldHash(i), ldHash(i + vec2(1.0, 0.0)), u.x), mix(ldHash(i + vec2(0.0, 1.0)), ldHash(i + vec2(1.0)), u.x), u.y);
   }
   vec3 applyLandscapeDetail(vec3 albedo, vec3 wp, float slope, float viewDist, vec3 sunDir) {
+    float tilled = 0.0;
+    if (uFields.x > 0.001 && wp.y < uFields.y) {
+      // Irregular strip fields: each block of plots turns a little against its neighbours
+      vec2 blk = floor(wp.xz / 118.0 + (ldNoise(wp.xz * 0.011) - 0.5) * 0.5);
+      float an = (ldHash(blk + 2.0) - 0.5) * 1.1;
+      vec2 q = mat2(cos(an), -sin(an), sin(an), cos(an)) * wp.xz + (ldNoise(wp.xz * 0.03) - 0.5) * 5.0;
+      vec2 cellSize = vec2(44.0, 19.0) * (0.8 + 0.5 * ldHash(blk + 8.0));
+      vec2 pid = floor(q / cellSize), pf = fract(q / cellSize);
+      float kind = ldHash(pid + blk * 7.0);
+      vec2 edgeM = min(pf, 1.0 - pf) * cellSize;
+      float bank = 1.0 - smoothstep(0.5, 1.5, min(edgeM.x, edgeM.y));
+      float fur = 0.5 + 0.5 * sin(q.y * 4.2);
+      float furFade = 1.0 - smoothstep(60.0, 260.0, viewDist);
+      vec3 plot = mix(uFieldColor * (0.78 + 0.4 * ldHash(pid + 3.0)), uCropColor * (0.8 + 0.4 * ldHash(pid + 5.0)), step(0.52, kind));
+      plot *= 1.0 - 0.16 * fur * furFade;
+      plot *= 0.9 + 0.2 * ldNoise(wp.xz * 0.3);
+      plot = mix(plot, albedo * 0.72, bank * 0.75);
+      float mask = (1.0 - smoothstep(0.004, 0.02, slope)) * (1.0 - smoothstep(uFields.y - 3.0, uFields.y, wp.y)) * step(ldHash(blk + 0.7), 0.82);
+      tilled = mask * uFields.x;
+      albedo = mix(albedo, plot, tilled);
+    }
     if (uLandscape.x + uLandscape.y + uLandscape.z <= 0.001) return albedo;
     float region = ldNoise(wp.xz * 0.0065 + 7.3);
     // Dry-stone terraces: a pale wall face with a shaded foot every 3.4 m of rise
@@ -213,12 +245,12 @@ export const LANDSCAPE_DETAIL_GLSL = /* glsl */ `
     // Bedrock shelves
     float chip = ldNoise(wp.xz * 0.62) * 0.55 + ldNoise(wp.xz * 1.9) * 0.45;
     float rk = ldNoise(wp.xz * 0.047 + 11.0) * 0.5 + ldNoise(wp.xz * 0.17) * 0.3 + chip * 0.34 + slope * 0.3;
-    float rockM = smoothstep(0.66, 0.86, rk) * uLandscape.z * (1.0 - farmed * 0.7);
+    float rockM = smoothstep(0.66, 0.86, rk) * uLandscape.z * (1.0 - tilled) * (1.0 - farmed * 0.7);
     float fissure = smoothstep(0.03, 0.10, abs(ldNoise(wp.xz * 0.34 + wp.y * 0.2) - 0.5));
     albedo = mix(albedo, uOutcropColor * (0.58 + 0.50 * chip) * (0.72 + 0.28 * fissure), rockM * 0.72);
     // Shrubs: one jittered bush per cell, cast shade on the side away from the sun
     float scrubFade = 1.0 - smoothstep(260.0, 900.0, viewDist);
-    float density = smoothstep(0.28, 0.72, 1.0 - region * 0.55 + (ldNoise(wp.xz * 0.02 + 5.0) - 0.5) * 0.9);
+    float density = (1.0 - tilled) * smoothstep(0.28, 0.72, 1.0 - region * 0.55 + (ldNoise(wp.xz * 0.02 + 5.0) - 0.5) * 0.9);
     albedo = mix(albedo, uScrubColor, density * uLandscape.y * (1.0 - scrubFade) * 0.30);
     if (scrubFade > 0.01) {
       for (int k = 0; k < 2; k++) {

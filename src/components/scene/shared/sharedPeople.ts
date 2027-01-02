@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  * Low-poly robed figures for scale and storytelling at middle distance.
  * One instanced draw call per pose; faces are deliberately left plain.
  */
-export type FigurePose = 'stand' | 'raise' | 'carry';
+export type FigurePose = 'stand' | 'raise' | 'carry' | 'bow';
 
 export interface FigureSpec {
   x: number;
@@ -43,7 +43,27 @@ function limb(from: THREE.Vector3, to: THREE.Vector3, r0: number, r1: number): T
   return g;
 }
 
+/** Kneeling with the face to the ground (1 Kgs 18:39). */
+function createBowingGeometry(): THREE.BufferGeometry {
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const hips = new THREE.SphereGeometry(0.3, 8, 5);
+  hips.scale(0.95, 0.95, 1.15);
+  hips.translate(0, 0.3, -0.32);
+  const back = limb(V(0, 0.4, -0.3), V(0, 0.24, 0.3), 0.27, 0.19);
+  const head = new THREE.SphereGeometry(0.14, 7, 5);
+  head.translate(0, 0.16, 0.47);
+  const parts = [paint(hips, null), paint(back, null), paint(head, '#d9ccb0')];
+  for (const s of [-1, 1]) {
+    parts.push(paint(limb(V(s * 0.17, 0.26, 0.24), V(s * 0.2, 0.06, 0.72), 0.08, 0.05), null));
+  }
+  const merged = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  if (!merged) throw new Error('createBowingGeometry failed to merge');
+  return merged;
+}
+
 export function createFigureGeometry(pose: FigurePose): THREE.BufferGeometry {
+  if (pose === 'bow') return createBowingGeometry();
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const robe = new THREE.LatheGeometry(
     [[0.3, 0], [0.27, 0.35], [0.2, 0.95], [0.235, 1.25], [0.2, 1.4], [0.07, 1.47]].map(([r, y]) => new THREE.Vector2(r, y)),
@@ -93,7 +113,7 @@ export function addFigures(
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, envMapIntensity: 0.4 });
   const d = new THREE.Object3D();
   const c = new THREE.Color();
-  for (const pose of ['stand', 'raise', 'carry'] as const) {
+  for (const pose of ['stand', 'raise', 'carry', 'bow'] as const) {
     const list = figures.filter((f) => (f.pose ?? 'stand') === pose);
     if (list.length === 0) continue;
     const im = new THREE.InstancedMesh(createFigureGeometry(pose), mat, list.length);

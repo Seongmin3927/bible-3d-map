@@ -1,40 +1,55 @@
 import { describe, expect, it } from 'vitest';
 import { createSharedUniforms } from '../shared/sharedShaders';
-import type { SceneAtmosphereParams } from '../shared/sharedShaders';
+import {
+  TEST_DAY_ATMO,
+  expectFullyDisposed,
+  expectHousesGrounded,
+  expectInstancingSafe,
+  expectSharedSun,
+} from '../shared/sceneTestKit';
 import { buildCarmelWorld } from './carmelWorld';
 
-const DAY_ATMO: SceneAtmosphereParams = {
-  sunDir: [0.58, 0.72, 0.38],
-  sunColor: '#fff5e0',
-  sunIntensity: 2.35,
-  ambientColor: '#bed7f2',
-  ambientIntensity: 0.92,
-  skyTop: '#23599c',
-  skyHorizon: '#d8e6f2',
-  fogColor: '#d9ccb6',
-  fogDensity: 0.00033,
-  nightFactor: 0,
-  sepiaFactor: 0,
-  exposure: 1.0,
-  envIntensity: 0.75,
-  altarLightIntensity: 0,
-};
+describe('Mount Carmel (1 Kings 18)', () => {
+  const shared = createSharedUniforms(TEST_DAY_ATMO);
 
-describe('Wave 3: Mount Carmel', () => {
-  it('builds calm and fire-from-heaven modes strictly under 80 draw calls', () => {
-    const shared = createSharedUniforms(DAY_ATMO);
-    const std = buildCarmelWorld('standard', shared, false);
+  it('stays inside the draw-call and triangle budgets in both modes', () => {
+    for (const [quality, cap] of [['standard', 250_000], ['cinematic', 380_000]] as const) {
+      for (const fire of [false, true]) {
+        const w = buildCarmelWorld(quality, shared, fire);
+        expect(w.stats.drawCalls).toBeLessThan(80);
+        expect(w.stats.triangles).toBeLessThanOrEqual(cap);
+        expectSharedSun(w.group, shared);
+        expectInstancingSafe(w.group);
+        expectFullyDisposed(w.group);
+      }
+    }
+  });
+
+  it('builds the altar the text describes, set into the ground', () => {
+    const w = buildCarmelWorld('standard', shared, false);
+    expect(w.altar.stones).toBe(12);
+    expect(w.altar.moundBottomY).toBeLessThan(w.altar.groundMin);
+    expect(w.altar.trenchBottomY).toBeGreaterThan(w.altar.groundMax);
+    // Water lies inside the trench: above its floor, below its rim
+    expect(w.altar.waterY).toBeGreaterThan(w.altar.trenchBottomY);
+    expect(w.altar.waterY).toBeLessThan(w.altar.trenchRimY);
+    expect(w.crowd.israel).toBeGreaterThan(w.crowd.prophets);
+    const floating = w.feet.filter(([x, y, z]) => Math.abs(y - w.getTerrainHeight(x, z)) > 0.01);
+    expect(floating).toEqual([]);
+    expectHousesGrounded(w.houses, w.getTerrainHeight);
+  });
+
+  it('drops the fire from the sky only when asked, from any start time', () => {
+    const calm = buildCarmelWorld('standard', shared, false);
+    expect(calm.eventLight).toBeNull();
     const fire = buildCarmelWorld('cinematic', shared, true);
-    expect(std.stats.drawCalls).toBeLessThan(80);
-    expect(fire.stats.drawCalls).toBeLessThan(80);
-    expect(std.eventLight).toBeNull();
-    expect(fire.eventLight).not.toBeNull();
-    // Verify lazy-init choreographed fireball sequence works even after arbitrary mount time!
+    const light = fire.eventLight;
+    expect(light).toBeTruthy();
     fire.onFrame?.(10.0, 0.016);
     fire.onFrame?.(10.5, 0.016);
-    const midDropY = fire.eventLight!.position[1];
+    const falling = light!.position[1];
     fire.onFrame?.(11.8, 0.016);
-    const impactY = fire.eventLight!.position[1];
-    expect(midDropY).toBeGreaterThan(impactY + 40);
+    expect(falling).toBeGreaterThan(light!.position[1] + 40);
+    expect(light!.intensity).toBeGreaterThan(0.5);
   });
 });

@@ -1,35 +1,50 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BuiltSceneWorld, ShellQuality } from '../shared/SceneViewerShell';
-import {
-  addDistantSilhouettes,
-  addPitchedTent,
-  createCampfirePoints,
-  createVolumetricPillar,
-} from '../shared/sharedEffects';
-import {
-  StaticBoxBatcher,
-  computeMeshStats,
-  createWorldScaledBoxGeometry,
-} from '../shared/sharedGeometry';
-import {
-  createBiomeTerrainMaterial,
-  type ShaderLightingUniforms,
-} from '../shared/sharedShaders';
-import {
-  createFabricTextureSet,
-  createGraniteTextureSet,
-} from '../shared/sharedTextures';
-import {
-  SINAI_HALF_EXTENT,
-  SINAI_LANDMARKS,
-  SINAI_TERRAIN_EXTENT,
-  getSinaiHeight,
-} from './sinaiMath';
+import { addFlock } from '../shared/sharedAnimals';
+import { createVolumetricPillar } from '../shared/sharedEffects';
+import { createCloudBank, createSteadyFires, type FlameSpec } from '../shared/sharedFire';
+import { StaticBoxBatcher, computeMeshStats } from '../shared/sharedGeometry';
+import { addFigures, type FigureSpec } from '../shared/sharedPeople';
+import { createRubbleSkirtInstanced } from '../shared/sharedRocks';
+import { createBiomeTerrainMaterial, type ShaderLightingUniforms } from '../shared/sharedShaders';
+import { buildFocusedTerrain } from '../shared/sharedTerrain';
+import { SINAI_HALF_EXTENT, SINAI_LANDMARKS, getSinaiHeight } from './sinaiMath';
+import { addTabernacle, type TabernacleLayout } from './sinaiTabernacle';
+
+export interface SinaiWorldOptions {
+  cutawayRoof: boolean;
+  firePillar: boolean;
+  /** Exodus 19-24: the covenant at the mountain, before the tabernacle was made. */
+  theophany?: boolean;
+}
+
+export type CampSide = 'east' | 'south' | 'west' | 'north';
+
+/** Order of march and camp in Numbers 2; the first name in each row carries the standard. */
+export const TRIBE_CAMPS: Record<CampSide, readonly [string, string, string]> = {
+  east: ['유다', '잇사갈', '스불론'],
+  south: ['르우벤', '시므온', '갓'],
+  west: ['에브라임', '므낫세', '베냐민'],
+  north: ['단', '아셀', '납달리'],
+};
+
+export interface SinaiTent {
+  x: number;
+  z: number;
+  side: CampSide;
+  tribe: string;
+}
+
+export interface SinaiWorld extends BuiltSceneWorld {
+  tents: SinaiTent[];
+  tabernacle: TabernacleLayout | null;
+  feet: Array<[number, number, number]>;
+}
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
-    a |= 0;
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -37,253 +52,374 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function buildSinaiTerrainGeo(segments: number): THREE.BufferGeometry {
-  const n = segments + 1;
-  const pos = new Float32Array(n * n * 3);
-  const uv = new Float32Array(n * n * 2);
-  for (let iz = 0; iz < n; iz += 1) {
-    const v = iz / segments;
-    const z = -SINAI_HALF_EXTENT + v * SINAI_TERRAIN_EXTENT;
-    for (let ix = 0; ix < n; ix += 1) {
-      const u = ix / segments;
-      const x = -SINAI_HALF_EXTENT + u * SINAI_TERRAIN_EXTENT;
-      const idx = iz * n + ix;
-      pos[idx * 3] = x;
-      pos[idx * 3 + 1] = getSinaiHeight(x, z);
-      pos[idx * 3 + 2] = z;
-      uv[idx * 2] = u;
-      uv[idx * 2 + 1] = v;
-    }
-  }
-  const indices = new Uint32Array(segments * segments * 6);
-  let ptr = 0;
-  for (let iz = 0; iz < segments; iz += 1) {
-    for (let ix = 0; ix < segments; ix += 1) {
-      const a = iz * n + ix;
-      indices[ptr++] = a;
-      indices[ptr++] = a + n;
-      indices[ptr++] = a + 1;
-      indices[ptr++] = a + 1;
-      indices[ptr++] = a + n;
-      indices[ptr++] = a + n + 1;
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(new THREE.BufferAttribute(indices, 1));
-  geo.computeVertexNormals();
-  return geo;
+function paint(g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
+  const n = g.index ? g.toNonIndexed() : g;
+  if (n !== g) g.dispose();
+  n.deleteAttribute('uv');
+  const c = new THREE.Color(hex);
+  const col = new Float32Array(n.attributes.position.count * 3);
+  for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
+  n.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return n;
 }
 
-export interface SinaiWorldOptions {
-  cutawayRoof: boolean;
-  firePillar: boolean;
+function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const g = mergeGeometries(parts, false);
+  parts.forEach((p) => p.dispose());
+  return g;
+}
+
+function strut(a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number, sides: number): THREE.BufferGeometry {
+  const d = b.clone().sub(a);
+  const g = new THREE.CylinderGeometry(r1, r0, d.length(), sides, 1, true);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+  return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+}
+
+/** Long low tent of woven goat hair on three rows of poles, open toward local +Z. */
+export function createGoatHairTentGeometry(): THREE.BufferGeometry {
+  const L = 6.4;
+  const n = 8;
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const profile = (i: number): THREE.Vector3[] => {
+    const u = i / n;
+    const x = (u - 0.5) * L;
+    const end = Math.abs(u - 0.5) * 2;
+    const sag = 0.15 * Math.abs(Math.sin(u * Math.PI * 4));
+    const k = 1 - 0.3 * Math.pow(end, 3);
+    return [V(x, 0, -2.05), V(x, 1.1 * k - sag * 0.5, -1.75), V(x, 2.05 * k - sag, 0), V(x, 1.5 * k - sag * 0.6, 1.75)];
+  };
+  const pos: number[] = [];
+  const tri = (...p: THREE.Vector3[]) => p.forEach((v) => pos.push(v.x, v.y, v.z));
+  for (let i = 0; i < n; i += 1) {
+    const a = profile(i);
+    const b = profile(i + 1);
+    for (let j = 0; j < 3; j += 1) {
+      tri(a[j], a[j + 1], b[j]);
+      tri(b[j], a[j + 1], b[j + 1]);
+    }
+  }
+  for (const i of [0, n]) {
+    const [p0, p1, p2, p3] = profile(i);
+    const foot = V(p3.x, 0, p3.z);
+    const quads = [[p0, p1, p2], [p0, p2, p3], [p0, p3, foot]];
+    for (const q of quads) tri(...(i === 0 ? [q[0], q[2], q[1]] : q));
+  }
+  const fabric = new THREE.BufferGeometry();
+  fabric.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  fabric.computeVertexNormals();
+  const parts = [paint(fabric, '#ffffff')];
+  for (const i of [0, 4, 8]) {
+    const p = profile(i);
+    parts.push(paint(strut(V(p[3].x, 0, p[3].z), V(p[3].x, p[3].y + 0.12, p[3].z), 0.05, 0.05, 4), '#c9a678'));
+    parts.push(paint(strut(p[3], V(p[3].x * 1.1, 0, 3.9), 0.02, 0.02, 3), '#d8c39a'));
+    parts.push(paint(strut(p[1], V(p[1].x * 1.1, 0, -3.5), 0.02, 0.02, 3), '#d8c39a'));
+  }
+  for (const s of [-1, 1]) parts.push(paint(strut(V(s * L * 0.5, 1.4, 0), V(s * (L * 0.5 + 2), 0, 0), 0.02, 0.02, 3), '#d8c39a'));
+  return merge(parts);
+}
+
+/** Umbrella acacia (shittim), the timber tree of the Sinai wadis. */
+function createAcaciaGeometry(): THREE.BufferGeometry {
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const parts = [paint(strut(V(0, -0.3, 0), V(0.25, 1.7, 0.1), 0.2, 0.14, 6), '#5d4936')];
+  for (let i = 0; i < 5; i += 1) {
+    const a = (i / 5) * Math.PI * 2 + 0.4;
+    const r = 1.5 + (i % 2) * 0.7;
+    const tip = V(Math.cos(a) * r, 3.3 + (i % 3) * 0.28, Math.sin(a) * r);
+    parts.push(paint(strut(V(0.25, 1.65, 0.1), tip, 0.1, 0.045, 5), '#5d4936'));
+    const crown = new THREE.IcosahedronGeometry(1.25, 1);
+    const p = crown.attributes.position as THREE.BufferAttribute;
+    for (let k = 0; k < p.count; k += 1) {
+      const j = 0.8 + 0.4 * Math.abs(Math.sin(p.getX(k) * 9 + p.getZ(k) * 13 + i));
+      p.setXYZ(k, p.getX(k) * 1.2 * j, p.getY(k) * 0.3 * j, p.getZ(k) * 1.2 * j);
+    }
+    crown.computeVertexNormals();
+    crown.translate(tip.x, tip.y + 0.2, tip.z);
+    parts.push(paint(crown, i % 2 ? '#6d7444' : '#5f6a3c'));
+  }
+  return merge(parts);
+}
+
+function instanced(
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  items: ReadonlyArray<{ x: number; y: number; z: number; rot: number; s: number; color?: THREE.Color }>,
+): THREE.InstancedMesh {
+  const im = new THREE.InstancedMesh(geo, mat, items.length);
+  const d = new THREE.Object3D();
+  items.forEach((p, i) => {
+    d.position.set(p.x, p.y, p.z);
+    d.rotation.set(0, p.rot, 0);
+    d.scale.setScalar(p.s);
+    d.updateMatrix();
+    im.setMatrixAt(i, d.matrix);
+    if (p.color) im.setColorAt(i, p.color);
+  });
+  im.castShadow = true;
+  im.receiveShadow = true;
+  return im;
+}
+
+/** Forked bolts as thin crossed ribbons, one geometry per strike. */
+function createBolts(x: number, y: number, z: number, rng: () => number): THREE.Mesh[] {
+  const mat = new THREE.MeshBasicMaterial({ color: '#e9efff', fog: false, side: THREE.DoubleSide });
+  return Array.from({ length: 4 }, (_, k) => {
+    const pos: number[] = [];
+    const walk = (p: THREE.Vector3, steps: number, width: number, drift: number) => {
+      for (let i = 0; i < steps; i += 1) {
+        const q = p.clone().add(new THREE.Vector3((rng() - 0.5) * 17 + drift, -11 - rng() * 7, (rng() - 0.5) * 12));
+        for (const [dx, dz] of [[width, 0], [0, width]] as const) {
+          pos.push(p.x - dx, p.y, p.z - dz, p.x + dx, p.y, p.z + dz, q.x - dx, q.y, q.z - dz);
+          pos.push(p.x + dx, p.y, p.z + dz, q.x + dx, q.y, q.z + dz, q.x - dx, q.y, q.z - dz);
+        }
+        if (width > 0.5 && rng() < 0.4) walk(q, 3, width * 0.45, (rng() - 0.5) * 18);
+        p.copy(q);
+      }
+    };
+    walk(new THREE.Vector3(x - 70 + k * 46, y + 88, z - 24 + (k % 2) * 26), 7, 0.75, 0);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const m = new THREE.Mesh(g, mat);
+    m.visible = false;
+    m.renderOrder = 3;
+    return m;
+  });
 }
 
 /**
- * M26 Upgraded Mount Sinai & Wilderness Tabernacle (Exodus 19, 25-40; Numbers 2):
- *  - Red granite massif + flat Er-Raha plain (`traditional`)
- *  - 60-pillar linen courtyard w/ silver capitals & woven blue/purple/scarlet east gate
- *  - Horned bronze altar w/ flickering GPU fire, ornate laver, winged Cherubim Ark,
- *    lit 7-branch Menorah, Showbread, Incense Altar
- *  - 120 pitched ridge-pole Bedouin goat-hair tents + 4 tribal standard banners + campfires
- *  - Swirling volumetric GPU Cloud / Fire Pillar shader!
+ * Camp of Israel before Mount Sinai at the traditional site. Two moments are available: the
+ * completed tabernacle with the tribes in the order of Numbers 2, and the covenant at the
+ * mountain (Exodus 19-24), when there was as yet no tabernacle.
  */
 export function buildSinaiWorld(
   quality: ShellQuality,
   sharedUniforms: ShaderLightingUniforms,
   opts: SinaiWorldOptions,
-): BuiltSceneWorld {
+): SinaiWorld {
   const group = new THREE.Group();
   const batcher = new StaticBoxBatcher();
-
-  const segs = quality === 'cinematic' ? 180 : 128;
-  const terrainMat = createBiomeTerrainMaterial(sharedUniforms, {
-    soilWarm: '#c69968',
-    soilCool: '#966d4a',
-    cliffDark: '#5d3027',
-    cliffLight: '#ad5e45',
-    vegColor: '#7a6c45',
-    vegMinY: 999,
-    vegStrength: 0.0,
-    noiseScale: 0.0045,
-  });
-  const terrainMesh = new THREE.Mesh(buildSinaiTerrainGeo(segs), terrainMat);
-  terrainMesh.receiveShadow = true;
-  group.add(terrainMesh);
-
-  const linenTex = createFabricTextureSet([235, 226, 205], 6, 2);
-  const graniteTex = createGraniteTextureSet(2, 2);
-  const mLinen = new THREE.MeshStandardMaterial({ color: '#ece2cc', roughness: 0.92, ...linenTex });
-  const mCourtyardSand = new THREE.MeshStandardMaterial({ color: '#c4a478', roughness: 0.95 });
-  const mGateBlue = new THREE.MeshStandardMaterial({ color: '#2b5d8f', roughness: 0.88 });
-  const mGatePurple = new THREE.MeshStandardMaterial({ color: '#6b3a72', roughness: 0.88 });
-  const mGateScarlet = new THREE.MeshStandardMaterial({ color: '#9c2c2c', roughness: 0.88 });
-  const mTentOuter = new THREE.MeshStandardMaterial({ color: '#4d3c2f', roughness: 0.96 });
-  const mTentRed = new THREE.MeshStandardMaterial({ color: '#8f3126', roughness: 0.92 });
-  const mGold = new THREE.MeshStandardMaterial({ color: '#e5b84b', roughness: 0.24, metalness: 0.88 });
-  const mSilver = new THREE.MeshStandardMaterial({ color: '#d8dee6', roughness: 0.28, metalness: 0.85 });
-  const mBronze = new THREE.MeshStandardMaterial({ color: '#9c6830', roughness: 0.36, metalness: 0.8 });
-  const mWood = new THREE.MeshStandardMaterial({ color: '#5c3c22', roughness: 0.9 });
-  const mTribeTent = new THREE.MeshStandardMaterial({ color: '#664b35', roughness: 0.95 });
-  const mLeviteTent = new THREE.MeshStandardMaterial({ color: '#baa88c', roughness: 0.92 });
-  const mGranite = new THREE.MeshStandardMaterial({ color: '#8c5342', roughness: 0.92, ...graniteTex });
-  const mBannerJudah = new THREE.MeshStandardMaterial({ color: '#2c5aa0', roughness: 0.86 });
-  const mBannerReuben = new THREE.MeshStandardMaterial({ color: '#a8342b', roughness: 0.86 });
-  const mBannerEphraim = new THREE.MeshStandardMaterial({ color: '#c4932f', roughness: 0.86 });
-  const mBannerDan = new THREE.MeshStandardMaterial({ color: '#397349', roughness: 0.86 });
-
-  const [cx, cy, cz] = SINAI_LANDMARKS.tabernacle;
-  const courtW = 48;
-  const courtD = 24;
-  const wallH = 2.6;
-
-  // Warm compacted desert sand courtyard pad + outer granite boundary stones
-  batcher.add(group, createWorldScaledBoxGeometry(courtW + 4, 1.2, courtD + 4, 10), cx, cy - 0.55, cz, mCourtyardSand);
-
-  // Linen courtyard walls
-  batcher.add(group, createWorldScaledBoxGeometry(courtW, wallH, 0.35, 8), cx, cy + wallH * 0.5, cz - courtD * 0.5, mLinen);
-  batcher.add(group, createWorldScaledBoxGeometry(courtW, wallH, 0.35, 8), cx, cy + wallH * 0.5, cz + courtD * 0.5, mLinen);
-  batcher.add(group, createWorldScaledBoxGeometry(0.35, wallH, courtD, 8), cx - courtW * 0.5, cy + wallH * 0.5, cz, mLinen);
-  batcher.add(group, createWorldScaledBoxGeometry(0.35, wallH, 7.2, 4), cx + courtW * 0.5, cy + wallH * 0.5, cz - 8.4, mLinen);
-  batcher.add(group, createWorldScaledBoxGeometry(0.35, wallH, 7.2, 4), cx + courtW * 0.5, cy + wallH * 0.5, cz + 8.4, mLinen);
-  // Blue, purple & scarlet woven entrance veil (Exod 27:16)
-  batcher.add(group, createWorldScaledBoxGeometry(0.45, wallH, 3.0, 2), cx + courtW * 0.5, cy + wallH * 0.5, cz - 3.0, mGateBlue);
-  batcher.add(group, createWorldScaledBoxGeometry(0.45, wallH, 3.0, 2), cx + courtW * 0.5, cy + wallH * 0.5, cz, mGatePurple);
-  batcher.add(group, createWorldScaledBoxGeometry(0.45, wallH, 3.0, 2), cx + courtW * 0.5, cy + wallH * 0.5, cz + 3.0, mGateScarlet);
-
-  // 60 Courtyard pillars w/ silver capitals (InstancedMesh — 2 draw calls!)
-  const pillarCoords: Array<[number, number]> = [];
-  for (let i = 0; i <= 20; i += 1) {
-    const px = cx - courtW * 0.5 + (i / 20) * courtW;
-    pillarCoords.push([px, cz - courtD * 0.5], [px, cz + courtD * 0.5]);
-  }
-  for (let j = 1; j < 10; j += 1) {
-    const pz = cz - courtD * 0.5 + (j / 10) * courtD;
-    pillarCoords.push([cx - courtW * 0.5, pz], [cx + courtW * 0.5, pz]);
-  }
-  const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.13, wallH + 0.35, 6), mBronze, pillarCoords.length);
-  const capInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.19, 0.19, 0.24, 6), mSilver, pillarCoords.length);
-  const dummy = new THREE.Object3D();
-  pillarCoords.forEach(([px, pz], i) => {
-    dummy.position.set(px, cy + (wallH + 0.35) * 0.5, pz);
-    dummy.updateMatrix();
-    poleInst.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(px, cy + wallH + 0.32, pz);
-    dummy.updateMatrix();
-    capInst.setMatrixAt(i, dummy.matrix);
-  });
-  poleInst.instanceMatrix.needsUpdate = true;
-  capInst.instanceMatrix.needsUpdate = true;
-  group.add(poleInst, capInst);
-
-  // Horned Bronze Altar + Laver
-  batcher.add(group, createWorldScaledBoxGeometry(3.4, 0.5, 3.4, 2), cx + 12, cy + 0.25, cz, mBronze);
-  batcher.add(group, createWorldScaledBoxGeometry(2.8, 1.8, 2.8, 2), cx + 12, cy + 1.25, cz, mBronze);
-  for (const hx of [-1.25, 1.25]) {
-    for (const hz of [-1.25, 1.25]) {
-      batcher.add(group, createWorldScaledBoxGeometry(0.32, 0.58, 0.32, 1), cx + 12 + hx, cy + 2.35, cz + hz, mBronze);
-    }
-  }
-  const laver = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 0.78, 1.6, 14), mBronze);
-  laver.position.set(cx + 4.5, cy + 0.8, cz);
-  laver.castShadow = true;
-  group.add(laver);
-
-  // Tabernacle Tent (30x10x10 cubits)
-  const tx = cx - 9.5;
-  const tw = 15;
-  const td = 5.4;
-  const th = 5.0;
-  batcher.add(group, createWorldScaledBoxGeometry(0.35, th, td, 3), tx - tw * 0.5, cy + th * 0.5, cz, mGold);
-  batcher.add(group, createWorldScaledBoxGeometry(tw, th, 0.35, 4), tx, cy + th * 0.5, cz - td * 0.5, mGold);
-  if (!opts.cutawayRoof) {
-    batcher.add(group, createWorldScaledBoxGeometry(tw, th, 0.35, 4), tx, cy + th * 0.5, cz + td * 0.5, mGold);
-    batcher.add(group, createWorldScaledBoxGeometry(tw + 0.6, 0.48, td + 0.8, 4), tx, cy + th + 0.25, cz, mTentRed);
-    batcher.add(group, createWorldScaledBoxGeometry(tw + 1.3, 0.55, td + 1.5, 4), tx, cy + th + 0.72, cz, mTentOuter);
-  } else {
-    batcher.add(group, createWorldScaledBoxGeometry(tw, 0.45, 0.35, 2), tx, cy + th - 0.1, cz + td * 0.5, mGold);
-  }
-
-  // Ark of the Covenant w/ Winged Cherubim + Veil + Incense Altar + Table + 7-Branch Menorah
-  batcher.add(group, createWorldScaledBoxGeometry(1.4, 1.0, 2.1, 1), tx - 5.2, cy + 0.65, cz, mGold);
-  for (const s of [-0.58, 0.58]) {
-    batcher.add(group, createWorldScaledBoxGeometry(0.35, 0.75, 0.35, 1), tx - 5.2, cy + 1.48, cz + s, mGold);
-    batcher.add(group, createWorldScaledBoxGeometry(0.18, 0.42, 0.9, 1), tx - 5.2, cy + 1.72, cz + s * 0.45, mGold);
-  }
-  batcher.add(group, createWorldScaledBoxGeometry(0.18, th - 0.4, td - 0.6, 1), tx - 2.6, cy + th * 0.48, cz, mGatePurple);
-  batcher.add(group, createWorldScaledBoxGeometry(0.7, 1.25, 0.7, 1), tx - 1.2, cy + 0.62, cz, mGold);
-  batcher.add(group, createWorldScaledBoxGeometry(1.5, 0.9, 0.9, 1), tx + 2.4, cy + 0.5, cz - 1.5, mGold);
-  // 7-branch Golden Menorah
-  batcher.add(group, createWorldScaledBoxGeometry(0.28, 2.1, 0.28, 1), tx + 2.4, cy + 1.05, cz + 1.5, mGold);
-  for (let b = -3; b <= 3; b += 1) {
-    if (b === 0) continue;
-    batcher.add(group, createWorldScaledBoxGeometry(0.14, 1.15, 0.14, 1), tx + 2.4, cy + 1.45, cz + 1.5 + b * 0.28, mGold);
-  }
-
-  // Scattered granite boulders around Mt. Sinai foothills
+  const getH = getSinaiHeight;
   const rng = mulberry32(1446);
-  for (let i = 0; i < 24; i += 1) {
-    const a = rng() * Math.PI * 2;
-    const r = 135 + rng() * 140;
-    const bx = Math.cos(a) * r;
-    const bz = 120 + Math.sin(a) * r * 0.75 - (Math.sin(a) < 0 ? 45 : 0);
-    batcher.add(group, createWorldScaledBoxGeometry(4 + rng() * 6, 6 + rng() * 4, 4 + rng() * 5, 4), bx, getSinaiHeight(bx, bz) - 1.2, bz, mGranite, rng() * 1.5);
+  const cinematic = quality === 'cinematic';
+  const theophany = opts.theophany ?? false;
+  const std = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: 0.96 });
+
+  const terrain = new THREE.Mesh(
+    buildFocusedTerrain(SINAI_HALF_EXTENT, cinematic ? 236 : 176, getH, { x: [-430, 430], z: [-210, 470], share: 0.84 }),
+    createBiomeTerrainMaterial(sharedUniforms, {
+      soilWarm: '#b8936a',
+      soilCool: '#8f7152',
+      cliffDark: '#5b3a30',
+      cliffLight: '#a8705a',
+      vegColor: '#7a6c45',
+      vegMinY: 999,
+      vegStrength: 0,
+      noiseScale: 0.0045,
+      landscape: { scrub: 0.28, outcrop: 0.85, scrubHex: '#77764a', stoneHex: '#a67a66', clear: [[0, -60, 160, 128]] },
+    }),
+  );
+  terrain.receiveShadow = true;
+  group.add(terrain);
+
+  // ── Granite scree below the cliffs ──────────────────────────────────────────────────
+  const scree: Array<[number, number]> = [];
+  for (let tries = 0; scree.length < (theophany ? 150 : 210) && tries < 6000; tries += 1) {
+    const x = (rng() - 0.5) * 800;
+    const z = -200 + rng() * 430;
+    const g = getH(x, z);
+    const steep = Math.hypot(getH(x + 7, z) - g, getH(x, z + 7) - g) / 7;
+    if (g > 9 && steep > 0.1 && steep < 0.45) scree.push([x, z]);
+  }
+  const granite = new THREE.MeshStandardMaterial({ color: '#94695a', roughness: 0.94, flatShading: true });
+  group.add(createRubbleSkirtInstanced(scree, (x, z) => getH(x, z) - 0.5, granite, 71, [0.9, 3.4]));
+
+  const people: FigureSpec[] = [];
+  const fires: FlameSpec[] = [];
+  const [cx, cy, cz] = SINAI_LANDMARKS.tabernacle;
+  const put = (x: number, z: number, rot: number, pose: FigureSpec['pose'] = 'stand', color?: string, lift = 0) => people.push({ x, z, rot, pose, color, lift });
+
+  // ── Sanctuary ───────────────────────────────────────────────────────────────────────
+  const tabernacle = theophany ? null : addTabernacle(group, batcher, cx, cy, cz, opts.cutawayRoof);
+  if (tabernacle) {
+    const [ax, ay, az] = tabernacle.altar;
+    fires.push({ x: ax, y: ay + 1.45, z: az, radius: 0.75, height: 1.9, tongues: 8 });
+    const white = '#ddd5c2';
+    for (const [x, z, r, p] of [[ax - 2.4, az + 0.8, 1.5, 'stand'], [ax + 0.2, az - 2.6, 0, 'carry'], [ax + 3.2, az + 2.6, -2, 'carry'], [tabernacle.laver[0] + 0.4, az - 1.7, 0, 'bow']] as const) put(x, z, r, p, white, 0.04);
+    for (let i = 0; i < 9; i += 1) put(cx + 26 + rng() * 5, cz - 5 + i * 1.3, -Math.PI / 2, i % 4 === 0 ? 'carry' : 'stand');
+    put(cx + 19, cz + 4, -1.4, 'carry', undefined, 0.04);
   }
 
-  // PITCHED RIDGE-POLE BEDOUIN TENTS (Levites inner + 12 tribes outer + Tribal Banners + Campfires!)
-  const fireCenters: Array<[number, number, number]> = [[cx + 12, cy + 2.2, cz]];
-  if (opts.cutawayRoof) {
-    fireCenters.push([tx + 2.4, cy + 2.15, cz + 1.5]); // lit Menorah glow!
-  }
-  const addCamp = (ox: number, oz: number, count: number, spreadX: number, spreadZ: number, mat: THREE.Material, bannerMat?: THREE.Material) => {
-    for (let i = 0; i < count; i += 1) {
-      const rx = ox + (rng() - 0.5) * spreadX;
-      const rz = oz + (rng() - 0.5) * spreadZ;
-      const ry = getSinaiHeight(rx, rz);
-      addPitchedTent(group, batcher, rx, ry, rz, 4.6, 5.4, 2.7, (rng() - 0.5) * 0.5, mat, mWood);
-      if (i % 5 === 0) fireCenters.push([rx + 2.8, ry + 0.2, rz + 2.2]);
-    }
-    if (bannerMat) {
-      const by = getSinaiHeight(ox, oz);
-      batcher.add(group, createWorldScaledBoxGeometry(0.28, 12.5, 0.28, 1), ox, by + 6.2, oz, mWood);
-      batcher.add(group, createWorldScaledBoxGeometry(0.18, 3.2, 4.6, 2), ox, by + 10.6, oz + 2.3, bannerMat);
-    }
+  // ── Tents: Levites round the court, three tribes on each side beyond them ───────────
+  const tents: SinaiTent[] = [];
+  const spots: Array<{ x: number; y: number; z: number; rot: number; s: number; color: THREE.Color }> = [];
+  const hair = ['#4a3c31', '#3c322b', '#57473a', '#453a33'].map((h) => new THREE.Color(h));
+  const sides: ReadonlyArray<readonly [CampSide, number, number]> = [['east', 1, 0], ['south', 0, 1], ['west', -1, 0], ['north', 0, -1]];
+  const pitch = (x: number, z: number, nx: number, nz: number, side: CampSide, tribe: string) => {
+    tents.push({ x, z, side, tribe });
+    spots.push({
+      x, y: getH(x, z) - 0.03, z,
+      rot: Math.atan2(-nx, -nz) + (rng() - 0.5) * 0.5,
+      s: 0.86 + rng() * 0.3,
+      color: hair[Math.floor(rng() * hair.length)],
+    });
   };
-  addCamp(cx + 42, cz, 8, 14, 34, mLeviteTent);
-  addCamp(cx, cz + 28, 8, 36, 12, mLeviteTent);
-  addCamp(cx - 42, cz, 8, 14, 34, mLeviteTent);
-  addCamp(cx, cz - 28, 8, 36, 12, mLeviteTent);
+  const mPole = std('#5c452f');
+  const banners = ['#70594a', '#6f3b31', '#8a7440', '#4c5a4a'].map(std);
+  sides.forEach(([side, nx, nz], k) => {
+    const along = nx !== 0 ? 1 : 0;
+    const at = (out: number, lat: number): [number, number] => [cx + nx * out + (along ? 0 : lat), cz + nz * out + (along ? lat : 0)];
+    const inner = nx !== 0 ? 37 : 25;
+    for (let i = 0; i < 12; i += 1) {
+      const lat = (Math.floor(i / 2) - 2.5) * 9.5;
+      if (side === 'east' && Math.abs(lat) < 6) continue; // path to the gate
+      const [x, z] = at(inner + (i % 2) * 8.5 + rng() * 1.5, lat + (rng() - 0.5) * 2);
+      pitch(x, z, nx, nz, side, '레위');
+    }
+    TRIBE_CAMPS[side].forEach((tribe, q) => {
+      const mid = [0, -1, 1][q] * (nx !== 0 ? 42 : 62);
+      const start = nx !== 0 ? 72 : 56;
+      const rows = nx !== 0 ? 5 : 4;
+      const cols = nx !== 0 ? 4 : 6;
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const [x, z] = at(start + r * 10 + (rng() - 0.5) * 3, mid + (c - (cols - 1) / 2) * 9.2 + (rng() - 0.5) * 2.4);
+          if (theophany || rng() > 0.07) pitch(x, z, nx, nz, side, tribe);
+        }
+      }
+      const [fx, fz] = at(start + 5, mid + 4.6);
+      if (q !== 2 || k % 2 === 0) {
+        fires.push({ x: fx, y: getH(fx, fz) + 0.05, z: fz, radius: 0.32, height: 0.8, tongues: 4 });
+        for (let p = 0; p < 4; p += 1) put(fx + Math.cos(p * 1.7) * 1.9, fz + Math.sin(p * 1.7) * 1.9, Math.atan2(-Math.cos(p * 1.7), -Math.sin(p * 1.7)), p === 1 ? 'carry' : 'stand');
+      }
+      for (let p = 0; p < 5; p += 1) {
+        const [x, z] = at(start - 4 + rng() * rows * 10, mid + (rng() - 0.5) * 36);
+        put(x, z, rng() * 6.28, p % 3 === 0 ? 'carry' : 'stand');
+      }
+    });
+    if (theophany) return;
+    const [bx, bz] = at(nx !== 0 ? 64 : 49, 0);
+    const by = getH(bx, bz);
+    batcher.add(group, new THREE.CylinderGeometry(0.07, 0.1, 7.4, 7), bx, by + 3.5, bz, mPole);
+    batcher.add(group, new THREE.BoxGeometry(1.9, 0.1, 0.1), bx, by + 6.9, bz, mPole);
+    const cloth = new THREE.PlaneGeometry(1.7, 2.4, 6, 4);
+    const p = cloth.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i += 1) p.setZ(i, Math.sin(p.getX(i) * 4) * 0.1 * (1.2 - p.getY(i)));
+    cloth.computeVertexNormals();
+    banners[k].side = THREE.DoubleSide;
+    batcher.add(group, cloth, bx, by + 5.65, bz + 0.06, banners[k]);
+  });
+  group.add(
+    instanced(
+      createGoatHairTentGeometry(),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.99, side: THREE.DoubleSide, envMapIntensity: 0.5 }),
+      spots,
+    ),
+  );
 
-  addCamp(cx + 98, cz, 22, 48, 110, mTribeTent, mBannerJudah);
-  addCamp(cx, cz + 80, 22, 115, 44, mTribeTent, mBannerReuben);
-  addCamp(cx - 98, cz, 22, 48, 110, mTribeTent, mBannerEphraim);
-  addCamp(cx, cz - 80, 22, 115, 44, mTribeTent, mBannerDan);
+  // ── Acacias in the wadis, flocks on the edges of the camp ───────────────────────────
+  const trees: Array<{ x: number; y: number; z: number; rot: number; s: number }> = [];
+  for (let tries = 0; trees.length < 46 && tries < 2000; tries += 1) {
+    const x = (rng() - 0.5) * 560;
+    const z = -330 + rng() * 440;
+    const y = getH(x, z);
+    if (y > 22 || Math.hypot((x - cx) / 1.25, z - cz) < 142) continue;
+    trees.push({ x, y, z, rot: rng() * 6.28, s: 0.8 + rng() * 0.7 });
+  }
+  group.add(instanced(createAcaciaGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.4 }), trees));
+  const flock: Array<[number, number, number]> = [];
+  for (const [fx, fz] of [[152, -18], [-158, -95], [60, -196], [-88, 74]] as const) {
+    for (let i = 0; i < 22; i += 1) flock.push([fx + (rng() - 0.5) * 26, fz + (rng() - 0.5) * 20, rng() * 6.28]);
+    put(fx + 15, fz + 4, -1.5, 'stand');
+  }
+  addFlock(group, flock, getH, 2);
 
-  // Subtle distant priest & Israelite silhouettes
-  addDistantSilhouettes(group, [[cx + 18, cz + 3], [cx + 8, cz - 2], [cx + 30, cz]], getSinaiHeight, '#dfd6c2');
+  // ── The day of the covenant ─────────────────────────────────────────────────────────
+  const [px, py, pz] = SINAI_LANDMARKS.peak;
+  let storm: { bank: ReturnType<typeof createCloudBank>; bolts: THREE.Mesh[]; glow: ReturnType<typeof createSteadyFires> } | null = null;
+  if (theophany) {
+    const [fx, , fz] = SINAI_LANDMARKS.foot;
+    const unhewn = std('#8d6e5f');
+    // Altar and twelve standing stones (Exod 24:4), limits set about the mountain (19:12)
+    for (let i = 0; i < 26; i += 1) {
+      const x = fx - 1.2 + (i % 5) * 0.6;
+      const z = fz - 0.7 + (Math.floor(i / 5) % 3) * 0.7;
+      const g = new THREE.DodecahedronGeometry(0.46, 0);
+      g.scale(1.1, 0.72, 1);
+      batcher.add(group, g, x, getH(fx, fz) + 0.15 + Math.floor(i / 15) * 0.55, z, unhewn, i);
+    }
+    for (let i = 0; i < 12; i += 1) {
+      const x = fx - 13.2 + i * 2.4;
+      const z = fz + 5;
+      const g = new THREE.CylinderGeometry(0.3, 0.46, 2.5, 6);
+      batcher.add(group, g, x, getH(x, z) + 1, z, unhewn, i * 1.3);
+    }
+    for (let x = -130; x <= 150; x += 7) {
+      const z = fz + 14 + Math.sin(x * 0.05) * 4;
+      const g = new THREE.DodecahedronGeometry(0.55, 0);
+      batcher.add(group, g, x, getH(x, z) + 0.15, z, unhewn, x);
+    }
+    fires.push({ x: fx, y: getH(fx, fz) + 1.1, z: fz, radius: 0.5, height: 1.4, tongues: 6 });
+    for (let i = 0; i < 270; i += 1) {
+      const x = fx + (rng() - 0.5) * 190;
+      const z = fz - 7 - Math.pow(rng(), 0.8) * 28;
+      put(x, z, Math.atan2(px - x, pz - z) + (rng() - 0.5) * 0.4, i % 6 === 0 ? 'bow' : i % 17 === 0 ? 'raise' : 'stand');
+    }
+    put(fx + 4, fz + 26, 0.1, 'stand', '#d8cdb5');
+    const bank = createCloudBank([px, py - 26, pz - 70], [400, 120, 200], 46, sharedUniforms, true);
+    bank.setGrow(1);
+    group.add(bank.mesh);
+    const bolts = createBolts(px, py, pz - 40, rng);
+    group.add(...bolts);
+    const glow = createSteadyFires(
+      [0, 1, 2, 3].map((i) => {
+        const x = px - 24 + i * 15;
+        const z = pz - 18 + (i % 2) * 12;
+        return { x, y: getH(x, z) - 3, z, radius: 6 + (i % 2) * 2, height: 24 + (i % 3) * 6, tongues: 9 };
+      }),
+      sharedUniforms,
+      130,
+    );
+    group.add(glow.group);
+    storm = { bank, bolts, glow };
+  }
+  const feet = addFigures(group, people, getH);
 
-  // Flickering altar + 12-tribe campfires
-  const fires = createCampfirePoints(fireCenters, 0.9);
-  group.add(fires.points);
-
-  // Swirling volumetric GPU Cloud / Fire Pillar (zero hard cylinder edges!)
-  const pillar = createVolumetricPillar(205, 5.2, 10.5, opts.firePillar);
-  pillar.mesh.position.set(tx - 5.2, cy + (opts.cutawayRoof ? 108 : 102), cz);
-  group.add(pillar.mesh);
+  const hearths = createSteadyFires(fires, sharedUniforms, 9);
+  group.add(hearths.group);
+  const pillar = tabernacle ? createVolumetricPillar(170, 15, 5.5, opts.firePillar) : null;
+  if (pillar && tabernacle) {
+    pillar.mesh.position.set(tabernacle.ark[0], cy + 5.4 + 85, cz);
+    group.add(pillar.mesh);
+  }
 
   batcher.flush();
+  const eventLight: NonNullable<BuiltSceneWorld['eventLight']> = storm
+    ? { position: [px, py + 40, pz - 60], color: '#ff9a52', radius: 420, intensity: 1.6 }
+    : opts.firePillar && tabernacle
+      ? { position: [tabernacle.ark[0], cy + 52, cz], color: '#ff882e', radius: 360, intensity: 2.9 }
+      : { position: [cx + 13, cy + 6, cz], color: '#ffaa44', radius: 58, intensity: 0.9 };
   return {
     group,
     stats: computeMeshStats(group),
-    getTerrainHeight: getSinaiHeight,
-    eventLight: opts.firePillar
-      ? { position: [tx - 5.2, cy + 52, cz], color: '#ff882e', radius: 360, intensity: 2.9 }
-      : { position: [cx + 12, cy + 6, cz], color: '#ffaa44', radius: 58, intensity: 0.9 },
-    onFrame: (elapsedSec) => {
-      pillar.update(elapsedSec);
-      fires.update(elapsedSec);
+    getTerrainHeight: getH,
+    eventLight,
+    tents,
+    tabernacle,
+    feet,
+    onFrame: (elapsed) => {
+      pillar?.update(elapsed);
+      hearths.update(elapsed);
+      if (!storm) return;
+      storm.bank.update(elapsed);
+      storm.glow.update(elapsed);
+      // A strike every few seconds, never faster than about one flash a second
+      const cycle = elapsed % 11;
+      const hit = [1.2, 4.1, 6.9, 9.3].findIndex((t) => cycle >= t && cycle < t + 0.28);
+      storm.bolts.forEach((b, i) => {
+        b.visible = i === hit;
+      });
+      eventLight.intensity = 1.6 + (hit >= 0 ? 1.5 : 0.12 * Math.sin(elapsed * 2.1));
     },
   };
 }

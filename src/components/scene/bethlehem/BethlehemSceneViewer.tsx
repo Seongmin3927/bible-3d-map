@@ -26,11 +26,11 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
   {
     id: 'bth-manger',
     labelKo: '객실 딸린 집의 구유',
-    subtitle: '위층 객실 · 바위를 판 아래층 가축 칸 · 나무 구유',
+    subtitle: '위층 객실 · 바위를 판 아래층 마구간 · 나무 구유',
     verseRef: '누가복음 2:7',
     verseText: '마리아는 첫아들을 낳아 천으로 감싸 구유에 눕혔습니다. 머물 객실에 자리가 없었기 때문입니다.',
     translation: 'SUMMARY',
-    youthInsight: '누가복음에는 ‘구유’만 나오고 마구간이나 동굴은 나오지 않습니다. ‘여관’으로 번역된 말(카탈뤼마)은 누가복음 22:11에서 ‘객실’로 쓰였습니다. 그래서 객실이 찬 집의 아래층 가축 칸으로 재현했습니다.',
+    youthInsight: '누가복음에는 ‘구유’만 나오고 마구간이나 동굴이라는 말은 나오지 않습니다. ‘여관’으로 번역된 말(카탈뤼마)은 누가복음 22:11에서 ‘객실’로 쓰였습니다. 그래서 객실이 찬 집의 아래층 마구간으로 재현했습니다.',
     cameraPosition: manger.camera,
     cameraTarget: manger.target,
   },
@@ -51,7 +51,7 @@ const VIEWPOINTS: readonly SceneViewpoint[] = [
 const HOTSPOTS: readonly SceneHotspot[] = [
   {
     id: 'hs-bth-manger',
-    titleKo: '집에 딸린 가축 칸과 구유',
+    titleKo: '마구간',
     subtitleKo: 'BC 6~4년경 · 위층 객실(카탈뤼마) · 소·나귀·등불',
     position: BETHLEHEM_PINS.manger,
     cameraPosition: manger.camera,
@@ -119,7 +119,7 @@ export default function BethlehemSceneViewer({
     <SceneViewerShell
       titleKo="베들레헴 · 성탄의 언덕"
       eraLabel="BC 6~4년경 · 예수 탄생"
-      disclaimerNote="고증 안내: 헤롯 대왕 사망(BC 4년) 이전인 BC 6~4년경 기준이며, 4세기 예수탄생교회는 제외했습니다. 구유는 성경 본문, 동굴은 2세기 전승이며, 객실 딸린 집의 가축 칸이라는 구조는 당시 가옥에 근거한 추정(traditional)입니다."
+      disclaimerNote="고증 안내: 헤롯 대왕 사망(BC 4년) 이전인 BC 6~4년경 기준이며, 4세기 예수탄생교회는 제외했습니다. 구유는 성경 본문, 동굴은 2세기 전승이며, 객실 딸린 집의 마구간이라는 구조는 당시 가옥에 근거한 추정(traditional)입니다."
       defaultViewpointId="bth-overview"
       viewpoints={VIEWPOINTS}
       hotspots={HOTSPOTS}

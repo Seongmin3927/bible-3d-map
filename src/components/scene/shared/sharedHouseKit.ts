@@ -726,6 +726,8 @@ export interface WalledCityFabricConfig {
   mats: HillsideHouseMaterials;
   paveMat: THREE.Material;
   domeMatrices?: THREE.Matrix4[];
+  /** Replaces the flat-roofed Levantine house with a region-specific one (e.g. tiled roofs). */
+  houseBuilder?: (group: THREE.Group, batcher: StaticBoxBatcher, opts: HillsideHouseOpts) => PlacedHouseRecord;
 }
 
 /**
@@ -768,6 +770,7 @@ export function populateWalledCityFabric(
     mats,
     paveMat,
     domeMatrices,
+    houseBuilder = addHillsideCompoundHouse,
   } = cfg;
   const rng = mulberry32(seed);
 
@@ -1024,7 +1027,7 @@ export function populateWalledCityFabric(
 
     const h = heightRange[0] + rng() * (heightRange[1] - heightRange[0]);
     const pad = computeShallowStepPad(cx, cz, w + 0.9, d + 0.8, rot, detail === 'hero');
-    const rec = addHillsideCompoundHouse(group, batcher, {
+    const rec = houseBuilder(group, batcher, {
       x: cx,
       z: cz,
       w,

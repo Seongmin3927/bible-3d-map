@@ -1,33 +1,41 @@
 import * as THREE from 'three';
 import type { BuiltSceneWorld, ShellQuality } from '../shared/SceneViewerShell';
-import {
-  addDetailedHouse,
-  addPitchedTent,
-  addTreeGroves,
-  createCampfirePoints,
-  createDustBurstPlume,
-} from '../shared/sharedEffects';
-import {
-  StaticBoxBatcher,
-  computeMeshStats,
-  createWorldScaledBoxGeometry,
-} from '../shared/sharedGeometry';
-import {
-  createBiomeTerrainMaterial,
-  type ShaderLightingUniforms,
-} from '../shared/sharedShaders';
+import { addRunningWall } from '../shared/classicalKit';
+import { addTreeGroves, createDustBurstPlume } from '../shared/sharedEffects';
+import { createSteadyFires } from '../shared/sharedFire';
+import { minDistToPolyline } from '../shared/sharedFortification';
+import { StaticBoxBatcher, computeMeshStats, createWorldScaledBoxGeometry } from '../shared/sharedGeometry';
+import { addHillsideCompoundHouse, populateWalledCityFabric, type PlacedHouseRecord } from '../shared/sharedHouseKit';
+import { createMasonryMaterial } from '../shared/sharedMasonry';
+import { addDatePalms } from '../shared/sharedPalms';
+import { addFigures, type FigureSpec } from '../shared/sharedPeople';
+import { addSegmentedTerraceWall, createRubbleSkirtInstanced } from '../shared/sharedRocks';
+import { createBiomeTerrainMaterial, createWaveWaterMaterial, type ShaderLightingUniforms } from '../shared/sharedShaders';
+import { buildFocusedTerrain, buildRoadRibbon, buildStreamRibbon } from '../shared/sharedTerrain';
 import { createMudbrickTextureSet } from '../shared/sharedTextures';
+import { createNaturalQuarryRockMaterial } from '../jerusalemShaders';
+import { createGoatHairTentGeometry } from '../sinai/sinaiWorld';
 import {
+  CANALS,
+  CREST_Y,
   JERICHO_HALF_EXTENT,
   JERICHO_LANDMARKS,
-  JERICHO_TERRAIN_EXTENT,
+  LOWER_FILL_Y,
+  NORTH_SECTOR,
+  PLAIN_Y,
+  RAHAB_ANGLE,
+  SPRING,
+  canalLevel,
   getJerichoHeight,
+  tellCoords,
+  tellPoint,
 } from './jerichoMath';
+
+type XZ = [number, number];
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
-    a |= 0;
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -35,236 +43,537 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-function buildJerichoTerrainGeo(segments: number): THREE.BufferGeometry {
-  const n = segments + 1;
-  const pos = new Float32Array(n * n * 3);
-  const uv = new Float32Array(n * n * 2);
-  for (let iz = 0; iz < n; iz += 1) {
-    const v = iz / segments;
-    const z = -JERICHO_HALF_EXTENT + v * JERICHO_TERRAIN_EXTENT;
-    for (let ix = 0; ix < n; ix += 1) {
-      const u = ix / segments;
-      const x = -JERICHO_HALF_EXTENT + u * JERICHO_TERRAIN_EXTENT;
-      const idx = iz * n + ix;
-      pos[idx * 3] = x;
-      pos[idx * 3 + 1] = getJerichoHeight(x, z);
-      pos[idx * 3 + 2] = z;
-      uv[idx * 2] = u;
-      uv[idx * 2 + 1] = v;
+export interface WallPiece {
+  x: number;
+  z: number;
+  bottom: number;
+  top: number;
+}
+
+export interface JerichoWorld extends BuiltSceneWorld {
+  houses: PlacedHouseRecord[];
+  revetment: WallPiece[];
+  lowerBrick: WallPiece[];
+  upperBrick: WallPiece[];
+  feet: Array<[number, number, number]>;
+}
+
+const inNorth = (a: number) => Math.abs(a + Math.PI / 2) < NORTH_SECTOR;
+const GATE_HALF = 0.06;
+
+/** Grid surface over ring parameter and angle, used for the plastered slope and the brick spill. */
+function ringSurface(
+  a0: number,
+  a1: number,
+  na: number,
+  rows: ReadonlyArray<(a: number) => [number, number, number]>,
+  tile: number,
+): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  let run = 0;
+  let prev: [number, number, number] | null = null;
+  for (let i = 0; i <= na; i += 1) {
+    const a = a0 + ((a1 - a0) * i) / na;
+    const first = rows[0](a);
+    if (prev) run += Math.hypot(first[0] - prev[0], first[2] - prev[2]);
+    prev = first;
+    let across = 0;
+    rows.forEach((row, k) => {
+      const p = row(a);
+      if (k > 0) {
+        const q = rows[k - 1](a);
+        across += Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+      }
+      pos.push(...p);
+      uv.push(run / tile, across / tile);
+    });
+  }
+  const m = rows.length;
+  for (let i = 0; i < na; i += 1) {
+    for (let k = 0; k < m - 1; k += 1) {
+      const p = i * m + k;
+      idx.push(p, p + m, p + 1, p + 1, p + m, p + m + 1);
     }
   }
-  const indices = new Uint32Array(segments * segments * 6);
-  let ptr = 0;
-  for (let iz = 0; iz < segments; iz += 1) {
-    for (let ix = 0; ix < segments; ix += 1) {
-      const a = iz * n + ix;
-      indices[ptr++] = a;
-      indices[ptr++] = a + n;
-      indices[ptr++] = a + 1;
-      indices[ptr++] = a + 1;
-      indices[ptr++] = a + n;
-      indices[ptr++] = a + n + 1;
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(new THREE.BufferAttribute(indices, 1));
-  geo.computeVertexNormals();
-  return geo;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 /**
- * M26 Upgraded Tell es-Sultan / Ancient Jericho (Joshua 6 — explicitly marked `disputed`!):
- *  - Lower stone retaining wall + earthen glacis + buttressed towers + mudbrick battlements
- *  - Rich Canaanite courtyard houses (doors, windows, parapets, pergolas)
- *  - Rahab's multi-story house w/ roof flax bundles & bright scarlet cord
- *  - Choreographed collapse dust cloud burst & tumbled rubble ramp (replayable!)
- *  - Multi-frond date palm oasis, spring pool ("엘리사의 샘" later name), & Israelite camp tents!
+ * Jericho of Joshua 2 and 6 on Tell es-Sultan. The section follows the excavated Bronze Age
+ * defences: stone revetment with a mudbrick wall, plastered embankment, upper mudbrick wall, and
+ * houses between the walls on the north slope. Whether these stood in Joshua's day is disputed.
  */
 export function buildJerichoWorld(
   quality: ShellQuality,
   sharedUniforms: ShaderLightingUniforms,
   collapsed: boolean,
-  replaySignal = 0,
-): BuiltSceneWorld {
-  void replaySignal;
+  _replaySignal = 0,
+): JerichoWorld {
+  const cinematic = quality === 'cinematic';
   const group = new THREE.Group();
   const batcher = new StaticBoxBatcher();
+  const rng = mulberry32(1406);
+  const getH = getJerichoHeight;
 
-  const segs = quality === 'cinematic' ? 176 : 128;
-  const terrainMat = createBiomeTerrainMaterial(sharedUniforms, {
-    soilWarm: '#c8a97c',
-    soilCool: '#9c7c52',
-    cliffDark: '#7a5a3a',
-    cliffLight: '#b89468',
-    vegColor: '#3f5f2e',
-    vegMinY: 2.0,
-    vegStrength: 0.48,
-    noiseScale: 0.0065,
+  const terrain = new THREE.Mesh(
+    buildFocusedTerrain(JERICHO_HALF_EXTENT, cinematic ? 228 : 172, getH, { x: [-92, 132], z: [-180, 192], share: 0.72 }),
+    createBiomeTerrainMaterial(sharedUniforms, {
+      soilWarm: '#b3946a',
+      soilCool: '#8e7350',
+      cliffDark: '#8f7350',
+      cliffLight: '#bfa27a',
+      vegColor: '#5f6f36',
+      vegMinY: 0,
+      vegStrength: 0.3,
+      noiseScale: 0.006,
+      landscape: {
+        scrub: 0.4, outcrop: 0.75, terraces: 0, scrubHex: '#6a6c3c', stoneHex: '#b59c78',
+        // Joshua 3:15; 5:10-11: Passover time, barley ripe on the plain
+        fields: 0.95, fieldMaxY: 5.2, fieldHex: '#a98a48', cropHex: '#6f7d38',
+        clear: [[0, 0, 98, 186], [405, -95, 92, 88]],
+      },
+    }),
+  );
+  terrain.receiveShadow = true;
+  group.add(terrain);
+
+  const brickTex = createMudbrickTextureSet(1, 1);
+  const mBrick = new THREE.MeshStandardMaterial({ color: '#93906e', roughness: 0.96, ...brickTex });
+  const mStone = createMasonryMaterial('fieldstone', quality, { tintHex: '#b8a88a' });
+  const mMud = createMasonryMaterial('plaster', quality, { tintHex: '#a78a62' });
+  const mMudWarm = createMasonryMaterial('plaster', quality, { tintHex: '#94764f' });
+  const mLime = createMasonryMaterial('plaster', quality, { tintHex: '#b9a888' });
+  const mRoof = new THREE.MeshStandardMaterial({ color: '#8d7350', roughness: 0.98 });
+  const mEarth = new THREE.MeshStandardMaterial({ color: '#8a6d49', roughness: 1 });
+  const mWood = new THREE.MeshStandardMaterial({ color: '#54402b', roughness: 0.92 });
+  const mDark = new THREE.MeshStandardMaterial({ color: '#1d1611', roughness: 0.98 });
+  const mFlax = new THREE.MeshStandardMaterial({ color: '#b3a064', roughness: 0.97 });
+  const mScarlet = new THREE.MeshStandardMaterial({ color: '#b3161c', roughness: 0.7 });
+  const mBlue = new THREE.MeshStandardMaterial({ color: '#2c437e', roughness: 0.9 });
+  const mRock = createNaturalQuarryRockMaterial(sharedUniforms, '#eceae4');
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, rot = 0, tile = 4) =>
+    batcher.add(group, createWorldScaledBoxGeometry(w, h, d, tile), x, y, z, m, rot);
+
+  // ── Lower line: stone revetment, mudbrick wall on top ───────────────────────────────
+  const arc = (a0: number, a1: number, d: number, out = 0): XZ[] => {
+    const n = Math.max(2, Math.round(Math.abs(a1 - a0) / 0.055));
+    return Array.from({ length: n + 1 }, (_, i) => tellPoint(a0 + ((a1 - a0) * i) / n, d, out));
+  };
+  const south = Math.PI / 2;
+  const [gateA, gateB] = [south + GATE_HALF, south - GATE_HALF + Math.PI * 2];
+  const revetTop = LOWER_FILL_Y + 0.5;
+  const wobble = (x: number, z: number) => Math.sin(x * 0.37 + z * 0.21) * 0.35 + Math.sin(x * 0.11 - z * 0.17) * 0.3;
+  const revetment = addRunningWall(group, batcher, arc(gateA, gateB, 1), () => revetTop, 3, getH, mStone, 7);
+  const brickOn = (path: XZ[], base: number, height: number, thick: number, ruin: boolean) => {
+    const made: WallPiece[] = [];
+    for (let i = 0; i < path.length - 1; i += 1) {
+      const [[ax, az], [bx, bz]] = [path[i], path[i + 1]];
+      const [x, z] = [(ax + bx) / 2, (az + bz) / 2];
+      const h = ruin ? Math.max(0.5, 1.5 + wobble(x * 2.3, z * 2.1) * 2.4) : height + wobble(x, z) * 0.5;
+      const len = Math.hypot(bx - ax, bz - az) + thick * 0.35;
+      const rot = -Math.atan2(bz - az, bx - ax);
+      const bottom = base - 0.5;
+      batcher.add(group, createWorldScaledBoxGeometry(len, h + 0.5, thick, 3.4), x, bottom + (h + 0.5) / 2, z, mBrick, rot);
+      made.push({ x, z, bottom, top: base + h });
+      if (!ruin) {
+        // Breast wall on the outer edge of the wall walk
+        const [nx, nz] = [x - 0, z - 0];
+        const n = Math.hypot(nx / 6400, nz / 27225);
+        const [ox, oz] = [nx / 6400 / n, nz / 27225 / n];
+        batcher.add(group, createWorldScaledBoxGeometry(len * (i % 3 === 1 ? 0.55 : 0.97), 1.15, 0.5, 3.4), x + ox * (thick / 2 - 0.25), base + h + 0.55, z + oz * (thick / 2 - 0.25), mBrick, rot);
+      }
+    }
+    return made;
+  };
+  const northA = -south - NORTH_SECTOR + Math.PI * 2;
+  const northB = -south + NORTH_SECTOR + Math.PI * 2;
+  const lowerBrick = [
+    ...brickOn(arc(northA, northB, 1), revetTop, 5.6, 2.2, false),
+    ...(collapsed ? [] : [...brickOn(arc(gateA, northA, 1), revetTop, 5.6, 2.2, false), ...brickOn(arc(northB, gateB, 1), revetTop, 5.6, 2.2, false)]),
+  ];
+
+  // ── Plastered embankment between the walls, except on the built-up north slope ──────
+  const slopeRows = [0.975, 0.93, 0.88, 0.83, 0.775].map((d) => (a: number): [number, number, number] => {
+    const [x, z] = tellPoint(a, d);
+    return [x, getH(x, z) + 0.22, z];
   });
-  const terrainMesh = new THREE.Mesh(buildJerichoTerrainGeo(segs), terrainMat);
-  terrainMesh.receiveShadow = true;
-  group.add(terrainMesh);
+  const roadGap = 0.13;
+  for (const [a0, a1] of [[south + roadGap, northA - 0.06], [northB + 0.06, south - roadGap + Math.PI * 2]]) {
+    const g = ringSurface(a0, a1, 64, slopeRows, 6);
+    batcher.add(group, g, 0, 0, 0, mLime, 0, false, true);
+  }
 
-  const brickTex = createMudbrickTextureSet(4, 2);
-  const mBrick = new THREE.MeshStandardMaterial({ color: '#c49b6c', roughness: 0.9, ...brickTex });
-  const mBrickWarm = new THREE.MeshStandardMaterial({ color: '#b58858', roughness: 0.92, ...brickTex });
-  const mStone = new THREE.MeshStandardMaterial({ color: '#9c8f78', roughness: 0.94 });
-  const mScarlet = new THREE.MeshStandardMaterial({ color: '#dc2626', emissive: '#7f1d1d', emissiveIntensity: 0.4, roughness: 0.6 });
-  const mRubble = new THREE.MeshStandardMaterial({ color: '#a87f52', roughness: 0.98 });
-  const mWater = new THREE.MeshStandardMaterial({ color: '#2b7f96', roughness: 0.2, metalness: 0.18 });
-  const mDark = new THREE.MeshStandardMaterial({ color: '#1f1812', roughness: 0.96 });
-  const mWood = new THREE.MeshStandardMaterial({ color: '#614127', roughness: 0.88 });
-  const mFlax = new THREE.MeshStandardMaterial({ color: '#d8c99b', roughness: 0.95 });
-  const mTent = new THREE.MeshStandardMaterial({ color: '#8f7656', roughness: 0.94 });
+  // ── Upper line on the crest ─────────────────────────────────────────────────────────
+  const upA = south + GATE_HALF * 1.1;
+  const upB = south - GATE_HALF * 1.1 + Math.PI * 2;
+  addRunningWall(group, batcher, arc(upA, upB, 0.748), () => CREST_Y + 1.1, 3.4, getH, mStone, 7);
+  const upperBrick = collapsed
+    ? [...brickOn(arc(upA, northA, 0.748), CREST_Y + 1.1, 6.4, 2.9, true), ...brickOn(arc(northA, northB, 0.748), CREST_Y + 1.1, 6.4, 2.9, false), ...brickOn(arc(northB, upB, 0.748), CREST_Y + 1.1, 6.4, 2.9, true)]
+    : brickOn(arc(upA, upB, 0.748), CREST_Y + 1.1, 6.4, 2.9, false);
+  for (const a of [2.45, 3.3, 4.15, 5.3, 6.1, 6.95]) {
+    if (collapsed && !inNorth(a - Math.PI * 2)) continue;
+    const [x, z] = tellPoint(a, 0.752);
+    box(7.4, 11.5, 6, x, CREST_Y + 3.6, z, mBrick, Math.PI / 2 - Math.atan2(Math.sin(a) / 165, Math.cos(a) / 80), 3.4);
+  }
 
-  // Double-wall oval ring around Tell es-Sultan (28 chord-exact segments + buttressed towers + battlements!)
-  const segCount = 28;
-  const rx = 68;
-  const rz = 94;
-  for (let i = 0; i < segCount; i += 1) {
-    const a0 = (i / segCount) * Math.PI * 2;
-    const a1 = ((i + 1) / segCount) * Math.PI * 2;
-    const x0 = Math.cos(a0) * rx;
-    const z0 = Math.sin(a0) * rz;
-    const x1 = Math.cos(a1) * rx;
-    const z1 = Math.sin(a1) * rz;
-    const x = (x0 + x1) * 0.5;
-    const z = (z0 + z1) * 0.5;
-    const chordLen = Math.hypot(x1 - x0, z1 - z0);
-    const segLen = chordLen + 2.8;
-    const gy = getJerichoHeight(x, z);
-    const tangentRot = -Math.atan2(z1 - z0, x1 - x0);
-    const isRahabSection = x < -25 && z < -45;
-    const isTower = i % 7 === 0 && !isRahabSection;
-
-    // Lower stone retaining wall + sloped glacis apron
-    batcher.add(group, createWorldScaledBoxGeometry(segLen, 10.5, 4.8, 5), x, gy - 0.8, z, mStone, tangentRot);
-    if (!collapsed || isRahabSection) {
-      batcher.add(group, createWorldScaledBoxGeometry(segLen, 9.8, 3.8, 5), x, gy + 4.2 + 9.8 * 0.45, z, mBrick, tangentRot);
-      if (isTower) {
-        batcher.add(group, createWorldScaledBoxGeometry(14, 13.5, 7.5, 5), x, gy + 4.2 + 13.5 * 0.45, z, mBrick, tangentRot);
-      }
-      const merlonTop = isTower ? 13.5 : 9.8;
-      // Crenellations / merlons atop intact walls
-      for (const mx of [-6.5, 0, 6.5]) {
-        batcher.add(group, createWorldScaledBoxGeometry(2.6, 1.5, 3.8, 2), x + Math.cos(tangentRot) * mx, gy + 4.2 + merlonTop * 0.9 + 0.8, z - Math.sin(tangentRot) * mx, mBrickWarm, tangentRot);
-      }
+  // ── Gates, barred (Joshua 6:1). Their real position has not been found ──────────────
+  for (const [d, base, tall] of [[1, LOWER_FILL_Y, 8.2], [0.748, CREST_Y, 9]] as const) {
+    const [gx, gz] = tellPoint(south, d);
+    const w = d === 1 ? 10 : 7.6;
+    for (const e of [-1, 1]) {
+      const x = gx + e * (w / 2 + 1.6);
+      const lo = Math.min(...[-4, 0, 4].flatMap((q) => [-4, 0, 4].map((r) => getH(x + q, gz + r)))) - 1;
+      const top = base + (collapsed ? 2.6 + e * 0.9 : tall);
+      box(6.6, base + 1 - lo, 8, x, (base + 1 + lo) / 2, gz, mStone);
+      box(6.2, top - base - 1, 7.6, x, (top + base + 1) / 2, gz, mBrick, 0, 3.4);
+    }
+    if (!collapsed) {
+      box(w - 2.6, 4.2, 0.35, gx, base + 2.1, gz + 1.6, mWood, 0, 2);
+      for (const q of [0.9, 2.2, 3.4]) box(w - 2.6, 0.24, 0.16, gx, base + q, gz + 1.84, mDark, 0, 2);
+      box(w - 2, 0.6, 5.5, gx, base + 4.5, gz, mWood, 0, 2);
+      box(w - 2, tall - 5.6, 5.5, gx, base + 4.8 + (tall - 5.6) / 2, gz, mBrick, 0, 3.4);
     } else {
-      // Collapsed mudbrick debris tumbling outward onto the glacis ramp!
-      const ox = Math.cos((a0 + a1) * 0.5) * (rx + 9.5);
-      const oz = Math.sin((a0 + a1) * 0.5) * (rz + 9.5);
-      batcher.add(group, createWorldScaledBoxGeometry(segLen * 0.9, 3.8, 7.8, 4), ox, getJerichoHeight(ox, oz) + 0.7, oz, mRubble, tangentRot);
-      batcher.add(group, createWorldScaledBoxGeometry(14, 2.4, 3.6, 3), x, gy + 4.8, z, mBrick, tangentRot);
-      // Extra scattered fallen brick chunks
-      const o2x = Math.cos((a0 + a1) * 0.5 + 0.04) * (rx + 15);
-      const o2z = Math.sin((a0 + a1) * 0.5 + 0.04) * (rz + 15);
-      batcher.add(group, createWorldScaledBoxGeometry(4.8, 2.2, 4.2, 2), o2x, getJerichoHeight(o2x, o2z) + 0.5, o2z, mRubble, tangentRot + 0.4);
+      box(4, 0.3, 3, gx + 0.8, base + 0.5, gz + 1, mWood, 0.5, 2);
     }
   }
 
-  // Rahab's multi-story house anchored flush on NW wall ring w/ skirt, flax & bold scarlet cord (Josh 2:6, 2:15-18)
-  const [rhx, , rhz] = JERICHO_LANDMARKS.rahabHouse;
-  const rhy = getJerichoHeight(rhx, rhz);
-  batcher.add(group, createWorldScaledBoxGeometry(15.2, 12.0, 12.6, 4), rhx, rhy - 1.5, rhz, mStone, -0.6);
-  batcher.add(group, createWorldScaledBoxGeometry(14, 11.5, 11.5, 4), rhx, rhy + 10.0, rhz, mBrickWarm, -0.6);
-  // Roof drying flax bundles (Josh 2:6!)
-  batcher.add(group, createWorldScaledBoxGeometry(4.8, 1.0, 2.6, 2), rhx - 1.5, rhy + 16.2, rhz + 1.2, mFlax, -0.5);
-  batcher.add(group, createWorldScaledBoxGeometry(4.2, 0.9, 2.4, 2), rhx + 2.8, rhy + 16.2, rhz - 1.6, mFlax, -0.7);
-  // Thick draped scarlet cord on outer & inner faces running down to ground skirt
-  batcher.add(group, createWorldScaledBoxGeometry(1.7, 17, 1.7, 1), rhx - 6.6, rhy + 7.2, rhz - 5.2, mScarlet);
-  batcher.add(group, createWorldScaledBoxGeometry(1.5, 12, 1.5, 1), rhx + 6.4, rhy + 9.2, rhz + 4.8, mScarlet);
+  // ── Town on the summit ──────────────────────────────────────────────────────────────
+  const town: XZ[] = arc(0, Math.PI * 2, 0.705);
+  const streets: XZ[][] = [
+    [[0, 112], [3, 60], [-4, 10], [2, -50], [-3, -104]],
+    [[-50, 14], [-4, 10], [50, 6]],
+    [[-42, -50], [2, -50], [42, -46]],
+    [[-44, 62], [3, 60], [42, 64]],
+  ];
+  const houseMats = { basement: mStone, wall: mMud, wallAlt: mMudWarm, trim: mStone, roof: mRoof, wood: mWood, dark: mDark };
+  const houses = populateWalledCityFabric(group, batcher, {
+    wallPoly: town,
+    wallPath: town,
+    bounds: { minX: -60, maxX: 60, minZ: -122, maxZ: 122 },
+    streetPaths: streets,
+    streetHalfWidthM: 1.6,
+    targetHouses: cinematic ? 230 : 190,
+    heroCompactCap: cinematic ? 40 : 26,
+    treeCount: 0,
+    emitStreets: false,
+    emitTrees: false,
+    clearanceM: 1.5,
+    lotWidthRange: [6.5, 10],
+    lotDepthRange: [6.5, 9.5],
+    heightRange: [2.9, 5],
+    style: 'iron-age',
+    gridAngle: 0.06,
+    seed: 614,
+    getH,
+    mats: houseMats,
+    paveMat: mEarth,
+  });
+  streets.forEach((s) => batcher.add(group, buildRoadRibbon(s, 1.5, getH, 0.1), 0, 0, 0, mEarth, 0, false, true));
+  const climb: XZ[] = [[0, 190], [0, 150], [0, 112]];
+  batcher.add(group, buildRoadRibbon(climb, 3.4, getH, 0.2, 2.5), 0, 0, 0, mEarth, 0, false, true);
+  batcher.add(group, buildRoadRibbon([[0, 188], [44, 194], [90, 150], [113, 84], [116, 36]], 2.4, getH, 0.14), 0, 0, 0, mEarth, 0, false, true);
 
-  // Rich Canaanite courtyard houses inside tell
-  const rng = mulberry32(1400);
-  const placed: Array<[number, number]> = [];
-  for (let i = 0; i < 42; i += 1) {
-    const a = rng() * Math.PI * 2;
-    const rad = Math.sqrt(rng()) * 0.72;
-    const hx = Math.cos(a) * 52 * rad;
-    const hz = Math.sin(a) * 74 * rad;
-    if (placed.some(([px, pz]) => Math.hypot(hx - px, hz - pz) < 11)) continue;
-    placed.push([hx, hz]);
-    const hy = getJerichoHeight(hx, hz);
-    const ruin = collapsed && i % 3 === 0;
-    addDetailedHouse(
-      group,
-      batcher,
-      hx,
-      hy,
-      hz,
-      7 + rng() * 5,
-      6.5 + rng() * 4.5,
-      ruin ? 2.5 : 4.4 + rng() * 2.8,
-      (rng() - 0.5) * 0.5,
-      ruin ? mRubble : i % 2 === 0 ? mBrick : mBrickWarm,
-      mStone,
-      mBrickWarm,
-      mDark,
-      { pergola: !ruin && i % 4 === 0, woodMat: mWood, skirtDepth: 6 },
-    );
+  // ── Houses on two terraces between the walls in the north (Joshua 2:15) ─────────────
+  const house = (a: number, d: number, out: number, w: number, dep: number, h: number, i: number) => {
+    const [x, z] = tellPoint(a, d, out);
+    const rot = Math.atan2(-Math.cos(a) / 80, -Math.sin(a) / 165);
+    const rec = addHillsideCompoundHouse(group, batcher, {
+      x, z, w, d: dep, h, rot, archetype: i % 6, detail: 'compact', style: 'iron-age', getH, mats: houseMats,
+    });
+    houses.push(rec);
+  };
+  for (let i = -4; i <= 4; i += 1) {
+    const a = -south + i * 0.112;
+    if (Math.abs(a - RAHAB_ANGLE) > 0.085) house(a, 1, -6, 7.4, 6.6, 3.3 + (Math.abs(i) % 3) * 0.5, i + 9);
+    if (Math.abs(i) < 4) house(a + 0.02, 0.832, 0, 7, 6.2, 3.2 + (Math.abs(i * 2) % 3) * 0.5, i + 14);
+  }
+  const riser = arc(-south - 0.46, -south + 0.46, 0.877);
+  for (let i = 0; i < riser.length - 1; i += 1) {
+    const [[ax, az], [bx, bz]] = [riser[i], riser[i + 1]];
+    addSegmentedTerraceWall(group, batcher, (ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) + 0.4, -Math.atan2(bz - az, bx - ax), getH, mStone);
   }
 
-  // Oasis Spring east of mound (later named "엘리사의 샘") + terrain-following irrigation channel
-  const [spx, spy, spz] = JERICHO_LANDMARKS.spring;
-  const springPool = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 1.6, 22), mWater);
-  springPool.position.set(spx, spy - 0.1, spz);
-  group.add(springPool);
-  // Stone curb lip encircling the carved oasis basin
-  for (let i = 0; i < 12; i += 1) {
-    const a = (i / 12) * Math.PI * 2;
-    if (Math.abs(a) < 0.35) continue; // outlet for irrigation channel
-    const cx = spx + Math.cos(a) * 16.4;
-    const cz = spz + Math.sin(a) * 16.4;
-    batcher.add(group, createWorldScaledBoxGeometry(8.8, 2.6, 1.8, 3), cx, getJerichoHeight(cx, cz) + 0.8, cz, mStone, -a + Math.PI * 0.5);
-  }
-  for (let s = 0; s < 6; s += 1) {
-    const chx = spx + 19 + s * 10.5;
-    const chz = spz - s * 1.25;
-    batcher.add(group, createWorldScaledBoxGeometry(11.2, 1.4, 3.8, 3), chx, getJerichoHeight(chx, chz) + 0.35, chz, mWater, 0.12);
+  // Rahab's house: its upper room forms part of the town wall, so the window opens outside
+  {
+    const a = RAHAB_ANGLE;
+    const rot = Math.atan2(Math.cos(a) / 80, Math.sin(a) / 165);
+    const at = (lx: number, lz: number): XZ => {
+      const [x0, z0] = tellPoint(a, 1);
+      return [x0 + lx * Math.cos(rot) + lz * Math.sin(rot), z0 - lx * Math.sin(rot) + lz * Math.cos(rot)];
+    };
+    const put = (w: number, h: number, d: number, lx: number, y: number, lz: number, m: THREE.Material, tile = 4) => {
+      const [x, z] = at(lx, lz);
+      box(w, h, d, x, y, z, m, rot, tile);
+    };
+    const f = LOWER_FILL_Y;
+    put(8.6, 5.6, 8.4, 0, f + 1.6, -5.3, mMudWarm);
+    put(8.8, 5, 9.7, 0, f + 6.6, -3.65, mMud);
+    const roof = f + 9.1;
+    put(9.1, 0.3, 10, 0, roof + 0.1, -3.65, mRoof);
+    for (const e of [-1, 1]) {
+      put(0.35, 0.8, 10, e * 4.4, roof + 0.6, -3.65, mMud);
+      put(9.1, 0.8, 0.35, 0, roof + 0.6, -3.65 + e * 4.85, mMud);
+    }
+    // Stalks of flax laid in order on the roof (2:6)
+    for (let i = 0; i < 7; i += 1) {
+      const g = new THREE.CylinderGeometry(0.24, 0.3, 1.9, 6);
+      g.rotateZ(Math.PI / 2);
+      const [x, z] = at(-1.6 + (i % 2) * 2.3, -6.4 + i * 0.72);
+      batcher.add(group, g, x, roof + 0.48, z, mFlax, rot + (i % 3) * 0.12);
+    }
+    // Window in the outer face with the scarlet cord tied in it (2:18)
+    const outer = 1.24;
+    put(1.35, 1.5, 0.12, 0.6, f + 7.1, outer, mDark, 2);
+    put(1.9, 0.2, 0.34, 0.6, f + 6.25, outer, mWood, 2);
+    put(1.9, 0.2, 0.3, 0.6, f + 7.95, outer, mWood, 2);
+    for (const q of [0, 0.16]) {
+      const g = new THREE.CylinderGeometry(0.075, 0.075, 5.4 - q * 6, 6);
+      const [x, z] = at(0.6 + q, outer + 0.34);
+      batcher.add(group, g, x, f + 3.65 + q * 3, z, mScarlet);
+    }
+    put(0.42, 0.2, 0.3, 0.68, f + 6.42, outer + 0.24, mScarlet, 1);
+    // Door and outside stair on the town side
+    put(1.1, 2, 0.14, -2, f + 1.2, -9.55, mDark, 2);
+    for (let i = 0; i < 9; i += 1) put(1.2, 0.45 * (i + 1) + 0.5, 0.62, 5, f - 0.25 + (0.45 * (i + 1)) / 2, -9 + i * 0.62, mMudWarm);
   }
 
-  // Lush MULTI-FROND Date Palm Oasis (2 draw calls total!)
-  const palmCoords: Array<[number, number, number]> = [];
-  for (let i = 0; i < 180 && palmCoords.length < 68; i += 1) {
-    const tx = 86 + rng() * 235;
-    const tz = -225 + rng() * 450;
-    if (Math.hypot(tx - spx, tz - spz) < 22) continue;
-    palmCoords.push([tx, tz, 0.82 + rng() * 0.52]);
-  }
-  addTreeGroves(group, palmCoords, getJerichoHeight, 'palm');
-
-  // Distant Israelite camp tents & campfires on eastern plain (Gilgal direction)
-  const fireCenters: Array<[number, number, number]> = [];
-  for (let i = 0; i < 14; i += 1) {
-    const tx = 275 + rng() * 95;
-    const tz = -150 + rng() * 300;
-    const ty = getJerichoHeight(tx, tz);
-    addPitchedTent(group, batcher, tx, ty, tz, 5.2, 6.2, 3.1, (rng() - 0.5) * 0.5, mTent, mWood);
-    if (i % 3 === 0) fireCenters.push([tx - 3.0, ty + 0.2, tz + 2.0]);
-  }
-  const campfires = createCampfirePoints(fireCenters, 0.9);
-  group.add(campfires.points);
-
-  // Animated billowing dust burst when walls collapse!
-  let dustBurst: ReturnType<typeof createDustBurstPlume> | null = null;
+  // ── Fallen brick heaped against the foot of the revetment: a way up (6:20) ──────────
+  const wallGap = (a: number) => Math.min(1, Math.abs(Math.sin(a * 9.3)) * 0.5 + 0.62);
   if (collapsed) {
-    dustBurst = createDustBurstPlume(rx, rz, getJerichoHeight, 0);
-    group.add(dustBurst.points);
+    const spill: ReadonlyArray<readonly [number, number]> = [[-1.6, 0.75], [1.5, 0.35], [4, -1.1], [7, -2.75], [10.4, -4.2], [13.6, -5.3]];
+    const rows = spill.map(([out, dy], k) => (a: number): [number, number, number] => {
+      const [x, z] = tellPoint(a, 1, out * (k > 2 ? 0.82 + 0.3 * wallGap(a) : 1));
+      const lump = Math.sin(a * 61 + k * 2.1) * 0.35 + Math.sin(a * 137 + k) * 0.22;
+      return [x, k === spill.length - 1 ? getH(x, z) - 0.5 : Math.max(getH(x, z) + 0.05, LOWER_FILL_Y + dy + lump), z];
+    });
+    for (const [a0, a1] of [[gateA, northA], [northB, gateB]]) {
+      batcher.add(group, ringSurface(a0, a1, cinematic ? 220 : 150, rows, 5), 0, 0, 0, mMudWarm, 0, true, true);
+    }
+    const n = cinematic ? 2400 : 1500;
+    const bricks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: '#7d6443', roughness: 0.98 }), n);
+    const d = new THREE.Object3D();
+    const c = new THREE.Color();
+    for (let i = 0; i < n; i += 1) {
+      const upper = i % 4 === 3;
+      let a = gateA + rng() * (Math.PI * 2 - GATE_HALF * 2);
+      if (Math.abs(a - Math.PI * 1.5) < NORTH_SECTOR + 0.03) a += a < Math.PI * 1.5 ? -1.3 : 1.3;
+      const out = upper ? 1 + rng() * 9 : rng() * 15;
+      const [x, z] = tellPoint(a, upper ? 0.76 : 1, out);
+      let y = getH(x, z);
+      if (!upper) {
+        let k = 0;
+        while (k < spill.length - 2 && spill[k + 1][0] < out) k += 1;
+        const t = Math.min(1, (out - spill[k][0]) / (spill[k + 1][0] - spill[k][0]));
+        y = Math.max(y, LOWER_FILL_Y + spill[k][1] + (spill[k + 1][1] - spill[k][1]) * t);
+      }
+      const s = rng() < 0.12 ? 2.1 : 0.9 + rng() * 0.5;
+      d.position.set(x, y + 0.1, z);
+      d.rotation.set(rng() * 0.9, rng() * 3.1, rng() * 0.9);
+      d.scale.set(0.62 * s, 0.24 * s, 0.42 * s);
+      d.updateMatrix();
+      bricks.setMatrixAt(i, d.matrix);
+      bricks.setColorAt(i, c.setScalar(0.75 + rng() * 0.4));
+    }
+    bricks.castShadow = true;
+    bricks.receiveShadow = true;
+    group.add(bricks);
   }
 
+  // ── Spring, basin and banked canals ─────────────────────────────────────────────────
+  const rim = (i: number) => SPRING.r + Math.sin(i * 1.7) * 0.9 + Math.sin(i * 0.8 + 1) * 0.7;
+  const N = 26;
+  const shape = new THREE.Shape(Array.from({ length: N }, (_, i) => new THREE.Vector2(Math.cos((i / N) * Math.PI * 2) * rim(i), -Math.sin((i / N) * Math.PI * 2) * rim(i))));
+  const poolGeo = new THREE.ShapeGeometry(shape);
+  poolGeo.rotateX(-Math.PI / 2);
+  const mWater = createWaveWaterMaterial(sharedUniforms, { value: 0.012 }, '#54796b', '#234d4c');
+  const pool = new THREE.Mesh(poolGeo, mWater);
+  pool.position.set(SPRING.x, SPRING.level, SPRING.z);
+  group.add(pool);
+  for (let i = 1; i < N - 1; i += 1) {
+    const [p, q] = [(i / N) * Math.PI * 2, ((i + 1) / N) * Math.PI * 2];
+    const [x0, z0, x1, z1] = [Math.cos(p) * rim(i), Math.sin(p) * rim(i), Math.cos(q) * rim(i + 1), Math.sin(q) * rim(i + 1)];
+    const [x, z] = [SPRING.x + (x0 + x1) / 2, SPRING.z + (z0 + z1) / 2];
+    const top = SPRING.level + 0.35 + (i % 3) * 0.12;
+    const lo = getH(x, z) - 0.9;
+    box(Math.hypot(x1 - x0, z1 - z0) + 0.5, top - lo, 1.1, x, (top + lo) / 2, z, mStone, -Math.atan2(z1 - z0, x1 - x0), 3);
+  }
+  const dense = (path: ReadonlyArray<XZ>) =>
+    path.slice(0, -1).flatMap(([ax, az], i) => {
+      const [bx, bz] = path[i + 1];
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 7);
+      return Array.from({ length: n }, (_, k): XZ => [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+    });
+  CANALS.forEach((c, i) => {
+    const path = dense(c);
+    const w = i === 0 ? 1.1 : 0.75;
+    for (const e of [-1, 1]) {
+      const bank = path.map(([x, z], k): XZ => {
+        const [px, pz] = path[Math.max(0, k - 1)];
+        const [qx, qz] = path[Math.min(path.length - 1, k + 1)];
+        const l = Math.hypot(qx - px, qz - pz) || 1;
+        return [x - ((qz - pz) / l) * e * (w + 0.45), z + ((qx - px) / l) * e * (w + 0.45)];
+      });
+      addRunningWall(group, batcher, bank, (x) => canalLevel(x) + 0.16, 0.9, getH, mEarth, 7);
+    }
+    batcher.add(group, buildStreamRibbon(path, w, (x) => canalLevel(x)), 0, 0, 0, mWater, 0, false, true);
+  });
+
+  // ── "City of palm trees" (Deuteronomy 34:3): green belt along the water ─────────────
+  const palms: Array<[number, number, number]> = [];
+  const shrubs: Array<[number, number, number]> = [];
+  const marchClear = (x: number, z: number) => tellCoords(x, z).d > 1.34;
+  for (let i = 0; i < 6000 && palms.length < (cinematic ? 210 : 150); i += 1) {
+    const x = 96 + Math.pow(rng(), 1.3) * 250;
+    const z = -230 + rng() * 480;
+    const water = Math.min(Math.hypot(x - SPRING.x, z - SPRING.z) - 11, ...CANALS.map((c) => minDistToPolyline(x, z, c)));
+    if (water < 2.6 || water > 10 + rng() * 42 || !marchClear(x, z)) continue;
+    if (minDistToPolyline(x, z, [[90, 150], [113, 84], [116, 36]]) < 5) continue;
+    if (palms.some((p) => Math.hypot(p[0] - x, p[1] - z) < 4.6)) continue;
+    palms.push([x, z, 0.8 + rng() * 0.45]);
+    if (palms.length % 4 === 0) shrubs.push([x + 4, z + 3, 0.5 + rng() * 0.4]);
+  }
+  addDatePalms(group, palms, getH);
+  addTreeGroves(group, shrubs, getH, 'olive');
+  const stones: XZ[] = [];
+  for (let i = 0; i < 1200 && stones.length < 90; i += 1) {
+    const [x, z] = [-330 + rng() * 260, -320 + rng() * 640];
+    if (tellCoords(x, z).d > 1.5) stones.push([x, z]);
+  }
+  group.add(createRubbleSkirtInstanced(stones, (x, z) => getH(x, z) - 0.5, mRock, 1406, [0.5, 1.9]));
+
+  // ── Israel's camp at Gilgal, drawn much closer than it was ──────────────────────────
+  const [cx, , cz] = JERICHO_LANDMARKS.camp;
+  const tentAt: XZ[] = [];
+  for (let i = 0; i < 9; i += 1) for (let j = 0; j < 7; j += 1) if ((i * 5 + j * 3) % 7 !== 0) tentAt.push([cx - 62 + i * 15 + rng() * 5, cz - 60 + j * 19 + rng() * 6]);
+  const tents = new THREE.InstancedMesh(
+    createGoatHairTentGeometry(),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.98, side: THREE.DoubleSide }),
+    tentAt.length,
+  );
+  const o = new THREE.Object3D();
+  const tentTone = new THREE.Color();
+  tentAt.forEach(([x, z], i) => {
+    o.position.set(x, getH(x, z), z);
+    o.rotation.set(0, -Math.PI / 2 + Math.sin(i * 2.3) * 0.35, 0);
+    o.scale.setScalar(0.95 + (i % 4) * 0.07);
+    o.updateMatrix();
+    tents.setMatrixAt(i, o.matrix);
+    tents.setColorAt(i, tentTone.set(['#4b4036', '#3d342c', '#5a4b3d'][i % 3]));
+  });
+  tents.castShadow = true;
+  group.add(tents);
+  const fires = createSteadyFires(
+    [[-40, 8], [6, -28], [34, 30]].map(([dx, dz]) => ({ x: cx + dx, y: getH(cx + dx, cz + dz) + 0.1, z: cz + dz, radius: 0.5, height: 1.2, tongues: 6 })),
+    sharedUniforms,
+    16,
+  );
+  group.add(fires.group);
+
+  // ── People ──────────────────────────────────────────────────────────────────────────
+  const figures: FigureSpec[] = [];
+  const robes = ['#8c7355', '#a58a66', '#6f5b45', '#9a8258', '#7a5240', '#6a6a58'];
+  const spear = (x: number, y: number, z: number) => batcher.add(group, new THREE.CylinderGeometry(0.022, 0.028, 2.5, 4, 1, true), x, y + 1.25, z, mWood);
+  const horn = (x: number, y: number, z: number, rot: number) => {
+    const g = new THREE.ConeGeometry(0.1, 0.62, 6, 1, true);
+    g.rotateX(-Math.PI / 2 - 0.35);
+    g.translate(0, 1.62, 0.44);
+    batcher.add(group, g, x, y, z, mFlax, rot);
+  };
+  if (!collapsed) {
+    // Order of Joshua 6:8-9: armed men, seven priests with rams' horns, the ark, the rear guard
+    const MARCH = 18;
+    const step = (a: number) => 2.3 / Math.hypot(Math.sin(a) * (80 + MARCH), Math.cos(a) * (165 + MARCH));
+    let a = -0.56;
+    const place = (lane: number, color: string, pose: FigureSpec['pose'] = 'stand'): [number, number, number, number] => {
+      const [x, z] = tellPoint(a, 1, MARCH + lane);
+      const [nx, nz] = tellPoint(a - 0.01, 1, MARCH + lane);
+      const rot = Math.atan2(nx - x, nz - z);
+      figures.push({ x, z, rot, pose, color, scale: 1 });
+      return [x, getH(x, z), z, rot];
+    };
+    const armed = (ranks: number) => {
+      for (let r = 0; r < ranks; r += 1, a += step(a)) {
+        for (const lane of [-2.4, -0.8, 0.8, 2.4]) {
+          const [x, y, z] = place(lane, robes[(r * 3 + Math.round(lane * 2) + 8) % robes.length]);
+          if ((r + Math.round(lane)) % 2 === 0) spear(x + 0.3, y, z + 0.1);
+        }
+      }
+    };
+    armed(20);
+    a += step(a) * 2;
+    for (let i = 0; i < 7; i += 1) {
+      const [x, y, z, rot] = place(i % 2 ? 1 : -1, '#e2dac6', 'raise');
+      horn(x, y, z, rot);
+      if (i % 2) a += step(a);
+    }
+    a += step(a) * 2;
+    for (const e of [-1, 1]) {
+      for (const lane of [-0.62, 0.62]) {
+        const [x, z] = tellPoint(a + step(a) * 0.62 * e, 1, MARCH + lane);
+        const [nx, nz] = tellPoint(a + step(a) * 0.62 * e - 0.01, 1, MARCH + lane);
+        figures.push({ x, z, rot: Math.atan2(nx - x, nz - z), color: '#e2dac6', scale: 1 });
+      }
+    }
+    {
+      // Carried under its blue cloth, as on every march (Numbers 4:5-6)
+      const [x, z] = tellPoint(a, 1, MARCH);
+      const [nx, nz] = tellPoint(a - 0.01, 1, MARCH);
+      const rot = Math.atan2(nx - x, nz - z);
+      const y = getH(x, z);
+      box(0.84, 0.86, 1.34, x, y + 1.72, z, mBlue, rot, 2);
+      for (const e of [-0.48, 0.48]) {
+        const g = new THREE.CylinderGeometry(0.045, 0.045, 4.2, 6);
+        g.rotateX(Math.PI / 2);
+        g.translate(e, 1.42, 0);
+        batcher.add(group, g, x, y, z, mWood, rot);
+      }
+    }
+    a += step(a) * 3;
+    armed(16);
+    for (let i = 0; i < 26; i += 1) {
+      // Watchers on the lower wall
+      const b = -0.95 + i * 0.075;
+      const [x, z] = tellPoint(b, 1);
+      const top = lowerBrick.reduce((m, w) => (Math.hypot(w.x - x, w.z - z) < Math.hypot(m.x - x, m.z - z) ? w : m));
+      figures.push({ x: top.x, z: top.z, rot: Math.atan2(Math.cos(b), Math.sin(b)), color: robes[i % 6], lift: top.top - getH(top.x, top.z) + 0.02 });
+    }
+  } else {
+    for (let i = 0; i < (cinematic ? 260 : 190); i += 1) {
+      const a = -0.95 + rng() * 2.1;
+      const out = 15 + rng() * 15;
+      const [x, z] = tellPoint(a, 1, out);
+      figures.push({ x, z, rot: Math.atan2(-Math.cos(a) / 80, -Math.sin(a) / 165), pose: i % 3 === 0 ? 'crowdRaise' : 'crowd', color: robes[i % 6] });
+    }
+  }
+  for (let i = 0; i < 18; i += 1) {
+    const [x, z] = [cx - 50 + rng() * 100, cz - 50 + rng() * 100];
+    if (tentAt.every((t) => Math.hypot(t[0] - x, t[1] - z) > 5)) figures.push({ x, z, rot: rng() * 6.28, color: robes[i % 6] });
+  }
+  const feet = addFigures(group, figures, getH);
+
+  const dust = collapsed ? createDustBurstPlume(80, 165, getH, 0) : null;
+  if (dust) group.add(dust.points);
   batcher.flush();
   return {
     group,
     stats: computeMeshStats(group),
-    getTerrainHeight: getJerichoHeight,
-    eventLight: collapsed
-      ? { position: [0, 62, 0], color: '#f59e0b', radius: 240, intensity: 1.4 }
-      : null,
-    onFrame: (elapsedSec) => {
-      campfires.update(elapsedSec);
-      dustBurst?.update(elapsedSec);
+    getTerrainHeight: getH,
+    eventLight: collapsed ? { position: [40, PLAIN_Y + 40, 40], color: '#ffcf98', radius: 190, intensity: 0.3 } : null,
+    houses,
+    revetment,
+    lowerBrick,
+    upperBrick,
+    feet,
+    onFrame: (elapsed) => {
+      fires.update(elapsed);
+      dust?.update(elapsed);
     },
   };
 }

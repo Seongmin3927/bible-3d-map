@@ -33,12 +33,15 @@ describe('regions configuration', () => {
 });
 
 describe('biblical places integrity', () => {
-  it('contains at least 60 curated biblical places with unique IDs', () => {
-    expect(ISRAEL_PLACES.length).toBeGreaterThanOrEqual(30);
-    expect(ALL_PLACES.length).toBeGreaterThanOrEqual(60);
+  it('contains at least 137 curated biblical places with unique IDs', () => {
+    expect(ISRAEL_PLACES.length).toBeGreaterThanOrEqual(60);
+    expect(ALL_PLACES.length).toBeGreaterThanOrEqual(137);
 
     const ids = ALL_PLACES.map((place) => place.id);
     expect(new Set(ids).size).toBe(ids.length);
+    for (const keyId of ['tarshish', 'smyrna', 'laodicea', 'megiddo', 'rameses']) {
+      expect(getPlaceById(keyId)?.reviewStatus).toBe('verified');
+    }
   });
 
   it('keeps all coordinates within Israel to Mount Sinai bounding box', () => {
@@ -109,9 +112,9 @@ describe('biblical places integrity', () => {
 
 describe('places lookup helpers', () => {
   it('filters places by region including all', () => {
-    expect(getPlacesByRegion('israel-core').length).toBeGreaterThanOrEqual(30);
-    expect(getPlacesByRegion('roman-empire').length).toBeGreaterThanOrEqual(20);
-    expect(getPlacesByRegion('exodus-mesopotamia').length).toBeGreaterThanOrEqual(8);
+    expect(getPlacesByRegion('israel-core').length).toBeGreaterThanOrEqual(60);
+    expect(getPlacesByRegion('roman-empire').length).toBeGreaterThanOrEqual(53);
+    expect(getPlacesByRegion('exodus-mesopotamia').length).toBeGreaterThanOrEqual(24);
     expect(getPlacesByRegion('all').length).toBe(ALL_PLACES.length);
   });
 

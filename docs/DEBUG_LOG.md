@@ -534,3 +534,18 @@
   - `vitest run`: 17/18 통과(`routePathing.test.ts` 병렬 부하 `193ms` → 단독 재실행 **16/16, 94ms**), `tours.test.ts` **4/4**(childless `ref` 스팬 계약 테스트 포함).
   - `tsc --noEmit`: 0오류 / `npm run build`: 성공(`index-CYqQFAMH.js`, SEO 60장소·10여정 페이지).
   - 브라우저 시각 검증(`http://localhost:4173/`, `1280×720`, 콘솔/WebGL/페이지 오류 **0건**): 기본 `이스라엘 30` 권역에서 바울 1차(1→8)·2차(1→6)·3차(1→4)·4차(1→5) 및 레거시 `/journey/paul-missionary-journeys` 모두 크래시 0건·교차 권역 핀 정상 표시. 사해/요단강·나일 삼각주(리빌드 페더링 재검수 포함)·메소포타미아·스페인(다시스) 6장 전수 `read_file` 검수. (경미한 잔여 메모: 나일 삼각주-계곡 겹침부 이중 반투명 원형 흔적 — 추후 M31에서 단일 폴리곤으로 병합 가능; 브라우저 서브에이전트가 바울 1차 1/6/7단계에서 `다음` 클릭 무반응을 보고했으나 `ArrowRight` 및 2~4차 `다음` 클릭은 모두 정상 동작.)
+
+## [DBG-047] M31 (OpenBible 77곳 정식 반영 60→137곳 · 14여정 확장 · 나일 바이옴 단일 병합 · 라벨 우선순위) (2027-01-02)
+- **조치 (로컬 커밋, 미푸시)**:
+  - **`scripts/promote-m31-places.mjs`**: OpenBible.info(`CC BY 4.0`) 후보 **77곳**(다시스 `37.2719, -6.9442` 포함)을 실제 고도·한국형 거리 비유·청년 인사이트·현대 지명·유효 OSIS 레퍼런스(`SUMMARY` 전용, 금지 저작권어 0건)를 채워 정식 병합: `israel-core.json` 30→**60**, `exodus-mesopotamia.json` 8→**24**, `roman-empire.json` 22→**53** (총 **137곳, 전원 `verified`**).
+  - **`src/data/journeys/tours.json` (10→14여정)**:
+    - 기존 6개 보강: `exodus-promised-land`(14단계), `david-journey`(8단계), `paul-1st-journey`(11단계), `paul-2nd-journey`(16단계), `paul-3rd-journey`(16단계), `paul-voyage-to-rome`(12단계).
+    - 신규 4개 추가: `revelation-seven-churches`(요한계시록 소아시아 7교회, 8단계), `jonah-tarshish-nineveh`(요나 다시스 도피 vs 니느웨 사명, 4단계), `jesus-galilee-extended`(예수님 갈릴리·유대 치유 사역, 9단계), `ot-prophets-judges`(사사·선지자 북이스라엘 현장, 8단계).
+  - **`src/components/map/PlaceMarkers.tsx`**: `LABEL_PRIORITY`에 핵심 신규 랜드마크 19곳(므깃도·사마리아·두로·시돈·하솔·길갈·가드·아스돗·벳새다·베다니·라암셋·멤피스·알렉산드리아·갈그미스·서머나·버가모·라오디게아·골로새·다시스) 추가해 137곳 줌아웃 가독성 유지.
+  - **`scripts/build-biomes.mjs` → `biomes.geojson` (12.1 KB, 20개 권역)**: `biome-nile-delta`·`biome-nile-valley`를 단일 `biome-nile-alluvial` 폴리곤으로 병합해 카이로 남쪽 이중 반투명 이음새 제거.
+  - **`src/data/places.test.ts` & `src/data/tours.test.ts` & `docs/plans/openbible_expansion_catalog.md`**: 137곳·14여정 검증 단언 갱신 및 카탈로그 상태 업데이트.
+- **검증**:
+  - `validate:content`: **137장소(137 verified) · 14투어 · 55지형 · 0경고**.
+  - `vitest run`: 17/18 통과(`routePathing.test.ts` 병렬 부하 `216ms` → 단독 재실행 **16/16, 95ms**), `places.test.ts` **9/9**, `tours.test.ts` **4/4**.
+  - `tsc --noEmit`: 0오류 / `npm run build`: 성공(`index-BvP-tzD6.js`, SEO **137장소 · 14여정** 페이지).
+  - 브라우저 시각 검증(`http://localhost:4173/`, `1280×720`, 콘솔/WebGL/ErrorBoundary 오류 **0건**, 캡처 5장 전수 `read_file` 검수): 권역별 `60 / 53 / 24 / 전체 137` 및 `여정 14` 일치, 이스라엘 60곳 라벨 디클러터 정상, 나일 단일 바이옴 이음새 해소 확인, 계시록 7교회(8지점 순환)·요나(`욥바→다시스 3,866.1km` vs `니느웨`)·바울 4차(`가이사랴→시돈→무라→그니도→미항→멜리데`) 정상 동작. (경미한 메모: 요나 해상 항로 텔레메트리가 AWS DEM 실제 해저 깊이 `-3,091m`를 표기 — 필요 시 추후 `isSea` 해수면 `0m` 고정 옵션 검토.)

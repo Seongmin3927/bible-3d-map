@@ -3,7 +3,11 @@
     "id": "ur",
     "nameKo": "우르",
     "nameEn": "Ur",
-    "aliases": ["갈대아 우르", "텔 엘무카야르", "Ur of the Chaldeans"],
+    "aliases": [
+      "갈대아 우르",
+      "텔 엘무카야르",
+      "Ur of the Chaldeans"
+    ],
     "region": "exodus-mesopotamia",
     "era": "old-testament",
     "category": "city",
@@ -13,7 +17,11 @@
     "elevationMeters": 15,
     "scaleCompare": "예루살렘에서 동쪽 사막 건너 직선 약 1,050km (서울~도쿄 가까운 거리)",
     "youthInsight": "달 신 지구라트가 우뚝 솟은 당대 최첨단 메가시티였습니다. 아브라함의 부르심은 시골 떠나기가 아니라, 가장 안전하고 화려한 기득권을 내려놓는 믿음의 결단이었습니다.",
-    "camera": { "zoom": 11.4, "pitch": 58, "bearing": -25 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 58,
+      "bearing": -25
+    },
     "summary": "유프라테스강 하류 비옥한 충적 평야에 번성했던 수메르·바벨론 문명의 대도시입니다. 거대한 지구라트와 발달된 상업·문자 문화를 자랑했으며, 하나님께서 아브라함에게 본토와 친척과 아비 집을 떠나 약속의 땅으로 가라 부르신 출발점입니다.",
     "modernInfo": "오늘날 이라크 남부 디카르 주 나시리야 인근 텔 엘무카야르(우르 지구라트 유적지).",
     "reviewStatus": "verified",
@@ -41,7 +49,10 @@
     "id": "haran",
     "nameKo": "하란",
     "nameEn": "Haran",
-    "aliases": ["하란 성읍", "Harran"],
+    "aliases": [
+      "하란 성읍",
+      "Harran"
+    ],
     "region": "exodus-mesopotamia",
     "era": "old-testament",
     "category": "city",
@@ -51,7 +62,11 @@
     "elevationMeters": 375,
     "scaleCompare": "우르에서 북서쪽 유프라테스강 따라 약 930km",
     "youthInsight": "우르를 떠났지만 아버지 데라를 따라 잠시 안주한 중간 기착지입니다. 75세 아브라함은 안정된 중간 지점에 주저앉지 않고 다시 약속을 향해 출발했습니다.",
-    "camera": { "zoom": 11.4, "pitch": 55, "bearing": 12 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 55,
+      "bearing": 12
+    },
     "summary": "유프라테스강 상류 지류 발리흐강 평야에 자리한 고대 교역로('도로/교차로')의 중심지였습니다. 아브라함 가족이 머물다가 데라가 별세한 곳이며, 이삭의 아내 리브가와 야곱의 네 아내가 나온 족장 가문의 고향입니다.",
     "modernInfo": "오늘날 튀르키예 동남부 샨르우르파 주 하란(전통 벌집 모양 흙집 마을과 고대 유적).",
     "reviewStatus": "verified",
@@ -79,7 +94,11 @@
     "id": "goshen",
     "nameKo": "고센",
     "nameEn": "Goshen",
-    "aliases": ["고센 땅", "아바리스", "라암셋 인근"],
+    "aliases": [
+      "고센 땅",
+      "아바리스",
+      "라암셋 인근"
+    ],
     "region": "exodus-mesopotamia",
     "era": "old-testament",
     "category": "region",
@@ -89,7 +108,11 @@
     "elevationMeters": 10,
     "scaleCompare": "예루살렘에서 서남쪽 해안길 약 340km (서울~부산 거리)",
     "youthInsight": "나일강 삼각주 동쪽의 비옥한 목초지였기에 유목민 야곱 가문이 애굽 문화에 섞이지 않고 큰 민족으로 자랄 수 있었습니다. 출애굽의 밤이 밝은 첫 출발점입니다.",
-    "camera": { "zoom": 10.6, "pitch": 50, "bearing": 20 },
+    "camera": {
+      "zoom": 10.6,
+      "pitch": 50,
+      "bearing": 20
+    },
     "summary": "이집트 나일강 삼각주(델타) 동부에 펼쳐진 비옥한 지역으로, 요셉 덕분에 야곱의 가족 70명이 정착한 땅입니다. 약 430년 동안 큰 민족으로 번성했고, 애굽 재앙 가운데 하나님의 보호가 임했으며 출애굽 대장정이 시작된 무대입니다.",
     "modernInfo": "오늘날 이집트 샤르키야 주(와디 투밀라트·텔 엘다바 인근 나일 삼각주 동부 평야).",
     "reviewStatus": "verified",
@@ -117,7 +140,11 @@
     "id": "red-sea-crossing",
     "nameKo": "홍해 도하 지점",
     "nameEn": "Red Sea Crossing",
-    "aliases": ["갈대바다", "얌 수프", "Yam Suph"],
+    "aliases": [
+      "갈대바다",
+      "얌 수프",
+      "Yam Suph"
+    ],
     "region": "exodus-mesopotamia",
     "era": "old-testament",
     "category": "water",
@@ -127,7 +154,11 @@
     "elevationMeters": 0,
     "scaleCompare": "고센에서 동남쪽 약 90km · 시내산까지 약 210km",
     "youthInsight": "앞에는 거친 바다, 뒤에는 애굽 병거가 쫓아오는 완벽한 막다른 골목이었습니다. 정확한 지점은 학계마다 후보가 다르지만, '길 없는 곳에 길을 내시는 하나님'이라는 핵심은 분명합니다.",
-    "camera": { "zoom": 9.8, "pitch": 52, "bearing": 45 },
+    "camera": {
+      "zoom": 9.8,
+      "pitch": 52,
+      "bearing": 45
+    },
     "summary": "히브리어 '얌 수프(갈대바다)'로 불리는 출애굽 도하 지점입니다. 수에즈 만 북부 호수 지대(고대 씀수/비터 호수 포함)가 대표 후보이며, 시나이 동쪽 아카바 만 등 여러 학설이 논쟁 중입니다. 모세가 지팡이를 들자 밤새 동풍으로 바다가 갈라진 구원의 기적을 상징합니다.",
     "modernInfo": "오늘날 이집트 수에즈 운하 중·남부 호수 및 홍해 수에즈 만 일대(정확한 도하 지점은 학계 논쟁 중).",
     "reviewStatus": "verified",
@@ -155,7 +186,11 @@
     "id": "kadesh-barnea",
     "nameKo": "가데스 바네아",
     "nameEn": "Kadesh-Barnea",
-    "aliases": ["가데스", "아인 엘쿠데이라트", "Ein el-Qudeirat"],
+    "aliases": [
+      "가데스",
+      "아인 엘쿠데이라트",
+      "Ein el-Qudeirat"
+    ],
     "region": "exodus-mesopotamia",
     "era": "old-testament",
     "category": "wilderness",
@@ -165,7 +200,11 @@
     "elevationMeters": 460,
     "scaleCompare": "브엘세바에서 남서쪽 약 78km · 시내산에서 북쪽으로 약 240km",
     "youthInsight": "약속의 땅 코앞까지 와서 12정탐꾼의 불신앙 보고 때문에 무려 38년을 다시 맴돌게 된 갈림길입니다. 두려움이 믿음을 이기면 광야가 길어집니다.",
-    "camera": { "zoom": 11.4, "pitch": 58, "bearing": -25 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 58,
+      "bearing": -25
+    },
     "summary": "네게브와 바란 광야 경계에 솟아나는 귀중한 오아시스입니다. 이스라엘 백성이 열두 정탐꾼을 가나안으로 파송했다가 악평을 듣고 원망하여 38년간 광야 방황이 결정된 곳이자, 미리암이 별세하고 므리바 반석 사건이 일어난 곳입니다.",
     "modernInfo": "오늘날 이집트 시나이 반도 동북부 국경 인근 아인 엘쿠데이라트 오아시스.",
     "reviewStatus": "verified",
@@ -193,7 +232,10 @@
     "id": "babylon",
     "nameKo": "바벨론",
     "nameEn": "Babylon",
-    "aliases": ["바빌론", "신바빌로니아"],
+    "aliases": [
+      "바빌론",
+      "신바빌로니아"
+    ],
     "region": "exodus-mesopotamia",
     "era": "old-testament",
     "category": "city",
@@ -203,7 +245,11 @@
     "elevationMeters": 30,
     "scaleCompare": "예루살렘에서 동쪽 직선 약 870km (서울~도쿄 거리 가까운 대장정)",
     "youthInsight": "유다 백성이 가장 절망했던 포로의 땅이었지만, 역설적으로 그곳 강가에서 회당 예배와 성경 연구가 태동했고 다니엘처럼 세속 제국 한복판의 신앙인이 자라났습니다.",
-    "camera": { "zoom": 11.4, "pitch": 56, "bearing": -20 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": -20
+    },
     "summary": "유프라테스강 양안에 걸쳐 있던 메소포타미아 최대의 고대 제국 수도입니다. 느부갓네살 왕이 예루살렘을 함락해 유다 백성을 포로로 끌고 온 곳이며, 다니엘과 세 친구가 믿음을 지키고 예레미야·에스겔의 위로가 선포된 장소입니다.",
     "modernInfo": "오늘날 이라크 바빌 주 힐라 북쪽 바빌론 고대 유적지(유네스코 세계유산).",
     "reviewStatus": "verified",
@@ -231,7 +277,11 @@
     "id": "susa",
     "nameKo": "수산",
     "nameEn": "Susa",
-    "aliases": ["수산 성", "슈쉬", "Shush"],
+    "aliases": [
+      "수산 성",
+      "슈쉬",
+      "Shush"
+    ],
     "region": "exodus-mesopotamia",
     "era": "old-testament",
     "category": "city",
@@ -241,7 +291,11 @@
     "elevationMeters": 80,
     "scaleCompare": "바벨론에서 동쪽 약 360km · 예루살렘에서 약 1,230km",
     "youthInsight": "성경책 중 '하나님'이라는 단어가 한 번도 안 나오는 에스더서의 무대입니다. 하지만 에스더가 '죽으면 죽으리이다'고 결단한 순간, 보이지 않는 섭리가 역사를 뒤집었습니다.",
-    "camera": { "zoom": 11.4, "pitch": 56, "bearing": 15 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 15
+    },
     "summary": "페르시아 제국의 겨울 수도이자 화려한 왕궁 성채가 있던 도시입니다. 왕비 에스더가 민족 구원을 위해 결단하고, 술 관원 느헤미야가 예루살렘 성벽의 비보를 듣고 눈물로 기도하며 귀환 허락을 받은 역사적 무대입니다.",
     "modernInfo": "오늘날 이란 후제스탄 주 슈쉬(Shush) 고대 수산 궁터 유적(유네스코 세계유산).",
     "reviewStatus": "verified",
@@ -269,7 +323,11 @@
     "id": "nineveh",
     "nameKo": "니느웨",
     "nameEn": "Nineveh",
-    "aliases": ["니네베", "모술 맞은편", "Tell Kuyunjik"],
+    "aliases": [
+      "니네베",
+      "모술 맞은편",
+      "Tell Kuyunjik"
+    ],
     "region": "exodus-mesopotamia",
     "era": "old-testament",
     "category": "city",
@@ -279,7 +337,11 @@
     "elevationMeters": 230,
     "scaleCompare": "예루살렘에서 북동쪽 직선 약 890km (하란에서 동남쪽 약 370km)",
     "youthInsight": "이스라엘을 괴롭히던 최악의 적국 수도였습니다. 하나님이 도망치는 선지자 요나까지 붙들어 보내신 건, 가장 밉고 멀어 보이는 사람에게도 회개의 기회를 주시는 사랑 때문입니다.",
-    "camera": { "zoom": 11.4, "pitch": 56, "bearing": -30 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": -30
+    },
     "summary": "티그리스강 동쪽 기슭에 세워진 앗수르 제국의 거대한 수도로, 성경에서 '사흘 동안 걸을 만큼 큰 성읍'으로 묘사됩니다. 선지자 요나가 외친 짧은 심판 경고에 왕부터 백성까지 베옷을 입고 회개해 심판을 거두신 극적인 은혜의 현장입니다.",
     "modernInfo": "오늘날 이라크 북부 모술 동쪽 티그리스강 건너편 쿠윤지크 언덕(니느웨 유적).",
     "reviewStatus": "verified",
@@ -300,6 +362,604 @@
         "translation": "SUMMARY",
         "eventTitle": "12만 영혼을 아끼시는 하나님",
         "text": "좌우를 분변하지 못하는 십이만 명 넘는 사람들과 많은 가축이 있는 이 큰 성읍을 어찌 내가 아끼지 않겠느냐고 하나님께서 요나에게 물으셨습니다."
+      }
+    ]
+  },
+  {
+    "id": "rameses",
+    "nameKo": "라암셋",
+    "nameEn": "Rameses",
+    "aliases": [
+      "피-라암셋",
+      "Pi-Ramesses",
+      "칸티르"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 30.7994,
+    "lng": 31.8342,
+    "elevationNote": "해발 약 12m",
+    "elevationMeters": 12,
+    "scaleCompare": "예루살렘에서 직선 약 341km (서울에서 부산 가까운 거리)",
+    "youthInsight": "벽돌을 굽던 고통의 노예 현장이자, 유월절 어린양의 피를 문설주에 바른 뒤 해방의 발걸음을 내디딘 시작점입니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "나일 삼각주 동부 고센 땅에 자리한 애굽 신왕국 시대의 거대한 국고성이자 수도로, 출애굽 이스라엘 백성이 첫날 집결해 출발한 장소입니다.",
+    "modernInfo": "이집트 샤르키야 주 칸티르 인근 고고학 발굴지.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "rameses-v1",
+        "reference": "출애굽기 12:37",
+        "osis": "Exod.12.37",
+        "translation": "SUMMARY",
+        "eventTitle": "출애굽 대장정의 공식 출발지 라암셋",
+        "text": "나일 삼각주 동부 출애굽 공식 출발 집결지(피-라암셋)"
+      }
+    ]
+  },
+  {
+    "id": "pithom",
+    "nameKo": "비돔",
+    "nameEn": "Pithom",
+    "aliases": [
+      "텔 엘-마스쿠타",
+      "Tell el-Maskhuta"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 30.5475,
+    "lng": 31.9636,
+    "elevationNote": "해발 약 14m",
+    "elevationMeters": 14,
+    "scaleCompare": "예루살렘에서 직선 약 340km (서울에서 부산 가까운 거리)",
+    "youthInsight": "제국의 야망을 위해 동원되던 노역의 땅이었지만, 하나님은 고통의 부르짖음을 들으시고 모세를 통해 새 역사를 여셨습니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "라암셋과 함께 이스라엘 백성이 흙벽돌을 구워 건축한 나일 삼각주 동쪽 국고성(와디 투밀라트 통로)입니다.",
+    "modernInfo": "이집트 와디 투밀라트의 텔 엘-마스쿠타(또는 텔 에르-레타바 유력).",
+    "reviewStatus": "verified",
+    "certainty": "probable",
+    "verses": [
+      {
+        "id": "pithom-v1",
+        "reference": "출애굽기 1:11",
+        "osis": "Exod.1.11",
+        "translation": "SUMMARY",
+        "eventTitle": "강제 노역으로 쌓은 애굽 국고성 비돔",
+        "text": "이스라엘 백성이 강제 노역으로 건축한 애굽 국고성"
+      }
+    ]
+  },
+  {
+    "id": "succoth-egypt",
+    "nameKo": "숙곳 (애굽)",
+    "nameEn": "Succoth (Egypt)",
+    "aliases": [
+      "초막들",
+      "Succoth"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "wilderness",
+    "lat": 30.5527,
+    "lng": 32.099,
+    "elevationNote": "해발 약 18m",
+    "elevationMeters": 18,
+    "scaleCompare": "예루살렘에서 직선 약 328km (서울에서 부산 가까운 거리)",
+    "youthInsight": "이름 뜻이 \"장막(초막)들\"입니다. 애굽의 벽돌집을 떠나 처음 광야 하늘 아래 천막을 친 날을 기억하려고 지금도 이스라엘은 초막절을 지킵니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "라암셋을 떠난 이스라엘 백성이 첫 번째로 진을 친 동부 삼각주 변방의 숙영지입니다.",
+    "modernInfo": "이집트 와디 투밀라트 동단 일대(정확한 위치 학계 논의).",
+    "reviewStatus": "verified",
+    "certainty": "traditional",
+    "verses": [
+      {
+        "id": "succoth-egypt-v1",
+        "reference": "출애굽기 12:37",
+        "osis": "Exod.12.37",
+        "translation": "SUMMARY",
+        "eventTitle": "출애굽 첫날 밤을 보낸 장막 숙영지",
+        "text": "라암셋을 떠난 이스라엘 백성의 첫 번째 숙영지"
+      }
+    ]
+  },
+  {
+    "id": "marah",
+    "nameKo": "마라",
+    "nameEn": "Marah",
+    "aliases": [
+      "아인 하와라",
+      "Ain Hawara"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "water",
+    "lat": 29.346,
+    "lng": 32.9428,
+    "elevationNote": "해발 약 25m",
+    "elevationMeters": 25,
+    "scaleCompare": "예루살렘에서 직선 약 348km (서울에서 부산 가까운 거리)",
+    "youthInsight": "홍해 기적의 노래가 끝나자마자 3일 만에 마주친 쓴 물 앞에서, 하나님은 원망하는 백성을 버리지 않고 \"치료하는 여호와\"로 자신을 드러내셨습니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "홍해를 건넌 뒤 수르 광야 사흘 길을 걸어 마주한 쓴 샘으로, 하나님이 지시하신 나무를 던져 물이 달아진 사건의 현장입니다.",
+    "modernInfo": "이집트 시나이 서부 아인 하와라 일대(전통적 유력 후보지).",
+    "reviewStatus": "verified",
+    "certainty": "probable",
+    "verses": [
+      {
+        "id": "marah-v1",
+        "reference": "출애굽기 15:23-25",
+        "osis": "Exod.15.23-Exod.15.25",
+        "translation": "SUMMARY",
+        "eventTitle": "쓴 물을 단물로 바꾸신 여호와 라파",
+        "text": "쓴 물이 단물로 변하며 치유하시는 여호와 라파가 선포된 샘"
+      }
+    ]
+  },
+  {
+    "id": "elim",
+    "nameKo": "엘림",
+    "nameEn": "Elim",
+    "aliases": [
+      "와디 가란델",
+      "Wadi Gharandel"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "water",
+    "lat": 29.2547,
+    "lng": 32.9158,
+    "elevationNote": "해발 약 20m",
+    "elevationMeters": 20,
+    "scaleCompare": "예루살렘에서 직선 약 358km (서울에서 부산 가까운 거리)",
+    "youthInsight": "쓴 물(마라)에서 불과 수 km만 더 걸으면 하나님이 이미 예비해 두신 오아시스가 기다리고 있었습니다. 고난 직후에는 늘 예비된 쉼이 있습니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "시나이 서부 해안길에 위치한 풍성한 오아시스 숙영지로, 이스라엘 열두 지파를 상징하는 샘 열둘과 종려나무 일흔 그루가 있었다고 기록됩니다.",
+    "modernInfo": "이집트 시나이 서부 와디 가란델 오아시스 전승지.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "elim-v1",
+        "reference": "출애굽기 15:27",
+        "osis": "Exod.15.27",
+        "translation": "SUMMARY",
+        "eventTitle": "열두 물샘과 종려나무 일흔 그루의 쉼",
+        "text": "물샘 열둘과 종려나무 일흔 그루가 있던 시나이 광야 오아시스"
+      }
+    ]
+  },
+  {
+    "id": "rephidim",
+    "nameKo": "르비딤",
+    "nameEn": "Rephidim",
+    "aliases": [
+      "와디 페이란",
+      "Wadi Feiran"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "wilderness",
+    "lat": 28.6231,
+    "lng": 33.8803,
+    "elevationNote": "해발 약 640m",
+    "elevationMeters": 640,
+    "scaleCompare": "예루살렘에서 직선 약 374km (서울~부산 왕복에 버금가는 거리)",
+    "youthInsight": "모세의 손이 내려오면 밀리고 올라가면 이기는 전쟁 속에서, 아론과 훌이 양옆에서 팔을 받쳐 주었습니다. 공동체의 중보 기도가 승리의 비결입니다.",
+    "camera": {
+      "zoom": 11,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "시내산 도착 직전 이스라엘이 진을 친 광야 골짜기로, 물이 없어 반석에서 샘을 얻고 아말렉과 맞서 여호와 닛시 제단을 세운 현장입니다.",
+    "modernInfo": "이집트 시나이 남부 와디 페이란 오아시스(전통적 유력 후보지).",
+    "reviewStatus": "verified",
+    "certainty": "probable",
+    "verses": [
+      {
+        "id": "rephidim-v1",
+        "reference": "출애굽기 17:1-8",
+        "osis": "Exod.17.1-Exod.17.8",
+        "translation": "SUMMARY",
+        "eventTitle": "반석의 생수와 손을 들어 올린 아말렉 승리",
+        "text": "호렙 반석의 샘물 기적과 아말렉 전투(여호와 닛시)의 현장"
+      }
+    ]
+  },
+  {
+    "id": "ezion-geber",
+    "nameKo": "에시온게벨",
+    "nameEn": "Ezion-geber",
+    "aliases": [
+      "아카바만 항구",
+      "텔 엘-켈레이페"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 29.4628,
+    "lng": 34.8601,
+    "elevationNote": "해발 약 10m",
+    "elevationMeters": 10,
+    "scaleCompare": "예루살렘에서 직선 약 260km (서울에서 부산 가까운 거리)",
+    "youthInsight": "내륙 산지 국가였던 이스라엘이 바다 끝 항구를 열고 오빌의 금과 향료를 실어 나른 솔로몬 시대의 글로벌 비전을 보여줍니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "아카바만 최북단에 위치한 항구로, 출애굽 숙영지이자 솔로몬과 여호사밧 왕이 홍해 무역선을 띄운 전략 거점입니다.",
+    "modernInfo": "이스라엘 에일라트~요르단 아카바 만 북단(텔 엘-켈레이페 등 후보지).",
+    "reviewStatus": "verified",
+    "certainty": "probable",
+    "verses": [
+      {
+        "id": "ezion-geber-v1",
+        "reference": "열왕기상 9:26",
+        "osis": "1Kgs.9.26",
+        "translation": "SUMMARY",
+        "eventTitle": "솔로몬의 홍해 무역 함대 출항지",
+        "text": "아카바만 최북단 솔로몬의 무역 함대 출항 항구"
+      }
+    ]
+  },
+  {
+    "id": "mount-hor",
+    "nameKo": "호르산",
+    "nameEn": "Mount Hor",
+    "aliases": [
+      "제벨 하룬",
+      "Jebel Harun"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "mountain",
+    "lat": 30.8321,
+    "lng": 35.0569,
+    "elevationNote": "해발 약 1,320m",
+    "elevationMeters": 1320,
+    "scaleCompare": "예루살렘에서 직선 약 106km (서울에서 천안~청주 정도 거리)",
+    "youthInsight": "출애굽 세대의 맏형 아론이 다음 세대 엘르아살에게 대제사장 옷을 입혀 주고 평안히 눈을 감은, 세대 계승의 장엄한 능선입니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "에돔 지경 경계에 솟은 산으로, 가데스를 떠난 이스라엘 앞에서 아론이 세상을 떠나며 제사장 직분을 아들 엘르아살에게 이어 준 곳입니다.",
+    "modernInfo": "이스라엘 남부·요르단 페트라 서쪽(자발 하룬 등 복수 유력 후보지).",
+    "reviewStatus": "verified",
+    "certainty": "probable",
+    "verses": [
+      {
+        "id": "mount-hor-v1",
+        "reference": "민수기 20:22-28",
+        "osis": "Num.20.22-Num.20.28",
+        "translation": "SUMMARY",
+        "eventTitle": "대제사장 아론이 사명을 넘긴 산",
+        "text": "에돔 지경 경계에서 아론이 제사장 직분을 엘르아살에게 물려주고 눈 감은 산"
+      }
+    ]
+  },
+  {
+    "id": "beth-peor",
+    "nameKo": "벳브올",
+    "nameEn": "Beth-peor",
+    "aliases": [
+      "모압 맞은편 골짜기"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "region",
+    "lat": 31.777,
+    "lng": 35.7385,
+    "elevationNote": "해발 약 620m",
+    "elevationMeters": 620,
+    "scaleCompare": "예루살렘에서 직선 약 48km (서울에서 천안·춘천 가까운 거리)",
+    "youthInsight": "화려한 피라미드 무덤 대신 하나님이 직접 묻으신 아무도 모르는 골짜기. 인간의 영광보다 하나님 앞의 충성이 남긴 조용한 결말입니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "느보산 인근 모압 땅 맞은편 골짜기로, 신명기 설교와 모세의 장사 기사가 마무리되는 구약 오경의 마지막 무대입니다.",
+    "modernInfo": "요르단 마다바 서쪽 느보산~사해 동북 계곡 일대.",
+    "reviewStatus": "verified",
+    "certainty": "traditional",
+    "verses": [
+      {
+        "id": "beth-peor-v1",
+        "reference": "신명기 34:6",
+        "osis": "Deut.34.6",
+        "translation": "SUMMARY",
+        "eventTitle": "모세가 안식한 모압 골짜기",
+        "text": "모세가 느보산에서 숨진 뒤 묻힌 모압 맞은편 골짜기"
+      }
+    ]
+  },
+  {
+    "id": "bozrah",
+    "nameKo": "보스라",
+    "nameEn": "Bozrah",
+    "aliases": [
+      "부세이라",
+      "Buseirah"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 30.7458,
+    "lng": 35.6039,
+    "elevationNote": "해발 약 1,090m",
+    "elevationMeters": 1090,
+    "scaleCompare": "예루살렘에서 직선 약 120km (서울에서 대전 정도 거리)",
+    "youthInsight": "사해 동남쪽 높은 붉은 암석 고원에 세워진 옛 에돔 수도로, 하나님이 의의 용사처럼 구원을 이루실 것이라는 선지자 이사야의 웅장한 시에 등장합니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "왕의 대로가 통과하는 에돔 산지의 옛 수도로, 아모스·이사야·예레미야 선지서의 심판과 구원 예언에서 상징적 도시로 거듭 언급됩니다.",
+    "modernInfo": "요르단 타필라 주 부세이라 유적.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "bozrah-v1",
+        "reference": "이사야 63:1",
+        "osis": "Isa.63.1",
+        "translation": "SUMMARY",
+        "eventTitle": "에돔 왕국의 붉은 바위 수도 보스라",
+        "text": "에돔 왕국의 옛 수도, 왕의 대로가 지나가는 고원 성읍"
+      }
+    ]
+  },
+  {
+    "id": "rabbah",
+    "nameKo": "랍바 (암몬)",
+    "nameEn": "Rabbah",
+    "aliases": [
+      "랍바암몬",
+      "빌라델비아",
+      "암만"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 31.9547,
+    "lng": 35.9343,
+    "elevationNote": "해발 약 780m",
+    "elevationMeters": 780,
+    "scaleCompare": "예루살렘에서 직선 약 69km (서울에서 천안·춘천 가까운 거리)",
+    "youthInsight": "왕으로서 전쟁터에 있어야 할 봄날, 다윗이 궁에 머문 한 번의 나태함이 얼마나 깊은 상처를 남겼는지 일깨워 주는 역사적 현장입니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "요단 동편 암몬 자손의 수도(로마 시대 데가볼리 도시 필라델피아)로, 구약 다윗의 암몬 전투와 아모스·에스겔의 예언에 등장합니다.",
+    "modernInfo": "요르단의 수도 암만(시타델 언덕에 암몬·로마 유적 공존).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "rabbah-v1",
+        "reference": "사무엘하 11:1",
+        "osis": "2Sam.11.1",
+        "translation": "SUMMARY",
+        "eventTitle": "암몬의 수도이자 우리야가 전사한 공성전",
+        "text": "암몬 자손의 수도(현 암만), 우리야가 전사한 공성전 현장"
+      }
+    ]
+  },
+  {
+    "id": "carchemish",
+    "nameKo": "갈그미스",
+    "nameEn": "Carchemish",
+    "aliases": [
+      "카르케미시",
+      "Jerablus"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 36.8297,
+    "lng": 38.015,
+    "elevationNote": "해발 약 350m",
+    "elevationMeters": 350,
+    "scaleCompare": "예루살렘에서 직선 약 617km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "BC 605년 바벨론 느부갓네살이 애굽을 무너뜨리며 세계의 주인이 바뀌었습니다. 하나님은 제국들의 흥망까지 예레미야의 입으로 미리 말씀하셨습니다.",
+    "camera": {
+      "zoom": 10.6,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "유프라테스강 상류 도하 지점의 전략 요새로, 요시야 왕의 므깃도 전사와 바벨론의 유다 포로기 개막을 결정지은 세계사적 전장입니다.",
+    "modernInfo": "튀르키예·시리아 국경 카르카미시(제라블루스) 고고학 유적.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "carchemish-v1",
+        "reference": "예레미야 46:2",
+        "osis": "Jer.46.2",
+        "translation": "SUMMARY",
+        "eventTitle": "고대 근동의 패권이 뒤바뀐 결전지",
+        "text": "유프라테스 상류 요충지, 바벨론이 애굽을 물리쳐 패권이 바뀐 전투지"
+      }
+    ]
+  },
+  {
+    "id": "hamath",
+    "nameKo": "하맛",
+    "nameEn": "Hamath",
+    "aliases": [
+      "하마",
+      "Hama",
+      "하맛 어귀"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 35.1365,
+    "lng": 36.75,
+    "elevationNote": "해발 약 310m",
+    "elevationMeters": 310,
+    "scaleCompare": "예루살렘에서 직선 약 399km (서울~부산 왕복에 버금가는 거리)",
+    "youthInsight": "성경에서 \"하맛 어귀에서 애굽 강까지\"는 하나님이 허락하신 가장 넓은 평화와 회복의 지평선을 뜻합니다.",
+    "camera": {
+      "zoom": 10.6,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "오론테스 강변의 유서 깊은 북시리아 성읍으로, 솔로몬 시대의 북쪽 경계와 에스겔의 회복 환상 경계선에 기준점으로 등장합니다.",
+    "modernInfo": "시리아 하마(오론테스 강의 대형 목조 수차 노리아로 유명).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "hamath-v1",
+        "reference": "열왕기상 8:65",
+        "osis": "1Kgs.8.65",
+        "translation": "SUMMARY",
+        "eventTitle": "약속의 땅 북쪽 경계 기준점 하맛",
+        "text": "오론테스 강변 성읍, 성경에서 약속의 땅 북쪽 경계 기준점"
+      }
+    ]
+  },
+  {
+    "id": "ecbatana",
+    "nameKo": "악메다",
+    "nameEn": "Ecbatana",
+    "aliases": [
+      "하마단",
+      "Hamadan",
+      "메대 도읍"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 34.8065,
+    "lng": 48.5162,
+    "elevationNote": "해발 약 1,850m",
+    "elevationMeters": 1850,
+    "scaleCompare": "예루살렘에서 직선 약 1,279km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "성전 재건이 중단될 위기에 처했을 때, 먼 이란 고원 왕궁 도서관에서 오래된 칙령 하나가 발견되며 하나님의 약속이 다시 움직였습니다.",
+    "camera": {
+      "zoom": 10.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "메대·페르시아 제국의 여름 수도로, 에스라 시대에 다리오 왕의 명으로 성전 재건 칙령 원본이 보관·발견된 고원 도시입니다.",
+    "modernInfo": "이란 서부 하마단(해발 1,850m 자그로스 산맥 고원).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "ecbatana-v1",
+        "reference": "에스라 6:2",
+        "osis": "Ezra.6.2",
+        "translation": "SUMMARY",
+        "eventTitle": "고레스 칙령 두루마리가 발견된 메대 수도",
+        "text": "메대 도읍, 고레스 칙령 두루마리가 발견되어 성전 재건이 재확정된 곳"
+      }
+    ]
+  },
+  {
+    "id": "memphis",
+    "nameKo": "멤피스 (놉)",
+    "nameEn": "Memphis (Noph)",
+    "aliases": [
+      "놉",
+      "Noph",
+      "멘네페르"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 29.8488,
+    "lng": 31.253,
+    "elevationNote": "해발 약 25m",
+    "elevationMeters": 25,
+    "scaleCompare": "예루살렘에서 직선 약 436km (서울~부산 왕복에 버금가는 거리)",
+    "youthInsight": "아프리카 최강의 문화·정치 중심지였지만, 선지자들은 화려한 신전보다 진정한 회개와 하나님께 돌아옴을 외쳤습니다.",
+    "camera": {
+      "zoom": 10.6,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "나일 삼각주 남쪽 꼭짓점에 세워진 고대 애굽 수도로, 구약 성경에서 주로 \"놉\"이라 불리며 이사야·예레미야·에스겔의 예언에 등장합니다.",
+    "modernInfo": "이집트 카이로 남쪽 미트 라히나(람세스 2세 거상 야외 박물관).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "memphis-v1",
+        "reference": "이사야 19:13",
+        "osis": "Isa.19.13",
+        "translation": "SUMMARY",
+        "eventTitle": "피라미드 아래 고대 애굽의 오랜 수도",
+        "text": "고대 애굽의 오랜 수도, 선지자들이 심판과 회개를 선포한 도시"
+      }
+    ]
+  },
+  {
+    "id": "thebes",
+    "nameKo": "테베 (노아몬)",
+    "nameEn": "Thebes (No-Amon)",
+    "aliases": [
+      "노아몬",
+      "룩소르",
+      "No-Amon",
+      "Luxor"
+    ],
+    "region": "exodus-mesopotamia",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 25.7206,
+    "lng": 32.6103,
+    "elevationNote": "해발 약 78m",
+    "elevationMeters": 78,
+    "scaleCompare": "예루살렘에서 직선 약 720km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "누구도 무너지지 않으리라 믿었던 대제국의 수도가 무너진 것처럼, 악과 폭력으로 세운 나라는 영원하지 않음을 나훔은 일깨웁니다.",
+    "camera": {
+      "zoom": 10.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "나일강 상류 양안에 펼쳐진 이집트 신왕국의 수도(성경명 노아몬)로, 앗수르에 함락된 역사를 들어 니느웨 심판의 거울로 인용됩니다.",
+    "modernInfo": "이집트 룩소르(카르나크·룩소르 신전과 왕들의 계곡 유네스코 유산).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "thebes-v1",
+        "reference": "나훔 3:8",
+        "osis": "Nah.3.8",
+        "translation": "SUMMARY",
+        "eventTitle": "나일 상류의 제국 도시 노아몬(테베)",
+        "text": "나일 상류의 강대 도시로, 니느웨 심판의 비유로 언급된 곳"
       }
     ]
   }

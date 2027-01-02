@@ -5,14 +5,22 @@ import { getPlaceById } from './places';
 import { STORY_TOURS, getTourById } from './tours';
 
 describe('story tours integrity', () => {
-  it('defines at least 10 unique youth-focused story tours including split Paul journeys', () => {
-    expect(STORY_TOURS.length).toBeGreaterThanOrEqual(10);
+  it('defines at least 14 unique youth-focused story tours including split Paul journeys and M31 additions', () => {
+    expect(STORY_TOURS.length).toBeGreaterThanOrEqual(14);
     const ids = STORY_TOURS.map((tour) => tour.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toContain('paul-1st-journey');
-    expect(ids).toContain('paul-2nd-journey');
-    expect(ids).toContain('paul-3rd-journey');
-    expect(ids).toContain('paul-voyage-to-rome');
+    for (const id of [
+      'paul-1st-journey',
+      'paul-2nd-journey',
+      'paul-3rd-journey',
+      'paul-voyage-to-rome',
+      'revelation-seven-churches',
+      'jonah-tarshish-nineveh',
+      'jesus-galilee-extended',
+      'ot-prophets-judges',
+    ]) {
+      expect(ids).toContain(id);
+    }
     expect(ids).not.toContain('paul-missionary-journeys');
   });
 
@@ -47,10 +55,16 @@ describe('story tours integrity', () => {
     expect(getTourById('jesus-ministry')?.titleKo).toContain('예수님');
     expect(getTourById('  EXODUS-PROMISED-LAND ')?.id).toBe('exodus-promised-land');
     expect(getTourById('paul-missionary-journeys')?.id).toBe('paul-1st-journey');
-    expect(getTourById('paul-1st-journey')?.steps.length).toBe(8);
-    expect(getTourById('paul-2nd-journey')?.steps.length).toBe(12);
-    expect(getTourById('paul-3rd-journey')?.steps.length).toBe(9);
-    expect(getTourById('paul-voyage-to-rome')?.steps.length).toBe(5);
+    expect(getTourById('exodus-promised-land')?.steps.length).toBe(14);
+    expect(getTourById('david-journey')?.steps.length).toBe(8);
+    expect(getTourById('paul-1st-journey')?.steps.length).toBe(11);
+    expect(getTourById('paul-2nd-journey')?.steps.length).toBe(16);
+    expect(getTourById('paul-3rd-journey')?.steps.length).toBe(16);
+    expect(getTourById('paul-voyage-to-rome')?.steps.length).toBe(12);
+    expect(getTourById('revelation-seven-churches')?.steps.length).toBe(8);
+    expect(getTourById('jonah-tarshish-nineveh')?.steps.length).toBe(4);
+    expect(getTourById('jesus-galilee-extended')?.steps.length).toBe(9);
+    expect(getTourById('ot-prophets-judges')?.steps.length).toBe(8);
     expect(getTourById('non-existent')).toBeUndefined();
     expect(getTourById('')).toBeUndefined();
     expect(getTourById(null)).toBeUndefined();

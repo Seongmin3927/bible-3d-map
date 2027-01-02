@@ -1,7 +1,7 @@
 # OpenBible.info (CC BY 4.0) 성경 지명 확장 카탈로그 (M30 준비본)
 
 > **출처**: [OpenBible.info Bible-Geocoding-Data](https://github.com/openbibleinfo/Bible-Geocoding-Data) (`ancient.jsonl`, **CC BY 4.0**)
-> **상태**: **적용 대기 (`reviewStatus: "draft"`)** — 기존 운영 60곳(`src/data/places/*.json`)과 중복 검사 완료. 사용자 확정 후 M31에서 정식 활성화 예정.
+> **상태**: **M31 정식 반영 완료 (`reviewStatus: "verified"`, 137곳 · 14여정)** — `src/data/places/*.json` 및 `src/data/journeys/tours.json` 병합 완료.
 > **저작권**: `개역개정판(1998)` 본문 미포함 (`SUMMARY` / `KRV` 원칙 준수).
 
 - **추출 후보 총수**: **77곳** (기존 60곳과 합산 시 **137곳**)

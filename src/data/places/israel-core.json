@@ -1731,5 +1731,1120 @@
     ],
     "modernInfo": "오늘날 요르단 마다바 서북쪽 네보산 전망대(모세 기념 교회).",
     "reviewStatus": "verified"
+  },
+  {
+    "id": "megiddo",
+    "nameKo": "므깃도",
+    "nameEn": "Megiddo",
+    "aliases": [
+      "아마겟돈",
+      "텔 므깃도",
+      "Armageddon"
+    ],
+    "region": "israel-core",
+    "era": "both",
+    "category": "city",
+    "lat": 32.5853,
+    "lng": 35.1844,
+    "elevationNote": "해발 약 145m",
+    "elevationMeters": 145,
+    "scaleCompare": "예루살렘에서 직선 약 90km (서울에서 천안~청주 정도 거리)",
+    "youthInsight": "해안길과 산악길이 교차하는 군사 요충지라 수많은 제국이 탐냈던 언덕입니다. 계시록의 \"아마겟돈(하르 므깃도)\"이 바로 이 므깃도 산에서 유래했습니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "이스르엘 평야 서쪽 입구를 내려다보는 다층 텔(언덕 성읍)로, 가나안 시대부터 솔로몬의 병거성과 요시야 왕의 최후 전투까지 성경 역사의 굵직한 장면이 겹쳐 있는 요충지입니다.",
+    "modernInfo": "이스라엘 텔 므깃도 국립공원(유네스코 세계문화유산 · 솔로몬 성문과 지하 수로 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "megiddo-v1",
+        "reference": "열왕기상 9:15",
+        "osis": "1Kgs.9.15",
+        "translation": "SUMMARY",
+        "eventTitle": "솔로몬의 병거성과 이스르엘 평야의 관문",
+        "text": "이스르엘 평야의 전략 요충지, 솔로몬 병거성 · 아마겟돈(계 16:16)의 배경"
+      }
+    ]
+  },
+  {
+    "id": "hazor",
+    "nameKo": "하솔",
+    "nameEn": "Hazor",
+    "aliases": [
+      "텔 하솔",
+      "Tel Hazor"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 33.0183,
+    "lng": 35.5692,
+    "elevationNote": "해발 약 210m",
+    "elevationMeters": 210,
+    "scaleCompare": "예루살렘에서 직선 약 142km (서울에서 대전 정도 거리)",
+    "youthInsight": "북부 가나안 연합의 수도였을 만큼 거대한 도시였지만 여호수아가 말씀대로 순종해 승리를 거둔 현장입니다.",
+    "camera": {
+      "zoom": 11.8,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "갈릴리 북쪽 훌라 계곡 초입에 자리한 고대 가나안 최대 규모의 성읍으로, 여호수아의 북부 정복 전쟁과 솔로몬의 요새 성읍 재건 기록에 함께 등장합니다.",
+    "modernInfo": "이스라엘 텔 하솔 국립공원(유네스코 세계문화유산 · 상하 도시와 지하 수계 터널).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "hazor-v1",
+        "reference": "여호수아 11:10",
+        "osis": "Josh.11.10",
+        "translation": "SUMMARY",
+        "eventTitle": "여호수아가 정복한 가나안 북부 최대 성읍",
+        "text": "갈릴리 북쪽 가나안 최대 성읍, 여호수아 북부 정복 핵심 현장"
+      }
+    ]
+  },
+  {
+    "id": "samaria",
+    "nameKo": "사마리아",
+    "nameEn": "Samaria",
+    "aliases": [
+      "세바스티야",
+      "Sebaste"
+    ],
+    "region": "israel-core",
+    "era": "both",
+    "category": "city",
+    "lat": 32.2761,
+    "lng": 35.195,
+    "elevationNote": "해발 약 430m",
+    "elevationMeters": 430,
+    "scaleCompare": "예루살렘에서 직선 약 56km (서울에서 천안·춘천 가까운 거리)",
+    "youthInsight": "우상과 정치 권력이 교차하던 옛 수도였지만, 사도행전에서는 빌립이 내려가 기쁨과 복음이 폭발하는 첫 이방·혼합 선교지가 됩니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "북이스라엘 왕 오므리가 사방이 트인 언덕을 사들여 세운 수도로, 아합과 이세벨의 바알 숭배 및 엘리사 선지자의 사역, 초대교회 빌립 집사의 전도가 모두 펼쳐진 도시입니다.",
+    "modernInfo": "서안지구 세바스티야(헤롯 시대의 세바스테 원형극장·열주대로 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "samaria-v1",
+        "reference": "열왕기상 16:24",
+        "osis": "1Kgs.16.24",
+        "translation": "SUMMARY",
+        "eventTitle": "오므리가 세운 북이스라엘 수도 사마리아",
+        "text": "북이스라엘 수도, 아합·엘리사 사역 및 사도행전 8장 빌립의 전도 현장"
+      }
+    ]
+  },
+  {
+    "id": "gilgal",
+    "nameKo": "길갈",
+    "nameEn": "Gilgal",
+    "aliases": [
+      "길갈 기념 돌",
+      "Gilgal near Jericho"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 31.8819,
+    "lng": 35.46,
+    "elevationNote": "해저 약 240m",
+    "elevationMeters": -240,
+    "scaleCompare": "예루살렘에서 직선 약 24km (서울에서 수원·판교 정도 거리)",
+    "youthInsight": "광야 40년의 수치를 굴려 버리신 기념비적 베이스캠프입니다. 다음 세대가 \"이 돌들이 무슨 뜻이냐?\" 물을 때 하나님의 기적을 이야기하는 기억의 장소였습니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "여리고 동쪽 요단강변에 위치한 가나안 정복의 첫 진영으로, 열두 지파 기념 돌을 세우고 할례와 유월절을 지킨 뒤 사무엘의 순회 사역지와 사울의 대관식 무대로 쓰였습니다.",
+    "modernInfo": "여리고 인근 요단 계곡 서안(정확한 위치는 텔 일-마브제 등 복수 후보지 논의).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "gilgal-v1",
+        "reference": "여호수아 4:19-20",
+        "osis": "Josh.4.19-Josh.4.20",
+        "translation": "SUMMARY",
+        "eventTitle": "요단강에서 건져 올린 열두 기념 돌",
+        "text": "요단 도하 직후 열두 기념 돌을 세우고 유월절을 지킨 이스라엘 첫 진영"
+      }
+    ]
+  },
+  {
+    "id": "adullam",
+    "nameKo": "아둘람",
+    "nameEn": "Adullam",
+    "aliases": [
+      "아둘람 굴",
+      "Cave of Adullam"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "wilderness",
+    "lat": 31.6517,
+    "lng": 35.0017,
+    "elevationNote": "해발 약 375m",
+    "elevationMeters": 375,
+    "scaleCompare": "예루살렘에서 직선 약 26km (서울에서 인천·용인 정도 거리)",
+    "youthInsight": "환난 당하고 빚지고 마음 원통한 400명이 모여 왕국의 진짜 공동체가 시작된 굴입니다. 가장 약한 자리에서 하나님은 가장 강한 용사들을 길러 내십니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "유다 산지와 블레셋 평야 사이 쉐펠라(구릉지) 엘라 골짜기 남쪽에 있는 동굴 요새로, 사울을 피한 다윗이 가족과 400명의 무리를 맞아 공동체를 세운 현장입니다.",
+    "modernInfo": "이스라엘 아둘람-프랑스 자연공원 내 호르바트 아둘람 언덕 및 석회암 동굴군.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "adullam-v1",
+        "reference": "사무엘상 22:1-2",
+        "osis": "1Sam.22.1-1Sam.22.2",
+        "translation": "SUMMARY",
+        "eventTitle": "상처 입은 이들이 모인 다윗의 피난처",
+        "text": "사울을 피한 다윗이 굴에 머물며 환난 당한 자들의 공동체를 이룬 곳"
+      }
+    ]
+  },
+  {
+    "id": "gibeon",
+    "nameKo": "기브온",
+    "nameEn": "Gibeon",
+    "aliases": [
+      "엘-지브",
+      "el-Jib"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 31.8475,
+    "lng": 35.1834,
+    "elevationNote": "해발 약 760m",
+    "elevationMeters": 760,
+    "scaleCompare": "예루살렘에서 직선 약 9km (서울 시청에서 강남역까지 거리)",
+    "youthInsight": "솔로몬이 번제 천 마리를 드리고 부와 장수가 아닌 \"듣는 마음\"을 구했던 산당 성읍입니다. 리더십의 출발이 무엇인지 보여주는 자리입니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "예루살렘 북서쪽 산지의 큰 성읍으로, 여호수아가 아모리 연합군과 맞선 전투와 솔로몬 왕의 일천번제 및 지혜의 기도가 이루어진 역사적 현장입니다.",
+    "modernInfo": "서안지구 엘-지브(거대한 암반 원형 물저장고와 히브리어 기브온 손잡이 출토지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "gibeon-v1",
+        "reference": "여호수아 10:12",
+        "osis": "Josh.10.12",
+        "translation": "SUMMARY",
+        "eventTitle": "여호수아의 전투와 솔로몬의 지혜 간구",
+        "text": "해가 머문 전투와 솔로몬이 일천번제 후 지혜를 구한 산당 성읍"
+      }
+    ]
+  },
+  {
+    "id": "mizpah",
+    "nameKo": "미스바",
+    "nameEn": "Mizpah",
+    "aliases": [
+      "텔 엔-나스베",
+      "Tell en-Nasbeh"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 31.8851,
+    "lng": 35.2164,
+    "elevationNote": "해발 약 810m",
+    "elevationMeters": 810,
+    "scaleCompare": "예루살렘에서 직선 약 12km (서울에서 수원·판교 정도 거리)",
+    "youthInsight": "군사 전략보다 먼저 물을 붓고 금식하며 하나님께 돌아선 영적 부흥의 현장이자 \"에벤에셀(여기까지 도우셨다)\" 승리의 출발점입니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "예루살렘 북쪽 베냐민 지파 산지 요충지로, 사무엘이 온 이스라엘을 모아 회개 기도를 인도하고 사울이 제비뽑혀 왕으로 세워진 곳입니다.",
+    "modernInfo": "이스라엘·서안지구 경계 인근 텔 엔-나스베(네비 사무엘 설과 병존).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "mizpah-v1",
+        "reference": "사무엘상 7:5-6",
+        "osis": "1Sam.7.5-1Sam.7.6",
+        "translation": "SUMMARY",
+        "eventTitle": "사무엘의 미스바 회개 대성회",
+        "text": "사무엘이 온 이스라엘을 모아 회개 대성회를 연 베냐민 산지 성읍"
+      }
+    ]
+  },
+  {
+    "id": "aphek",
+    "nameKo": "아벡",
+    "nameEn": "Aphek",
+    "aliases": [
+      "안디바드리",
+      "Antipatris",
+      "텔 아벡"
+    ],
+    "region": "israel-core",
+    "era": "both",
+    "category": "city",
+    "lat": 32.105,
+    "lng": 34.9304,
+    "elevationNote": "해발 약 35m",
+    "elevationMeters": 35,
+    "scaleCompare": "예루살렘에서 직선 약 46km (서울에서 천안·춘천 가까운 거리)",
+    "youthInsight": "구약에서는 언약궤를 부적처럼 여겼다 빼앗긴 아픔의 터였지만, 신약에서는 바울이 로마 군사의 호위를 받으며 밤길을 통과한 길목입니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "샤론 평야와 산지가 만나는 야르콘강 발원지 요충지로, 구약 블레셋 전쟁과 신약 헤롯이 세운 안디바드리 역참 도시가 겹쳐 있습니다.",
+    "modernInfo": "이스라엘 야르콘 국립공원(텔 아벡 · 오스만 시대 요새와 로마 도로 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "aphek-v1",
+        "reference": "사무엘상 4:1",
+        "osis": "1Sam.4.1",
+        "translation": "SUMMARY",
+        "eventTitle": "언약궤 전쟁 현장과 로마 길 안디바드리",
+        "text": "해안길 요충지, 언약궤 탈취 전쟁 현장 · 신약 안디바드리(행 23:31)"
+      }
+    ]
+  },
+  {
+    "id": "tyre",
+    "nameKo": "두로",
+    "nameEn": "Tyre",
+    "aliases": [
+      "티르",
+      "Tyros"
+    ],
+    "region": "israel-core",
+    "era": "both",
+    "category": "city",
+    "lat": 33.2708,
+    "lng": 35.1961,
+    "elevationNote": "해발 약 12m",
+    "elevationMeters": 12,
+    "scaleCompare": "예루살렘에서 직선 약 166km (서울에서 대구 가까운 거리)",
+    "youthInsight": "솔로몬 성전 백향목을 보내 준 부강한 항구이자, 예수님이 유대 경계를 넘어 이방 여인의 겸손한 믿음을 칭찬하신 열린 은혜의 무대입니다.",
+    "camera": {
+      "zoom": 11.6,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "지중해 동쪽 연안의 대표적인 페니키아 해상 무역 도시로, 구약의 솔로몬 성전 건축 교역과 신약 예수님의 이방 사역 및 바울 3차 귀환 방문이 모두 이어집니다.",
+    "modernInfo": "레바논 남부 수르(유네스코 세계문화유산 · 로마 시대 개선문과 히포드롬 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "tyre-v1",
+        "reference": "마가복음 7:24",
+        "osis": "Mark.7.24",
+        "translation": "SUMMARY",
+        "eventTitle": "페니키아 무역항과 수로보니게 여인의 믿음",
+        "text": "페니키아 무역 항구, 히람 왕의 백향목 지원 · 예수님 수로보니게 여인 치유"
+      }
+    ]
+  },
+  {
+    "id": "sidon",
+    "nameKo": "시돈",
+    "nameEn": "Sidon",
+    "aliases": [
+      "사이다",
+      "Saida"
+    ],
+    "region": "israel-core",
+    "era": "both",
+    "category": "city",
+    "lat": 33.561,
+    "lng": 35.3719,
+    "elevationNote": "해발 약 15m",
+    "elevationMeters": 15,
+    "scaleCompare": "예루살렘에서 직선 약 199km (서울에서 대구 가까운 거리)",
+    "youthInsight": "죄수의 몸으로 압송되던 첫 정박지에서 백부장 율리오의 허락으로 친구들을 만나 대접을 받았습니다. 험한 항해 전 하나님이 예비하신 작은 쉼표였습니다.",
+    "camera": {
+      "zoom": 11.6,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "두로 북쪽의 유서 깊은 페니키아 항구 도시로, 구약 선지서와 복음서에 자주 언급되며 바울이 로마 압송 항해 첫날 들러 성도들의 환대를 받았습니다.",
+    "modernInfo": "레바논 남부 사이다(고대 페니키아 항구와 바다 성채 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "sidon-v1",
+        "reference": "사도행전 27:3",
+        "osis": "Acts.27.3",
+        "translation": "SUMMARY",
+        "eventTitle": "로마 압송 중 바울이 위로를 받은 첫 항구",
+        "text": "페니키아 고대 항구, 바울의 로마 압송 항해 첫 기항지"
+      }
+    ]
+  },
+  {
+    "id": "zarephath",
+    "nameKo": "사르밧",
+    "nameEn": "Zarephath",
+    "aliases": [
+      "사르밧 과부",
+      "Sarepta"
+    ],
+    "region": "israel-core",
+    "era": "both",
+    "category": "city",
+    "lat": 33.4642,
+    "lng": 35.2951,
+    "elevationNote": "해발 약 25m",
+    "elevationMeters": 25,
+    "scaleCompare": "예루살렘에서 직선 약 188km (서울에서 대구 가까운 거리)",
+    "youthInsight": "마지막 한 줌의 가루를 나눈 이방 여인의 순종이 3년 반의 기근을 이기는 기적이 되었습니다. 예수님도 누가복음 4장에서 이 은혜를 인용하셨습니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "두로와 시돈 사이 지중해 해안의 이방 마을로, 북이스라엘 가뭄 때 엘리야 선지자가 보내져 마르지 않는 가루통과 기름병 기적 및 아들의 부활이 일어난 곳입니다.",
+    "modernInfo": "레바논 남부 사라판드(고대 페니키아 항구 사렙타 발굴지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "zarephath-v1",
+        "reference": "열왕기상 17:9",
+        "osis": "1Kgs.17.9",
+        "translation": "SUMMARY",
+        "eventTitle": "가뭄 속 사르밧 과부의 기적",
+        "text": "가뭄 속 엘리야가 과부의 가루통과 기름병 기적을 행한 이방 마을"
+      }
+    ]
+  },
+  {
+    "id": "ashdod",
+    "nameKo": "아스돗",
+    "nameEn": "Ashdod",
+    "aliases": [
+      "아소도",
+      "Azotus"
+    ],
+    "region": "israel-core",
+    "era": "both",
+    "category": "city",
+    "lat": 31.7572,
+    "lng": 34.6578,
+    "elevationNote": "해발 약 30m",
+    "elevationMeters": 30,
+    "scaleCompare": "예루살렘에서 직선 약 55km (서울에서 천안·춘천 가까운 거리)",
+    "youthInsight": "구약에서는 다곤 우상이 언약궤 앞에 엎드러졌던 도시가, 신약에서는 성령께 이끌린 빌립이 도착해 복음을 전하는 아소도로 바뀝니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "블레셋 5대 도시 중 하나로, 언약궤가 놓였다가 다곤 신상이 무너진 사건의 무대이며 신약에서는 빌립이 에디오피아 내시를 만난 뒤 전도하러 들른 아소도입니다.",
+    "modernInfo": "이스라엘 남부 해안 아슈도드 인근 텔 아슈도드 유적.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "ashdod-v1",
+        "reference": "사무엘상 5:1",
+        "osis": "1Sam.5.1",
+        "translation": "SUMMARY",
+        "eventTitle": "다곤 신당과 빌립의 복음 전도",
+        "text": "블레셋 5대 도시, 다곤 신당 사건 · 빌립이 에디오피아 내시 후 도착한 곳(행 8:40)"
+      }
+    ]
+  },
+  {
+    "id": "ashkelon",
+    "nameKo": "아스글론",
+    "nameEn": "Ashkelon",
+    "aliases": [
+      "아스글론 국립공원",
+      "Ascalon"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 31.6639,
+    "lng": 34.5458,
+    "elevationNote": "해발 약 22m",
+    "elevationMeters": 22,
+    "scaleCompare": "예루살렘에서 직선 약 66km (서울에서 천안·춘천 가까운 거리)",
+    "youthInsight": "해변과 고대 진흙 벽돌 아치가 공존하는 항구 성읍으로, 사사 시대와 선지자들의 예언 속에 역사의 흥망을 증언하는 도시입니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "블레셋 5대 해안 도시 가운데 가장 큰 항구 성읍 중 하나로, 삼손의 사사기 기록과 다윗의 애가(삼하 1:20) 및 스바냐의 예언에 등장합니다.",
+    "modernInfo": "이스라엘 텔 아스글론 국립공원(청동기 진흙 벽돌 아치 성문 보존).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "ashkelon-v1",
+        "reference": "사사기 14:19",
+        "osis": "Judg.14.19",
+        "translation": "SUMMARY",
+        "eventTitle": "블레셋 해안 요새 아스글론",
+        "text": "블레셋 5대 해안 성읍, 삼손과 다윗의 애가에 등장"
+      }
+    ]
+  },
+  {
+    "id": "ekron",
+    "nameKo": "에그론",
+    "nameEn": "Ekron",
+    "aliases": [
+      "텔 미크네",
+      "Tel Miqne"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 31.7775,
+    "lng": 34.8519,
+    "elevationNote": "해발 약 68m",
+    "elevationMeters": 68,
+    "scaleCompare": "예루살렘에서 직선 약 36km (서울에서 인천·용인 정도 거리)",
+    "youthInsight": "고고학 발굴로 수백 기의 올리브 압착기가 쏟아진 고대 산업도시로, 성경의 블레셋 5대 방백 도시가 실제 역사였음을 생생하게 입증합니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "블레셋 5대 도시 중 최북단 내륙 성읍으로, 아스돗과 가드를 거친 언약궤가 유다 벳세메스로 돌아가기 직전 머물렀던 곳입니다.",
+    "modernInfo": "이스라엘 텔 미크네(고대 에그론 비문과 올리브 압착 유적 출토지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "ekron-v1",
+        "reference": "사무엘상 5:10",
+        "osis": "1Sam.5.10",
+        "translation": "SUMMARY",
+        "eventTitle": "올리브유 산업 중심지 블레셋 에그론",
+        "text": "블레셋 내륙 최북단 방백 도시, 언약궤 이동 경로"
+      }
+    ]
+  },
+  {
+    "id": "gath",
+    "nameKo": "가드",
+    "nameEn": "Gath",
+    "aliases": [
+      "텔 에스-사피",
+      "Tell es-Safi",
+      "골리앗의 고향"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 31.6997,
+    "lng": 34.8469,
+    "elevationNote": "해발 약 195m",
+    "elevationMeters": 195,
+    "scaleCompare": "예루살렘에서 직선 약 38km (서울에서 인천·용인 정도 거리)",
+    "youthInsight": "소년 다윗이 물리친 거인 골리앗의 고향이며, 훗날 사울을 피해 숨어 미친 체해야 했던 다윗이 시편 56편의 눈물 기도를 남긴 자리입니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "쉐펠라(구릉지)와 블레셋 평야 경계에 솟은 블레셋 최대 성읍으로, 골리앗과 아기스 왕 이야기가 펼쳐지며 시글락을 받은 다윗의 망명 무대입니다.",
+    "modernInfo": "이스라엘 텔 에스-사피 국립공원(골리앗 이름 어원 관련 도편 출토지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "gath-v1",
+        "reference": "사무엘상 17:4",
+        "osis": "1Sam.17.4",
+        "translation": "SUMMARY",
+        "eventTitle": "골리앗의 고향이자 다윗의 망명지 가드",
+        "text": "골리앗의 고향이자 다윗이 잠시 망명했던 블레셋 도시(텔 에스 사피)"
+      }
+    ]
+  },
+  {
+    "id": "beth-shemesh",
+    "nameKo": "벳세메스",
+    "nameEn": "Beth-shemesh",
+    "aliases": [
+      "태양의 집",
+      "텔 벳세메스"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 31.7506,
+    "lng": 34.9747,
+    "elevationNote": "해발 약 230m",
+    "elevationMeters": 230,
+    "scaleCompare": "예루살렘에서 직선 약 25km (서울에서 인천·용인 정도 거리)",
+    "youthInsight": "블레셋 땅에서 젖 나는 암소 두 마리가 좌우로 치우치지 않고 곧장 걸어와 밀 베는 들판에 닿은 감격의 현장입니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "유다 산지와 블레셋 평야를 잇는 소렉 골짜기 어귀 성읍으로, 블레셋이 돌려보낸 언약궤가 처음 도착해 번제가 드려졌던 레위 성읍입니다.",
+    "modernInfo": "이스라엘 텔 벳세메스(현대 베이트 셰메시 서쪽 발굴지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "beth-shemesh-v1",
+        "reference": "사무엘상 6:12-13",
+        "osis": "1Sam.6.12-1Sam.6.13",
+        "translation": "SUMMARY",
+        "eventTitle": "소렉 골짜기를 따라 돌아온 언약궤",
+        "text": "블레셋에서 돌려보낸 언약궤가 소렉 골짜기를 따라 도착한 마을"
+      }
+    ]
+  },
+  {
+    "id": "beth-shan",
+    "nameKo": "벳산",
+    "nameEn": "Beth-shan",
+    "aliases": [
+      "스기돌",
+      "Scythopolis",
+      "벳스안"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 32.5036,
+    "lng": 35.5031,
+    "elevationNote": "해저 약 115m",
+    "elevationMeters": -115,
+    "scaleCompare": "예루살렘에서 직선 약 85km (서울에서 천안~청주 정도 거리)",
+    "youthInsight": "이스르엘 평야와 요단 계곡이 만나는 요충지였지만 사울 왕이 쓰러진 뒤 성벽에 걸린 슬픈 역사를 간직하고, 로마 시대에는 데가볼리 대도시가 되었습니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "길보아산 동쪽 기슭, 이스르엘 평야가 요단 계곡으로 떨어지는 관문에 자리한 고대 성읍으로 사울 왕 전사 기사와 신약 데가볼리(스키토폴리스) 배경입니다.",
+    "modernInfo": "이스라엘 베이트 셰안 국립공원(로마 원형극장·목욕탕·열주대로 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "beth-shan-v1",
+        "reference": "사무엘상 31:10",
+        "osis": "1Sam.31.10",
+        "translation": "SUMMARY",
+        "eventTitle": "사울 왕의 비극과 요단 교차로 벳산",
+        "text": "사울 왕과 아들들의 시신이 성벽에 매달린 요단 계곡 교차로 성읍"
+      }
+    ]
+  },
+  {
+    "id": "jezreel",
+    "nameKo": "이스르엘",
+    "nameEn": "Jezreel",
+    "aliases": [
+      "텔 이스르엘",
+      "Tel Yizreel"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 32.5579,
+    "lng": 35.328,
+    "elevationNote": "해발 약 100m",
+    "elevationMeters": 100,
+    "scaleCompare": "예루살렘에서 직선 약 87km (서울에서 천안~청주 정도 거리)",
+    "youthInsight": "조상의 땅을 지키려던 평범한 시민 나봇의 용기와, 권력의 탐욕을 놓치지 않고 꾸짖으신 하나님의 공의가 맞부딪힌 자리입니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "갈멜산에서 달려온 엘리야가 비를 기다리던 왕궁 성읍이자, 아합과 이세벨이 나봇의 포도원을 빼앗고 훗날 예후의 심판이 집행된 곳입니다.",
+    "modernInfo": "이스라엘 텔 이스르엘(이스르엘 평야가 한눈에 내려다보이는 언덕).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "jezreel-v1",
+        "reference": "열왕기상 21:1",
+        "osis": "1Kgs.21.1",
+        "translation": "SUMMARY",
+        "eventTitle": "아합의 겨울 궁전과 나봇의 포도원",
+        "text": "아합의 겨울 궁전과 나봇의 포도원이 있던 북이스라엘 평야 성읍"
+      }
+    ]
+  },
+  {
+    "id": "shunem",
+    "nameKo": "수넴",
+    "nameEn": "Shunem",
+    "aliases": [
+      "솔렘",
+      "Sulam"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 32.6056,
+    "lng": 35.3343,
+    "elevationNote": "해발 약 120m",
+    "elevationMeters": 120,
+    "scaleCompare": "예루살렘에서 직선 약 93km (서울에서 천안~청주 정도 거리)",
+    "youthInsight": "지나가는 선지자를 위해 옥상에 작은 방 하나를 내어 준 가정의 섬김이, 결국 죽은 아들을 다시 품에 안는 놀라운 은혜로 이어졌습니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "이스르엘 평야 북쪽 모레 산 기슭의 작은 마을로, 엘리사 선지자를 극진히 섬긴 수넴 여인의 가정과 아이가 살아난 기적이 기록되어 있습니다.",
+    "modernInfo": "이스라엘 북부 술람 마을 일대.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "shunem-v1",
+        "reference": "열왕기하 4:8",
+        "osis": "2Kgs.4.8",
+        "translation": "SUMMARY",
+        "eventTitle": "수넴 여인의 환대와 생명 회복의 기적",
+        "text": "엘리사가 수넴 여인의 아들을 살린 이스르엘 평야 북쪽 마을"
+      }
+    ]
+  },
+  {
+    "id": "endor",
+    "nameKo": "엔돌",
+    "nameEn": "Endor",
+    "aliases": [
+      "인두르",
+      "En-dor"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 32.6436,
+    "lng": 35.3902,
+    "elevationNote": "해발 약 140m",
+    "elevationMeters": 140,
+    "scaleCompare": "예루살렘에서 직선 약 98km (서울에서 천안~청주 정도 거리)",
+    "youthInsight": "하나님의 음성이 끊기자 어두운 밤길에 잘못된 해답을 찾아 나섰던 사울의 흔적은, 위기 때 누구에게 의지해야 하는지 조용히 묻습니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "다볼산 남쪽, 이스르엘 평야 북동쪽 비탈에 자리한 옛 마을로, 블레셋과의 최후 결전을 앞둔 사울 왕이 밤에 찾아갔던 곳입니다.",
+    "modernInfo": "이스라엘 인두르 옛 마을 터(다볼산과 모레 산 사이).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "endor-v1",
+        "reference": "사무엘상 28:7",
+        "osis": "1Sam.28.7",
+        "translation": "SUMMARY",
+        "eventTitle": "길보아 전투 전야 사울의 마지막 밤",
+        "text": "사울이 길보아 전투 전날 밤 신접한 여인을 찾았던 마을"
+      }
+    ]
+  },
+  {
+    "id": "mount-gilboa",
+    "nameKo": "길보아산",
+    "nameEn": "Mount Gilboa",
+    "aliases": [
+      "길보아 산악 능선",
+      "Har Gilboa"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "mountain",
+    "lat": 32.4339,
+    "lng": 35.4144,
+    "elevationNote": "해발 약 495m",
+    "elevationMeters": 495,
+    "scaleCompare": "예루살렘에서 직선 약 75km (서울에서 천안~청주 정도 거리)",
+    "youthInsight": "다윗이 \"이슬도 비도 내리지 말라\"고 슬피 노래한 산입니다. 친구 요나단을 향한 깊은 사랑과 하나님의 기름 부음 받은 자를 향한 존중이 묻어납니다.",
+    "camera": {
+      "zoom": 11.8,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "이스르엘 평야 동남쪽을 병풍처럼 두르는 석회암 능선으로, 기드온의 진영 근처이자 사울과 세 아들이 전사한 비극의 무대입니다.",
+    "modernInfo": "이스라엘 길보아 자연보호구역(봄철 야생 길보아 붓꽃 자생지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "mount-gilboa-v1",
+        "reference": "사무엘상 31:1",
+        "osis": "1Sam.31.1",
+        "translation": "SUMMARY",
+        "eventTitle": "사울과 요나단의 최후와 다윗의 애가",
+        "text": "사울과 요나단이 블레셋과의 전투에서 전사한 산악 능선"
+      }
+    ]
+  },
+  {
+    "id": "mount-gerizim",
+    "nameKo": "그리심산",
+    "nameEn": "Mount Gerizim",
+    "aliases": [
+      "축복의 산",
+      "Har Gerizim"
+    ],
+    "region": "israel-core",
+    "era": "both",
+    "category": "mountain",
+    "lat": 32.1994,
+    "lng": 35.2728,
+    "elevationNote": "해발 약 881m",
+    "elevationMeters": 881,
+    "scaleCompare": "예루살렘에서 직선 약 47km (서울에서 천안·춘천 가까운 거리)",
+    "youthInsight": "에발산과 마주 보며 울리는 천연 원형극장 지형입니다. 예수님은 사마리아 여인에게 \"이 산도 아니고 예루살렘도 아닌, 영과 진리로 예배할 때\"를 선포하셨습니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "세겜 남쪽에 솟은 해발 881m의 산으로, 이스라엘 열두 지파 중 여섯 지파가 축복을 선포했고 신약 시대 사마리아인 예배의 중심지로 언급됩니다.",
+    "modernInfo": "서안지구 나블루스 남쪽 하르 게리짐(사마리아 공동체 거주지 및 고대 성소 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "mount-gerizim-v1",
+        "reference": "신명기 27:12",
+        "osis": "Deut.27.12",
+        "translation": "SUMMARY",
+        "eventTitle": "세겜 맞은편 축복을 선포한 그리심산",
+        "text": "세겜 남쪽 축복의 산 · 사마리아 여인이 예배 장소로 언급(요 4:20)"
+      }
+    ]
+  },
+  {
+    "id": "mount-ebal",
+    "nameKo": "에발산",
+    "nameEn": "Mount Ebal",
+    "aliases": [
+      "에발산 제단",
+      "Har Ebal"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "mountain",
+    "lat": 32.234,
+    "lng": 35.2733,
+    "elevationNote": "해발 약 940m",
+    "elevationMeters": 940,
+    "scaleCompare": "예루살렘에서 직선 약 51km (서울에서 천안·춘천 가까운 거리)",
+    "youthInsight": "저주가 선포되던 그 산에 여호수아는 제일 먼저 하나님께 제단을 쌓고 율법을 돌에 새겼습니다. 하나님의 경고가 오히려 회복과 언약의 출발이 됩니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "세겜 북쪽에 마주 선 해발 940m의 높은 산으로, 가나안 입성 직후 여호수아가 돌 제단을 쌓고 율법의 말씀을 낭독한 현장입니다.",
+    "modernInfo": "서안지구 나블루스 북쪽 자발 에발(이스라엘 정착기 돌 제단 후보지 발굴).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "mount-ebal-v1",
+        "reference": "여호수아 8:30",
+        "osis": "Josh.8.30",
+        "translation": "SUMMARY",
+        "eventTitle": "저주의 산 위에 세운 순종의 제단",
+        "text": "세겜 북쪽 저주의 산, 여호수아가 율법비를 새기고 제단을 쌓은 곳"
+      }
+    ]
+  },
+  {
+    "id": "nain",
+    "nameKo": "나인",
+    "nameEn": "Nain",
+    "aliases": [
+      "네인",
+      "Nein"
+    ],
+    "region": "israel-core",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 32.6307,
+    "lng": 35.3501,
+    "elevationNote": "해발 약 215m",
+    "elevationMeters": 215,
+    "scaleCompare": "예루살렘에서 직선 약 96km (서울에서 천안~청주 정도 거리)",
+    "youthInsight": "장례 행렬과 생명의 행렬이 성문 앞에서 정면으로 만났을 때, 아무도 청하지 않았지만 주님이 먼저 불쌍히 여기시고 관에 손을 대셨습니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "나사렛에서 남동쪽 모레 산 기슭의 작은 마을로, 예수님이 외아들을 잃어 우는 과부를 위로하시며 청년을 일으키신 감동적인 기적의 무대입니다.",
+    "modernInfo": "이스라엘 북부 네인 마을(작은 기념 교회 위치).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "nain-v1",
+        "reference": "누가복음 7:11-15",
+        "osis": "Luke.7.11-Luke.7.15",
+        "translation": "SUMMARY",
+        "eventTitle": "나인 성 과부의 아들을 살리신 예수님",
+        "text": "예수님이 과부의 외아들을 살리신 갈릴리 남쪽 작은 마을"
+      }
+    ]
+  },
+  {
+    "id": "magdala",
+    "nameKo": "막달라",
+    "nameEn": "Magdala",
+    "aliases": [
+      "막달라 마리아",
+      "타리케아",
+      "Migdal"
+    ],
+    "region": "israel-core",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 32.8271,
+    "lng": 35.5136,
+    "elevationNote": "해저 약 205m",
+    "elevationMeters": -205,
+    "scaleCompare": "예루살렘에서 직선 약 120km (서울에서 대전 정도 거리)",
+    "youthInsight": "생선 염장과 무역이 활발했던 번화한 호숫가 마을입니다. 부활하신 예수님을 가장 먼저 만나 증언한 막달라 마리아의 고향입니다.",
+    "camera": {
+      "zoom": 12.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "디베랴 북쪽 갈릴리 서안에 있던 부유한 어업 도시로, 1세기 회당과 메노라가 새겨진 돌이 발견되어 예수님 시대의 회당 문화를 생생하게 보여줍니다.",
+    "modernInfo": "이스라엘 미그달 발굴지(1세기 회당 및 모자이크 유적 보존).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "magdala-v1",
+        "reference": "누가복음 8:2",
+        "osis": "Luke.8.2",
+        "translation": "SUMMARY",
+        "eventTitle": "갈릴리 서안의 어업 도시 막달라",
+        "text": "막달라 마리아의 고향, 갈릴리 서안의 번화한 어업 도시"
+      }
+    ]
+  },
+  {
+    "id": "bethsaida",
+    "nameKo": "벳새다",
+    "nameEn": "Bethsaida",
+    "aliases": [
+      "어부의 집",
+      "Bethsaida-Julias"
+    ],
+    "region": "israel-core",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 32.9104,
+    "lng": 35.631,
+    "elevationNote": "해저 약 200m",
+    "elevationMeters": -200,
+    "scaleCompare": "예루살렘에서 직선 약 131km (서울에서 대전 정도 거리)",
+    "youthInsight": "예수님의 첫 제자 세 명이 자란 어촌이며, 주님이 오병이어의 기적과 시각장애인의 단계적 치유를 행하시며 제자들의 믿음을 키우신 곳입니다.",
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "갈릴리 바다 북동쪽 요단강 유입구 인근의 어촌으로, 벳새다 들판의 기적과 제자들의 출신지로 복음서에 자주 등장합니다.",
+    "modernInfo": "이스라엘 갈릴리 북동쪽(에트-텔 및 엘-아라지 두 유력 후보지 발굴 진행).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "bethsaida-v1",
+        "reference": "요한복음 1:44",
+        "osis": "John.1.44",
+        "translation": "SUMMARY",
+        "eventTitle": "베드로·안드레·빌립의 고향 벳새다",
+        "text": "베드로·안드레·빌립의 고향이자 시각장애인 치유 현장"
+      }
+    ]
+  },
+  {
+    "id": "chorazin",
+    "nameKo": "고라신",
+    "nameEn": "Chorazin",
+    "aliases": [
+      "코라짐",
+      "Korazim"
+    ],
+    "region": "israel-core",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 32.9114,
+    "lng": 35.5639,
+    "elevationNote": "해발 약 25m",
+    "elevationMeters": 25,
+    "scaleCompare": "예루살렘에서 직선 약 130km (서울에서 대전 정도 거리)",
+    "youthInsight": "가버나움·벳새다와 불과 수 km 거리에서 수많은 말씀을 직접 들었던 마을입니다. \"아는 것\"과 \"마음을 돌이키는 것\"의 차이를 조용히 되묻게 합니다.",
+    "camera": {
+      "zoom": 12.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "갈릴리 북쪽 현무암 언덕 위에 세워진 유대 마을로, 예수님이 가버나움·벳새다와 함께 가장 많은 권능을 베푸셨으나 회개하지 않아 안타까워하신 곳입니다.",
+    "modernInfo": "이스라엘 코라짐 국립공원(검은 현무암 회당과 모세의 자리 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "chorazin-v1",
+        "reference": "마태복음 11:21",
+        "osis": "Matt.11.21",
+        "translation": "SUMMARY",
+        "eventTitle": "복음 삼각지대의 현무암 마을 고라신",
+        "text": "가버나움·벳새다와 함께 복음 삼각지대를 이룬 갈릴리 북쪽 현무암 마을"
+      }
+    ]
+  },
+  {
+    "id": "bethany",
+    "nameKo": "베다니",
+    "nameEn": "Bethany",
+    "aliases": [
+      "엘-아자리야",
+      "al-Eizariya"
+    ],
+    "region": "israel-core",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 31.7717,
+    "lng": 35.2559,
+    "elevationNote": "해발 약 685m",
+    "elevationMeters": 685,
+    "scaleCompare": "예루살렘 바로 인근 (서울 도심 한 블록~여의도 왕복 거리)",
+    "youthInsight": "치열한 예루살렘 마지막 주간마다 예수님이 밤에 걸어 넘어와 쉬시고 사랑하던 가정이 있던 곳입니다. 향유 옥합이 깨어지고 \"나는 부활이요 생명이니\"가 선포되었습니다.",
+    "camera": {
+      "zoom": 12.6,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "예루살렘 감람산 동쪽 사면에 자리한 작은 마을로, 마르다·마리아·나사로 남매의 집, 나사로의 부활, 옥합 헌신과 승천의 지리적 배경입니다.",
+    "modernInfo": "서안지구 알-아자리야(아랍어 이름 자체가 \"나사로의 곳\"을 뜻함).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "bethany-v1",
+        "reference": "요한복음 11:1",
+        "osis": "John.11.1",
+        "translation": "SUMMARY",
+        "eventTitle": "나사로의 부활과 감람산 동편의 쉼터",
+        "text": "감람산 동편 나사로·마르다·마리아의 마을, 부활과 승천의 무대"
+      }
+    ]
+  },
+  {
+    "id": "lydda",
+    "nameKo": "룻다",
+    "nameEn": "Lydda (Lod)",
+    "aliases": [
+      "로드",
+      "Lod"
+    ],
+    "region": "israel-core",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 31.95,
+    "lng": 34.9,
+    "elevationNote": "해발 약 55m",
+    "elevationMeters": 55,
+    "scaleCompare": "예루살렘에서 직선 약 37km (서울에서 인천·용인 정도 거리)",
+    "youthInsight": "8년 동안 침상에 매여 있던 애니아의 치유를 본 샤론 평야 사람들이 모두 주께 돌아오며, 초대교회 복음이 예루살렘을 넘어 해안 평야로 확산되었습니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "예루살렘과 욥바를 잇는 해안 길목의 성읍으로, 사도 베드로가 순회 사역 중 애니아를 일으키고 욥바로 불려 간 현장입니다.",
+    "modernInfo": "이스라엘 로드(벤구리온 국제공항 인근 역사 도시).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "lydda-v1",
+        "reference": "사도행전 9:32-35",
+        "osis": "Acts.9.32-Acts.9.35",
+        "translation": "SUMMARY",
+        "eventTitle": "애니아 치유와 샤론 평야의 회심",
+        "text": "베드로가 8년간 중풍으로 누운 애니아를 일으킨 해안 평야 성읍"
+      }
+    ]
+  },
+  {
+    "id": "peniel",
+    "nameKo": "브니엘",
+    "nameEn": "Peniel (Penuel)",
+    "aliases": [
+      "브누엘",
+      "Penuel"
+    ],
+    "region": "israel-core",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 32.187,
+    "lng": 35.6921,
+    "elevationNote": "해저 약 20m",
+    "elevationMeters": -20,
+    "scaleCompare": "예루살렘에서 직선 약 63km (서울에서 천안·춘천 가까운 거리)",
+    "youthInsight": "두려운 형 에서와의 만남 전날 밤 홀로 남아 씨름하던 야곱이, 환도뼈가 위골된 채로 \"하나님의 얼굴을 보았다\" 고백하며 새 이름 이스라엘을 얻었습니다.",
+    "camera": {
+      "zoom": 12,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "요단 동편 얍복강(자르카강) 협곡 굽이의 나루터 성읍으로, 족장 야곱의 씨름 사건과 훗날 북이스라엘 여로보암 왕의 성읍 재건이 기록된 곳입니다.",
+    "modernInfo": "요르단 툴룰 에드-다하브(자르카강 유역 고대 언덕 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "peniel-v1",
+        "reference": "창세기 32:30",
+        "osis": "Gen.32.30",
+        "translation": "SUMMARY",
+        "eventTitle": "얍복강 나루터, 이스라엘이라는 새 이름",
+        "text": "얍복강 나루터, 야곱이 하나님과 씨름 후 '이스라엘' 이름을 받은 곳"
+      }
+    ]
   }
 ]

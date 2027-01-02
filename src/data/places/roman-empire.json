@@ -3,7 +3,10 @@
     "id": "damascus",
     "nameKo": "다메섹",
     "nameEn": "Damascus",
-    "aliases": ["다마스쿠스", "Damaskos"],
+    "aliases": [
+      "다마스쿠스",
+      "Damaskos"
+    ],
     "region": "roman-empire",
     "era": "both",
     "category": "city",
@@ -13,7 +16,11 @@
     "elevationMeters": 690,
     "scaleCompare": "예루살렘에서 북동쪽 직선 약 220km (서울~대구 가까운 거리)",
     "youthInsight": "그리스도인을 체포하러 먼 사막 길을 달려오던 사울이 정오 태양보다 밝은 빛 앞에 무너진 곳입니다. 인생의 방향이 180도 바뀐 극적인 회심의 현장입니다.",
-    "camera": { "zoom": 11.4, "pitch": 56, "bearing": -22 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": -22
+    },
     "summary": "안티레바논 산맥 동쪽 오아시스에 세워진 세계에서 가장 오래된 상주 도시 중 하나입니다. 예루살렘에서 북동쪽으로 이어지는 주요 교역로에 있었으며, 사울(바울)이 부활하신 예수님을 만나 눈이 멀고 아나니아의 안수로 새 사명을 받은 초대교회 전환점입니다.",
     "modernInfo": "오늘날 시리아의 수도 다마스쿠스(구시가지 '직가'와 아나니아 기념 예배당 전승지).",
     "reviewStatus": "verified",
@@ -41,7 +48,11 @@
     "id": "antioch-syria",
     "nameKo": "수리아 안디옥",
     "nameEn": "Antioch (Syria)",
-    "aliases": ["안디옥", "안타키아", "Antakya"],
+    "aliases": [
+      "안디옥",
+      "안타키아",
+      "Antakya"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -51,7 +62,11 @@
     "elevationMeters": 75,
     "scaleCompare": "예루살렘에서 북쪽 직선 약 500km (서울~부산보다 먼 거리)",
     "youthInsight": "유대인과 헬라인이 함께 모여 기도하다 처음으로 '그리스도인'이라는 별명을 얻은 다문화 교회입니다. 세계 선교의 비행기가 이륙한 첫 번째 활주로였습니다.",
-    "camera": { "zoom": 11.4, "pitch": 58, "bearing": -35 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 58,
+      "bearing": -35
+    },
     "summary": "오론테스 강변의 로마 제국 3대 도시 중 하나로, 헬레니즘과 동방 문화가 교차하는 국제 상업 도시였습니다. 예루살렘 박해 이후 흩어진 성도들이 이방인에게도 복음을 전하며 바나바와 바울이 사역했고, 제1~3차 전도여행의 파송 본부가 되었습니다.",
     "modernInfo": "오늘날 튀르키예 하타이 주 안타키아(고대 안디옥 터와 베드로 동굴 교회 전승지).",
     "reviewStatus": "verified",
@@ -79,7 +94,10 @@
     "id": "tarsus",
     "nameKo": "다소",
     "nameEn": "Tarsus",
-    "aliases": ["타르수스", "길리기아 다소"],
+    "aliases": [
+      "타르수스",
+      "길리기아 다소"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -89,7 +107,11 @@
     "elevationMeters": 25,
     "scaleCompare": "수리아 안디옥에서 북서쪽 직선 약 138km (서울~대전 거리)",
     "youthInsight": "로마 시민권, 그리스 철학, 유대 율법이라는 세 개의 언어와 문화를 동시에 익힌 글로벌 허브 도시였습니다. 바울이 태어난 배경 자체가 선교를 위한 준비였습니다.",
-    "camera": { "zoom": 11.4, "pitch": 55, "bearing": 10 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 55,
+      "bearing": 10
+    },
     "summary": "타우루스 산맥 남쪽 비옥한 평야와 기드누스 강변에 자리한 길리기아의 수도입니다. 아테네·알렉산드리아와 견주는 학문과 직조(천막) 산업의 중심지였으며, 사도 바울이 태어나 로마 시민권을 지니게 된 고향입니다.",
     "modernInfo": "오늘날 튀르키예 남부 메르신 주 타르수스(클레오파트라 문과 바울 생가 터 전승지).",
     "reviewStatus": "verified",
@@ -117,7 +139,10 @@
     "id": "salamis",
     "nameKo": "살라미",
     "nameEn": "Salamis",
-    "aliases": ["살라미스", "구브로 동부 항구"],
+    "aliases": [
+      "살라미스",
+      "구브로 동부 항구"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -127,7 +152,11 @@
     "elevationMeters": 5,
     "scaleCompare": "안디옥 외항 실루기아에서 바다 건너 약 210km",
     "youthInsight": "바울의 첫 선교 여행이 첫발을 내디딘 항구입니다. 거창한 계획보다 가장 가까운 회당부터 들어가 복음을 전하는 실행력이 돋보입니다.",
-    "camera": { "zoom": 11.6, "pitch": 54, "bearing": -50 },
+    "camera": {
+      "zoom": 11.6,
+      "pitch": 54,
+      "bearing": -50
+    },
     "summary": "구브로(키프로스) 섬 동쪽 해안의 번성한 무역항으로 유대인 공동체와 여러 회당이 있었습니다. 제1차 전도여행에 나선 바나바와 바울, 요한 마가가 실루기아에서 배를 타고 도착해 처음으로 하나님의 말씀을 전한 항구 도시입니다.",
     "modernInfo": "오늘날 키프로스(북키프로스) 파마구스타 북쪽의 살라미스 고대 유적지.",
     "reviewStatus": "verified",
@@ -147,7 +176,10 @@
     "id": "paphos",
     "nameKo": "바보",
     "nameEn": "Paphos",
-    "aliases": ["파포스", "네아 파포스"],
+    "aliases": [
+      "파포스",
+      "네아 파포스"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -157,7 +189,11 @@
     "elevationMeters": 10,
     "scaleCompare": "살라미에서 섬을 가로질러 서쪽으로 약 145km",
     "youthInsight": "로마 총독 앞에서 마술사와 영적 대결이 벌어진 현장입니다. 바로 여기서부터 '사울'이 로마식 이름 '바울'로 전면에 등장합니다.",
-    "camera": { "zoom": 11.6, "pitch": 55, "bearing": 40 },
+    "camera": {
+      "zoom": 11.6,
+      "pitch": 55,
+      "bearing": 40
+    },
     "summary": "로마 시대 구브로 속주의 수도이자 행정 중심 항구였습니다. 바울과 바나바가 섬 전체를 가로질러 이곳에 이르렀을 때, 마술사 엘루마의 방해를 뚫고 총독 서기오 바울이 주의 가르침에 놀라며 믿음을 고백했습니다.",
     "modernInfo": "오늘날 키프로스 서남부 파포스(유네스코 세계문화유산 고고학 공원 및 바울의 기둥 전승지).",
     "reviewStatus": "verified",
@@ -177,7 +213,10 @@
     "id": "perga",
     "nameKo": "버가",
     "nameEn": "Perga",
-    "aliases": ["페르게", "Perge"],
+    "aliases": [
+      "페르게",
+      "Perge"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -187,7 +226,11 @@
     "elevationMeters": 45,
     "scaleCompare": "바보에서 북서쪽 지중해를 건너 약 280km",
     "youthInsight": "험준한 타우루스 산맥을 넘기 직전, 동행하던 요한 마가가 지쳐 예루살렘으로 되돌아간 갈등의 항구입니다. 신앙 여정에는 포기하고 싶은 고개 앞이 늘 찾아옵니다.",
-    "camera": { "zoom": 11.6, "pitch": 58, "bearing": -15 },
+    "camera": {
+      "zoom": 11.6,
+      "pitch": 58,
+      "bearing": -15
+    },
     "summary": "밤빌리아 평야에 자리한 유력 도시로, 지중해에서 내륙 갈라디아 고원으로 오르는 관문이었습니다. 바보에서 항해해 온 바울 일행이 상륙했고, 요한 마가가 여기서 떠나 예루살렘으로 돌아갔으며, 1차 여행 귀환 길에 복음이 전해졌습니다.",
     "modernInfo": "오늘날 튀르키예 안탈리아 동쪽 아크수 인근 페르게 고대 유적지.",
     "reviewStatus": "verified",
@@ -215,7 +258,10 @@
     "id": "antioch-pisidia",
     "nameKo": "비시디아 안디옥",
     "nameEn": "Pisidian Antioch",
-    "aliases": ["피시디아 안디옥", "얄바츠"],
+    "aliases": [
+      "피시디아 안디옥",
+      "얄바츠"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -225,7 +271,11 @@
     "elevationMeters": 1230,
     "scaleCompare": "버가에서 북쪽으로 타우루스 산맥을 넘어 해발 1,230m 고지대(약 150km)",
     "youthInsight": "바닷가 평지 버가에서 무려 한라산 중턱 높이(1,230m)의 험한 산길을 걸어 올라온 곳입니다. 바울이 '이방인의 빛' 선언을 선포하며 선교의 판이 완전히 커졌습니다.",
-    "camera": { "zoom": 11.4, "pitch": 62, "bearing": -25 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 62,
+      "bearing": -25
+    },
     "summary": "아나톨리아 고원 남서부, 타우루스 산맥을 넘어 만나는 해발 1,230m의 로마 식민 도시입니다. 사도행전에 기록된 바울의 첫 장문 설교가 회당에서 선포된 곳이며, 유대인의 반대 속에서 복음이 온 이방 세계로 향하는 전환점이 되었습니다.",
     "modernInfo": "오늘날 튀르키예 이스파르타 주 얄바츠 인근 피시디아 안티오크 유적지.",
     "reviewStatus": "verified",
@@ -253,7 +303,10 @@
     "id": "iconium",
     "nameKo": "이고니온",
     "nameEn": "Iconium",
-    "aliases": ["코니아", "Konya"],
+    "aliases": [
+      "코니아",
+      "Konya"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -263,7 +316,11 @@
     "elevationMeters": 1020,
     "scaleCompare": "비시디아 안디옥에서 동남쪽 고원길 약 125km",
     "youthInsight": "성 안에서 유대인과 이방인이 둘로 갈릴 만큼 복음의 파장이 컸습니다. 반대가 거센 상황에서도 주님을 의지해 오래 머물며 담대히 전한 인내의 무대입니다.",
-    "camera": { "zoom": 11.2, "pitch": 56, "bearing": 12 },
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 12
+    },
     "summary": "중앙 아나톨리아 광활한 고원에 자리한 고대 상업 도시로, 로마 제국 동서 도로가 지나는 요충지였습니다. 바울과 바나바가 유대인 회당에서 전도해 많은 무리가 믿었으나, 박해 음모가 일어나자 루스드라와 더베로 피신했습니다.",
     "modernInfo": "오늘날 튀르키예 중부 대도시 코니아(Konya).",
     "reviewStatus": "verified",
@@ -283,7 +340,10 @@
     "id": "lystra",
     "nameKo": "루스드라",
     "nameEn": "Lystra",
-    "aliases": ["리스트라", "하툰사라이"],
+    "aliases": [
+      "리스트라",
+      "하툰사라이"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -293,7 +353,11 @@
     "elevationMeters": 1100,
     "scaleCompare": "이고니온에서 남쪽으로 약 33km (서울~수원 거리)",
     "youthInsight": "어제는 바울을 신이라며 절하다가 오늘은 돌로 쳐 성 밖에 버린 변덕스러운 군중의 도시입니다. 바로 그 상처의 땅에서 젊은 제자 디모데가 자라났습니다.",
-    "camera": { "zoom": 11.6, "pitch": 56, "bearing": -18 },
+    "camera": {
+      "zoom": 11.6,
+      "pitch": 56,
+      "bearing": -18
+    },
     "summary": "루가오니아 지방의 로마 군사 식민 도시입니다. 바울이 나면서 걷지 못한 사람을 치유하자 주민들이 제우스와 헤르메스라 부르며 제사하려 했고, 곧이어 선동당한 무리에게 돌에 맞아 죽을 뻔했으나 다시 일어선 곳이며 디모데의 고향입니다.",
     "modernInfo": "오늘날 튀르키예 코니아 남서쪽 하툰사라이 인근의 미발굴 언덕 유적(텔).",
     "reviewStatus": "verified",
@@ -321,7 +385,10 @@
     "id": "troas",
     "nameKo": "드로아",
     "nameEn": "Troas",
-    "aliases": ["알렉산드리아 드로아", "Alexandria Troas"],
+    "aliases": [
+      "알렉산드리아 드로아",
+      "Alexandria Troas"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -331,7 +398,11 @@
     "elevationMeters": 25,
     "scaleCompare": "에게해를 건너 유럽(빌립보)까지 직선 약 210km",
     "youthInsight": "아시아 전도의 문이 막히고 밤중에 '마게도냐로 건너오라'는 환상이 열린 항구입니다. 막힌 문은 실패가 아니라 더 큰 대륙(유럽)으로 향하는 신호였습니다.",
-    "camera": { "zoom": 11.4, "pitch": 56, "bearing": -55 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": -55
+    },
     "summary": "고대 트로이 남쪽 에게해 연안의 중요한 항구 도시입니다. 2차 전도여행 중 바울이 밤에 마게도냐인의 환상을 보고 복음을 들고 유럽으로 건너가는 결단을 내린 관문이며, 3차 여행 때 유두고 사건이 일어난 곳입니다.",
     "modernInfo": "오늘날 튀르키예 차나칼레 주 에지네 인근 알렉산드리아 트로아스 유적지.",
     "reviewStatus": "verified",
@@ -359,7 +430,10 @@
     "id": "philippi",
     "nameKo": "빌립보",
     "nameEn": "Philippi",
-    "aliases": ["필리피", "에그나티아 도로"],
+    "aliases": [
+      "필리피",
+      "에그나티아 도로"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -369,7 +443,11 @@
     "elevationMeters": 75,
     "scaleCompare": "드로아에서 바다를 건너 네압볼리 경유 약 215km",
     "youthInsight": "유럽 땅 첫 교회가 로마 극장이나 광장이 아니라 강가 기도처에서 한 여성(루디아)과 감옥 찬송으로 시작됐습니다. 가장 어두운 감옥이 가장 밝은 예배당이 된 곳입니다.",
-    "camera": { "zoom": 11.4, "pitch": 58, "bearing": -20 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 58,
+      "bearing": -20
+    },
     "summary": "로마를 동방과 잇는 간선도로(비아 에그나티아) 위의 로마 식민 도시로, 퇴역 군인들이 많이 살았습니다. 바울이 루디아를 만나 유럽 첫 교회를 세우고, 옥중 한밤중 찬송으로 간수 가정이 구원받은 기쁨의 공동체입니다.",
     "modernInfo": "오늘날 그리스 북부 동마케도니아 카발라 인근 필리피 고고학 유적지(유네스코 세계유산).",
     "reviewStatus": "verified",
@@ -397,7 +475,10 @@
     "id": "thessalonica",
     "nameKo": "데살로니가",
     "nameEn": "Thessalonica",
-    "aliases": ["테살로니키", "Thessaloniki"],
+    "aliases": [
+      "테살로니키",
+      "Thessaloniki"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -407,7 +488,11 @@
     "elevationMeters": 20,
     "scaleCompare": "빌립보에서 서쪽 로마 도로 따라 약 120km (서울~천안 이상)",
     "youthInsight": "바울이 불과 몇 주만 머물렀는데도 온 헬라 지역에 믿음의 소문이 퍼져 나간 역동적인 도시입니다. 짧고 진한 복음의 임팩트가 무엇인지 보여 줍니다.",
-    "camera": { "zoom": 11.2, "pitch": 55, "bearing": 15 },
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 55,
+      "bearing": 15
+    },
     "summary": "마게도냐 속주의 수도이자 에게해 북부의 거대한 항구 도시였습니다. 바울이 세 안식일 동안 회당에서 성경을 강론해 경건한 헬라인과 귀부인들이 믿었으며, 훗날 바울이 가장 먼저 보낸 서신 중 하나인 데살로니가전서의 수신지입니다.",
     "modernInfo": "오늘날 그리스 제2의 도시 테살로니키(Thessaloniki).",
     "reviewStatus": "verified",
@@ -435,7 +520,11 @@
     "id": "berea",
     "nameKo": "베뢰아",
     "nameEn": "Berea",
-    "aliases": ["베리아", "Veria", "Beroea"],
+    "aliases": [
+      "베리아",
+      "Veria",
+      "Beroea"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -445,7 +534,11 @@
     "elevationMeters": 130,
     "scaleCompare": "데살로니가에서 서남쪽 약 65km (서울~평택 거리)",
     "youthInsight": "설교를 무조건 삼키지 않고 '진짜 성경에 그렇게 써 있는지' 매일 팩트체크했던 청년부 모델 같은 교회입니다. 질문하는 건강한 신앙의 상징입니다.",
-    "camera": { "zoom": 11.6, "pitch": 58, "bearing": -30 },
+    "camera": {
+      "zoom": 11.6,
+      "pitch": 58,
+      "bearing": -30
+    },
     "summary": "데살로니가 서남쪽 베르미온 산기슭에 자리한 평온한 내륙 성읍입니다. 밤중에 데살로니가를 떠난 바울과 실라를 따뜻이 맞았고, 간절한 마음으로 말씀을 받으며 날마다 성경을 상고한 모범적 공동체로 칭찬받았습니다.",
     "modernInfo": "오늘날 그리스 북부 이마티아 현 베리아(Veria, 사도 바울의 설교단 기념비).",
     "reviewStatus": "verified",
@@ -465,7 +558,11 @@
     "id": "athens",
     "nameKo": "아덴",
     "nameEn": "Athens",
-    "aliases": ["아테네", "아레오바고", "Areopagus"],
+    "aliases": [
+      "아테네",
+      "아레오바고",
+      "Areopagus"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -475,7 +572,11 @@
     "elevationMeters": 70,
     "scaleCompare": "베뢰아에서 남쪽 해안 따라 직선 약 310km (서울~부산 가까운 거리)",
     "youthInsight": "수많은 신상 사이 '알지 못하는 신에게'라는 제단을 보고 그 틈을 파고든 바울의 문화 변증 현장이었습니다. 세상의 질문을 복음의 다리로 바꿨습니다.",
-    "camera": { "zoom": 12.2, "pitch": 62, "bearing": -25 },
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 62,
+      "bearing": -25
+    },
     "summary": "철학과 민주주의, 예술이 꽃핀 고대 그리스 지성의 중심지입니다. 우상이 가득한 도시에 마음이 격분한 바울은 아크로폴리스 옆 아레오바고 언덕에서 스토아·에피쿠로스 철학자들을 향해 창조주 하나님과 부활을 선포했습니다.",
     "modernInfo": "오늘날 그리스의 수도 아테네(파르테논 신전과 아레오바고 바위 언덕).",
     "reviewStatus": "verified",
@@ -503,7 +604,10 @@
     "id": "corinth",
     "nameKo": "고린도",
     "nameEn": "Corinth",
-    "aliases": ["코린토스", "Korinthos"],
+    "aliases": [
+      "코린토스",
+      "Korinthos"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -513,7 +617,11 @@
     "elevationMeters": 80,
     "scaleCompare": "아덴에서 서쪽으로 지협을 따라 약 75km (서울~천안 거리)",
     "youthInsight": "두 바다를 잇는 지협 위의 화려하고 타락한 무역 도시였습니다. 오늘날 대도시와 닮은 이 환경 속에서 바울은 무려 1년 6개월 동안 교회를 세웠습니다.",
-    "camera": { "zoom": 11.8, "pitch": 58, "bearing": 28 },
+    "camera": {
+      "zoom": 11.8,
+      "pitch": 58,
+      "bearing": 28
+    },
     "summary": "에게해와 이오니아해를 가르는 좁은 지협에 자리한 로마 아가야 속주의 수도입니다. 동서 항해가 교차해 상업이 번창하고 도덕적 혼란도 컸던 곳으로, 바울이 아굴라·브리스길라와 함께 천막을 지으며 1년 6개월간 사역했습니다.",
     "modernInfo": "오늘날 그리스 펠로폰네소스 반도 고린도 운하 인근 고대 코린토스 유적지.",
     "reviewStatus": "verified",
@@ -541,7 +649,11 @@
     "id": "ephesus",
     "nameKo": "에베소",
     "nameEn": "Ephesus",
-    "aliases": ["에페소", "셀추크", "Efes"],
+    "aliases": [
+      "에페소",
+      "셀추크",
+      "Efes"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -551,7 +663,11 @@
     "elevationMeters": 15,
     "scaleCompare": "고린도에서 에게해를 동쪽으로 가로질러 약 390km (서울~부산 이상)",
     "youthInsight": "세계 7대 불가사의 아데미 신전과 2만 5천 석 원형극장이 있던 소아시아 최고의 메가시티입니다. 두란노 서원에서 매일 2년간 가르쳐 온 아시아에 말씀이 퍼졌습니다.",
-    "camera": { "zoom": 12.2, "pitch": 60, "bearing": -40 },
+    "camera": {
+      "zoom": 12.2,
+      "pitch": 60,
+      "bearing": -40
+    },
     "summary": "로마 아시아 속주의 중심 항구 도시이자 아데미(아르테미스) 신전으로 유명한 경제·종교 거점이었습니다. 바울이 제3차 전도여행 때 약 3년간 집중 사역하며 두란노 서원에서 제자를 길러냈고, 요한계시록 일곱 교회의 첫 수신지입니다.",
     "modernInfo": "오늘날 튀르키예 이즈미르 주 셀추크 인근 에페스 고고학 유적지(유네스코 세계유산).",
     "reviewStatus": "verified",
@@ -579,7 +695,10 @@
     "id": "miletus",
     "nameKo": "밀레도",
     "nameEn": "Miletus",
-    "aliases": ["밀레토스", "Milet"],
+    "aliases": [
+      "밀레토스",
+      "Milet"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -589,7 +708,11 @@
     "elevationMeters": 10,
     "scaleCompare": "에베소에서 남쪽으로 직선 약 46km (서울~수원 거리)",
     "youthInsight": "바울이 다시는 얼굴을 보지 못할 에베소 장로들을 해변에 불러 무릎 꿇고 기도하며 눈물로 작별한 항구입니다. 자신의 생명보다 사명을 귀히 여긴 리더의 고백이 담겨 있습니다.",
-    "camera": { "zoom": 11.8, "pitch": 56, "bearing": 30 },
+    "camera": {
+      "zoom": 11.8,
+      "pitch": 56,
+      "bearing": 30
+    },
     "summary": "소아시아 서남 해안의 유서 깊은 항구 도시로, 탈레스 같은 고대 철학자들을 배출한 이오니아의 중심지였습니다. 예루살렘으로 급히 돌아가던 바울이 에베소 장로들을 이곳으로 초청해 눈물의 고별 설교와 기도를 남겼습니다.",
     "modernInfo": "오늘날 튀르키예 아이든 주 발라트 인근 밀레토스 고대 극장 유적지(퇴적으로 해안선이 멀어짐).",
     "reviewStatus": "verified",
@@ -609,7 +732,10 @@
     "id": "patmos",
     "nameKo": "밧모섬",
     "nameEn": "Patmos",
-    "aliases": ["파트모스", "Patmos Island"],
+    "aliases": [
+      "파트모스",
+      "Patmos Island"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "wilderness",
@@ -619,7 +745,11 @@
     "elevationMeters": 140,
     "scaleCompare": "밀레도에서 서남쪽 에게해 건너 약 70km 작은 바위섬",
     "youthInsight": "로마 제국의 유배지라는 가장 갇힌 섬이었지만, 역설적으로 하늘 문이 열려 온 인류의 마지막 희망을 본 곳이 되었습니다. 고립이 곧 계시의 창문이 될 수 있습니다.",
-    "camera": { "zoom": 11.8, "pitch": 58, "bearing": -25 },
+    "camera": {
+      "zoom": 11.8,
+      "pitch": 58,
+      "bearing": -25
+    },
     "summary": "소아시아 서쪽 에게해에 떠 있는 작고 바위가 많은 섬으로, 로마 시대의 유배지였습니다. 사도 요한이 하나님 말씀과 예수 증거 때문에 이곳에 갇혀 있던 중, 주의 날에 성령에 감동되어 요한계시록의 환상을 기록했습니다.",
     "modernInfo": "오늘날 그리스 도데카니사 제도 파트모스 섬(요한계시록 동굴 및 수도원 유네스코 세계유산).",
     "reviewStatus": "verified",
@@ -639,7 +769,10 @@
     "id": "fair-havens",
     "nameKo": "미항",
     "nameEn": "Fair Havens",
-    "aliases": ["칼리 리메네스", "Kali Limenes"],
+    "aliases": [
+      "칼리 리메네스",
+      "Kali Limenes"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "water",
@@ -649,7 +782,11 @@
     "elevationMeters": 2,
     "scaleCompare": "가이사랴에서 서쪽으로 지중해를 건너 약 960km",
     "youthInsight": "바울이 겨울 폭풍을 경고하며 이곳에 머물자고 했지만, 선장과 다수의 의견이 더 좋은 항구로 가자고 밀어붙였습니다. 다수결이 언제나 안전한 길은 아닙니다.",
-    "camera": { "zoom": 11.4, "pitch": 56, "bearing": 25 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 25
+    },
     "summary": "크레타(그레데) 섬 남쪽 해안에 자리한 작은 만 항구입니다. 죄수 신분으로 로마에 압송되던 바울이 탄 알렉산드리아 배가 잠시 머물렀고, 바울이 항해의 위험을 경고했으나 무리는 겨울을 나기 위해 출항하다 유라굴로 광풍을 만났습니다.",
     "modernInfo": "오늘날 그리스 크레타 섬 남부 칼리 리메네스(Kali Limenes) 해안.",
     "reviewStatus": "verified",
@@ -669,7 +806,11 @@
     "id": "malta",
     "nameKo": "멜리데",
     "nameEn": "Malta",
-    "aliases": ["몰타", "멜리데 섬", "St. Paul's Bay"],
+    "aliases": [
+      "몰타",
+      "멜리데 섬",
+      "St. Paul's Bay"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "wilderness",
@@ -679,7 +820,11 @@
     "elevationMeters": 40,
     "scaleCompare": "미항에서 폭풍에 밀려 서쪽으로 약 940km 표류",
     "youthInsight": "14일간의 폭풍 속에 배는 완전히 부서졌지만, 276명 전원이 목숨을 건졌습니다. 난파된 섬에서도 바울은 독사에게 물린 채로 사람들을 치유하며 복음을 전했습니다.",
-    "camera": { "zoom": 11.2, "pitch": 54, "bearing": -20 },
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 54,
+      "bearing": -20
+    },
     "summary": "시칠리아 남쪽 지중해 한가운데 있는 석회암 섬입니다. 유라굴로 광풍에 2주간 표류하던 바울의 배가 이곳 해안에 난파되었으나, 276명 모두가 상륙해 주민들의 따뜻한 환대를 받고 겨울 3개월 동안 치유 사역이 이어졌습니다.",
     "modernInfo": "오늘날 지중해 섬나라 몰타(세인트 폴스 베이, 성 바울 난파 기념 전승지).",
     "reviewStatus": "verified",
@@ -707,7 +852,10 @@
     "id": "puteoli",
     "nameKo": "보디올",
     "nameEn": "Puteoli",
-    "aliases": ["포추올리", "Pozzuoli"],
+    "aliases": [
+      "포추올리",
+      "Pozzuoli"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -717,7 +865,11 @@
     "elevationMeters": 10,
     "scaleCompare": "멜리데에서 북쪽 이탈리아 본토로 약 540km 항해",
     "youthInsight": "로마에 닿기 전 지친 죄수 바울을 형제들이 7일간 대접하며 숨을 돌려 준 항구입니다. 긴 여정 끝의 진짜 힘은 목적지 앞에서 만나는 동역자들입니다.",
-    "camera": { "zoom": 11.4, "pitch": 55, "bearing": 18 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 55,
+      "bearing": 18
+    },
     "summary": "이탈리아 나폴리 만 북쪽에 있던 로마 최대의 곡물 무역항이었습니다. 멜리데에서 겨울을 난 바울이 봄에 다른 알렉산드리아 배를 타고 상륙해, 그곳 그리스도인들을 만나 이레 동안 머무르며 로마로 갈 힘을 얻었습니다.",
     "modernInfo": "오늘날 이탈리아 캄파니아 주 나폴리 서쪽 포추올리(Pozzuoli) 항구 도시.",
     "reviewStatus": "verified",
@@ -737,7 +889,10 @@
     "id": "rome",
     "nameKo": "로마",
     "nameEn": "Rome",
-    "aliases": ["로마 제국 수도", "Roma"],
+    "aliases": [
+      "로마 제국 수도",
+      "Roma"
+    ],
     "region": "roman-empire",
     "era": "new-testament",
     "category": "city",
@@ -747,7 +902,11 @@
     "elevationMeters": 20,
     "scaleCompare": "보디올에서 아피아 가도를 따라 북서쪽 약 185km (서울~대전 이상)",
     "youthInsight": "예루살렘에서 시작된 복음이 30년 만에 제국의 심장 로마에 닿았습니다. 사슬에 묶인 채로도 바울이 2년간 거침없이 복음을 전하자 제국 전역의 문이 열렸습니다.",
-    "camera": { "zoom": 11.4, "pitch": 58, "bearing": -20 },
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 58,
+      "bearing": -20
+    },
     "summary": "고대 지중해 세계를 다스리던 로마 제국의 수도로, 사도행전 1:8의 '땅끝' 비전을 상징하는 도착지입니다. 가택 연금 상태로 2년간 셋집에 머물며 바울이 찾아오는 모든 이에게 하나님 나라와 예수 그리스도를 담대히 전파했습니다.",
     "modernInfo": "오늘날 이탈리아의 수도 로마(포로 로마노, 아피아 가도, 성 바울 성당 등).",
     "reviewStatus": "verified",
@@ -768,6 +927,1155 @@
         "translation": "KRV",
         "eventTitle": "구원을 주시는 하나님의 능력 복음",
         "text": "내가 복음을 부끄러워하지 아니하노니 이 복음은 모든 믿는 자에게 구원을 주시는 하나님의 능력이 됨이라"
+      }
+    ]
+  },
+  {
+    "id": "smyrna",
+    "nameKo": "서머나",
+    "nameEn": "Smyrna",
+    "aliases": [
+      "이즈미르",
+      "Izmir"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 38.4189,
+    "lng": 27.1378,
+    "elevationNote": "해발 약 25m",
+    "elevationMeters": 25,
+    "scaleCompare": "예루살렘에서 직선 약 1,042km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "물질적으로는 가난하고 박해가 심했지만, 주님은 \"실상은 네가 부요한 자\"라고 위로하며 생명의 면류관을 약속하셨습니다. 일곱 교회 중 책망이 없는 두 교회 중 하나입니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "에게해 동쪽 만의 번화한 항구 도시이자 소아시아 일곱 교회 중 두 번째 교회로, 훗날 속사도 폴리갑의 순교지로도 잘 알려져 있습니다.",
+    "modernInfo": "튀르키예 제3의 도시 이즈미르(고대 스미르나 아고라 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "smyrna-v1",
+        "reference": "요한계시록 2:8-10",
+        "osis": "Rev.2.8-Rev.2.10",
+        "translation": "SUMMARY",
+        "eventTitle": "고난 속 칭찬만 받은 서머나 교회",
+        "text": "소아시아 일곱 교회 중 하나, 고난 속에서도 죽도록 충성하라 격려받은 교회"
+      }
+    ]
+  },
+  {
+    "id": "pergamum",
+    "nameKo": "버가모",
+    "nameEn": "Pergamum",
+    "aliases": [
+      "베르가마",
+      "Bergama",
+      "양피지"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 39.1322,
+    "lng": 27.1842,
+    "elevationNote": "해발 약 280m",
+    "elevationMeters": 280,
+    "scaleCompare": "예루살렘에서 직선 약 1,095km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "높은 아크로폴리스 위에 제우스 제단과 황제 신전이 솟아 있던 곳이지만, 안디바처럼 타협하지 않고 믿음을 지킨 성도들이 있었습니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "소아시아 일곱 교회 중 세 번째 교회로, 양피지(parchment)의 발상지이자 20만 권 도서관으로 유명했던 로마 속주 아시아의 옛 수도입니다.",
+    "modernInfo": "튀르키예 베르가마(유네스코 세계문화유산 · 절벽 원형극장과 아스클레피온).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "pergamum-v1",
+        "reference": "요한계시록 2:12-13",
+        "osis": "Rev.2.12-Rev.2.13",
+        "translation": "SUMMARY",
+        "eventTitle": "황제 숭배의 심장에서 믿음을 지킨 버가모",
+        "text": "소아시아 일곱 교회, 사탄의 권좌가 언급된 로마 황제 숭배 중심지"
+      }
+    ]
+  },
+  {
+    "id": "thyatira",
+    "nameKo": "두아디라",
+    "nameEn": "Thyatira",
+    "aliases": [
+      "아크히사르",
+      "Akhisar"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 38.9202,
+    "lng": 27.8366,
+    "elevationNote": "해발 약 95m",
+    "elevationMeters": 95,
+    "scaleCompare": "예루살렘에서 직선 약 1,039km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "상인 조합(길드)에 가입해야 먹고살기 쉬웠던 도시에서, 신앙적 타협 없이 사랑과 믿음을 지키는 용기가 어떤 것인지 묻는 편지입니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "소아시아 일곱 교회 중 네 번째 교회로, 염색·직조 산업이 발달했고 유럽 첫 회심자 루디아(행 16:14)의 출신지입니다.",
+    "modernInfo": "튀르키예 마니사 주 아크히사르(도심 테페 메자리 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "thyatira-v1",
+        "reference": "요한계시록 2:18",
+        "osis": "Rev.2.18",
+        "translation": "SUMMARY",
+        "eventTitle": "루디아의 고향, 길드 도시 두아디라",
+        "text": "자색 옷감 장수 루디아의 고향이자 소아시아 일곱 교회 중 하나"
+      }
+    ]
+  },
+  {
+    "id": "sardis",
+    "nameKo": "사데",
+    "nameEn": "Sardis",
+    "aliases": [
+      "사르트",
+      "Sart",
+      "리디아 수도"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 38.4883,
+    "lng": 28.0403,
+    "elevationNote": "해발 약 130m",
+    "elevationMeters": 130,
+    "scaleCompare": "예루살렘에서 직선 약 992km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "난공불락이라 자만하다 두 번이나 기습에 함락된 도시처럼, \"살았다 하는 이름은 가졌으나 죽은 자\"라는 말씀은 깨어 있는 믿음을 촉구합니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "소아시아 일곱 교회 중 다섯 번째 교회로, 고대 리디아 왕국의 수도이자 최초의 금·은 주화 발행지로 유명했던 부유한 도시입니다.",
+    "modernInfo": "튀르키예 사르트(아르테미스 신전과 고대 대규모 회당 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "sardis-v1",
+        "reference": "요한계시록 3:1",
+        "osis": "Rev.3.1",
+        "translation": "SUMMARY",
+        "eventTitle": "과거의 영광을 경고받은 사데 교회",
+        "text": "소아시아 일곱 교회, '살았다 하는 이름은 가졌으나 죽은 자'라 책망받은 곳"
+      }
+    ]
+  },
+  {
+    "id": "philadelphia",
+    "nameKo": "빌라델비아",
+    "nameEn": "Philadelphia",
+    "aliases": [
+      "알라셰히르",
+      "Alaşehir"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 38.35,
+    "lng": 28.5167,
+    "elevationNote": "해발 약 195m",
+    "elevationMeters": 195,
+    "scaleCompare": "예루살렘에서 직선 약 952km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "크고 화려하지 않아도 \"적은 능력으로 내 말을 지키며 배반하지 않았다\"는 칭찬을 들은 두 번째 책망 없는 교회입니다. 청년 세대의 소중한 모델입니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "소아시아 일곱 교회 중 여섯 번째 교회로, 이름 뜻이 \"형제 사랑\"이며 잦은 지진 속에서도 신실하게 말씀을 지킨 공동체입니다.",
+    "modernInfo": "튀르키예 마니사 주 알라셰히르(비잔틴 시대 사도 요한 교회 기둥 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "philadelphia-v1",
+        "reference": "요한계시록 3:7-8",
+        "osis": "Rev.3.7-Rev.3.8",
+        "translation": "SUMMARY",
+        "eventTitle": "열린 문을 약속받은 빌라델비아 교회",
+        "text": "소아시아 일곱 교회, 작은 능력에도 열린 문을 약속받은 신실한 교회"
+      }
+    ]
+  },
+  {
+    "id": "laodicea",
+    "nameKo": "라오디게아",
+    "nameEn": "Laodicea",
+    "aliases": [
+      "라오디키아",
+      "데니즐리"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.8358,
+    "lng": 29.1075,
+    "elevationNote": "해발 약 295m",
+    "elevationMeters": 295,
+    "scaleCompare": "예루살렘에서 직선 약 875km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "히에라볼리의 뜨거운 온천수도, 골로새의 시원한 냉수도 아닌 미지근한 수로물처럼 신앙이 식어 가던 부자 교회를 향해, 주님은 지금도 문 밖에서 두드리고 계십니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "소아시아 일곱 교회 중 마지막 교회로, 금융·모직물·안약으로 막대한 부를 누렸으나 영적 자만에 빠졌다고 경고받은 리쿠스 계곡의 도시입니다.",
+    "modernInfo": "튀르키예 데니즐리 인근(파묵칼레 맞은편 대규모 고고학 복원 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "laodicea-v1",
+        "reference": "요한계시록 3:15-16",
+        "osis": "Rev.3.15-Rev.3.16",
+        "translation": "SUMMARY",
+        "eventTitle": "미지근한 물과 문을 두드리시는 주님",
+        "text": "소아시아 일곱 교회, 온천·냉수 수로 사이 '미지근한 믿음' 경고를 받은 도시"
+      }
+    ]
+  },
+  {
+    "id": "colossae",
+    "nameKo": "골로새",
+    "nameEn": "Colossae",
+    "aliases": [
+      "호나즈",
+      "Honaz"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.7866,
+    "lng": 29.2599,
+    "elevationNote": "해발 약 405m",
+    "elevationMeters": 405,
+    "scaleCompare": "예루살렘에서 직선 약 862km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "바울이 직접 가 보진 못했지만 동역자 에바브라가 세운 교회를 향해, \"만물이 그로 말미암고 그를 위하여 창조되었다\"는 광대한 복음을 써 보냈습니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "라오디게아에서 동쪽으로 약 17km 떨어진 리쿠스 계곡의 성읍으로, 차가운 샘물과 골로새서·빌레몬서의 수신 공동체로 유명합니다.",
+    "modernInfo": "튀르키예 데니즐리 주 호나즈 인근 미발굴 텔(언덕).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "colossae-v1",
+        "reference": "골로새서 1:2",
+        "osis": "Col.1.2",
+        "translation": "SUMMARY",
+        "eventTitle": "골로새서의 무대, 만물 위의 그리스도",
+        "text": "에바브라가 복음을 전하고 바울이 옥중서신을 보낸 리쿠스 계곡 성읍"
+      }
+    ]
+  },
+  {
+    "id": "hierapolis",
+    "nameKo": "히에라볼리",
+    "nameEn": "Hierapolis",
+    "aliases": [
+      "파묵칼레",
+      "Pamukkale"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.9266,
+    "lng": 29.1274,
+    "elevationNote": "해발 약 350m",
+    "elevationMeters": 350,
+    "scaleCompare": "예루살렘에서 직선 약 882km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "뜨거운 치유 온천으로 유명한 도시로, 바울의 옥중 서신에서 에바브라가 눈물로 기도하던 인근 교회 공동체 중 하나로 언급됩니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "라오디게아 건너편 높은 석회붕 위에 자리한 온천·요양 도시로, 사도 빌립의 순교 전승과 로마 시대 원형극장이 보존되어 있습니다.",
+    "modernInfo": "튀르키예 파묵칼레(유네스코 세계문화유산 · 하얀 트래버틴 온천 지대).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "hierapolis-v1",
+        "reference": "골로새서 4:13",
+        "osis": "Col.4.13",
+        "translation": "SUMMARY",
+        "eventTitle": "하얀 석회 온천 절벽 위의 히에라볼리",
+        "text": "라오디게아 건너편 온천 도시(현 파묵칼레), 골로새와 함께 언급"
+      }
+    ]
+  },
+  {
+    "id": "derbe",
+    "nameKo": "더베",
+    "nameEn": "Derbe",
+    "aliases": [
+      "케르티 휘위크",
+      "Kerti Höyük"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.3486,
+    "lng": 33.3615,
+    "elevationNote": "해발 약 1,030m",
+    "elevationMeters": 1030,
+    "scaleCompare": "예루살렘에서 직선 약 643km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "루스드라에서 돌에 맞은 다음 날 걸어와 복음을 전하고 수많은 제자를 얻은 곳입니다. 그리고 지름길 대신 위험을 감수하며 왔던 교회들을 다시 돌았습니다.",
+    "camera": {
+      "zoom": 11,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "바울의 1차 전도여행 내륙 최동단 도시로, 디모데와 동행했던 \"더베 사람 가이오\"(행 20:4)의 고향이기도 합니다.",
+    "modernInfo": "튀르키예 카라만 주 케르티 휘위크(비문으로 위치 확인).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "derbe-v1",
+        "reference": "사도행전 14:20-21",
+        "osis": "Acts.14.20-Acts.14.21",
+        "translation": "SUMMARY",
+        "eventTitle": "1차 전도여행의 동쪽 끝 전환점 더베",
+        "text": "바울 1차 전도여행 내륙 최동단 도시, 많은 제자를 세운 뒤 귀환"
+      }
+    ]
+  },
+  {
+    "id": "attalia",
+    "nameKo": "앗달리아",
+    "nameEn": "Attalia",
+    "aliases": [
+      "안탈리아",
+      "Antalya"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 36.8813,
+    "lng": 30.7036,
+    "elevationNote": "해발 약 30m",
+    "elevationMeters": 30,
+    "scaleCompare": "예루살렘에서 직선 약 704km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "1차 전도여행의 험한 산길과 도시들을 모두 마친 뒤 마지막으로 말씀을 전하고 파송 교회 안디옥으로 배를 띄운 아름다운 항구입니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "밤빌리아 해안의 주요 로마 항구로, 바울과 바나바가 버가에서 내려와 수리아 안디옥행 배에 오른 출항지입니다.",
+    "modernInfo": "튀르키예 지중해 휴양 도시 안탈리아(구시가지 칼레이치 로마 항구).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "attalia-v1",
+        "reference": "사도행전 14:25",
+        "osis": "Acts.14.25",
+        "translation": "SUMMARY",
+        "eventTitle": "수리아 안디옥으로 귀환 출항한 앗달리아",
+        "text": "1차 전도여행 귀환길에 안디옥행 배를 탄 밤빌리아 항구(현 안탈리아)"
+      }
+    ]
+  },
+  {
+    "id": "seleucia",
+    "nameKo": "실루기아",
+    "nameEn": "Seleucia",
+    "aliases": [
+      "셀레우키아 피에리아",
+      "Samandağ"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 36.124,
+    "lng": 35.922,
+    "elevationNote": "해발 약 18m",
+    "elevationMeters": 18,
+    "scaleCompare": "예루살렘에서 직선 약 488km (서울~부산 왕복에 버금가는 거리)",
+    "youthInsight": "안디옥 교회의 기도와 파송을 가슴에 품고 지중해 수평선을 향해 첫 배의 돛을 올린 역사적인 출항 항구입니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "수리아 안디옥에서 오론테스강 하구로 약 25km 내려온 외항으로, 바울의 1차 전도여행이 구브로 섬을 향해 실제로 출항한 항구입니다.",
+    "modernInfo": "튀르키예 하타이 주 사만다으 인근 체비클리(고대 티투스 터널 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "seleucia-v1",
+        "reference": "사도행전 13:4",
+        "osis": "Acts.13.4",
+        "translation": "SUMMARY",
+        "eventTitle": "세계 선교의 닻을 올린 외항 실루기아",
+        "text": "수리아 안디옥의 외항, 바울과 바나바가 구브로행 배에 오른 출항지"
+      }
+    ]
+  },
+  {
+    "id": "assos",
+    "nameKo": "앗소",
+    "nameEn": "Assos",
+    "aliases": [
+      "베흐람칼레",
+      "Behramkale"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 39.4906,
+    "lng": 26.3367,
+    "elevationNote": "해발 약 120m",
+    "elevationMeters": 120,
+    "scaleCompare": "예루살렘에서 직선 약 1,174km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "동역자들을 먼저 배에 태워 보내고 30km 넘는 해안 산길을 혼자 걸었습니다. 긴 사역의 끝자락에서 하나님과 독대하던 귀한 침묵의 시간이었습니다.",
+    "camera": {
+      "zoom": 11.6,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "드로아 남쪽 에게해 연안 언덕 위의 고대 항구 도시로, 바울의 3차 귀환길에 육로로 걸어와 배에 합류한 곳입니다.",
+    "modernInfo": "튀르키예 차나칼레 주 베흐람칼레(절벽 위 아테나 신전 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "assos-v1",
+        "reference": "사도행전 20:13-14",
+        "osis": "Acts.20.13-Acts.20.14",
+        "translation": "SUMMARY",
+        "eventTitle": "바울이 홀로 걸어 내려간 고독한 산길",
+        "text": "3차 귀환길에 바울이 홀로 걸어서 내려와 동행 배에 합류한 항구"
+      }
+    ]
+  },
+  {
+    "id": "mitylene",
+    "nameKo": "미둘레네",
+    "nameEn": "Mitylene",
+    "aliases": [
+      "미틸리니",
+      "레스보스"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 39.1105,
+    "lng": 26.547,
+    "elevationNote": "해발 약 15m",
+    "elevationMeters": 15,
+    "scaleCompare": "예루살렘에서 직선 약 1,132km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "오순절 전에 예루살렘에 닿으려 서두르던 3차 귀환 항해 중 하룻밤 닻을 내리고 숨을 고른 에게해 섬 항구입니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "에게해 북동부 레스보스 섬의 중심 항구로, 앗소에서 출항한 바울 일행이 하룻밤 머문 기항지입니다.",
+    "modernInfo": "그리스 레스보스 섬 주도 미틸리니 항구.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "mitylene-v1",
+        "reference": "사도행전 20:14",
+        "osis": "Acts.20.14",
+        "translation": "SUMMARY",
+        "eventTitle": "레스보스 섬 기항지 미둘레네",
+        "text": "레스보스 섬 중심 항구, 3차 귀환 항해 중 하룻밤 정박지"
+      }
+    ]
+  },
+  {
+    "id": "samos",
+    "nameKo": "사모",
+    "nameEn": "Samos",
+    "aliases": [
+      "사모스 섬",
+      "Samos Island"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.75,
+    "lng": 26.8333,
+    "elevationNote": "해발 약 20m",
+    "elevationMeters": 20,
+    "scaleCompare": "예루살렘에서 직선 약 1,014km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "에베소를 지척에 두고도 시간이 늦어질까 봐 바다로 비켜 지나간 선택에서, 사명에 집중하는 바울의 결단이 읽힙니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "에베소 서쪽 앞바다에 떠 있는 에게해의 섬으로, 미둘레네에서 밀레도로 내려가는 항로 중 스쳐 정박한 곳입니다.",
+    "modernInfo": "그리스 사모스 섬(수학자 피타고라스의 고향).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "samos-v1",
+        "reference": "사도행전 20:15",
+        "osis": "Acts.20.15",
+        "translation": "SUMMARY",
+        "eventTitle": "에베소 앞바다 에게해 경유지 사모",
+        "text": "에베소 앞바다 에게해 섬 기항지(드로길리온 맞은편)"
+      }
+    ]
+  },
+  {
+    "id": "cos",
+    "nameKo": "고스",
+    "nameEn": "Cos",
+    "aliases": [
+      "코스 섬",
+      "Kos"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 36.8153,
+    "lng": 27.1103,
+    "elevationNote": "해발 약 12m",
+    "elevationMeters": 12,
+    "scaleCompare": "예루살렘에서 직선 약 933km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "눈물로 장로들을 끌어안고 떠난 바로 다음 날 순풍을 타고 도달한 아름다운 섬 항구입니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "에게해 남동부 도데카네사 제도의 섬으로, 바울의 3차 귀환 항해가 밀레도를 떠난 뒤 하루 만에 도착한 기항지입니다.",
+    "modernInfo": "그리스 코스 섬(고대 의학자 히포크라테스의 고향).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "cos-v1",
+        "reference": "사도행전 21:1",
+        "osis": "Acts.21.1",
+        "translation": "SUMMARY",
+        "eventTitle": "밀레도 이별 다음 날 닿은 섬 고스",
+        "text": "밀레도 출항 다음날 도착한 에게해 남부 섬 항구"
+      }
+    ]
+  },
+  {
+    "id": "rhodes",
+    "nameKo": "로도",
+    "nameEn": "Rhodes",
+    "aliases": [
+      "로도스 섬",
+      "Rhodes Island"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 36.4402,
+    "lng": 28.2109,
+    "elevationNote": "해발 약 18m",
+    "elevationMeters": 18,
+    "scaleCompare": "예루살렘에서 직선 약 828km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "고대 7대 불가사의 거상이 섰던 국제 무역항으로, 복음의 발걸음이 당시 세계의 가장 번화한 고속도로를 따라 이동했음을 보여줍니다.",
+    "camera": {
+      "zoom": 11,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "에게해와 동지중해가 만나는 전략적 섬 항구로, 바울의 3차 귀환길에 고스 다음 날 들른 곳입니다.",
+    "modernInfo": "그리스 로도스 섬(유네스코 세계문화유산 구시가지 성벽).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "rhodes-v1",
+        "reference": "사도행전 21:1",
+        "osis": "Acts.21.1",
+        "translation": "SUMMARY",
+        "eventTitle": "지중해 교차로 해상 요충지 로도",
+        "text": "거상으로 유명한 동지중해 해상 교통 중심 섬"
+      }
+    ]
+  },
+  {
+    "id": "patara",
+    "nameKo": "바다라",
+    "nameEn": "Patara",
+    "aliases": [
+      "파타라",
+      "Patara"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 36.2603,
+    "lng": 29.3142,
+    "elevationNote": "해발 약 15m",
+    "elevationMeters": 15,
+    "scaleCompare": "예루살렘에서 직선 약 739km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "연안 작은 배에서 페니키아로 직항하는 원양 곡물선으로 갈아타며 지중해 외해 항해가 본격 시작된 환승 항구입니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "소아시아 남서부 루기아의 주요 항구로, 바울이 3차 귀환길에 두로행 큰 배를 구해 탑승한 곳입니다.",
+    "modernInfo": "튀르키예 안탈리아 주 파타라 유적(아름다운 모래 해변과 로마 등대 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "patara-v1",
+        "reference": "사도행전 21:1-2",
+        "osis": "Acts.21.1-Acts.21.2",
+        "translation": "SUMMARY",
+        "eventTitle": "원양 큰 배로 갈아탄 루기아 항구 바다라",
+        "text": "바울이 3차 귀환길에 베니게행 큰 배로 갈아탄 루기아 항구"
+      }
+    ]
+  },
+  {
+    "id": "myra",
+    "nameKo": "무라",
+    "nameEn": "Myra",
+    "aliases": [
+      "뎀레",
+      "Demre"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 36.2592,
+    "lng": 29.9853,
+    "elevationNote": "해발 약 12m",
+    "elevationMeters": 12,
+    "scaleCompare": "예루살렘에서 직선 약 694km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "죄수였지만 로마로 향하는 제국 최대의 알렉산드리아 곡물선에 오르게 하신 하나님의 세밀한 섭리의 환승지입니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "소아시아 남부 루기아의 항구 도시로, 백부장 율리오가 로마로 가는 알렉산드리아 배를 만나 바울 일행을 옮겨 태운 곳입니다.",
+    "modernInfo": "튀르키예 안탈리아 주 뎀레(바위 절벽 무덤과 원형극장 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "myra-v1",
+        "reference": "사도행전 27:5-6",
+        "osis": "Acts.27.5-Acts.27.6",
+        "translation": "SUMMARY",
+        "eventTitle": "로마행 곡물선으로 갈아탄 무라 항구",
+        "text": "로마 압송 항해 중 백부장이 알렉산드리아 곡물선으로 갈아타게 한 항구"
+      }
+    ]
+  },
+  {
+    "id": "cnidus",
+    "nameKo": "그니도",
+    "nameEn": "Cnidus",
+    "aliases": [
+      "크니도스",
+      "Knidos"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 36.6858,
+    "lng": 27.375,
+    "elevationNote": "해발 약 25m",
+    "elevationMeters": 25,
+    "scaleCompare": "예루살렘에서 직선 약 905km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "순탄할 줄 알았던 항해가 맞바람을 만나 남쪽 크레타로 크게 우회하기 시작한, 유라굴로 광풍의 서막이 열린 곳입니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "소아시아 남서단 곶의 쌍둥이 항구 도시로, 바울 일행이 더디 항해하다 역풍 때문에 남쪽으로 뱃머리를 돌린 지점입니다.",
+    "modernInfo": "튀르키예 다트차 반도 서단 크니도스 유적.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "cnidus-v1",
+        "reference": "사도행전 27:7",
+        "osis": "Acts.27.7",
+        "translation": "SUMMARY",
+        "eventTitle": "맞바람이 항로를 꺾어 놓은 그니도 곶",
+        "text": "역풍으로 크레타 쪽으로 항로를 꺾게 된 소아시아 남서단 곶"
+      }
+    ]
+  },
+  {
+    "id": "salmone",
+    "nameKo": "살모네",
+    "nameEn": "Salmone",
+    "aliases": [
+      "크레타 동단 곶",
+      "Cape Sidero"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "region",
+    "lat": 35.316,
+    "lng": 26.3116,
+    "elevationNote": "해발 약 35m",
+    "elevationMeters": 35,
+    "scaleCompare": "예루살렘에서 직선 약 915km (서울에서 제주를 지나 오사카 가까운 거리)",
+    "youthInsight": "거친 북동풍을 피하려 크레타 섬 남쪽 그늘을 따라 간신히 항해한 실제 지중해 기상 현장이 사도행전에 정확히 기록되어 있습니다.",
+    "camera": {
+      "zoom": 10.8,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "크레타 섬 동쪽 끝에 뾰족하게 솟은 곶으로, 바울의 압송선이 바람을 가리기 위해 섬 남쪽으로 끼고 돈 기준점입니다.",
+    "modernInfo": "그리스 크레타 섬 동북단 시데로 곶.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "salmone-v1",
+        "reference": "사도행전 27:7",
+        "osis": "Acts.27.7",
+        "translation": "SUMMARY",
+        "eventTitle": "바람을 피해 돌아간 크레타 동쪽 곶",
+        "text": "크레타 동쪽 곶, 유라굴로 광풍 전 바람을 피해 돈 지점"
+      }
+    ]
+  },
+  {
+    "id": "neapolis",
+    "nameKo": "네압볼리",
+    "nameEn": "Neapolis",
+    "aliases": [
+      "카발라",
+      "Kavala"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 40.935,
+    "lng": 24.415,
+    "elevationNote": "해발 약 18m",
+    "elevationMeters": 18,
+    "scaleCompare": "예루살렘에서 직선 약 1,403km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "마게도냐인의 환상을 따라 드로아를 출발한 배가 순풍으로 단 이틀 만에 닿아, 유럽 선교 역사가 첫 발자국을 찍은 항구입니다.",
+    "camera": {
+      "zoom": 11.6,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "빌립보의 외항으로 에그나티아 가도의 동쪽 출발 거점이며, 바울의 2차·3차 전도여행 때 유럽 관문으로 이용되었습니다.",
+    "modernInfo": "그리스 북부 항구 도시 카발라(로마 수로와 옛 항구 성채).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "neapolis-v1",
+        "reference": "사도행전 16:11",
+        "osis": "Acts.16.11",
+        "translation": "SUMMARY",
+        "eventTitle": "복음이 유럽 땅을 처음 밟은 항구 네압볼리",
+        "text": "드로아에서 출항한 바울이 유럽 대륙에 처음 발을 디딘 빌립보 외항"
+      }
+    ]
+  },
+  {
+    "id": "amphipolis",
+    "nameKo": "암비볼리",
+    "nameEn": "Amphipolis",
+    "aliases": [
+      "암피폴리스"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 40.8202,
+    "lng": 23.8472,
+    "elevationNote": "해발 약 35m",
+    "elevationMeters": 35,
+    "scaleCompare": "예루살렘에서 직선 약 1,430km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "빌립보에서 하루 걸음(약 50km)마다 놓인 로마 간선도로를 따라 데살로니가로 향하던 바울의 힘찬 행보가 묻어 있습니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "스트리몬강이 감싸 흐르는 마게도냐 주요 도시로, 바울이 빌립보를 떠나 데살로니가로 갈 때 통과한 에그나티아 가도 요충지입니다.",
+    "modernInfo": "그리스 마케도니아 암피폴리스 유적(고대 석조 사자상 보존).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "amphipolis-v1",
+        "reference": "사도행전 17:1",
+        "osis": "Acts.17.1",
+        "translation": "SUMMARY",
+        "eventTitle": "에그나티아 가도의 큰 다리 도시 암비볼리",
+        "text": "빌립보에서 데살로니가로 향하던 에그나티아 가도 경유 도시"
+      }
+    ]
+  },
+  {
+    "id": "apollonia",
+    "nameKo": "아볼로니아",
+    "nameEn": "Apollonia",
+    "aliases": [
+      "아폴로니아"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 40.6237,
+    "lng": 23.4697,
+    "elevationNote": "해발 약 70m",
+    "elevationMeters": 70,
+    "scaleCompare": "예루살렘에서 직선 약 1,440km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "로마 제국의 잘 닦인 돌길(에그나티아 가도) 위에서 하루 약 45~50km씩 걸어 복음을 실어 나른 선교사의 체력과 열정이 느껴집니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "암비볼리와 데살로니가 사이에 놓인 마게도냐 역참 도시로, 사도행전 17:1에 바울의 경유지로 기록되어 있습니다.",
+    "modernInfo": "그리스 테살로니키 현 볼비 호수 남쪽 네아 아폴로니아.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "apollonia-v1",
+        "reference": "사도행전 17:1",
+        "osis": "Acts.17.1",
+        "translation": "SUMMARY",
+        "eventTitle": "데살로니가 직전 역참 도시 아볼로니아",
+        "text": "암비볼리와 데살로니가 사이 마게도냐 역참 도시"
+      }
+    ]
+  },
+  {
+    "id": "cenchreae",
+    "nameKo": "겐그레아",
+    "nameEn": "Cenchreae",
+    "aliases": [
+      "켕크레아이",
+      "뵈뵈의 교회"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.8843,
+    "lng": 22.9968,
+    "elevationNote": "해발 약 8m",
+    "elevationMeters": 8,
+    "scaleCompare": "예루살렘에서 직선 약 1,306km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "인류사에 길이 남을 명서신 로마서를 품에 안고 바다를 건넌 여성 집사 뵈뵈가 섬겼던, 작지만 결정적인 항구 교회입니다.",
+    "camera": {
+      "zoom": 11.8,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "고린도의 동쪽(사로닉만) 항구로, 바울이 2차 귀환 때 서원하며 머리를 깎았고 뵈뵈 집사가 섬겼던 초대교회가 자리했습니다.",
+    "modernInfo": "그리스 코린트 만 동쪽 케크리에스(물속에 잠긴 고대 항구 유적).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "cenchreae-v1",
+        "reference": "로마서 16:1",
+        "osis": "Rom.16.1",
+        "translation": "SUMMARY",
+        "eventTitle": "로마서를 들고 떠난 뵈뵈 집사의 항구",
+        "text": "고린도의 동쪽 항구, 집사 뵈뵈가 섬기던 교회 · 바울이 서원으로 머리를 깎은 곳"
+      }
+    ]
+  },
+  {
+    "id": "syracuse",
+    "nameKo": "수라구사",
+    "nameEn": "Syracuse",
+    "aliases": [
+      "시라쿠사",
+      "Siracusa"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 37.0639,
+    "lng": 15.2931,
+    "elevationNote": "해발 약 14m",
+    "elevationMeters": 14,
+    "scaleCompare": "예루살렘에서 직선 약 1,917km (서울에서 홍콩·타이베이 넘는 거리)",
+    "youthInsight": "2주간 광풍 속에서 배를 잃고 섬에서 겨울을 보낸 뒤, 새 배로 마침내 이탈리아 문턱까지 다가온 감격의 정박지입니다.",
+    "camera": {
+      "zoom": 11,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "시칠리아 섬 동남쪽의 유서 깊은 대항구로, 바울 일행이 멜리데를 떠나 로마로 향하는 길에 사흘 머문 곳입니다.",
+    "modernInfo": "이탈리아 시칠리아 시라쿠사(유네스코 세계문화유산 · 오르티자 구시가지).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "syracuse-v1",
+        "reference": "사도행전 28:12",
+        "osis": "Acts.28.12",
+        "translation": "SUMMARY",
+        "eventTitle": "멜리데 난파 후 사흘 머문 시칠리아 항구",
+        "text": "시칠리아 동부 항구, 멜리데 출항 후 사흘 머문 기항지"
+      }
+    ]
+  },
+  {
+    "id": "rhegium",
+    "nameKo": "레기온",
+    "nameEn": "Rhegium",
+    "aliases": [
+      "레조 칼라브리아",
+      "Reggio Calabria"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 38.1088,
+    "lng": 15.6441,
+    "elevationNote": "해발 약 15m",
+    "elevationMeters": 15,
+    "scaleCompare": "예루살렘에서 직선 약 1,915km (서울에서 홍콩·타이베이 넘는 거리)",
+    "youthInsight": "하루 만에 순풍인 남풍이 불어와 나폴리 만(보디올)으로 단숨에 올라간, 긴 항해의 마지막 전환점이었습니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "이탈리아 반도 남서단 메시나 해협을 마주한 항구로, 수라구사에서 뱃머리를 돌려 하루 머문 뒤 남풍을 기다려 출항했습니다.",
+    "modernInfo": "이탈리아 남부 레조 칼라브리아 항구 도시.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "rhegium-v1",
+        "reference": "사도행전 28:13",
+        "osis": "Acts.28.13",
+        "translation": "SUMMARY",
+        "eventTitle": "이탈리아 본토 남단, 메시나 해협 레기온",
+        "text": "이탈리아 장화 끝 항구, 메시나 해협을 지나 남풍을 기다린 곳"
+      }
+    ]
+  },
+  {
+    "id": "forum-of-appius",
+    "nameKo": "압비오 광장",
+    "nameEn": "Forum of Appius",
+    "aliases": [
+      "아피우스 광장",
+      "포로 아피오"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 41.4664,
+    "lng": 12.9975,
+    "elevationNote": "해발 약 12m",
+    "elevationMeters": 12,
+    "scaleCompare": "예루살렘에서 직선 약 2,249km (서울에서 홍콩·타이베이 넘는 거리)",
+    "youthInsight": "로마에서 65km나 걸어 내려온 이름 없는 형제들을 본 순간, 묶인 채 걸어온 바울이 \"하나님께 감사하고 담대한 마음을 얻었다\"고 기록됩니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "로마 남쪽 아피아 가도(Via Appia)의 시장 역참으로, 로마 교인들이 바울을 마중하러 먼 길을 걸어 내려온 감동적인 만남의 현장입니다.",
+    "modernInfo": "이탈리아 라치오 주 보르고 파이티(옛 아피아 가도 43마일 지점).",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "forum-of-appius-v1",
+        "reference": "사도행전 28:15",
+        "osis": "Acts.28.15",
+        "translation": "SUMMARY",
+        "eventTitle": "아피아 가도에서 맞은 첫 마중의 위로",
+        "text": "로마 남쪽 아피아 가도에서 형제들이 마중 나와 바울을 위로한 곳"
+      }
+    ]
+  },
+  {
+    "id": "three-taverns",
+    "nameKo": "삼관 (트레스 타베르나이)",
+    "nameEn": "Three Taverns",
+    "aliases": [
+      "트레스 타베르나이",
+      "Tres Tabernae"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 41.5619,
+    "lng": 12.8739,
+    "elevationNote": "해발 약 68m",
+    "elevationMeters": 68,
+    "scaleCompare": "예루살렘에서 직선 약 2,262km (서울에서 홍콩·타이베이 넘는 거리)",
+    "youthInsight": "압비오 광장에 이어 다시 한 무리의 성도들이 마중 나와 준 덕분에, 제국 수도의 법정 앞에서도 바울의 발걸음은 외롭지 않았습니다.",
+    "camera": {
+      "zoom": 11.4,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "로마 남쪽 약 48km 지점의 아피아 가도 역참(\"세 개의 여관\")으로, 로마 형제들이 바울 일행을 맞이한 두 번째 장소입니다.",
+    "modernInfo": "이탈리아 라치오 주 치스테르나 디 라티나 인근 고대 역참 터.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "three-taverns-v1",
+        "reference": "사도행전 28:15",
+        "osis": "Acts.28.15",
+        "translation": "SUMMARY",
+        "eventTitle": "로마 입성 직전 두 번째 환영의 역참 삼관",
+        "text": "로마 입성 직전 또 다른 성도들이 마중 나와 감사와 담력을 얻은 역참"
+      }
+    ]
+  },
+  {
+    "id": "nicopolis",
+    "nameKo": "니고볼리",
+    "nameEn": "Nicopolis",
+    "aliases": [
+      "승리의 도시",
+      "Nikopolis"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 39.0235,
+    "lng": 20.7374,
+    "elevationNote": "해발 약 20m",
+    "elevationMeters": 20,
+    "scaleCompare": "예루살렘에서 직선 약 1,539km (서울에서 도쿄·상하이 넘는 거리)",
+    "youthInsight": "아우구스투스 황제가 악티움 해전 승리를 기념해 세운 \"승리의 도시\"로, 바울은 그곳에서도 디도와 함께 겨울을 나며 새 선교를 준비했습니다.",
+    "camera": {
+      "zoom": 11.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "그리스 북서부 이오니아해 연안 항구 도시로, 바울이 디도서에서 겨울을 보내기로 작정하고 디도를 부른 곳입니다.",
+    "modernInfo": "그리스 프레베자 북쪽 니코폴리스 대형 고고학 유적.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "nicopolis-v1",
+        "reference": "디도서 3:12",
+        "osis": "Titus.3.12",
+        "translation": "SUMMARY",
+        "eventTitle": "바울이 겨울 사역을 계획한 니고볼리",
+        "text": "바울이 디도를 불러 함께 겨울을 보내려 계획한 아드리아해 연안 도시"
+      }
+    ]
+  },
+  {
+    "id": "alexandria",
+    "nameKo": "알렉산드리아",
+    "nameEn": "Alexandria",
+    "aliases": [
+      "이집트 알렉산드리아",
+      "아볼로의 고향"
+    ],
+    "region": "roman-empire",
+    "era": "new-testament",
+    "category": "city",
+    "lat": 31.1825,
+    "lng": 29.8965,
+    "elevationNote": "해발 약 7m",
+    "elevationMeters": 7,
+    "scaleCompare": "예루살렘에서 직선 약 510km (서울~부산 왕복에 버금가는 거리)",
+    "youthInsight": "당대 최고 도서관과 학문이 모이던 지중해 제2의 도시 출신 아볼로가, 브리스길라와 아굴라에게 복음을 더 정확히 배우고 겸손히 쓰임받았습니다.",
+    "camera": {
+      "zoom": 10.6,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "나일 삼각주 서쪽에 알렉산더 대왕이 세운 대항구로, 성경에 능한 아볼로의 고향이자 로마로 곡물을 실어 나르던 대형 상선의 모항입니다.",
+    "modernInfo": "이집트 북부 지중해 제2의 도시 알렉산드리아.",
+    "reviewStatus": "verified",
+    "certainty": "certain",
+    "verses": [
+      {
+        "id": "alexandria-v1",
+        "reference": "사도행전 18:24",
+        "osis": "Acts.18.24",
+        "translation": "SUMMARY",
+        "eventTitle": "학자 아볼로의 고향이자 곡물선의 출항지",
+        "text": "학자 아볼로의 고향이자 바울 압송 곡물선의 출발지인 이집트 대항구"
+      }
+    ]
+  },
+  {
+    "id": "tarshish",
+    "nameKo": "다시스",
+    "nameEn": "Tarshish",
+    "aliases": [
+      "타르테소스",
+      "Tartessos",
+      "우엘바",
+      "서바나"
+    ],
+    "region": "roman-empire",
+    "era": "old-testament",
+    "category": "city",
+    "lat": 37.2719,
+    "lng": -6.9442,
+    "elevationNote": "해발 약 18m",
+    "elevationMeters": 18,
+    "scaleCompare": "예루살렘에서 직선 약 3,880km (서울에서 방콕·싱가포르급 대륙 횡단 거리)",
+    "youthInsight": "하나님이 보내신 동쪽 니느웨(약 850km)의 정반대, 서쪽 지중해 끝(약 3,800km)으로 도망하려던 요나의 마음이 지구본 위에서 생생하게 보입니다. 로마서 15장의 서바나(스페인) 비전과도 연결됩니다.",
+    "camera": {
+      "zoom": 9.2,
+      "pitch": 56,
+      "bearing": 0
+    },
+    "summary": "구약에서 은·철·주석·납의 해상 무역지로 반복 언급되는 서쪽 끝 땅입니다. OpenBible.info 1위 유력 학설은 스페인 남부 타르테소스(우엘바·카디스 연안)이며, 사르데냐·카르타고·길리기아 설 등 복수 가설이 학계에 공존해 신뢰도를 probable로 표기합니다.",
+    "modernInfo": "스페인 남부 안달루시아 우엘바·카디스 연안(타르테소스 유력 후보지 · 사르데냐/카르타고 설 병기).",
+    "reviewStatus": "verified",
+    "certainty": "probable",
+    "verses": [
+      {
+        "id": "tarshish-v1",
+        "reference": "요나 1:3",
+        "osis": "Jonah.1.3",
+        "translation": "SUMMARY",
+        "eventTitle": "니느웨 정반대편, 세상 끝으로 향한 도피지",
+        "text": "요나가 니느웨 반대 방향(지중해 서쪽 끝)으로 도망하려던 땅 · OpenBible 1위 유력지 스페인 남부 타르테소스(우엘바·카디스 연안), 사르데냐·카르타고 설 병기 필요"
       }
     ]
   }

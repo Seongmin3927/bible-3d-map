@@ -403,3 +403,21 @@
   - `src/components/map/RouteOverlayLayer.tsx`: 시점 모드 시각 동기화와 이동 `requestAnimationFrame`을 분리해 이동 중 시점 전환 시 애니메이션 중단 방지. `집중` 모드에서 `LINE_SOURCE_ID`/`ACTIVE_SOURCE_ID`를 **현재 A↔B 단일 구간만** 표시, 전진(`A→B`)·역방향(`B→A`) 등속 글라이딩 및 궤적 신축, 상시 원형 이동 마커 유지.
   - `src/components/panel/TourPlayerBar.tsx`: **`위성 | 집중 | 1인칭`** 3단 세그먼트 컨트롤 + `0.5x / 1x / 2x` 속도·일시정지·다시 보기(`390×844` 무겹침 검증).
 - **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **18/18 파일 · 89/89 테스트**, `tsc --noEmit` 0오류, Vite 빌드 4.59s + SEO 68페이지). 재검증 브라우저 QA(`focus_step1_clean`, `fp_forward_fixed`, `fp_reverse_fixed`, `fp_mobile_fixed`)에서 **지평선 검은 띠 0건**, 단일 A↔B 스포트라이트 경로, 콘솔/WebGL/GLSL/404 오류 **0건** 확인(`read_file` 전수 검수).
+
+## [DBG-037] M28.6 여정 현장감 강화(실시간 고도·경사 HUD · 원형 2D 미니맵 · 경사 연동 1인칭 · 3D↔2D 지형도 전환) & UX 4건 수정 (2027-01-02)
+- **요청/조치**:
+  1. **속도 절반 조정**: `RouteOverlayLayer.tsx`의 `baseDurationMs`를 `max(1600, min(3800, 1000+km*18))` → `max(3200, min(7600, 2000+km*36))`으로 2배 연장해 기존 `0.5x`를 새 `1x`로 재설정.
+  2. **여정 중 도시 클릭 & `3D 현장` 왕복 유지**: `App.tsx`에서 `tourInspectOpen`·`resumeTourOnMapReadyRef` 도입으로 여정 중 도시 클릭/3D 현장 진입 후 복귀 시에도 진행 단계·시점 모드가 100% 유지되도록 개선 + `TourPlayerBar` 상단에 직접 **`3D 현장`** 버튼 추가.
+  3. **설교 동선 빌더 검색**: `CustomJourneyBuilder.tsx`의 `<select>`를 한글·영문·별칭 실시간 검색 콤보박스(`Enter` 즉시 추가)로 교체.
+  4. **PC·태블릿 좌측 도킹 & 우측 툴바 영구 고정**: `PlaceDetailPanel`을 `sm:`(`>= 640px`) 기준 좌측 상단(`top-[60px] left-4`)에 도킹하고 `MapControls`의 `key` 리마운트와 `설교` 버튼 `md:-translate-x-*` 이동을 제거해 도시 클릭·여정 중에도 우측 하단 툴바가 1px도 움직이지 않게 고정(모바일 `< 640px`은 하단 시트 + 우측 상단 툴바).
+  5. **현장감(HUD + 원형 2D 미니맵 + 경사 연동 1인칭 + 3D↔2D 지형도)**:
+     - `src/utils/routePathing.ts`: `samplePathElevationProfile`, `interpolateLegTelemetry`(해발·경사%·체감 라벨·나이스미스 도보 시간), `computeSlopeReactivePitch`(`58°..68°`).
+     - `src/components/map/FirstPersonMinimap.tsx`: 추가 WebGL 컨텍스트 **0개**의 초경량 HTML5 Canvas 북쪽 고정(North-Up) 원형 2D 레이더 미니맵(수계·여정선·시야 콘·60fps ref 직접 갱신).
+     - `src/components/panel/TourPlayerBar.tsx`: SVG 실시간 고도 스파크라인 + 해발·경사 배지·거리/도보 시간·한국 높이 비유 HUD(`LiveTelemetryDomHandle` 직접 DOM 갱신으로 React 리렌더링 0회).
+     - `App.tsx`: `1인칭` 중 지형 과장 `>= 2.2x` 자동 부스트(종료/전환 시 복원) + 실시간 DEM 경사 연동 피치(`58°..68°`).
+     - `mapStyle.ts`·`Map3DView.tsx`·`MapControls.tsx`: Esri `World_Shaded_Relief` 기반 `2D 성경 지형도` + 우측 툴바 **`2D` / `3D`** 1클릭 전환(`setTerrain(null)` + `maxPitch: 0`).
+- **검수 중 발견·수정 (2건)**:
+  1. `2D` 지형도 근접 확대(예루살렘 `z~14.5`) 시 `World_Shaded_Relief`(`maxzoom: 13`) 흐림 → `2D` 진입 시 `zoom: Math.min(curZoom, 10.8)` 완화 적용으로 선명한 지형도 확보.
+  2. 모바일 `390×844`에서 원형 미니맵과 `TourPlayerBar` 상단 테두리 약 `4px` 접촉 → `bottom-[180px]` → `bottom-[198px]` 조정(`33px` 여백 확보).
+- **메모(추후 개선)**: 갈릴리 북서쪽 `ancient-roads.geojson` 스냅 경로 일부가 호수 위 직각 코너로 꺾이는 지점은 2단계/M29 데이터 다듬기에서 교정 예정.
+- **검증**: `npm run check` 통과(`validate:content` 60장소 0경고, **18/18 파일 · 91/91 테스트**, `tsc --noEmit` 0오류, Vite 빌드 5.76s + SEO 68페이지). PC(`1280×800`)·태블릿(`768×1024`)·모바일(`390×844`) 7종 브라우저 QA + 2종 재검증 모두 콘솔/WebGL/GLSL/4xx/5xx 오류 **0건**(`read_file` 직접 검수 완료).

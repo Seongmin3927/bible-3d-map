@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   ArrowDown,
@@ -11,6 +11,7 @@ import {
   Plus,
   QrCode,
   Save,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -42,7 +43,9 @@ export function CustomJourneyBuilder({
   onPlayDraft,
   onClose,
 }: CustomJourneyBuilderProps) {
-  const [selectedAddId, setSelectedAddId] = useState(places[0]?.id ?? 'jerusalem');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
@@ -54,15 +57,41 @@ export function CustomJourneyBuilder({
 
   const getPlace = (id: string) => places.find((p) => p.id === id);
 
-  const handleAddStop = () => {
-    if (!canAddMore || !selectedAddId) return;
+  const matchingPlaces = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return places.slice(0, 24);
+    return places
+      .filter((p) => {
+        if (p.nameKo.toLowerCase().includes(q)) return true;
+        if (p.nameEn.toLowerCase().includes(q)) return true;
+        if (p.aliases?.some((a) => a.toLowerCase().includes(q))) return true;
+        return false;
+      })
+      .slice(0, 24);
+  }, [places, searchQuery]);
+
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onOutside);
+    return () => window.removeEventListener('mousedown', onOutside);
+  }, [dropdownOpen]);
+
+  const handleAddPlaceById = (placeId: string) => {
+    if (!canAddMore || !placeId) return;
     onChangeDraft({
       ...draft,
       stops: [
         ...draft.stops,
-        { placeId: selectedAddId, perspective: 'aerial', memo: '' },
+        { placeId, perspective: 'aerial', memo: '' },
       ],
     });
+    setSearchQuery('');
+    setDropdownOpen(false);
   };
 
   const handleUpdateStop = (idx: number, patch: Partial<CustomJourneyStop>) => {
@@ -148,7 +177,7 @@ export function CustomJourneyBuilder({
       </div>
 
       <div className="thin-scroll flex max-h-[56vh] flex-col gap-3 overflow-y-auto px-5 py-3">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1fr]">
           <input
             type="text"
             value={draft.title}
@@ -158,28 +187,77 @@ export function CustomJourneyBuilder({
             aria-label="동선 제목"
             className="glass-well h-9 rounded-xl px-3 text-[12.5px] text-[#f5f5f7] placeholder:text-[#6e6e73] focus:outline-none focus:ring-1 focus:ring-[#e5b869]/55"
           />
-          <div className="flex items-center gap-1.5">
-            <select
-              value={selectedAddId}
-              onChange={(e) => setSelectedAddId(e.target.value)}
-              aria-label="추가할 지명 선택"
-              className="glass-well h-9 min-w-[140px] flex-1 rounded-xl px-2.5 text-[12px] text-[#f5f5f7] focus:outline-none"
-            >
-              {places.map((p) => (
-                <option key={p.id} value={p.id} className="bg-[#18181c] text-[#f5f5f7]">
-                  {p.nameKo} ({p.nameEn})
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={handleAddStop}
-              disabled={!canAddMore}
-              className="btn-primary-apple inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3 text-[11.5px] disabled:opacity-40"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              추가
-            </button>
+          <div ref={pickerRef} className="relative">
+            <div className="glass-well flex h-9 items-center gap-1.5 rounded-xl px-2.5 focus-within:ring-1 focus-within:ring-[#e5b869]/55">
+              <Search className="h-3.5 w-3.5 shrink-0 text-[#e5b869]" aria-hidden="true" />
+              <input
+                type="text"
+                value={searchQuery}
+                disabled={!canAddMore}
+                onFocus={() => setDropdownOpen(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setDropdownOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && matchingPlaces.length > 0) {
+                    e.preventDefault();
+                    handleAddPlaceById(matchingPlaces[0].id);
+                  } else if (e.key === 'Escape') {
+                    setDropdownOpen(false);
+                  }
+                }}
+                placeholder={canAddMore ? '추가할 지명 검색 (예: 여리고, 갈릴리)' : `최대 ${MAX_CUSTOM_STOPS}곳 완료`}
+                aria-label="추가할 지명 검색"
+                className="min-w-0 flex-1 bg-transparent text-[12px] text-[#f5f5f7] placeholder:text-[#6e6e73] focus:outline-none disabled:opacity-50"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="검색어 지우기"
+                  className="cursor-pointer rounded-full p-0.5 text-[#8e8e93] hover:text-white"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            {dropdownOpen && canAddMore && (
+              <div
+                role="listbox"
+                aria-label="지명 검색 결과"
+                className="thin-scroll glass-popover absolute right-0 left-0 z-40 mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-white/[0.12] bg-[#121218]/[0.98] p-1 shadow-2xl"
+              >
+                {matchingPlaces.length === 0 ? (
+                  <p className="px-3 py-2 text-center text-[11px] text-[#8e8e93]">
+                    일치하는 성경 지명이 없습니다.
+                  </p>
+                ) : (
+                  matchingPlaces.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      onClick={() => handleAddPlaceById(p.id)}
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left transition hover:bg-white/[0.12]"
+                    >
+                      <span className="min-w-0 truncate text-[12px] font-medium text-[#f5f5f7]">
+                        {p.nameKo}{' '}
+                        <span className="text-[10.5px] font-normal text-[#8e8e93]">
+                          {p.nameEn}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1 text-[10px] text-[#f0d095]">
+                        <Plus className="h-3 w-3" aria-hidden="true" />
+                        추가
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </div>
 

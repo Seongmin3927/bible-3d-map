@@ -2,6 +2,22 @@ export type LngLat = [number, number];
 export type TravelSpeed = 0.5 | 1 | 2;
 export type JourneyViewMode = 'satellite' | 'focus' | 'first-person';
 
+export interface LegElevationSample {
+  progress: number;
+  distanceKm: number;
+  elevationMeters: number;
+}
+
+export interface LegTelemetrySnapshot {
+  elevationMeters: number;
+  distanceKm: number;
+  totalKm: number;
+  slopePercent: number;
+  slopeLabelKo: string;
+  walkedHours: number;
+  totalWalkHours: number;
+}
+
 /** Wraps any angle in degrees into (-180, 180]. */
 export function normalizeAngleDeg(deg: number): number {
   let a = ((deg + 180) % 360 + 360) % 360 - 180;
@@ -68,6 +84,200 @@ export function computeFirstPersonCameraCenter(
     (screenFrac * Math.max(400, viewHeightPx) * metersPerPx) /
     Math.max(0.3, Math.cos(pitchRad));
   return offsetLngLat(markerPoint, bearingDeg, aheadMeters);
+}
+
+/**
+ * Samples an elevation profile along a snapped leg polyline (`A → B`).
+ * Uses live DEM `queryElev(lng, lat)` when available and guards unloaded flat-0m tiles.
+ */
+export function samplePathElevationProfile(
+  coords: readonly LngLat[],
+  fromElev: number,
+  toElev: number,
+  queryElev?: (lng: number, lat: number) => number | null,
+  sampleCount = 32,
+): LegElevationSample[] {
+  if (coords.length === 0) return [];
+  const count = Math.max(2, Math.floor(sampleCount));
+  if (coords.length === 1) {
+    return [
+      { progress: 0, distanceKm: 0, elevationMeters: Math.round(fromElev) },
+      { progress: 1, distanceKm: 0, elevationMeters: Math.round(toElev) },
+    ];
+  }
+
+  let totalKm = 0;
+  for (let i = 0; i < coords.length - 1; i += 1) {
+    totalKm += approxDistanceKm(coords[i], coords[i + 1]);
+  }
+
+  const raw: Array<{ progress: number; distanceKm: number; elev: number | null }> = [];
+  const validIndices: number[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const progress = i / (count - 1);
+    const { point } = samplePathAtProgress(coords, progress);
+    let elev: number | null = null;
+    if (queryElev) {
+      try {
+        const val = queryElev(point[0], point[1]);
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          elev = val;
+        }
+      } catch {
+        elev = null;
+      }
+    }
+    if (elev !== null) validIndices.push(i);
+    raw.push({ progress, distanceKm: totalKm * progress, elev });
+  }
+
+  // Guard unloaded DEM tiles returning flat 0m for non-sea-level legs
+  let effectiveValid = validIndices;
+  if (
+    validIndices.length > 0 &&
+    Math.max(Math.abs(fromElev), Math.abs(toElev)) > 30 &&
+    validIndices.every((idx) => Math.abs(raw[idx].elev ?? 0) < 0.01)
+  ) {
+    effectiveValid = [];
+    for (const idx of validIndices) raw[idx].elev = null;
+  }
+
+  const resolved = new Array<number>(count);
+  if (effectiveValid.length === 0) {
+    for (let i = 0; i < count; i += 1) {
+      resolved[i] = fromElev + (toElev - fromElev) * raw[i].progress;
+    }
+  } else {
+    for (const idx of effectiveValid) {
+      resolved[idx] = raw[idx].elev as number;
+    }
+    const first = effectiveValid[0];
+    if (first > 0) {
+      const endE = resolved[first];
+      for (let i = 0; i < first; i += 1) {
+        resolved[i] = fromElev + (endE - fromElev) * (i / first);
+      }
+    }
+    for (let v = 0; v < effectiveValid.length - 1; v += 1) {
+      const l = effectiveValid[v];
+      const r = effectiveValid[v + 1];
+      const span = r - l;
+      for (let i = l + 1; i < r; i += 1) {
+        resolved[i] = resolved[l] + (resolved[r] - resolved[l]) * ((i - l) / span);
+      }
+    }
+    const last = effectiveValid[effectiveValid.length - 1];
+    if (last < count - 1) {
+      const startE = resolved[last];
+      const span = count - 1 - last;
+      for (let i = last + 1; i < count; i += 1) {
+        resolved[i] = startE + (toElev - startE) * ((i - last) / span);
+      }
+    }
+    // Pin endpoints smoothly toward verified place reference elevations
+    resolved[0] = fromElev;
+    resolved[count - 1] = toElev;
+  }
+
+  return raw.map((item, i) => ({
+    progress: item.progress,
+    distanceKm: item.distanceKm,
+    elevationMeters: Math.round(resolved[i]),
+  }));
+}
+
+function getSlopeLabelKo(slopePercent: number, isSea: boolean): string {
+  if (isSea) return '해상 항해';
+  if (slopePercent <= -3.5) return '가파른 내리막';
+  if (slopePercent <= -1.2) return '완만한 내리막';
+  if (slopePercent >= 3.5) return '가파른 오르막';
+  if (slopePercent >= 1.2) return '완만한 오르막';
+  return '완만한 평지';
+}
+
+/**
+ * Interpolates live elevation, local slope grade, and Naismith walking/sailing hours
+ * at normalized leg progress (`0..1` along `A → B`).
+ */
+export function interpolateLegTelemetry(
+  samples: readonly LegElevationSample[],
+  progress: number,
+  isSea: boolean,
+): LegTelemetrySnapshot {
+  if (samples.length < 2) {
+    return {
+      elevationMeters: samples[0]?.elevationMeters ?? 0,
+      distanceKm: 0,
+      totalKm: 0,
+      slopePercent: 0,
+      slopeLabelKo: getSlopeLabelKo(0, isSea),
+      walkedHours: 0,
+      totalWalkHours: 0,
+    };
+  }
+
+  const t = Math.max(0, Math.min(1, progress));
+  const totalKm = samples[samples.length - 1].distanceKm;
+
+  // Cumulative ancient travel hours (walk: 4.2km/h * 1.25 detour + +600m/h gain; sea: 120km/day ~ 5km/h)
+  let totalGainM = 0;
+  let gainUpToT = 0;
+  for (let i = 1; i < samples.length; i += 1) {
+    const prev = samples[i - 1];
+    const cur = samples[i];
+    const dg = Math.max(0, cur.elevationMeters - prev.elevationMeters);
+    totalGainM += dg;
+    if (cur.progress <= t) {
+      gainUpToT += dg;
+    } else if (prev.progress < t) {
+      const frac = (t - prev.progress) / Math.max(1e-6, cur.progress - prev.progress);
+      gainUpToT += dg * frac;
+    }
+  }
+
+  const computeHours = (km: number, gainM: number) =>
+    isSea ? km / 5.0 : (km * 1.25) / 4.2 + gainM / 600;
+
+  const evalElev = (p: number): number => {
+    const cp = Math.max(0, Math.min(1, p));
+    const exact = cp * (samples.length - 1);
+    const idx = Math.min(samples.length - 2, Math.floor(exact));
+    const frac = exact - idx;
+    return (
+      samples[idx].elevationMeters +
+      (samples[idx + 1].elevationMeters - samples[idx].elevationMeters) * frac
+    );
+  };
+
+  const elevationMeters = Math.round(evalElev(t));
+  const distanceKm = totalKm * t;
+
+  // Local grade over a ±0.04 progress window (~smooth, free of single-tile spikes)
+  const w = 0.04;
+  const pA = Math.max(0, t - w);
+  const pB = Math.min(1, t + w);
+  const dKm = Math.max(0.05, totalKm * (pB - pA));
+  const dElev = evalElev(pB) - evalElev(pA);
+  const slopePercent = isSea ? 0 : Math.max(-25, Math.min(25, (dElev / (dKm * 1000)) * 100));
+
+  return {
+    elevationMeters,
+    distanceKm,
+    totalKm,
+    slopePercent,
+    slopeLabelKo: getSlopeLabelKo(slopePercent, isSea),
+    walkedHours: computeHours(distanceKm, gainUpToT),
+    totalWalkHours: computeHours(totalKm, totalGainM),
+  };
+}
+
+/**
+ * Slope-reactive 1st-person drone pitch (`58°..68°`):
+ * tilts downward into valleys on descent and lifts upward on ascent.
+ */
+export function computeSlopeReactivePitch(slopePercent: number, isSea: boolean): number {
+  if (isSea) return 64;
+  return Math.max(58, Math.min(68, 64 + slopePercent * 1.1));
 }
 
 export interface AncientRoadLine {

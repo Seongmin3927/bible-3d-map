@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import {
+  Box,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -16,7 +17,12 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { JourneyViewMode, TravelSpeed } from '../../utils/routePathing';
+import {
+  interpolateLegTelemetry,
+  type JourneyViewMode,
+  type LegElevationSample,
+  type TravelSpeed,
+} from '../../utils/routePathing';
 import type {
   BiblePlace,
   StoryTour,
@@ -32,6 +38,10 @@ import {
   formatSignedMeters,
 } from '../common/placeMeta';
 
+export interface LiveTelemetryDomHandle {
+  update: (rawLegProgress: number) => void;
+}
+
 export interface TourPlayerBarProps {
   tour: StoryTour;
   stepIndex: number;
@@ -42,6 +52,12 @@ export interface TourPlayerBarProps {
   journeyViewMode?: JourneyViewMode;
   onChangeJourneyViewMode?: (mode: JourneyViewMode) => void;
   canReplay?: boolean;
+  has3DScene?: boolean;
+  onEnter3DScene?: () => void;
+  legElevationSamples?: readonly LegElevationSample[];
+  legFromLabel?: string;
+  legToLabel?: string;
+  initialTelemetryProgress?: number;
   travelSpeed?: TravelSpeed;
   onChangeTravelSpeed?: (speed: TravelSpeed) => void;
   travelPaused?: boolean;
@@ -53,27 +69,58 @@ export interface TourPlayerBarProps {
   onExit: () => void;
 }
 
-export function TourPlayerBar({
-  tour,
-  stepIndex,
-  currentPlace,
-  prevPlace,
-  viewPerspective,
-  compact = false,
-  journeyViewMode = 'focus',
-  onChangeJourneyViewMode,
-  canReplay = false,
-  travelSpeed = 1,
-  onChangeTravelSpeed,
-  travelPaused = false,
-  onToggleTravelPaused,
-  onReplayLeg,
-  onTogglePerspective,
-  onPrev,
-  onNext,
-  onExit,
-}: TourPlayerBarProps) {
-  const [detailsOpen, setDetailsOpen] = useState(false);
+function getSlopeBadgeColors(slopePct: number, isSea: boolean): { bg: string; text: string } {
+  if (isSea) return { bg: 'rgba(56, 189, 248, 0.16)', text: '#93c5fd' };
+  if (slopePct <= -1.2) return { bg: 'rgba(56, 189, 248, 0.18)', text: '#7dd3fc' };
+  if (slopePct >= 1.2) return { bg: 'rgba(52, 211, 153, 0.18)', text: '#6ee7b7' };
+  return { bg: 'rgba(229, 184, 105, 0.16)', text: '#f0d095' };
+}
+
+function formatKoreaElevHint(diffMeters: number, isSea: boolean): string {
+  if (isSea) return '지중해·갈릴리 항로';
+  const abs = Math.abs(Math.round(diffMeters));
+  if (abs < 40) return '평지 수준';
+  const dir = diffMeters < 0 ? '하강' : '상승';
+  if (abs >= 400) return `롯데월드타워 ${(abs / 555).toFixed(1)}배 ${dir}`;
+  return `남산 ${(abs / 262).toFixed(1)}배 ${dir}`;
+}
+
+export const TourPlayerBar = forwardRef<LiveTelemetryDomHandle, TourPlayerBarProps>(
+  function TourPlayerBar(
+    {
+      tour,
+      stepIndex,
+      currentPlace,
+      prevPlace,
+      viewPerspective,
+      compact = false,
+      journeyViewMode = 'focus',
+      onChangeJourneyViewMode,
+      canReplay = false,
+      has3DScene = false,
+      onEnter3DScene,
+      legElevationSamples,
+      legFromLabel,
+      legToLabel,
+      initialTelemetryProgress = 0,
+      travelSpeed = 1,
+      onChangeTravelSpeed,
+      travelPaused = false,
+      onToggleTravelPaused,
+      onReplayLeg,
+      onTogglePerspective,
+      onPrev,
+      onNext,
+      onExit,
+    },
+    ref,
+  ) {
+    const [detailsOpen, setDetailsOpen] = useState(false);
+    const dotRef = useRef<SVGCircleElement | null>(null);
+    const haloRef = useRef<SVGCircleElement | null>(null);
+    const elevTextRef = useRef<HTMLSpanElement | null>(null);
+    const slopeBadgeRef = useRef<HTMLSpanElement | null>(null);
+    const distTextRef = useRef<HTMLSpanElement | null>(null);
   const totalSteps = tour.steps.length;
   const clampedIndex = Math.max(0, Math.min(stepIndex, totalSteps - 1));
   const step = tour.steps[clampedIndex];
@@ -111,6 +158,75 @@ export function TourPlayerBar({
       travelLabel,
     };
   }, [currentPlace, prevPlace, isSeaLeg]);
+
+  const sparkGeometry = useMemo(() => {
+    if (!legElevationSamples || legElevationSamples.length < 2) return null;
+    const minRaw = Math.min(...legElevationSamples.map((s) => s.elevationMeters));
+    const maxRaw = Math.max(...legElevationSamples.map((s) => s.elevationMeters));
+    const minE = minRaw;
+    const maxE = maxRaw;
+    const span = Math.max(80, maxE - minE);
+    const toX = (p: number) => 4 + p * 132;
+    const toY = (e: number) => 24 - ((e - minE) / span) * 19;
+    const linePts = legElevationSamples
+      .map((s) => `${toX(s.progress).toFixed(1)},${toY(s.elevationMeters).toFixed(1)}`)
+      .join(' ');
+    const areaPts = `4,26 ${linePts} 136,26`;
+    const zeroY = minE < 0 && maxE > 0 ? toY(0) : null;
+    const diffMeters =
+      legElevationSamples[legElevationSamples.length - 1].elevationMeters -
+      legElevationSamples[0].elevationMeters;
+    return { linePts, areaPts, zeroY, toX, toY, diffMeters };
+  }, [legElevationSamples]);
+
+  const applyTelemetryToDom = (rawProgress: number) => {
+    if (!legElevationSamples || legElevationSamples.length < 2 || !sparkGeometry) return;
+    const snap = interpolateLegTelemetry(legElevationSamples, rawProgress, isSeaLeg);
+    const cx = sparkGeometry.toX(Math.max(0, Math.min(1, rawProgress)));
+    const cy = sparkGeometry.toY(snap.elevationMeters);
+    if (dotRef.current) {
+      dotRef.current.setAttribute('cx', cx.toFixed(1));
+      dotRef.current.setAttribute('cy', cy.toFixed(1));
+    }
+    if (haloRef.current) {
+      haloRef.current.setAttribute('cx', cx.toFixed(1));
+      haloRef.current.setAttribute('cy', cy.toFixed(1));
+    }
+    if (elevTextRef.current) {
+      elevTextRef.current.textContent = formatElevationLabel(snap.elevationMeters);
+      elevTextRef.current.style.color = snap.elevationMeters < 0 ? '#93c5fd' : '#f5f5f7';
+    }
+    if (slopeBadgeRef.current) {
+      const colors = getSlopeBadgeColors(snap.slopePercent, isSeaLeg);
+      const pct = isSeaLeg ? '' : ` ${snap.slopePercent > 0 ? '+' : ''}${snap.slopePercent.toFixed(1)}%`;
+      slopeBadgeRef.current.textContent = `${snap.slopeLabelKo}${pct}`;
+      slopeBadgeRef.current.style.backgroundColor = colors.bg;
+      slopeBadgeRef.current.style.color = colors.text;
+    }
+    if (distTextRef.current) {
+      const timeLabel = isSeaLeg
+        ? `항해 ${snap.walkedHours.toFixed(1)}/${snap.totalWalkHours.toFixed(1)}h`
+        : `도보 ${snap.walkedHours.toFixed(1)}/${snap.totalWalkHours.toFixed(1)}h`;
+      distTextRef.current.textContent = `${snap.distanceKm.toFixed(1)}/${snap.totalKm.toFixed(1)}km · ${timeLabel}`;
+    }
+  };
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      update: applyTelemetryToDom,
+    }),
+  );
+
+  useEffect(() => {
+    applyTelemetryToDom(initialTelemetryProgress);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legElevationSamples, initialTelemetryProgress, isSeaLeg]);
+
+  const initialSnap = useMemo(() => {
+    if (!legElevationSamples || legElevationSamples.length < 2) return null;
+    return interpolateLegTelemetry(legElevationSamples, initialTelemetryProgress, isSeaLeg);
+  }, [legElevationSamples, initialTelemetryProgress, isSeaLeg]);
 
   if (!step) return null;
 
@@ -168,6 +284,19 @@ export function TourPlayerBar({
           </div>
 
           <div className="flex shrink-0 items-center gap-1">
+            {has3DScene && onEnter3DScene && (
+              <button
+                type="button"
+                onClick={onEnter3DScene}
+                aria-label="현재 장소 3D 현장 보기"
+                title="3D 현장 보기 (여정 유지)"
+                className="btn-gold-hero inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[10.5px] font-semibold whitespace-nowrap"
+              >
+                <Box className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">3D 현장</span>
+                <span className="sm:hidden">3D</span>
+              </button>
+            )}
             {!compact && (
               <button
                 type="button"
@@ -322,6 +451,99 @@ export function TourPlayerBar({
           </div>
         )}
 
+        {/* M28.6 Live Terrain Immersion Telemetry Strip (0 React re-renders via direct DOM refs) */}
+        {!compact && sparkGeometry && initialSnap && (
+          <div className="mt-2 flex items-center gap-2.5 border-t border-white/[0.06] pt-2">
+            <svg
+              viewBox="0 0 140 28"
+              className="h-7 w-[108px] shrink-0 overflow-visible sm:w-[144px]"
+              aria-label={`${legFromLabel ?? '출발'}에서 ${legToLabel ?? '도착'} 고도 단면`}
+            >
+              <defs>
+                <linearGradient id="tourLiveElevFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="0%"
+                    stopColor={sparkGeometry.diffMeters < 0 ? '#38bdf8' : '#e5b869'}
+                    stopOpacity="0.34"
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor={sparkGeometry.diffMeters < 0 ? '#38bdf8' : '#e5b869'}
+                    stopOpacity="0.03"
+                  />
+                </linearGradient>
+              </defs>
+              {sparkGeometry.zeroY !== null && (
+                <line
+                  x1="4"
+                  y1={sparkGeometry.zeroY}
+                  x2="136"
+                  y2={sparkGeometry.zeroY}
+                  stroke="rgba(147,197,253,0.45)"
+                  strokeWidth="0.8"
+                  strokeDasharray="2 2"
+                />
+              )}
+              <polygon points={sparkGeometry.areaPts} fill="url(#tourLiveElevFill)" />
+              <polyline
+                points={sparkGeometry.linePts}
+                fill="none"
+                stroke={sparkGeometry.diffMeters < 0 ? '#7dd3fc' : '#f0d095'}
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle
+                ref={haloRef}
+                cx={sparkGeometry.toX(initialTelemetryProgress)}
+                cy={sparkGeometry.toY(initialSnap.elevationMeters)}
+                r="5.5"
+                fill="rgba(245, 184, 72, 0.34)"
+              />
+              <circle
+                ref={dotRef}
+                cx={sparkGeometry.toX(initialTelemetryProgress)}
+                cy={sparkGeometry.toY(initialSnap.elevationMeters)}
+                r="2.8"
+                fill="#fffbeb"
+                stroke={tour.accentColor}
+                strokeWidth="1.4"
+              />
+            </svg>
+
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums">
+              <span
+                ref={elevTextRef}
+                className="font-semibold text-[#f5f5f7]"
+                style={{ color: initialSnap.elevationMeters < 0 ? '#93c5fd' : '#f5f5f7' }}
+              >
+                {formatElevationLabel(initialSnap.elevationMeters)}
+              </span>
+              <span
+                ref={slopeBadgeRef}
+                className="rounded-full px-1.5 py-[1px] text-[10px] font-medium whitespace-nowrap"
+                style={{
+                  backgroundColor: getSlopeBadgeColors(initialSnap.slopePercent, isSeaLeg).bg,
+                  color: getSlopeBadgeColors(initialSnap.slopePercent, isSeaLeg).text,
+                }}
+              >
+                {initialSnap.slopeLabelKo}
+                {isSeaLeg
+                  ? ''
+                  : ` ${initialSnap.slopePercent > 0 ? '+' : ''}${initialSnap.slopePercent.toFixed(1)}%`}
+              </span>
+              <span ref={distTextRef} className="truncate text-[#b4b4ba]">
+                {initialSnap.distanceKm.toFixed(1)}/{initialSnap.totalKm.toFixed(1)}km ·{' '}
+                {isSeaLeg ? '항해' : '도보'} {initialSnap.walkedHours.toFixed(1)}/
+                {initialSnap.totalWalkHours.toFixed(1)}h
+              </span>
+              <span className="hidden truncate text-[#8e8e93] lg:inline">
+                · {formatKoreaElevHint(sparkGeometry.diffMeters, isSeaLeg)}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Narrative & Scripture (shown only when expanded & not compact) */}
         {!compact && detailsOpen && (
           <div className="mt-2.5 space-y-2">
@@ -434,4 +656,4 @@ export function TourPlayerBar({
       </div>
     </section>
   );
-}
+});

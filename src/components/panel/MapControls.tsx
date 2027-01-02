@@ -35,6 +35,8 @@ export interface MapControlsProps {
   showLandforms?: boolean;
   showWaterways?: boolean;
   showAncientRoads?: boolean;
+  is2DMode?: boolean;
+  onToggle2DMode?: () => void;
   dimmed?: boolean;
   isFullscreen?: boolean;
   fullscreenSupported?: boolean;
@@ -73,6 +75,8 @@ export function MapControls({
   showLandforms = false,
   showWaterways = false,
   showAncientRoads = false,
+  is2DMode = false,
+  onToggle2DMode,
   dimmed = false,
   isFullscreen = false,
   fullscreenSupported = false,
@@ -300,12 +304,12 @@ export function MapControls({
         <div className="space-y-2.5">
           <div>
             <p className="mb-1 text-[10.5px] font-medium text-[#8e8e93]">베이스맵</p>
-            <div className="seg-track grid grid-cols-2 gap-0.5" role="group" aria-label="위성 베이스맵 선택">
+            <div className="seg-track grid grid-cols-3 gap-0.5" role="group" aria-label="위성 베이스맵 선택">
               <button
                 type="button"
                 onClick={() => onChangeBasemap('esri-satellite')}
                 aria-pressed={basemap === 'esri-satellite'}
-                className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
+                className={`h-7 cursor-pointer rounded-[9px] text-[10.5px] font-medium transition ${
                   basemap === 'esri-satellite' ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
                 }`}
               >
@@ -315,11 +319,21 @@ export function MapControls({
                 type="button"
                 onClick={() => onChangeBasemap('eox-sentinel2')}
                 aria-pressed={basemap === 'eox-sentinel2'}
-                className={`h-7 cursor-pointer rounded-[9px] text-[11px] font-medium transition ${
+                className={`h-7 cursor-pointer rounded-[9px] text-[10.5px] font-medium transition ${
                   basemap === 'eox-sentinel2' ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
                 }`}
               >
                 구름없음
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeBasemap('esri-shaded-relief')}
+                aria-pressed={basemap === 'esri-shaded-relief'}
+                className={`h-7 cursor-pointer rounded-[9px] text-[10.5px] font-medium transition ${
+                  basemap === 'esri-shaded-relief' ? 'seg-active' : 'text-[#a1a1a6] hover:text-white'
+                }`}
+              >
+                지형도
               </button>
             </div>
           </div>
@@ -546,6 +560,22 @@ export function MapControls({
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
+          {onToggle2DMode && (
+            <button
+              type="button"
+              onClick={onToggle2DMode}
+              aria-pressed={is2DMode}
+              aria-label={is2DMode ? '3D 입체 위성 지도로 전환' : '2D 평면 지형도로 전환'}
+              title={is2DMode ? '3D 입체 지도로 복귀' : '2D 평면 지형도로 전환'}
+              className={`touch-target-safe flex h-8 w-8 cursor-pointer items-center justify-center text-[10.5px] font-bold tracking-tight transition focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#e5b869] ${
+                is2DMode
+                  ? 'bg-[#e5b869]/24 text-[#f0d095]'
+                  : 'text-[#d1d1d6] hover:bg-white/[0.1] hover:text-white'
+              }`}
+            >
+              {is2DMode ? '3D' : '2D'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setLayersOpen((prev) => !prev)}

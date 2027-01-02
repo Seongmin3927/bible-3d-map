@@ -8,7 +8,7 @@ export type VerseTranslation = 'KRV' | 'SUMMARY' | 'CUSTOM';
 
 export type PlaceCertainty = 'certain' | 'probable' | 'traditional' | 'disputed';
 
-export type BasemapId = 'esri-satellite' | 'eox-sentinel2';
+export type BasemapId = 'esri-satellite' | 'eox-sentinel2' | 'esri-shaded-relief';
 
 /** @deprecated Use AtmospherePreset for v2 lighting/sky presets. */
 export type MapTone = 'satellite' | 'sepia';

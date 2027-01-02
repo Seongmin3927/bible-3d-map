@@ -31,10 +31,18 @@ export interface TravelerFrame {
   point: LngLat;
   bearingDeg: number;
   progress: number;
+  rawLegProgress: number;
+  legIndex: number;
   direction: 'forward' | 'reverse';
   legKm: number;
   isSea: boolean;
   dtSec: number;
+}
+
+export interface LegPathsPayload {
+  legs: LngLat[][];
+  allCoords: LngLat[];
+  focusLegIndex: number;
 }
 
 export interface HoverAnchor {
@@ -73,6 +81,7 @@ export interface RouteOverlayLayerProps {
   onLegArrival?: (stepIndex: number) => void;
   onTravelerFrame?: (frame: TravelerFrame) => void;
   onHoverAnchorChange?: (anchor: HoverAnchor | null) => void;
+  onLegPathsChange?: (payload: LegPathsPayload) => void;
 }
 
 const DIM_SOURCE_ID = 'bible-route-dim-src';
@@ -370,6 +379,7 @@ export function RouteOverlayLayer({
   onLegArrival,
   onTravelerFrame,
   onHoverAnchorChange,
+  onLegPathsChange,
 }: RouteOverlayLayerProps) {
   const [roads, setRoads] = useState<AncientRoadLine[]>([]);
   const markersRef = useRef<Marker[]>([]);
@@ -392,6 +402,7 @@ export function RouteOverlayLayer({
   const onArrivalRef = useRef(onLegArrival);
   const onTravelerFrameRef = useRef(onTravelerFrame);
   const onHoverAnchorRef = useRef(onHoverAnchorChange);
+  const onLegPathsChangeRef = useRef(onLegPathsChange);
 
   viewModeRef.current = journeyViewMode;
   transitionDirRef.current = transitionDirection;
@@ -400,6 +411,7 @@ export function RouteOverlayLayer({
   onArrivalRef.current = onLegArrival;
   onTravelerFrameRef.current = onTravelerFrame;
   onHoverAnchorRef.current = onHoverAnchorChange;
+  onLegPathsChangeRef.current = onLegPathsChange;
 
   // Fetch & cache ancient road network once
   useEffect(() => {
@@ -650,6 +662,16 @@ export function RouteOverlayLayer({
 
     const clampedActiveIdx =
       activeStepIndex >= 0 ? Math.min(activeStepIndex, points.length - 1) : -1;
+    const initialFocusLeg = getFocusLegIndices(
+      points.length,
+      clampedActiveIdx,
+      transitionDirRef.current,
+    );
+    onLegPathsChangeRef.current?.({
+      legs,
+      allCoords: allSnappedCoords,
+      focusLegIndex: initialFocusLeg ? initialFocusLeg[0] : -1,
+    });
 
     const fullActiveCoords: LngLat[] =
       clampedActiveIdx >= 1 ? concatLegs(legs, clampedActiveIdx) : [];
@@ -821,7 +843,8 @@ export function RouteOverlayLayer({
       const toPt = points[animDir === 'reverse' ? animLegIndex : animLegIndex + 1];
       const isSea = points[animLegIndex + 1].travelMode === 'sea';
       const legKm = approxDistanceKm([fromPt.lng, fromPt.lat], [toPt.lng, toPt.lat]);
-      const baseDurationMs = Math.max(1600, Math.min(3800, 1000 + legKm * 18));
+      // M28.6: Previous 0.5x is now the default 1x pace (sermon-friendly gliding speed)
+      const baseDurationMs = Math.max(3200, Math.min(7600, 2000 + legKm * 36));
 
       const travelerMarker = ensureTravelerMarker(animPath[0], isSea);
       let smoothedBearing = samplePathAtProgress(animPath, 0.04).bearingDeg;
@@ -833,6 +856,8 @@ export function RouteOverlayLayer({
         point: animPath[0],
         bearingDeg: smoothedBearing,
         progress: 0,
+        rawLegProgress: animDir === 'reverse' ? 1 : 0,
+        legIndex: animLegIndex,
         direction: animDir,
         legKm,
         isSea,
@@ -884,6 +909,8 @@ export function RouteOverlayLayer({
             point: sampled.point,
             bearingDeg: smoothedBearing,
             progress: eased,
+            rawLegProgress: animDir === 'reverse' ? 1 - eased : eased,
+            legIndex: animLegIndex,
             direction: animDir,
             legKm,
             isSea,

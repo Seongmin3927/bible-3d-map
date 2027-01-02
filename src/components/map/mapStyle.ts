@@ -210,9 +210,25 @@ export const BASEMAP_OPTIONS: Record<BasemapId, BasemapOption> = {
     attribution:
       'Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data)',
   },
+  'esri-shaded-relief': {
+    id: 'esri-shaded-relief',
+    labelKo: '2D 성경 지형도',
+    shortLabelKo: '지형도',
+    description: '현대 도로·라벨 없는 산맥·계곡 음영 지형도 (성경 지도책 감성)',
+    tiles: [
+      'https://services.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}',
+    ],
+    tileSize: 256,
+    maxzoom: 13,
+    attribution: 'Tiles © Esri — World Shaded Relief',
+  },
 };
 
-export const BASEMAP_IDS: readonly BasemapId[] = ['esri-satellite', 'eox-sentinel2'];
+export const BASEMAP_IDS: readonly BasemapId[] = [
+  'esri-satellite',
+  'eox-sentinel2',
+  'esri-shaded-relief',
+];
 
 export const AWS_TERRARIUM_SOURCE: RasterDEMSourceSpecification = {
   type: 'raster-dem',
@@ -263,6 +279,13 @@ export function buildBibleMapStyle(
         maxzoom: BASEMAP_OPTIONS['eox-sentinel2'].maxzoom,
         attribution: BASEMAP_OPTIONS['eox-sentinel2'].attribution,
       },
+      'esri-shaded-relief': {
+        type: 'raster',
+        tiles: BASEMAP_OPTIONS['esri-shaded-relief'].tiles,
+        tileSize: BASEMAP_OPTIONS['esri-shaded-relief'].tileSize,
+        maxzoom: BASEMAP_OPTIONS['esri-shaded-relief'].maxzoom,
+        attribution: BASEMAP_OPTIONS['esri-shaded-relief'].attribution,
+      },
       [AWS_TERRARIUM_SOURCE_ID]: AWS_TERRARIUM_SOURCE,
     },
     layers: [
@@ -290,6 +313,17 @@ export function buildBibleMapStyle(
         source: 'eox-sentinel2',
         layout: {
           visibility: basemapId === 'eox-sentinel2' ? 'visible' : 'none',
+        },
+        paint: {
+          'raster-fade-duration': 200,
+        },
+      },
+      {
+        id: getBasemapLayerId('esri-shaded-relief'),
+        type: 'raster',
+        source: 'esri-shaded-relief',
+        layout: {
+          visibility: basemapId === 'esri-shaded-relief' ? 'visible' : 'none',
         },
         paint: {
           'raster-fade-duration': 200,

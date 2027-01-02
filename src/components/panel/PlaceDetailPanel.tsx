@@ -165,10 +165,10 @@ export function PlaceDetailPanel({
           ? { transform: `translateY(${Math.max(0, dragOffsetY)}px)` }
           : undefined
       }
-      className={`glass-panel mobile-bottom-sheet apple-enter pointer-events-auto flex w-full flex-col overflow-hidden rounded-t-3xl text-[#f5f5f7] transition-[height,max-height] duration-250 ease-out md:h-auto md:rounded-2xl ${
+      className={`glass-panel mobile-bottom-sheet apple-enter pointer-events-auto flex w-full flex-col overflow-hidden rounded-t-3xl text-[#f5f5f7] transition-[height,max-height] duration-250 ease-out sm:h-auto sm:rounded-2xl ${
         isExpanded
-          ? 'h-[58dvh] max-h-[560px] md:max-h-[calc(100dvh-2rem)]'
-          : 'h-[26dvh] min-h-[196px] max-h-[252px] md:max-h-none'
+          ? 'h-[58dvh] max-h-[560px] sm:max-h-[calc(100dvh-5.5rem)]'
+          : 'h-[26dvh] min-h-[196px] max-h-[252px] sm:max-h-none'
       }`}
     >
       {/* Mobile 3-detent swipe handle */}
@@ -186,13 +186,13 @@ export function PlaceDetailPanel({
             setDetent((prev) => (prev === 'peek' ? 'expanded' : 'peek'));
           }
         }}
-        className="flex h-6 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing md:hidden"
+        className="flex h-6 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing sm:hidden"
       >
         <span className="h-1 w-10 rounded-full bg-white/30" />
       </div>
 
       {/* Compact editorial header */}
-      <div className="px-4 pt-1 pb-2.5 md:pt-3.5">
+      <div className="px-4 pt-1 pb-2.5 sm:pt-3.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2 className="font-serif text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[#f5f5f7]">

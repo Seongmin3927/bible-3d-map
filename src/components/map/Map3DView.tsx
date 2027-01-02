@@ -38,6 +38,7 @@ export interface Map3DViewProps {
   exaggeration: number;
   hillshadeEnabled?: boolean;
   journeyFocus?: boolean;
+  is2DMode?: boolean;
   autoRotate: boolean;
   onMapReady?: (map: MapLibreMap) => void;
   onCameraChange?: (camera: CameraView) => void;
@@ -158,6 +159,7 @@ export function Map3DView({
   exaggeration,
   hillshadeEnabled = true,
   journeyFocus = false,
+  is2DMode = false,
   autoRotate,
   onMapReady,
   onCameraChange,
@@ -181,6 +183,7 @@ export function Map3DView({
   const exaggerationRef = useRef(exaggeration);
   const hillshadeEnabledRef = useRef(hillshadeEnabled);
   const journeyFocusRef = useRef(journeyFocus);
+  const is2DModeRef = useRef(is2DMode);
   const autoRotateRef = useRef(autoRotate);
 
   const onMapReadyRef = useRef(onMapReady);
@@ -199,6 +202,7 @@ export function Map3DView({
   exaggerationRef.current = exaggeration;
   hillshadeEnabledRef.current = hillshadeEnabled;
   journeyFocusRef.current = journeyFocus;
+  is2DModeRef.current = is2DMode;
   autoRotateRef.current = autoRotate;
 
   const [fallbackReason, setFallbackReason] = useState<'webgl' | 'context-lost' | 'init' | null>(
@@ -380,7 +384,10 @@ export function Map3DView({
 
       const sourceId = meta.sourceId;
       const isTerrainError = sourceId === AWS_TERRARIUM_SOURCE_ID;
-      const isBasemapError = sourceId === 'esri-satellite' || sourceId === 'eox-sentinel2';
+      const isBasemapError =
+        sourceId === 'esri-satellite' ||
+        sourceId === 'eox-sentinel2' ||
+        sourceId === 'esri-shaded-relief';
       const isTileError = Boolean(meta.tile) || isTerrainError || isBasemapError;
 
       if (!isTileError) return;
@@ -414,10 +421,16 @@ export function Map3DView({
       if (disposed) return;
       isLoadedRef.current = true;
       try {
-        map.setTerrain({
-          source: AWS_TERRARIUM_SOURCE_ID,
-          exaggeration: clampExaggeration(exaggerationRef.current),
-        });
+        if (is2DModeRef.current) {
+          map.setTerrain(null);
+          map.setMaxPitch(0);
+        } else {
+          map.setTerrain({
+            source: AWS_TERRARIUM_SOURCE_ID,
+            exaggeration: clampExaggeration(exaggerationRef.current),
+          });
+          map.setMaxPitch(83);
+        }
       } catch (error) {
         console.warn('Failed to apply 3D terrain on load:', error);
       }
@@ -488,19 +501,25 @@ export function Map3DView({
     switchBasemapLayer(map, basemap);
   }, [basemap]);
 
-  // Sync 3D terrain exaggeration live
+  // Sync 3D terrain exaggeration live (disabled cleanly in 2D flat atlas mode)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isLoadedRef.current) return;
     try {
-      map.setTerrain({
-        source: AWS_TERRARIUM_SOURCE_ID,
-        exaggeration: clampExaggeration(exaggeration),
-      });
+      if (is2DMode) {
+        map.setTerrain(null);
+        map.setMaxPitch(0);
+      } else {
+        map.setTerrain({
+          source: AWS_TERRARIUM_SOURCE_ID,
+          exaggeration: clampExaggeration(exaggeration),
+        });
+        map.setMaxPitch(83);
+      }
     } catch (error) {
       console.warn('Failed to update terrain exaggeration:', error);
     }
-  }, [exaggeration]);
+  }, [exaggeration, is2DMode]);
 
   // Sync sky, hillshade lighting, native raster grading, and space backdrop without reloading style
   useEffect(() => {

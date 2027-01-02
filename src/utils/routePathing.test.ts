@@ -5,9 +5,12 @@ import {
   computeBearingDeg,
   computeFirstPersonCameraCenter,
   computeFirstPersonZoom,
+  computeSlopeReactivePitch,
+  interpolateLegTelemetry,
   lerpAngleDeg,
   offsetLngLat,
   samplePathAtProgress,
+  samplePathElevationProfile,
   scaledDist,
   type AncientRoadLine,
 } from './routePathing';
@@ -187,5 +190,40 @@ describe('M28.5 routePathing', () => {
     expect(targetNorth[0]).toBeCloseTo(marker[0], 5);
     expect(targetSouth[1]).toBeLessThan(marker[1]);
     expect(targetSouth[0]).toBeCloseTo(marker[0], 5);
+  });
+
+  it('computes leg elevation telemetry and descent slope labels for Jerusalem -> Jericho', () => {
+    const leg: [number, number][] = [
+      [35.235, 31.778],
+      [35.35, 31.82],
+      [35.45, 31.86],
+    ];
+    const samples = samplePathElevationProfile(leg, 750, -258, undefined, 24);
+    expect(samples).toHaveLength(24);
+    expect(samples[0].elevationMeters).toBe(750);
+    expect(samples[samples.length - 1].elevationMeters).toBe(-258);
+
+    const mid = interpolateLegTelemetry(samples, 0.5, false);
+    expect(mid.elevationMeters).toBeLessThan(400);
+    expect(mid.elevationMeters).toBeGreaterThan(100);
+    expect(mid.slopePercent).toBeLessThan(-3.5);
+    expect(mid.slopeLabelKo).toBe('가파른 내리막');
+    expect(mid.walkedHours).toBeGreaterThan(0);
+    expect(mid.totalWalkHours).toBeGreaterThan(mid.walkedHours);
+
+    const sea = interpolateLegTelemetry(samples, 0.5, true);
+    expect(sea.slopeLabelKo).toBe('해상 항해');
+  });
+
+  it('computes clamped slope-reactive 1st-person pitch for descent, flat, and ascent', () => {
+    const descent = computeSlopeReactivePitch(-4.5, false);
+    const flat = computeSlopeReactivePitch(0, false);
+    const ascent = computeSlopeReactivePitch(4.5, false);
+
+    expect(descent).toBeLessThan(flat);
+    expect(ascent).toBeGreaterThan(flat);
+    expect(computeSlopeReactivePitch(-20, false)).toBe(58);
+    expect(computeSlopeReactivePitch(20, false)).toBe(68);
+    expect(computeSlopeReactivePitch(-10, true)).toBe(64);
   });
 });
